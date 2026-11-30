@@ -5830,6 +5830,7 @@ div.ck-mix{margin-top:6px;padding:6px 10px;border-radius:8px;background:#f4efff;
 .cs-tag:hover{color:var(--ink)}
 .cs-tag.on{color:var(--warn-ink,#8a5a00);font-weight:600}
 .mk-capnote{font-size:11.5px;color:var(--muted);line-height:1.35}
+.mk-capnote.over{color:var(--danger);font-weight:600}
 /* Mockup Creator: show the same print on each size ordered; the one picked is the mockup */
 .mk-sizes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;font-size:13px}
 .mk-sizes .chip{min-width:46px;justify-content:center;font-weight:700}

@@ -687,3 +687,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Nov 30 3:06pm · 1.3.930 · Nick · A program's screen price (Tiger Blue $15) and youth-screens rule go on every order saved on Program, whoever makes it (migration 347); Tiger Blue orders on $20 screens fixed
 - Nov 30 3:13pm · 1.3.931 · Nick · A print size given in height (16.5" tall) was read as a width on the order page, the group's look and the size field: the size reader ate the word 'tall'
 - Nov 30 3:45pm · 1.3.932 · Nick · Youth print areas: the adult area whenever the shirt holds it (YM 13x18, YS 12x16.5, YXS 10x14), not a shrunk share (#50227's YL was capped at 12x16)
+- Nov 30 3:46pm · 1.3.933 · Nick · A mockup always shows a print at the order's size: never shrunk to fit the spot on the picture, never brought down on its own; too big for the smallest size the screens print is a red warning instead

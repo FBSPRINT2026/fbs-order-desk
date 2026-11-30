@@ -823,9 +823,16 @@ export function printWidth(size: string, location: string, ratio: number, b?: Bo
   const m = s.match(/^([\d.]+)/);
   if (!m) return spot.defW;
   const v = +m[1];
-  const w = /tall/i.test(s) ? (ratio ? v / ratio : v) : v;
-  // never bigger than the location's max print area
-  return Math.min(w, maxWidthFor(location, ratio, b));
+  // the size the order says, always (Nick, Nov 30 2026, #50227: "you can't have it quietly shrink something… that's going
+  // to make people approve things that aren't correct"). A print bigger than the spot's max area is drawn at its real size
+  // and flagged (overMax), never shrunk to fit on the picture.
+  return /tall/i.test(s) ? (ratio ? v / ratio : v) : v;
+}
+/** a print sized past the spot's max print area on this garment: what it is and what fits, for the warning beside it */
+export function overMax(size: string, location: string, ratio: number, b?: Body | null): { w: number; h: number; maxW: number; maxH: number } | null {
+  if (/^max/i.test((size || "").trim())) return null;
+  const sp = spotFor(location, b), w = printWidth(size, location, ratio, b), h = ratio ? w * ratio : 0;
+  return w > sp.maxW + 0.01 || (h && h > sp.maxH + 0.01) ? { w, h, maxW: sp.maxW, maxH: sp.maxH } : null;
 }
 
 /** Top-left of a design on the photo, before any hand adjustment. With a Fit, it's placed on that photo's measured shirt. */

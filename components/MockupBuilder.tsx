@@ -3741,22 +3741,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   // a garment not in any catalog with its look read off the customer's sheet (the Helper's Draw this blank, or Create
   // order's reading: Oct 27, Nick on Peter Millar's Ridge Vest, "I don't have Peter Millar… I've got to draw that") is drawn
   const ready = !!customerId && (logoOnly ? lines.some((l) => (l.style || l.color || "").trim()) : lines.some((l) => l.style.trim() && (garmentFor(l) || !!l.own || !!l.look)));
-  // a size bigger than the smallest size ordered can take (a 9.5" front on a 2T-4T run) is brought down to the
-  // largest that fits, and the print says why (the note goes to the order with the mockup)
-  useEffect(() => {
-    if (!capBody || !ready || youthOn) return; // youth screens: the youth size is its own (warned under each print)
-    const fixes: Record<string, { size: string; note: string }> = {};
-    for (const im of imprints) {
-      const d = designOf(im); if (!d || im.sizeFrom === "customer" || im.sizeFrom === "film") continue; // the customer's own size, or the size printed before (film): not changed
-      const cb = capFor(im); if (!cb) continue; // the small sizes on DTF transfers: nothing smaller holds this print down
-      const r = ratioIm(im) || 0, m = (im.size || "").match(/^([\d.]+)/); if (!m) continue;
-      const want = /tall/i.test(im.size) ? (r ? +m[1] / r : +m[1]) : +m[1];
-      const cap = Math.floor(sideMaxWidth(im.location, r, body, im) * 4) / 4;
-      if (want > cap + 0.01) fixes[im.id] = { size: `${cap}" wide`, note: `${cap}" wide: the largest that fits the ${cb.size}, the smallest size on this order (one screen prints every size). Was ${im.size}.` };
-    }
-    if (!Object.keys(fixes).length) return;
-    setImprints((xs) => xs.map((x) => (fixes[x.id] ? { ...x, size: fixes[x.id].size, notes: [(x.notes || "").replace(/\s*\d+(\.\d+)?" wide: the largest that fits[^.]*\.[^.]*\.( Was [^.]*\.?)?/g, ""), fixes[x.id].note].filter((z) => z.trim()).join(" ").slice(0, 300) } : x)));
-  }, [capBody?.size, ready, imprints.map((x) => `${x.id}:${x.size}:${x.design_id}:${(x.dtf?.sizes || []).join(".")}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a size bigger than the smallest size the screens print can take is never changed on its own (Nick, Nov 30 2026,
+  // #50227: "you can't have it quietly shrink something… people approve things that aren't correct"): it stays the size the
+  // order says, drawn at that size, and the print warns (overNote) so staff choose: make it smaller, or send that size to DTF
   // the DTF transfer's size: the print's own, brought down to the largest that fits the smallest of its DTF sizes
   useEffect(() => {
     if (!ready || youthOn) return;
@@ -5178,7 +5165,13 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                       })()}
                       {capFor(im) && designOf(im) && im.sizeFrom === "customer" && (() => { const r = ratioIm(im) || 0, m = (im.size || "").match(/^([\d.]+)/), want = m ? (/tall/i.test(im.size) ? (r ? +m[1] / r : +m[1]) : +m[1]) : 0, cap = Math.floor(sideMaxWidth(im.location, r, body, im) * 4) / 4; return want > cap + 0.01 ? <div className="mk-cust-size">The customer asked for {im.size}, bigger than fits the {capFor(im)!.size} ({cap}&quot; max). Check with them.</div> : null; })()}
                       {im.oversize && <div className="mk-over on" title={`Past the normal ${NORMAL_MAX_IN}" max, up to ${OVERSIZE_IN}": marked on the work order and runs slower. Size it back to ${NORMAL_MAX_IN}" or under and it's a normal print`}><b>Oversized</b> <span className="faint">up to {OVERSIZE_IN}&quot; · harder to run: marked on the work order, slower on the schedule</span></div>}
-                      {capFor(im) && designOf(im) && <div className="mk-capnote">Up to {Math.floor(sideMaxWidth(im.location, ratioIm(im) || 0, body, im) * 4) / 4}&quot; wide: the largest that fits the {capFor(im)!.size}, the smallest size {im.dtf?.sizes?.length ? "the press prints" : "ordered"} (one screen prints every size).</div>}
+                      {capFor(im) && designOf(im) && (() => {
+                        const r = ratioIm(im) || 0, cap = Math.floor(sideMaxWidth(im.location, r, body, im) * 4) / 4, w = printWidth(im, im.location, r), over = w > cap + 0.01;
+                        const where = `the ${capFor(im)!.size}, the smallest size ${im.dtf?.sizes?.length ? "the press prints" : "ordered"} (one screen prints every size)`;
+                        return over
+                          ? <div className="mk-capnote over">{w.toFixed(2)}&quot; × {(w * r).toFixed(2)}&quot; is bigger than fits {where}: up to {cap}&quot; wide. It&apos;s shown and printed at {w.toFixed(2)}&quot;; make it smaller or send the {capFor(im)!.size} to DTF.</div>
+                          : <div className="mk-capnote">Up to {cap}&quot; wide: the largest that fits {where}.</div>;
+                      })()}
                       {im.dtf?.sizes?.length ? <div className="mk-capnote">DTF transfers for {im.dtf.sizes.join(", ")}{im.dtf.size ? ` at ${im.dtf.size}` : ""}: the screens skip them. Change it on the order&apos;s print.</div> : null}
                       {/* specialty prints (Nick, Nov 24 2026: "a thing that says specialty prints like brand standards is, and then
                           drop it down… puff print, blacklight, some of those other specialty inks, soft hand"): every add-on
