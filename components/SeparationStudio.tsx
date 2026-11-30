@@ -530,10 +530,14 @@ export default function SeparationStudio({ id }: { id: string }) {
       if (!used.length && p.underbase) setSt((s) => ({ ...s, underbase: p.underbase! }));
       if (used.length) { setSt((s) => ({ ...s, ...p })); lessonNote.current = `Started from what the coach learned: ${used.join(" · ")}`; setMsg(lessonNote.current); }
     }
-    // not on film yet: the inks follow the mockup (a separation opened before the mockup changed the colors)
+    // the inks follow the print on the order, whatever stage the separation is at (Nick, Nov 30 2026, #50013: the back
+    // went to 1 color after its 6 films were made, and the studio still opened the 6-color set): once on film, it says
+    // the films are from before the change and new ones are needed
     if (saved.inks?.length) {
-      const m = ["requested", "in_progress"].includes(row0.status) ? inksAsOnMockup(saved.inks, im, row0.design_id) : { list: saved.inks, note: "" };
-      setInks(m.list); if (m.note) setMsg(m.note);
+      const m = inksAsOnMockup(saved.inks, im, row0.design_id);
+      setInks(m.list);
+      const onFilm = !["requested", "in_progress"].includes(row0.status);
+      if (m.note) setMsg(onFilm ? `The print on the order changed after these films were made. ${m.note} Shown as it prints now: Back to working, then save, to make its new films.` : m.note);
     }
     if (saved.order) setOrderKeys(saved.order);
     if (saved.mesh) setMesh(saved.mesh);
