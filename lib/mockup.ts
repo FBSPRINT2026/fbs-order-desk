@@ -675,7 +675,12 @@ function fitSpot(s: Loc, b?: Body | null): Loc {
   if (!k) return s;
   // a sleeve's print area is what fits the sleeve platen, not a share of the body: 3.5" on every size (Oct 30, Nick on a
   // Gildan 64000B: "it's maxing out the size at 3 inches on the sleeve… we can do 3.5 inches in all sleeves")
-  const maxW = s.wrap ? s.maxW : half(s.maxW * k.gw), maxH = s.wrap ? s.maxH : half(s.maxH * k.gl);
+  // a youth shirt takes the adult print area whenever its body holds it, less 2" a side and 4" of length (Nick, Nov 30
+  // 2026, #50227: a youth medium 64000 fits a 16.5" tall front, "if not 18"; the shrunk share capped it at 12" × 16" on a
+  // YL). A YM (17" × 22") gets the full 13" × 18", a YS 12" × 16.5", a YXS 10" × 14". Toddlers and infants keep the share.
+  const youth = b?.kind === "youth" && !s.wrap;
+  const maxW = s.wrap ? s.maxW : youth ? Math.min(s.maxW, half(b!.widthIn - 4)) : half(s.maxW * k.gw);
+  const maxH = s.wrap ? s.maxH : youth ? Math.min(s.maxH, half(b!.lengthIn - 4)) : half(s.maxH * k.gl);
   // the drop below the collar shrinks less than the shirt does: the neckline doesn't scale down with a toddler tee, so
   // a straight scale (4" × 0.55 = 2.2" on a 3T) crowds the collar. Smaller garments use the square root (~3" on a 3T).
   // A onesie's length runs down to the snaps (a 12M is 19.5" long, 9.88" wide), so its length says nothing about where
