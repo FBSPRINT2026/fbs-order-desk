@@ -939,7 +939,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
     const drop = d.drop ? `${d.drop}" drop` : "Standard drop";
     const cur = (designs || []).find((x) => x.id === d.design_id);
     const wh = (sz: string) => {
-      const m = (sz || "").match(/^([\d.]+)\D*(wide|tall)?/i); if (!m) return "—";
+      const m = (sz || "").match(/^([\d.]+)[^a-z\d]*(wide|tall)?/i); if (!m) return "—";
       const val = +m[1], given: "W" | "H" = /tall/i.test(m[2] || "") ? "H" : "W", other = cur ? designOther(cur, val, given, d.artRatio) : 0;
       return given === "W" ? `${val}" × ${other || "?"}"` : `${other || "?"}" × ${val}"`;
     };
@@ -2284,7 +2284,7 @@ function PrintRow({ youth, shown, d, n, hex, mainBg, mainAt = 0, designs, urls, 
   /** where the print's own close-up goes among the others (a colorway split: in letter order) */ mainAt?: number;
   /** its inks as chips (with PMS matches) */ inksLine?: React.ReactNode; /** the garment prices were typed: "each" is the list price, not what's charged */ listed?: boolean; designs: Design[]; urls: Record<string, string>; each: string | null; detailsHref?: string; onMockup: () => void }) {
   const cur = designs.find((x) => x.id === d.design_id);
-  const m = (d.size || "").match(/^([\d.]+)\D*(wide|tall)?/i);
+  const m = (d.size || "").match(/^([\d.]+)[^a-z\d]*(wide|tall)?/i);
   const val = m ? +m[1] : 0, given: "W" | "H" = m && /tall/i.test(m[2] || "") ? "H" : "W";
   const other = cur && val ? designOther(cur, val, given, d.artRatio) : 0;
   const size = val ? (given === "W" ? `${val}" × ${other || "?"}"` : `${other || "?"}" × ${val}"`) : "";
@@ -2404,7 +2404,7 @@ function PrintRow({ youth, shown, d, n, hex, mainBg, mainAt = 0, designs, urls, 
 function LogoTile({ imprint, designs, urls, onMockup }: { imprint: { design_id?: string; size: string; inkMap?: Imprint["inkMap"]; artRatio?: number; colorway?: string }; designs: Design[]; urls: Record<string, string>; onMockup?: () => void }) {
   const cur = designs.find((x) => x.id === imprint.design_id);
   const pic = usePainted(cur ? printArtUrl(urls, cur.id, imprint) : "", imprint);
-  const m = (imprint.size || "").match(/^([\d.]+)\D*(wide|tall)?/i);
+  const m = (imprint.size || "").match(/^([\d.]+)[^a-z\d]*(wide|tall)?/i);
   const val = m ? +m[1] : 0, given: "W" | "H" = m && /tall/i.test(m[2] || "") ? "H" : "W";
   const other = cur && val ? designOther(cur, val, given, imprint.artRatio) : 0;
   return (
@@ -2425,7 +2425,7 @@ function DesignPick({ imprint, lines, designs, urls, canUpload, onPick, onUpload
 }) {
   const [busy, setBusy] = useState(false);
   const cur = designs.find((x) => x.id === imprint.design_id);
-  const m = (imprint.size || "").match(/^([\d.]+)\D*(wide|tall)?/i);
+  const m = (imprint.size || "").match(/^([\d.]+)[^a-z\d]*(wide|tall)?/i);
   const val = m ? +m[1] : 0;
   const given: "W" | "H" = m && /tall/i.test(m[2] || "") ? "H" : "W";
   const other = cur && val ? designOther(cur, val, given, imprint.artRatio) : 0;

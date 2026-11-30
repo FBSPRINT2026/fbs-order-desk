@@ -74,7 +74,7 @@ export async function loadGroupLook(admin: SupabaseClient, groups: Group[]) {
 const fmtIn = (n: number) => (n ? `${+n.toFixed(2)}"` : `?"`);
 /** the print's size in inches: the size typed ("8\" wide") and the other side from the art's proportions */
 export function printSize(d: Imprint, des?: Design | null) {
-  const m = (d.size || "").match(/^([\d.]+)\D*(wide|tall)?/i);
+  const m = (d.size || "").match(/^([\d.]+)[^a-z\d]*(wide|tall)?/i);
   const val = m ? +m[1] : 0, given: "W" | "H" = m && /tall/i.test(m[2] || "") ? "H" : "W";
   const other = des && val ? designOther(des, val, given, d.artRatio) : 0;
   const w = given === "W" ? val : other, h = given === "W" ? other : val;
