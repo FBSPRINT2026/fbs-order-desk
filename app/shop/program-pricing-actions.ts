@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { viewerPerms } from "@/lib/access";
 import { cardSetsAnything, cardsOf, tiersOf, type DesignPrice, type Program, type RateCard } from "@/lib/programs";
 import { allRows } from "@/lib/readAll";
+import { pickByBrand } from "@/lib/garmentSup";
 
 /**
  * Program pricing on the order page (Oct 14, Nick): the customer's rate card (with the base shirt's blank cost now),
@@ -45,7 +46,7 @@ export async function programCard(customerId: string) {
     for (const c of cardsOf(p as Program)) {
       if (!cardSetsAnything(c)) continue;
       const { data: g } = await admin.from("garments").select("cost, brand").ilike("style", (c.base?.style || "").trim() || "-").limit(5);
-      const hit = ((g || []) as { cost: number; brand: string }[]).find((x) => !c.base?.brand || x.brand.toLowerCase() === c.base.brand.toLowerCase()) || (g || [])[0];
+      const hit = pickByBrand((g || []) as { cost: number; brand: string }[], c.base?.brand);
       cards.push({ id: c.id, name: c.name || (p.name as string) || "Program", match: c.match || [], card: c, baseCost: hit?.cost ? +hit.cost : c.base?.cost ?? null });
     }
     const first = cards[0] || null;

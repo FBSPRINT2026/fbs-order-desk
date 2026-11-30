@@ -13,6 +13,7 @@ import type { EODraft, EOFile } from "@/lib/emailOrderShared";
 import { colorHex } from "@/lib/inkColors";
 import { drawablePath, isArtDoc, isArtPicture, type MockSpec, type WBCard, type WBEvent, type WBFile, type WBMockItem, type WBMsg } from "@/lib/ai/workbenchShared";
 import { withChosenPhotos } from "@/lib/garmentPhotos";
+import { pickByBrand } from "@/lib/garmentSup";
 
 /**
  * The AI Workbench's agent (Oct 13): Claude with a few of the shop's tools, in a loop until it has answered.
@@ -110,7 +111,7 @@ async function garmentFor(admin: SupabaseClient, style: string, brand: string): 
   const st = clean(style), br = clean(brand);
   const { data: have } = await admin.from("garments").select("*").ilike("style", st).limit(5);
   const rows = (have || []) as Garment[];
-  const hit = rows.find((g) => !br || (g.brand || "").toLowerCase().includes(br.toLowerCase().split(" ")[0])) || rows[0];
+  const hit = pickByBrand(rows, br);
   if (hit && Object.keys(hit.color_images || {}).length) return hit;
   if (!ssConfigured()) return hit || null;
   const g = (br ? await ssLookup(`${br} ${st}`).catch(() => null) : null) || await ssLookup(st).catch(() => null);

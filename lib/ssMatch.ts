@@ -4,6 +4,7 @@ import { carries, supplierBrands } from "@/lib/supplierBrands";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ssSkus } from "@/lib/ss";
 import { matchColor } from "@/lib/colorMatch";
+import { pickByBrand, sameBrand } from "@/lib/garmentSup";
 
 /** A garment line to buy: style / color / size and how many, matched to an S&S sku with price and stock. */
 export type GoodsRow = { key: string; brand: string; style: string; color: string; size: string; qty: number; sku: string; price: number; stock: number; found: boolean; note: string;
@@ -23,8 +24,11 @@ export async function matchToSS(admin: SupabaseClient, rows: GoodsRow[], opts: {
     const [brand, style] = st.split("|");
     if (!style) { for (const r of rows.filter((x) => `${x.brand}|${x.style}` === st)) r.note = "No style number"; return; }
     if (brands && !carries(brands, "ss", brand)) { for (const r of rows.filter((x) => `${x.brand}|${x.style}` === st)) r.note = `${brand} isn't carried at S&S`; return; }
-    const { data: gar } = await admin.from("garments").select("ss_style_id").ilike("style", style).not("ss_style_id", "is", null).limit(1).maybeSingle();
+    // the style number with its brand: another maker's same number (Bayside 5000 for Gildan 5000) is never used
+    const { data: gars } = await admin.from("garments").select("brand, ss_style_id").ilike("style", style).not("ss_style_id", "is", null).limit(10);
+    const gar = pickByBrand((gars || []) as { brand: string; ss_style_id: number }[], brand);
     const info = await ssSkus(gar?.ss_style_id ? +gar.ss_style_id : `${brand} ${style}`.trim()).catch(() => null);
+    if (info && brand && info.brand && !sameBrand(info.brand, brand)) { for (const r of rows.filter((x) => `${x.brand}|${x.style}` === st)) r.note = `S&S's ${style} is ${info.brand}, not ${brand}`; return; }
     const colors = info ? [...new Set(info.skus.map((k) => k.colorName))].sort((a, b) => a.localeCompare(b)) : [];
     for (const r of rows.filter((x) => `${x.brand}|${x.style}` === st)) {
       if (!info) { r.note = "Style not found at S&S"; continue; }

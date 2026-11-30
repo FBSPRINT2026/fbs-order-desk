@@ -8,6 +8,7 @@ import { money } from "@/lib/format";
 import { applyProgramProposal, programAssist, type ProgramProposal } from "@/app/shop/program-pricing-actions";
 import { LOCATIONS, SUPPLIED_PRESS_EXTRA, PATCH_APPLY_EXTRA } from "@/lib/pricing";
 import { BIG_SIZES, BACKS, COMMON_INCLUDED, FRONTS, cardHasPrices, cardsOf, newRateCard, PROGRAM_SIZES, tiersOf, type Program, type ProgramImprint, type ProgramItem, type RateCard } from "@/lib/programs";
+import { pickByBrand } from "@/lib/garmentSup";
 
 const blankItem = (programId: string, position: number): Omit<ProgramItem, "id"> => ({ program_id: programId, name: "", style: "", brand: "", garment: "", colors: [], sizes: ["S", "M", "L", "XL", "2XL"], price: 0, min_qty: 0, imprints: [{ location: "Full Front", method: "screen", colors: 1, inks: "", size: "", notes: "" }], design_id: null, image_path: "", notes: "", active: true, position });
 
@@ -253,7 +254,7 @@ function RateCardEditor({ card, onSave }: { card: RateCard | null; onSave: (c: R
     sb.from("garments").select("cost, brand").ilike("style", style).limit(5).then(({ data }) => {
       if (!live) return;
       const rows = (data || []) as { cost: number; brand: string }[];
-      const hit = rows.find((x) => !brand || x.brand.toLowerCase() === brand.toLowerCase()) || rows[0];
+      const hit = pickByBrand(rows, brand);
       setCost(hit?.cost ? +hit.cost : null);
     });
     return () => { live = false; };

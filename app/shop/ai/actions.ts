@@ -5,6 +5,7 @@ import { viewerPerms } from "@/lib/access";
 import { createOrderFromDraft } from "@/lib/emailOrderCreate";
 import type { WBCard, WBFile, WBMsg } from "@/lib/ai/workbenchShared";
 import { newImprint, type Imprint } from "@/lib/pricing";
+import { pickByBrand } from "@/lib/garmentSup";
 
 /** AI Workbench (Oct 13): each person's chats, file uploads, and the cards' buttons (create the quote, keep mockups) */
 async function me() {
@@ -174,7 +175,7 @@ export async function mockupSpec(chatId: string, cardId: string) {
     }
     if (!imprints.length) return { ok: false as const, error: "None of the art on that card could be set up." };
     const { data: gs } = await admin.from("garments").select("id, style, brand").ilike("style", sp.style).limit(5);
-    const g = (gs || []).find((x) => !sp.brand || String(x.brand || "").toLowerCase().includes(sp.brand.toLowerCase().split(" ")[0])) || (gs || [])[0];
+    const g = pickByBrand((gs || []) as { id: string; brand: string }[], sp.brand);
     const lines = sp.colors.map((c) => ({ id: crypto.randomUUID().slice(0, 8), style: sp.style, brand: sp.brand, color: c, garment: (g?.id as string) || "" }));
     return { ok: true as const, customerId: sp.customer_id, lines, imprints };
   } catch (e) { return fail(e); }

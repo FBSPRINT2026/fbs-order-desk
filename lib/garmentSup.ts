@@ -29,3 +29,24 @@ export function inCatalogHit(catalog: { supplier?: string | null; style: string;
   if (bySupplierStyle(h.supplier)) { const want = (h.supplierStyle || h.style).toLowerCase(); return catalog.some((c) => c.supplier === h.supplier && (c.supplier_style || c.style).toLowerCase() === want); }
   return catalog.some((c) => !!h.styleID && c.ss_style_id === h.styleID);
 }
+
+/**
+ * Two makers can share a style number (Gildan 5000 and Bayside 5000; Nick, Nov 30 2026: #50225's Order goods priced S&S
+ * off Bayside's 5000 and sent the order to SanMar). A garment looked up by its style number is always picked by its
+ * brand too: the same brand ("BELLA+CANVAS" = "Bella + Canvas", "Port & Co" = "Port & Company"), and never another
+ * maker's style when the brand is known. With no brand given, only a style one maker has is a sure pick.
+ */
+const brandKey = (b?: string | null) => String(b || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+export function sameBrand(a?: string | null, b?: string | null): boolean {
+  const x = brandKey(a), y = brandKey(b);
+  if (!x || !y) return false;
+  if (x === y || x.startsWith(y) || y.startsWith(x)) return true;
+  const w = (s?: string | null) => String(s || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)[0] || "";
+  return w(a).length >= 3 && w(a) === w(b);
+}
+/** the row for this brand among a style number's rows (see sameBrand); with no brand, the one row only when it's the only maker */
+export function pickByBrand<T extends { brand?: string | null }>(rows: T[] | null | undefined, brand?: string | null): T | null {
+  const list = rows || [];
+  if (!brandKey(brand)) { const makers = new Set(list.map((r) => brandKey(r.brand))); return makers.size <= 1 ? list[0] || null : null; }
+  return list.find((r) => sameBrand(r.brand, brand)) || list.find((r) => !brandKey(r.brand)) || null;
+}

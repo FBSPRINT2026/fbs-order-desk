@@ -69,14 +69,16 @@ export default function CatalogPage() {
   }
 
   // Pull styles from S&S Activewear (colors, sizes, your price, 2XL+ prices) into the catalog
-  async function addFromSS(list: string[]) {
-    const styles = list.map((x) => x.trim()).filter(Boolean);
+  async function addFromSS(list: (string | Garment)[]) {
+    // a garment in the catalog is refreshed by itself (two makers can share a style number: Gildan and Bayside 5000)
+    const styles = list.map((x) => (typeof x === "string" ? x.trim() : x)).filter(Boolean);
     if (!styles.length) return;
     const bad: string[] = [];
     let ok = 0;
-    for (const st of styles) {
+    for (const it of styles) {
+      const st = typeof it === "string" ? it : it.style;
       setSsBusy(st);
-      const g = items.find((x) => x.style === st && (x.ss_style_id || bySupplierStyle(x.supplier)));
+      const g = typeof it === "string" ? items.find((x) => x.style === st && (x.ss_style_id || bySupplierStyle(x.supplier))) : it;
       const r = await fetch(g?.ss_style_id ? `/api/ss/lookup?styleid=${g.ss_style_id}` : bySupplierStyle(g?.supplier) ? `/api/ss/lookup?supplier=${g!.supplier}&style=${encodeURIComponent(g!.supplier_style || st)}` : `/api/ss/lookup?style=${encodeURIComponent(st)}`);
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.garment) ok++; else bad.push(`${st}: ${j.error || r.status}`);
@@ -147,7 +149,7 @@ export default function CatalogPage() {
         <div className="panel-b row">
           <input type="text" placeholder="Style number or name, e.g. 5000, 18500, K500, ST350" value={ssq} onChange={(e) => setSsq(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") searchSS(); }} style={{ maxWidth: 420 }} aria-label="Supplier style search" />
           <button className="btn primary" type="button" disabled={!!ssBusy} onClick={searchSS}>{ssBusy === "search" ? "Searching…" : ssBusy ? `Adding ${ssBusy}…` : "Search"}</button>
-          {items.some((g) => g.ss_style_id || g.supplier === "sanmar") && <button className="btn" type="button" disabled={!!ssBusy} onClick={() => addFromSS(items.filter((g) => g.ss_style_id || g.supplier === "sanmar").map((g) => g.style))}>Refresh prices from suppliers</button>}
+          {items.some((g) => g.ss_style_id || g.supplier === "sanmar") && <button className="btn" type="button" disabled={!!ssBusy} onClick={() => addFromSS(items.filter((g) => g.ss_style_id || g.supplier === "sanmar"))}>Refresh prices from suppliers</button>}
         </div>
         {ssHits.length > 0 && (
           <div className="panel-b" style={{ paddingTop: 0 }}>
