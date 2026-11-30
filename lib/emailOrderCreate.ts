@@ -5,7 +5,7 @@ import { addressBlock } from "@/lib/addressBlock";
 import { applyConfirmedSpecs } from "@/lib/designSpecs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { proposalToGroups } from "@/lib/ai/normalize";
-import { METHODS, methodLabel, SIZES, STATUSES, sizeLabel, type Group } from "@/lib/pricing";
+import { METHODS, methodLabel, SIZES, STATUSES, sizeLabel, type Group, type Imprint } from "@/lib/pricing";
 import { carryOf, isPicture, isScratch, oldNoteText, type EODraft } from "@/lib/emailOrderShared";
 import { trimPng } from "@/lib/pngTrim";
 import { SITE_URL } from "@/lib/config";
@@ -275,6 +275,7 @@ export async function createOrderFromDraft(admin: SupabaseClient, by: string, in
       const mock = (g.customerMockups || [])[0]?.path;
       for (const im of g.imprints) if (im.method === "screen" || !im.method) im.custSeps = { films, ...(mock ? { mockup: mock } : {}) };
     }
+    await splitSepsDesigns(admin, groups);
   }
   // a print still asking production: the same logo at the same spot confirmed before takes those details instead (Nov 9:
   // six MEI cart orders asked about the same four logos; lib/designSpecs.ts bySameArt)
@@ -521,3 +522,35 @@ async function standardMockups(admin: SupabaseClient, custId: string, groups: Gr
   return out;
 }
 
+
+/**
+ * One separations file, different art (Nick, Nov 30 2026, #50241: "why would you be combining the jobs with different
+ * art?"). A customer who sends their own separations often puts every design of a job in one .ai, with a mockup picture
+ * per group. Each print became the same design (one per file), so the order priced four designs as one print: every
+ * piece at the job's whole quantity break, and the other groups' own screens charged as color changes. A print is the
+ * same art only when its picture is too: a design used under different customer mockups becomes one design per
+ * mockup, and staff link prints by hand (a color change) when the pictures are one design in other inks.
+ */
+async function splitSepsDesigns(admin: SupabaseClient, groups: Group[]) {
+  const byDesign = new Map<string, Map<string, { g: Group; ims: Imprint[] }>>();
+  for (const g of groups) for (const im of g.imprints) {
+    const mock = im.custSeps?.mockup;
+    if (!im.design_id || !mock) continue;
+    const per = byDesign.get(im.design_id) || new Map<string, { g: Group; ims: Imprint[] }>();
+    const e = per.get(mock) || { g, ims: [] };
+    e.ims.push(im); per.set(mock, e); byDesign.set(im.design_id, per);
+  }
+  for (const [id, per] of byDesign) {
+    if (per.size < 2) continue;
+    const { data: d } = await admin.from("designs").select("*").eq("id", id).maybeSingle();
+    if (!d) continue;
+    const [first, ...rest] = [...per.values()];
+    const named = (g: Group) => (g.name ? `${String(d.name || "").slice(0, 90)} · ${g.name}`.slice(0, 120) : String(d.name || ""));
+    await admin.from("designs").update({ name: named(first.g) }).eq("id", id);
+    for (const { g, ims } of rest) {
+      const { id: _id, created_at: _c, ...copy } = d as Record<string, unknown>;
+      const { data: made } = await admin.from("designs").insert({ ...copy, name: named(g), inks: ims[0]?.inks || copy.inks, colors: ims[0]?.colors || copy.colors }).select("id").single();
+      if (made) for (const im of ims) im.design_id = made.id as string;
+    }
+  }
+}
