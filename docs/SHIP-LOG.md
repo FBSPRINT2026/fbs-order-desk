@@ -684,3 +684,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Nov 30 1:46pm · 1.3.927 · Nick · Separations list: a job with many prints wraps its pictures (no more running off the page)
 - Nov 30 2:09pm · 1.3.928 · Amanda · Create order: a youth garment's sizes written as adult ones (M/L/XL on an 8000B, 'Youth' in its name) are its youth sizes YM/YL/YXL (youthSizes in lib/pricing.ts, used by proposalToGroups), so youth shows as youth and the Mockup Creator asks for the youth print size (#50157, #50245)
 - Nov 30 2:44pm · 1.3.929 · Nick · Create order: one separations file used under different customer mockups becomes one design per mockup, so different art is never priced as one print (#50241)
+- Nov 30 3:06pm · 1.3.930 · Nick · A program's screen price (Tiger Blue $15) and youth-screens rule go on every order saved on Program, whoever makes it (migration 347); Tiger Blue orders on $20 screens fixed
