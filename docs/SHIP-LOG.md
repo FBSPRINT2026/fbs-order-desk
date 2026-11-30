@@ -681,3 +681,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Nov 26 8:44am · 1.3.924 · Nick · Statement: option A (logo, big title, amount due, aging strip, total, pay boxes, branded footer); printing no longer hides a document's own header (only the site's bars)
 - Nov 26 8:49am · 1.3.925 · Nick · Invoice date: date an invoice back (Job details); terms, the printed invoice, statements, reminders and QuickBooks count from it (blank = the day it was finished)
 - Nov 30 1:46pm · 1.3.926 · Nick · Separation Studio follows the print on the order at every stage: a print changed after its films (#50013's back to 1 color) opens as it prints now, saying new films are needed
+- Nov 30 1:46pm · 1.3.927 · Nick · Separations list: a job with many prints wraps its pictures (no more running off the page)

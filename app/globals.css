@@ -12275,8 +12275,9 @@ main.main .sep-sr-m>.rv-seg>button{flex:1 1 0!important;min-width:0;padding:6px 
 .pz-x:hover{border-color:var(--accent);color:var(--accent)}
 .pz-cap{font-weight:700;color:var(--ink)}
 /* the Separations list by job: a picture per print, its spot under it */
-.sep-qj{grid-template-columns:auto minmax(0,1fr) auto}
-.sep-qps{display:flex;gap:8px}
+/* a job with many prints (#50227's 21) wraps its pictures onto more lines; the job's name and status keep their room (Nov 30 2026) */
+.sep-qj{grid-template-columns:fit-content(70%) minmax(180px,1fr) auto}
+.sep-qps{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .sep-qp{display:flex;flex-direction:column;align-items:center;gap:3px;width:84px}
 .sep-qp .sep-qt{width:84px;height:84px}
 .sep-qsame{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;margin-top:3px;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 7px;white-space:nowrap}
