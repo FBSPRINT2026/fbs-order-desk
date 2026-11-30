@@ -3,7 +3,7 @@
 // methods and locations are mapped onto the shop's lists. No prices or costs ever come from the AI.
 
 import type { GarmentLook, StockKind } from "@/lib/stockGarments";
-import { FULL_COLOR, LOCATIONS, METHODS, methodLabel, SIZES, newGLine, newImprint, uid, waistOf, type Group, type Method, type Size } from "@/lib/pricing";
+import { FULL_COLOR, LOCATIONS, METHODS, methodLabel, SIZES, newGLine, newImprint, uid, youthSizes, waistOf, type Group, type Method, type Size } from "@/lib/pricing";
 
 export type ProposedOrder = {
   nickname?: string;
@@ -115,6 +115,7 @@ export function proposalToGroups(p: ProposedOrder): Group[] {
         if (z && n) l.sizes[z] = (l.sizes[z] || 0) + n;
       }
       if (Object.keys(l.sizes).length === 1 && l.sizes.OS) l.oneSize = true;
+      l.sizes = youthSizes(l).sizes as typeof l.sizes; // a youth shirt's "M, L, XL" are YM, YL, YXL
       // a note for this line from a PO: "Extras", the product name, a waist-size breakdown
       let note = String(g.note || "").trim().slice(0, 200);
       // their extras / overage: an extras line, printed free (Oct 22, McKenna #40104)

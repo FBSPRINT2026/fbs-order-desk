@@ -1734,6 +1734,18 @@ export function newGroup(): Group {
 }
 /** A garment line of kids' sizes only (youth, toddler, baby): the shirts a youth screen prints on. */
 export const KID_SIZES: readonly string[] = [...YOUTH_SIZES, ...TODDLER_SIZES, ...BABY_SIZES];
+/** a youth garment (its name says youth or kids, or its style is a youth one: 8000B, 64000B, PC54Y, 5000YT) */
+export const youthGarment = (l: { garment?: string; called?: string; style?: string }) =>
+  /\byouth\b|\bkids?\b|\bboys?\b|\bgirls?\b/i.test(`${l.garment || ""} ${l.called || ""}`) || /[0-9](Y|B|YT)$/i.test((l.style || "").trim());
+/** a youth garment's sizes written as adult ones ("M 28, L 44, XL 16" on an 8000B) are its youth sizes: YM, YL, YXL
+ *  (Amanda, Nov 30 2026, #50157: read as adult sizes, the shirts weren't youth, so the youth print size was never asked).
+ *  Sizes past XL, or any youth size already there, leave it as written */
+export function youthSizes<T extends { sizes?: Partial<Record<string, number>> }>(l: T & { garment?: string; called?: string; style?: string }): T {
+  const ks = Object.keys(l.sizes || {}).filter((k) => num(l.sizes?.[k]) > 0);
+  const map: Record<string, string> = { XS: "YXS", S: "YS", M: "YM", L: "YL", XL: "YXL" };
+  if (!ks.length || !youthGarment(l) || !ks.every((k) => map[k])) return l;
+  return { ...l, sizes: Object.fromEntries(ks.map((k) => [map[k], l.sizes![k]])) };
+}
 export function kidLine(l: { sizes?: Partial<Record<Size, number>> }) {
   const z = Object.entries(l.sizes || {}).filter(([, v]) => num(v) > 0).map(([k]) => k);
   return z.length > 0 && z.every((k) => KID_SIZES.includes(k));
