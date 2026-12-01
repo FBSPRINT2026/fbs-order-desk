@@ -15,7 +15,7 @@ import { applySheetSizes, sheetBreakdown } from "@/lib/sheetSizes";
 import { confirmMeta, supplierConfirms } from "@/lib/supplierConfirm";
 import { pdfTextServer, pdfSizeGridServer } from "@/lib/pdfTextServer";
 import { applyLocationFixes, sourceCheck } from "@/lib/sourceCheck";
-import { applyColorwayFixes, applyLogoFixes, applyMethodFixes, sourceCtx } from "@/lib/ai/sourceCheckRun";
+import { applyColorwayFixes, applyLogoFixes, applyMethodFixes, applySizeFixes, sourceCtx } from "@/lib/ai/sourceCheckRun";
 import { refetchAttachments } from "@/lib/mail/imap";
 import { convoKeys, groupConvos, senderKey } from "@/lib/mail/convo";
 import { officeText } from "@/lib/officeText";
@@ -405,7 +405,7 @@ export async function emailConversation(admin: SupabaseClient, activityId: strin
 /** run the AI for one email and save the suggestion; returns the draft and the past jobs */
 /** which rules a saved reading was made with: raise it when the reader's rules change, and a saved reading made
  *  before is read again when Create order opens it (Oct 24, Nick: the fix didn't show because the old reading was reused) */
-export const READER_REV = "2026-11-16f";
+export const READER_REV = "2026-12-01a";
 
 export async function suggestEmailOrder(admin: SupabaseClient, activityId: string, by: string, o: { told?: string; jobRef?: string | null; /** several past jobs reordered together in one order (one group per design) */ jobRefs?: string[]; reorderOk?: boolean; lookedUp?: LookedUp | null; /** one of several orders in the email (lib/ai/emailPlan.ts): its files only, saved apart */ part?: EOPart | null;
   /** the Order helper (Nov 6): the only files read (the sizes, the art, their mockup); the rest are reference files */ read?: string[];
@@ -1183,10 +1183,13 @@ ${staffSays}` : ""}`;
     fillSew();
     const cwFixed = applyColorwayFixes(draft.groups, sourceCheck(paper, draft.groups, ctx), ctx.designs);
     draft.groups = cwFixed.groups;
+    // the same garment read from two copies of the paperwork (a PO and its work order): the paperwork's sizes
+    const szFixed = applySizeFixes(draft.groups, sourceCheck(paper, draft.groups, ctx));
+    draft.groups = szFixed.groups;
     // named the way staff name the same logos (lib/ai/orderExamples.ts groupNamesLikeBefore), not for their spot
     if (knowId && onFile) await groupNamesLikeBefore(admin, a.customer_id as string, draft.groups, { designs: onFile.designs, brands: onFile.brands as never }).catch((e) => console.warn("groupNames", e));
     const left = sourceCheck(paper, draft.groups, ctx);
-    const didAll = [...moved.did, ...fixed.did, ...logoFixed.did, ...cwFixed.did];
+    const didAll = [...moved.did, ...fixed.did, ...logoFixed.did, ...cwFixed.did, ...szFixed.did];
     if (didAll.length) draft.summary = `${draft.summary}${draft.summary ? " " : ""}From the paperwork: ${didAll.join("; ")}.`.slice(0, 1800);
     for (const f of left.slice(0, 6)) {
       const want = f.fix || f.paper;

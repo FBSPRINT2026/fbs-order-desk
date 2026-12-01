@@ -180,3 +180,29 @@ export function applyMethodFixes(groups: Group[], findings: SrcFinding[]): { gro
   out = out.filter((g) => g.lines.length || !(groups.find((x) => x.id === g.id)?.lines || []).length);
   return { groups: out, did, touched };
 }
+
+/**
+ * A garment counted more than once (Dec 1 2026, #50200: Logotology sent a work order and a PO for the same 442 Navy tees,
+ * and the reading added them up to 884). When the order's sizes for a garment are exactly 2, 3… times the paperwork's,
+ * size for size, the same paperwork was read more than once (two copies, a PO and its work order, a page repeated), so
+ * the paperwork's own sizes go on the order. Any garment, any customer, any number of copies. A count that is merely
+ * different (a gifting add-on, a changed size) is never touched here: that stays a question on the card.
+ */
+export function applySizeFixes(groups: Group[], findings: SrcFinding[]): { groups: Group[]; did: string[] } {
+  const did: string[] = [];
+  const parse = (s: string) => Object.fromEntries(s.split(",").map((x) => x.trim().split(/\s+/)).filter((p) => p.length === 2 && +p[1] > 0).map(([z, q]) => [z, +q])) as Record<string, number>;
+  for (const f of findings) {
+    if (f.kind !== "sizes") continue;
+    const paper = parse(f.paper), have = parse(f.order);
+    const zs = Object.keys(paper);
+    if (!zs.length || Object.keys(have).length !== zs.length || zs.some((z) => !have[z])) continue;
+    const k = have[zs[0]] / paper[zs[0]];
+    if (!Number.isInteger(k) || k < 2 || zs.some((z) => have[z] !== paper[z] * k)) continue;
+    const lines = (groups[f.group]?.lines || []).filter((l) => f.lineIds.includes(l.id));
+    // each line divides evenly (a garment split over lines keeps its split)
+    if (!lines.length || lines.some((l) => Object.values(l.sizes || {}).some((q) => +(q || 0) % k))) continue;
+    for (const l of lines) l.sizes = Object.fromEntries(Object.entries(l.sizes || {}).map(([z, q]) => [z, +(q || 0) / k])) as typeof l.sizes;
+    did.push(`${f.what} was counted ${k} times over; its sizes are the paperwork's ${f.paper}`);
+  }
+  return { groups, did };
+}
