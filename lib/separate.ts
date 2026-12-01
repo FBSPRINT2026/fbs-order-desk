@@ -1173,3 +1173,55 @@ export function cropToInk(r: SepResult, pad = 2): SepResult {
   const cut = (a: Uint8Array) => { const o = new Uint8Array(b.w * b.h); for (let y = 0; y < b.h; y++) o.set(a.subarray((y + b.y) * w + b.x, (y + b.y) * w + b.x + b.w), y * b.w); return o; };
   return { ...r, w: b.w, h: b.h, plates: r.plates.map((p) => ({ ...p, alpha: cut(p.alpha), ...(p.bump ? { bump: cut(p.bump) } : {}) })) };
 }
+
+/**
+ * The thinnest line a screen holds, in inches, by its mesh (Dec 1 2026, Nick, #50212: "this is the main problem he keeps
+ * running into"): finer mesh holds finer lines. A line in the art thinner than this burns broken or washes out, so its
+ * solid film draws it at this width instead.
+ */
+export const minLineIn = (mesh?: number) => (!mesh || mesh >= 230 ? 0.007 : mesh >= 156 ? 0.01 : 0.014);
+
+/** the largest (max) or smallest (min) value within r of each pixel along rows, then columns (a square), van Herk */
+function squareFilter(src: Uint8Array, w: number, h: number, r: number, max: boolean): Uint8Array {
+  if (r < 1) return src;
+  const pick = max ? (a: number, b: number) => (a > b ? a : b) : (a: number, b: number) => (a < b ? a : b);
+  const pad = max ? 0 : 255, k = 2 * r + 1;
+  const pass = (get: (i: number) => number, set: (i: number, v: number) => void, n: number) => {
+    const m = n + 2 * r, g = new Uint8Array(m), hh = new Uint8Array(m), v = new Uint8Array(m);
+    for (let i = 0; i < m; i++) v[i] = i < r || i >= n + r ? pad : get(i - r);
+    for (let i = 0; i < m; i++) g[i] = i % k === 0 ? v[i] : pick(g[i - 1], v[i]);
+    for (let i = m - 1; i >= 0; i--) hh[i] = i === m - 1 || (i + 1) % k === 0 ? v[i] : pick(hh[i + 1], v[i]);
+    for (let i = 0; i < n; i++) set(i, pick(hh[i], g[i + 2 * r]));
+  };
+  const a = new Uint8Array(w * h), b = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) { const o = y * w; pass((i) => src[o + i], (i, x) => { a[o + i] = x; }, w); }
+  for (let x = 0; x < w; x++) pass((i) => a[i * w + x], (i, v) => { b[i * w + x] = v; }, h);
+  return b;
+}
+
+/**
+ * A solid plate made ready for film (every solid film, the RIP file and the Illustrator file): a sliver where two shapes
+ * of the art meet (the soft edge of one showing past another, never darker than a faint gray here) is taken out, and any
+ * line of the art thinner than the screen holds (minLineIn) is drawn at that width, so nothing burns as a dashed or
+ * broken line (Dec 1 2026, Nick, #50212's left chest: outlines and the oval came out as dashes on every film).
+ * `ppi`: the plate's pixels per inch at the print size. `slivers`: vector art (shapes meeting leave slivers; a picture's
+ * faint thin line is art, so it's only thickened).
+ */
+export function solidLines(A: Uint8Array, w: number, h: number, ppi: number, mesh?: number, slivers = true): Uint8Array {
+  const n = w * h, on = new Uint8Array(n), strong = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { on[i] = A[i] >= 128 ? 255 : 0; strong[i] = !slivers || A[i] >= 200 ? 255 : 0; }
+  // a sliver: printing here only where a solid part of the plate is right beside it
+  const nearStrong = squareFilter(strong, w, h, 1, true);
+  let cut = 0;
+  for (let i = 0; i < n; i++) if (on[i] && !nearStrong[i]) { on[i] = 0; cut++; }
+  // lines thinner than the screen holds: what an opening of half that width takes away, grown back out to the width
+  const r = Math.max(1, Math.round((minLineIn(mesh) * ppi) / 2));
+  const opened = squareFilter(squareFilter(on, w, h, r, false), w, h, r, true);
+  const thin = new Uint8Array(n); let any = 0;
+  for (let i = 0; i < n; i++) if (on[i] && !opened[i]) { thin[i] = 255; any++; }
+  if (!any && !cut) return A;
+  const grow = any ? squareFilter(thin, w, h, r, true) : thin;
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = grow[i] ? 255 : on[i] ? A[i] : A[i] >= 128 ? 0 : nearStrong[i] ? A[i] : 0;
+  return out;
+}

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { createClient } from "@/lib/supabase/client";
 import { useSticky } from "@/lib/useSticky";
 import { orderGroups, type Design, type Group, type Order } from "@/lib/pricing";
-import { DEFAULT_SEP, baseByDefault, neverBase, printShade, composite, filmBits, findColors, filmDot, findSimInks, gradientShare, isDark, baseShirt, minDot, resamplePlate, separate, cropToInk, inkBox, snapInk, spotMixer, type Plate, type Px, type SepCover, type SepInk, type SepResult, type SepSettings } from "@/lib/separate";
+import { DEFAULT_SEP, baseByDefault, neverBase, printShade, composite, filmBits, solidLines, findColors, filmDot, findSimInks, gradientShare, isDark, baseShirt, minDot, resamplePlate, separate, cropToInk, inkBox, snapInk, spotMixer, type Plate, type Px, type SepCover, type SepInk, type SepResult, type SepSettings } from "@/lib/separate";
 import { closestPms, colorHex, matchWord, repaintLogo, suggestInk } from "@/lib/inkColors";
 import InkMatch from "@/components/InkMatch";
 import { garmentHex, guessHex, shirtHex, SHIRT_COLORS } from "@/lib/mockup";
@@ -991,7 +991,11 @@ export default function SeparationStudio({ id }: { id: string }) {
         w = W; h = H; outPpi = Math.round(W / st.widthIn);
       }
     }
-    hiRef.current = { key, plates: arrange(r.plates), w, h, ppi: outPpi };
+    // solid films: slivers where the art's shapes meet taken out and lines too thin for the screen drawn at the thinnest
+    // it holds, so nothing burns dashed or broken (Dec 1, Nick, #50212); films, the RIP file and the Illustrator file
+    const plates = arrange(r.plates), lp = w / st.widthIn;
+    if (st.method === "spot" && !tonal) { setBusy("Checking thin lines…"); await new Promise((res) => setTimeout(res, 20)); for (const p of plates) if (!p.tonal) p.alpha = solidLines(p.alpha, w, h, lp, p.mesh, !!vart?.ok); }
+    hiRef.current = { key, plates, w, h, ppi: outPpi };
     return hiRef.current;
   }
 
