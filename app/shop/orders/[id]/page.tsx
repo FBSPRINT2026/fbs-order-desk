@@ -7,7 +7,8 @@ import RunTogether from "@/components/RunTogether";
 import { runChanged } from "@/app/shop/run-actions";
 import MoneyField from "@/components/MoneyField";
 import DraftArtKeep from "@/components/DraftArtKeep";
-import { accountOfMethod, carrierOf, isThirdParty, notOurShipping, onAccountMethod, type ThirdParty } from "@/lib/thirdParty";
+import { accountOfMethod, carrierOf, isThirdParty, notOurShipping, onAccountMethod, type ThirdParty, type SuppliedLabel } from "@/lib/thirdParty";
+import { trackingInName } from "@/lib/shipping";
 import { allRows } from "@/lib/readAll";
 import { bySupplierStyle } from "@/lib/garmentSup";
 import { ownedFiles } from "@/lib/ownedFiles";
@@ -2326,7 +2327,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
                   };
                   return (
                     <div className="tp-wrap">
-                      <label className="check"><input type="checkbox" checked={!!tp} onChange={(e) => patch((d) => {
+                      <label className="check"><input type="checkbox" checked={!!tp && !tp.supplied} onChange={(e) => patch((d) => {
                         if (!e.target.checked) { d.third_party = null; return; }
                         const car = carrierOf(d.ship_method) || (cust?.ship_bill === "ups" ? "UPS" : cust?.ship_bill === "fedex" ? "FedEx" : "");
                         const acct = car === "UPS" ? cust?.ship_ups_account || "" : car === "FedEx" ? cust?.ship_fedex_account || "" : "";
@@ -2334,7 +2335,37 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
                         // they pay the carrier: no shipping charge on our invoice
                         d.fees = d.fees.filter((f) => !isShipFee(f));
                       })} /><b>Bill third party</b></label>
-                      {tp && (
+                      {/* customer supplied labels (Nick, Dec 1 2026: "sometimes our resellers will supply us labels… upload"): the
+                          files, one a box; Ship starts from them (ThirdParty.supplied / labels) */}
+                      <label className="check"><input type="checkbox" checked={!!tp?.supplied} onChange={(e) => patch((d) => {
+                        if (!e.target.checked) { d.third_party = null; return; }
+                        d.third_party = { carrier: "", account: "", supplied: true, labels: d.third_party?.labels || [] };
+                        d.fees = d.fees.filter((f) => !isShipFee(f));
+                      })} /><b>Customer supplied labels</b></label>
+                      {tp?.supplied && (
+                        <div className="tp-box">
+                          <label className="btn sm"><input type="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,application/pdf,image/*" onChange={async (e) => {
+                            const files = Array.from(e.target.files || []); e.target.value = "";
+                            const add: SuppliedLabel[] = [];
+                            for (const f of files) {
+                              const path = `shipping/${o.id}/${Date.now()}-${f.name.replace(/[^\w.-]+/g, "_")}`;
+                              const r = await sb.storage.from("proofs").upload(path, f, { upsert: true, contentType: f.type || "application/octet-stream" });
+                              if (!r.error) add.push({ path, name: f.name, ...(trackingInName(f.name) ? { tracking: trackingInName(f.name) } : {}) });
+                            }
+                            if (add.length) patch((d) => { if (d.third_party?.supplied) d.third_party = { ...d.third_party, labels: [...(d.third_party.labels || []), ...add] }; });
+                          }} />{(tp.labels || []).length ? "+ Add labels" : "Upload their labels"}</label>
+                          {(tp.labels || []).map((l, i) => (
+                            <div key={l.path} className="tp-lbl">
+                              <span className="faint">Box {i + 1}</span>
+                              <button type="button" className="linkbtn" title="Open it to print" onClick={async () => { const { data } = await sb.storage.from("proofs").createSignedUrl(l.path, 3600); if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener"); }}>{l.name}</button>
+                              <input type="text" aria-label={`Box ${i + 1} tracking`} placeholder="Tracking #" value={l.tracking || ""} onChange={(e) => patch((d) => { const ls = [...(d.third_party?.labels || [])]; ls[i] = { ...ls[i], tracking: e.target.value.trim() }; d.third_party = { ...d.third_party!, labels: ls }; })} />
+                              <button type="button" className="btn icon ghost sm" aria-label="Remove this label" onClick={() => patch((d) => { d.third_party = { ...d.third_party!, labels: (d.third_party?.labels || []).filter((_, j) => j !== i) }; })}>✕</button>
+                            </div>
+                          ))}
+                          <p className="faint">They send the labels: no shipping is charged. Ship starts with these, one a box.</p>
+                        </div>
+                      )}
+                      {tp && !tp.supplied && (
                         <div className="tp-box">
                           <div className="tp-row">
                             <div className="field"><label htmlFor="o-tpc">Carrier</label><select id="o-tpc" value={tp.carrier} onChange={(e) => setTp((t) => { t.carrier = e.target.value as ThirdParty["carrier"]; })} onBlur={remember}><option value="">Choose…</option><option value="FedEx">FedEx</option><option value="UPS">UPS</option></select></div>

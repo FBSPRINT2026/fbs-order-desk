@@ -15,6 +15,7 @@ export type ShipTarget = {
   pieces: number; due: string | null; to: ShipAddress; service: string;
   bill: BillTo; account: string; zip: string;
   /** the customer's own carrier account to ship on (EasyPost id, customers.ship_on); empty = FBS's */ shipOn?: string;
+  /** labels the customer sent, uploaded on the order (ThirdParty.labels): the boxes to start from */ labels?: { path: string; name: string; tracking?: string }[];
 };
 
 /** When a rate arrives: the carrier's date, else business days from today. */
@@ -60,7 +61,13 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
   const estimate = estimateBoxes(t.pieces, settings.perBox);
   // new boxes start at the default box (Large 21×16×13 unless changed in Settings), so it's straight to the weights
   const defaultSize = settings.boxes.find((b) => b.name === settings.defaultBox) || settings.boxes[0];
-  const [boxes, setBoxes] = useState<Box[]>(() => (existing?.boxes?.length ? existing.boxes : newBoxes(estimate, defaultSize)));
+  const [boxes, setBoxes] = useState<Box[]>(() => {
+    // labels uploaded on the order that this shipment doesn't have yet join it, one a box
+    const have = new Set((existing?.boxes || []).map((b) => b.file?.path).filter(Boolean));
+    const fromOrder = (t.labels || []).filter((l) => !have.has(l.path)).map((l): Box => ({ n: 0, length: "", width: "", height: "", weight: "", file: { path: l.path, name: l.name }, ...(l.tracking ? { tracking: l.tracking } : {}) }));
+    const base = existing?.boxes?.length ? existing.boxes : fromOrder.length ? [] : newBoxes(estimate, defaultSize);
+    return [...base.filter((b) => !fromOrder.length || b.file), ...fromOrder].map((b, i) => ({ ...b, n: i + 1 }));
+  });
   const [askAll, setAskAll] = useState<{ length: number; width: number; height: number } | null>(null);
   const [multi, setMulti] = useState<{ step: "count" | "size"; count: number } | null>(null);
   const [to, setTo] = useState<ShipAddress>(splitSuite(existing?.ship_to?.street1 ? existing.ship_to : t.to));
@@ -249,6 +256,11 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
     if ((saved as { id?: string } | null)?.id) savedId.current = (saved as { id: string }).id;
     if (error) { setBusy(""); setErr(error.message); return false; }
     await saveCustomer();
+    // supplied labels: the order's Delivery shows the same files
+    if (supplied && t.kind === "order") {
+      const { data: od } = await sb.from("orders").select("third_party").eq("id", t.id).maybeSingle();
+      await sb.from("orders").update({ third_party: { ...((od?.third_party as object) || { carrier: "", account: "" }), supplied: true, labels: labeled.map((b) => ({ path: b.file!.path, name: b.file!.name, ...(b.tracking ? { tracking: b.tracking } : {}) })) } }).eq("id", t.id);
+    }
     if (status === "shipped" && t.kind === "order") {
       const nums = boxes.map((b) => (b.tracking || "").trim()).filter(Boolean);
       await sb.from("orders").update({ tracking: nums.join(", "), ship_method: shippedMethod() }).eq("id", t.id);

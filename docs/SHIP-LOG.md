@@ -709,3 +709,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 2:19pm · 1.3.954 · Nick · Mockup Creator: a logo color with its ink saved stays folded when reopened (the suggestions made it look unsaved)
 - Dec 1 2:21pm · 1.3.955 · Nick · Separation Studio: SVG art with stroked outlines (pasted from Illustrator) separates as vector, strokes drawn as the art's own lines, instead of going the picture route (#50212's broken white line)
 - Dec 1 2:26pm · 1.3.956 · Nick · Separation Studio: .ai / PDF art with stroked lines separates as vector too (strokes drawn as lines)
+- Dec 1 2:31pm · 1.3.957 · Nick · Order Delivery: Customer supplied labels under Bill third party (upload their label files, tracking per box, no shipping charged); Ship and the Shipping Center start from them

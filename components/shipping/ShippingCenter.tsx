@@ -31,7 +31,9 @@ const fromPv = (a: PvAddress, c: PvRow["contact"], company: string): ShipAddress
   street1: a?.address1 || "", street2: a?.address2 || "", city: a?.city || "", state: a?.state || "", zip: a?.zipCode || "",
   country: !a?.country || /^(us|usa|united states)$/i.test(a.country) ? "US" : a.country, phone: c?.phone || "", email: c?.email || "",
 });
-const billOf = (c?: Customer, tp?: ThirdParty | null): { bill: BillTo; account: string; zip: string } => {
+const billOf = (c?: Customer, tp?: ThirdParty | null): { bill: BillTo; account: string; zip: string; labels?: ThirdParty["labels"] } => {
+  // labels the customer sent (Dec 1 2026)
+  if (tp?.supplied) return { bill: "supplied", account: "", zip: "", labels: tp.labels || [] };
   // the order's own "Bill third party" wins over the customer's usual (Oct 30)
   if (tp && (tp.account || "").trim() && tp.carrier) return { bill: tp.carrier === "UPS" ? "ups" : "fedex", account: tp.account.trim(), zip: tp.zip || c?.ship_bill_zip || "" };
   const b = (c?.ship_bill || "fbs") as BillTo;
