@@ -22,12 +22,26 @@ export async function GET(req: Request) {
   const asPng = u.searchParams.get("f") === "png";
   const admin = createAdminClient();
   const { data: sh } = await admin.from("shipments").select("id, boxes").eq("id", sid).maybeSingle();
-  const boxes = ((sh?.boxes || []) as Box[]).filter((x) => (x.tracking || "").trim());
+  const boxes = ((sh?.boxes || []) as Box[]).filter((x) => (x.tracking || "").trim() || x.file);
   const pick = n ? boxes.slice(n - 1, n) : boxes;
   if (!sh || !pick.length) return NextResponse.json({ error: "No label for that box." }, { status: 404 });
   const out = await PDFDocument.create();
   try {
     for (const box of pick) {
+      // a label the customer sent (BillTo supplied): its own file, every page of a PDF or the picture on a 4×6 page
+      if (box.file) {
+        const { data: f } = await admin.storage.from("proofs").download(box.file.path);
+        if (!f) throw new Error(`Couldn't open ${box.file.name}.`);
+        const b = new Uint8Array(await f.arrayBuffer());
+        if (/\.pdf$/i.test(box.file.name) || f.type === "application/pdf") { const src = await PDFDocument.load(b); for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg); }
+        else {
+          if (asPng && /png/i.test(f.type)) return new NextResponse(Buffer.from(b), { headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=600" } });
+          const img = /png/i.test(f.type) || /\.png$/i.test(box.file.name) ? await out.embedPng(b) : await out.embedJpg(b);
+          const page = out.addPage([W, H]), k = Math.min(W / img.width, H / img.height);
+          page.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
+        }
+        continue;
+      }
       // the 4×6 picture of the label
       const epId = box.ep_id || (await shipmentIdByTracking(box.tracking!));
       if (epId && !box.ep_id) { const nb = ((sh.boxes || []) as Box[]).map((x) => (x.tracking === box.tracking ? { ...x, ep_id: epId } : x)); await admin.from("shipments").update({ boxes: nb }).eq("id", sid); box.ep_id = epId; }
@@ -56,5 +70,5 @@ export async function GET(req: Request) {
     }
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 }); }
   const bytes = await out.save();
-  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="labels-${pick.map((x) => x.tracking).join("-")}.pdf"`, "Cache-Control": "private, max-age=300" } });
+  return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="labels-${pick.map((x) => x.tracking || x.n).join("-")}.pdf"`, "Cache-Control": "private, max-age=300" } });
 }

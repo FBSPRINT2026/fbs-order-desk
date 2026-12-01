@@ -2,8 +2,10 @@ import type { ShipAddress, ShipSettings } from "@/lib/pricing";
 
 /** Shipping center: boxes, addresses and what we charge. Shared by the shop screens and the server. */
 
-export type Box = { n: number; length: number | ""; width: number | ""; height: number | ""; weight: number | ""; tracking?: string; label_url?: string; /** the label for the Zebra, and its EasyPost shipment (Reprint labels) */ zpl_url?: string; ep_id?: string };
-export type BillTo = "fbs" | "ups" | "fedex";
+export type Box = { /** a label the customer sent (BillTo supplied): its file in storage (proofs bucket) */ file?: { path: string; name: string }; n: number; length: number | ""; width: number | ""; height: number | ""; weight: number | ""; tracking?: string; label_url?: string; /** the label for the Zebra, and its EasyPost shipment (Reprint labels) */ zpl_url?: string; ep_id?: string };
+/** who pays: FBS, the third party's UPS / FedEx account, or labels the customer sends (a reseller's own, uploaded; Nick,
+ *  Dec 1 2026: "customer supplied labels… upload… 3 labels for Illusive") */
+export type BillTo = "fbs" | "ups" | "fedex" | "supplied";
 export type Rate = { id?: string; carrier: string; service: string; cost: number; price: number; days: number | null; deliveryDate?: string | null };
 export type Shipment = {
   id: string; order_id: string | null; archived_order_id: string | null; customer_id: string | null;
@@ -14,7 +16,9 @@ export type Shipment = {
   created_by: string; created_at: string; updated_at: string; shipped_at: string | null;
 };
 
-export const BILL_LABEL: Record<BillTo, string> = { fbs: "Our account (FBS)", ups: "Customer's UPS account", fedex: "Customer's FedEx account" };
+export const BILL_LABEL: Record<BillTo, string> = { fbs: "Our account (FBS)", ups: "Bill third party · UPS", fedex: "Bill third party · FedEx", supplied: "Customer supplied labels" };
+/** a tracking number in a label file's name (UPS 1Z…, FedEx / USPS digits), else "" */
+export const trackingInName = (name: string) => (name.match(/1Z[0-9A-Z]{16}/i)?.[0] || name.match(/(?<!\d)(\d{20,22}|\d{15}|\d{12})(?!\d)/)?.[0] || "").toUpperCase();
 
 export const emptyAddress = (): ShipAddress => ({ name: "", company: "", street1: "", street2: "", city: "", state: "", zip: "", country: "US", phone: "", email: "" });
 

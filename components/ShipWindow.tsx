@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
 import { SHIP_METHODS, matchShipMethod, type ShipAddress, type ShipSettings } from "@/lib/pricing";
 import { accountOfMethod, onAccountMethod, ON_ACCOUNT } from "@/lib/thirdParty";
-import { BILL_LABEL, addressReady, splitSuite, boxReady, carrierOf, estimateBoxes, newBoxes, type BillTo, type Box, type Rate, type Shipment } from "@/lib/shipping";
+import { BILL_LABEL, trackingInName, addressReady, splitSuite, boxReady, carrierOf, estimateBoxes, newBoxes, type BillTo, type Box, type Rate, type Shipment } from "@/lib/shipping";
 
 export type ShipTarget = {
   kind: "order" | "archived"; id: string; number: string; job: string; customerId: string | null; customer: string;
@@ -138,7 +138,28 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
   const ready = boxes.length > 0 && boxes.every(boxReady);
   const perBox = t.pieces ? Math.ceil(t.pieces / Math.max(1, boxes.length)) : 0;
   const chosen = useMemo(() => rates?.find((r) => `${r.carrier}|${r.service}` === pick) || null, [rates, pick]);
-  const canRate = ready && !!(to.zip && to.city && to.state && to.street1) && (bill === "fbs" || !!shipOn || !!(account.trim() && zip.trim()));
+  const canRate = bill !== "supplied" && ready && !!(to.zip && to.city && to.state && to.street1) && (bill === "fbs" || !!shipOn || !!(account.trim() && zip.trim()));
+  // customer supplied labels (Nick, Dec 1 2026: resellers send their own; "for Andrew, I'm going to have 3 labels to
+  // upload for Illusive"): each label file uploaded is a box, nothing is rated or bought, and it's marked shipped
+  const supplied = bill === "supplied" && !shipOn;
+  const labeled = boxes.filter((b) => b.file);
+  async function addLabels(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy("upload"); setErr("");
+    const add: Box[] = [];
+    for (const f of Array.from(files)) {
+      const path = `shipping/${t.id}/${Date.now()}-${f.name.replace(/[^\w.-]+/g, "_")}`;
+      const r = await sb.storage.from("proofs").upload(path, f, { upsert: true, contentType: f.type || "application/octet-stream" });
+      if (r.error) { setErr(`Couldn't add ${f.name}: ${r.error.message}`); continue; }
+      add.push({ n: 0, length: "", width: "", height: "", weight: "", file: { path, name: f.name }, tracking: trackingInName(f.name) || undefined });
+    }
+    setBoxes((bs) => renumber([...bs.filter((b) => b.file), ...add]));
+    setBusy("");
+  }
+  async function openLabel(path: string) {
+    const { data } = await sb.storage.from("proofs").createSignedUrl(path, 3600);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener");
+  }
 
   /**
    * The options, arranged: Cheapest and Fastest up top, then every useful option by arrival day. An option is grayed out
@@ -206,9 +227,9 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
 
   const row = (): Partial<Shipment> & Record<string, unknown> => ({
     order_id: t.kind === "order" ? t.id : null, archived_order_id: t.kind === "archived" ? t.id : null, customer_id: t.customerId,
-    ship_to: to, bill_to: shipOn ? "fbs" : bill, bill_account: bill === "fbs" || shipOn ? "" : account.trim(), bill_zip: bill === "fbs" || shipOn ? "" : zip.trim(), ship_on: shipOn,
+    ship_to: to, bill_to: shipOn ? "fbs" : bill, bill_account: bill === "fbs" || bill === "supplied" || shipOn ? "" : account.trim(), bill_zip: bill === "fbs" || bill === "supplied" || shipOn ? "" : zip.trim(), ship_on: shipOn,
     carrier: chosen?.carrier || existing?.carrier || (service.split(" ")[0] || ""), service: chosen?.service || service,
-    boxes, rates, cost: chosen && bill === "fbs" ? chosen.cost : existing?.cost ?? null, price: chosen ? chosen.price : existing?.price ?? null, note,
+    boxes: supplied ? labeled : boxes, rates: supplied ? null : rates, cost: chosen && bill === "fbs" ? chosen.cost : existing?.cost ?? null, price: chosen ? chosen.price : existing?.price ?? null, note,
     from_name: blind ? fromName.trim() : "",
     updated_at: new Date().toISOString(),
   });
@@ -326,6 +347,24 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
         <div className="sw-cols">
           {/* boxes */}
           <section className="sw-main">
+            {supplied ? (
+              <div className="sw-sup">
+                <div className="sw-h">Their labels</div>
+                <p className="faint">Upload each label they sent (PDF or a picture), one per box. A tracking number in the file&apos;s name fills in by itself.</p>
+                <label className="btn"><input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,application/pdf,image/*" hidden onChange={(e) => { void addLabels(e.target.files); e.target.value = ""; }} />{busy === "upload" ? "Uploading…" : labeled.length ? "+ Add labels" : "Upload labels"}</label>
+                {labeled.length > 0 && <div className="fit-wrap"><table className="sw-boxes sw-suplist">
+                  <thead><tr><th>Box</th><th>Label</th><th>Tracking #</th><th /></tr></thead>
+                  <tbody>{labeled.map((b) => { const i = boxes.indexOf(b); return (
+                    <tr key={b.file!.path} className="ok">
+                      <td className="sw-n">Box {labeled.indexOf(b) + 1}</td>
+                      <td><button type="button" className="linkbtn" onClick={() => void openLabel(b.file!.path)} title="Open it to print">{b.file!.name}</button></td>
+                      <td><input type="text" className="sw-trk" value={b.tracking || ""} placeholder="1Z… / 7…" onChange={(e) => setBox(i, { tracking: e.target.value.trim() })} aria-label={`Box ${labeled.indexOf(b) + 1} tracking`} /></td>
+                      <td><button type="button" className="btn icon ghost sm" aria-label="Remove this label" onClick={() => removeBox(i)}>✕</button></td>
+                    </tr>); })}</tbody>
+                </table></div>}
+                {labeled.length > 0 && <div className="faint">{labeled.length} label{labeled.length === 1 ? "" : "s"} · open each to print it on the label printer.</div>}
+              </div>
+            ) : <>
             <div className="sw-est">
               <div><b>{t.pieces.toLocaleString()}</b> pieces · estimated <b>{estimate} box{estimate === 1 ? "" : "es"}</b> at {settings.perBox} per box{boxes.length !== estimate ? <span className="faint"> · using {boxes.length}</span> : null}</div>
               <div className="sw-presets"><span className="faint">All boxes:</span>{settings.boxes.map((s) => {
@@ -488,6 +527,7 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
               ) : <div className="faint">No rates came back for this shipment. Check the address and box sizes.</div>)
                 : busy !== "rates" && <div className="faint" style={{ fontSize: 13 }}>{canRate ? "Getting rates…" : `Fill in every box and the ship-to address; rates from UPS, FedEx and USPS pop up here with arrival days${bill === "fbs" ? ` and what the customer pays (${settings.markupPct}% + ${money(settings.perBoxFee)}/box)` : ""}.`}</div>}
             </div>
+            </>}
           </section>
 
           {/* where and who pays */}
@@ -539,12 +579,12 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
             )}
             {!shipOn && <><div className="sw-h">Shipping paid by</div>
             <div className="sw-bill">
-              {(["fbs", "ups", "fedex"] as BillTo[]).map((k) => (
+              {(["fbs", "ups", "fedex", "supplied"] as BillTo[]).map((k) => (
                 <label key={k} className={"sw-billopt" + (bill === k ? " on" : "")}><input type="radio" name="bill" checked={bill === k} onChange={() => { setBill(k); setRates(null); if (k !== "fbs") setAccount(k === t.bill ? t.account : ""); }} /> {BILL_LABEL[k]}</label>
               ))}
             </div>
             </>}
-            {bill !== "fbs" && !shipOn && (
+            {bill !== "fbs" && bill !== "supplied" && !shipOn && (
               <div className="sw-acct">
                 <label>{bill === "ups" ? "UPS" : "FedEx"} account #<input type="text" value={account} onChange={(e) => { setAccount(e.target.value); setRates(null); }} /></label>
                 <label>Billing ZIP<input type="text" value={zip} onChange={(e) => { setZip(e.target.value); setRates(null); }} /></label>
@@ -563,10 +603,12 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
 
         {err && <div className="pv-err" style={{ margin: "0 22px 12px" }}>{err}</div>}
         <div className="sw-bar">
-          <button type="button" className="btn ghost" onClick={() => setTracking((x) => !x)}>{tracking ? "Hide tracking" : "Shipped another way? Enter tracking"}</button>
+          {!supplied && <button type="button" className="btn ghost" onClick={() => setTracking((x) => !x)}>{tracking ? "Hide tracking" : "Shipped another way? Enter tracking"}</button>}
           <span className="spacer" />
           <button type="button" className="btn" disabled={!!busy} onClick={async () => { if (await save("draft")) onDone(`Saved #${t.number}.`); }}>{busy === "save" ? "Saving…" : "Save for later"}</button>
-          {tracking
+          {supplied
+            ? <button type="button" className="btn primary" disabled={!!busy || !labeled.length} title={!labeled.length ? "Upload their labels first" : ""} onClick={async () => { if (await save("shipped")) onDone(`#${t.number} shipped on their labels.`); }}>Mark shipped</button>
+            : tracking
             ? <button type="button" className="btn primary" disabled={!!busy || !boxes.some((b) => b.tracking)} onClick={async () => { if (await save("shipped")) onDone(`#${t.number} marked shipped.`); }}>Mark shipped</button>
             : (() => { const notGround = !!(chosen && plan?.ground && pick !== plan.ground.k), needWhy = notGround && !why;
               return confirmBuy && chosen
