@@ -5888,6 +5888,9 @@ function LogoColors({ rows, onPick, onHover, onSplit, onCombine, onMatchAll, bra
   const key = (r: { hexes: string[] }) => r.hexes.join();
   // a color staff set (typed, picked or a suggestion clicked) folds its Suggested colors away; ↺ brings them back (Nov 1,
   // Nick: "once you type a color like black or 567… it just should go away… hit the start over and it'll drop back down")
+  // a color with an ink saved on the print stays folded when the mockup is opened again (Dec 1, Nick, #50258: "when I go
+  // back into the proof… the colors aren't actually saved. Still asking me to choose"): they were saved, only the
+  // suggestions came back
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
   const pick = (r: { hexes: string[] }, v: { name: string; hex: string } | null) => {
     onPick(r.hexes, v);
@@ -5974,7 +5977,7 @@ function LogoColors({ rows, onPick, onHover, onSplit, onCombine, onMatchAll, bra
             </div>
             {r.hexes.length > 1
               ? <div className="mk-united"><span>{r.hexes.length} colors united · prints as one color{r.tones?.length ? ` (${r.tones.map((t) => `${t}% halftone`).join(", ")})` : ""}</span><button type="button" className="btn sm ghost" onClick={onSplit}>Split</button></div>
-              : !(cur && chosen.has(k)) && <Match hex={r.hexes[0]} cur={cur} compact={compactRows} onPick={(v) => pick(r, v)} onHover={(v) => onHover(r.hexes, v)} />}
+              : !cur && <Match hex={r.hexes[0]} cur={cur} compact={compactRows} onPick={(v) => pick(r, v)} onHover={(v) => onHover(r.hexes, v)} />}
           </div>
         );
       })}
