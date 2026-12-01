@@ -1789,7 +1789,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
       <section className="ms-wk mwp" key={w}>
         <div className="ms-wk-h"><b>{title}</b><span className="faint">{dayLbl(ds[0])} – {dayLbl(ds[ds.length - 1])}</span><span className="spacer" />
           <span className="mwp-nav">{viewSeg}<i className="msv-div" aria-hidden /><label className="ms-wknd" title="Show Saturday and Sunday"><input type="checkbox" checked={showWknd} onChange={(e) => setWknd(e.target.checked)} /> Show weekends</label><i className="msv-div" aria-hidden /><button type="button" className="btn sm" onClick={() => setRoll(roll - 1)} aria-label="Back 5 days">‹ 5 days</button><button type="button" className="btn sm" disabled={roll === 0} onClick={() => setRoll(0)}>Today</button><button type="button" className="btn sm" onClick={() => setRoll(roll + 1)} aria-label="Ahead 5 days">5 days ›</button></span></div>
-        <div className="mwp-g" style={{ gridTemplateColumns: `112px repeat(${ds.length}, minmax(0,1fr))` }}>
+        <div className="mwp-g" style={{ gridTemplateColumns: `150px repeat(${ds.length}, minmax(0,1fr))` }}>
           {/* the presses and their crews, from the corner above the press names (Nick, Nov 19 2026) */}
           <div className="mwp-ec"><Link className="linkbtn" href="/shop/settings/production" title="Machines, crews and their hours">Edit crews</Link></div>
           {ds.map((d) => (
@@ -1800,9 +1800,8 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
           {machines.map((m) => {
             const tint = tintOf(m);
             return [
-              <div key={"p:" + m.id + w} className="mwp-p" style={{ ["--pt" as string]: tint }} title={m.name}>
-                <b>{shortName(m)}</b>{crewOf(m) ? <small>{crewOf(m)!.leader}</small> : null}
-              </div>,
+              // the Next 12h card, in the press's color down its right side and in its bar, a point aimed into its row (Nick, Dec 1, D1 + D4)
+              <div key={"p:" + m.id + w} className="mwp-p mwp-ph" style={{ ["--pt" as string]: tint }} title={m.name}>{pressCard(m, ds.includes(today))}<i className="mwp-pt" aria-hidden /></div>,
               ...ds.map((d) => {
                 const u = used(m, d), cap = capacityMin(s, m, shiftOn(m, d) ? d : undefined), off = isOffDay(m, d);
                 return (
@@ -2606,6 +2605,17 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
           </div>
         </>;
   };
+  /** a press's header card (name, crew, clock-in, the press, the day so far): Next 12h's and the week's, one card (Dec 1) */
+  const pressCard = (m: Machine, isToday: boolean, cls = "") => (
+            <div className={"mph-card" + cls}>
+              <div className="mph-1"><b title={m.name}>{shortName(m)}<IssueTag m={m} /></b>{crewOf(m) ? <span className="mph-who">{crewOf(m)!.leader}</span> : null}{isToday && crewOf(m) ? <ClockIn m={m} /> : null}</div>
+              <div className="mph-spec">{pressSpec(m)}</div>
+              {isToday && (() => { const sc = dayScore(m); return sc.n ? <>
+                <i className="mdy-bar"><i style={{ width: `${Math.round((sc.done / sc.n) * 100)}%` }} /></i>
+                <small className={"mph-st" + (sc.off != null && sc.off >= 15 ? " bad" : "")}>{sc.done} of {sc.n} done{sc.done === sc.n ? " · all done" : sc.off == null ? "" : sc.off >= 15 ? ` · ${fmtMin(sc.off)} behind` : sc.off <= -15 ? ` · ${fmtMin(-sc.off)} ahead` : " · on pace"}</small>
+              </> : <small className="mph-st">Nothing today</small>; })()}
+            </div>
+  );
   const flowView = () => (
     <div className={"msf" + (findWords.length ? " ms-finding" : "")}>
       <div className="ms-wk-h msv-bar"><b>Next 12 hours</b><span className="spacer" /><span className="mwp-nav"><Link className="linkbtn mwp-ecl" href="/shop/settings/production" title="Machines, crews and their hours">Edit crews</Link><i className="msv-div" aria-hidden />{viewSeg}</span></div>
@@ -2614,14 +2624,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
           <div className="msf-corner" />
           {machines.map((m) => <div key={m.id} className={"msf-mh mph " + m.type + (isOffDay(m, today) ? " off" : "")}>
             {/* one header per press (Nov 12, Nick, option A): name, crew, clock-in, the press, then the day so far */}
-            <div className="mph-card">
-              <div className="mph-1"><b title={m.name}>{shortName(m)}<IssueTag m={m} /></b>{crewOf(m) ? <span className="mph-who">{crewOf(m)!.leader}</span> : null}{flowBlocks[0].d === today && crewOf(m) ? <ClockIn m={m} /> : null}</div>
-              <div className="mph-spec">{pressSpec(m)}</div>
-              {flowBlocks[0].d === today && (() => { const sc = dayScore(m); return sc.n ? <>
-                <i className="mdy-bar"><i style={{ width: `${Math.round((sc.done / sc.n) * 100)}%` }} /></i>
-                <small className={"mph-st" + (sc.off != null && sc.off >= 15 ? " bad" : "")}>{sc.done} of {sc.n} done{sc.done === sc.n ? " · all done" : sc.off == null ? "" : sc.off >= 15 ? ` · ${fmtMin(sc.off)} behind` : sc.off <= -15 ? ` · ${fmtMin(-sc.off)} ahead` : " · on pace"}</small>
-              </> : <small className="mph-st">Nothing today</small>; })()}
-            </div>
+            {pressCard(m, flowBlocks[0].d === today)}
           </div>)}
           <div className="msf-gut" style={{ height: flowH, gridColumn: 1 }}>
             {flowBlocks.flatMap((bk, bi) => {

@@ -24554,3 +24554,11 @@ button.sst-o{cursor:pointer}button.sst-o:hover{border-color:var(--accent);backgr
 .rpl-b.on{border-color:var(--accent);background:var(--accent-soft,#f3f8ff)}.rpl-b.on i{background:var(--accent);border-color:var(--accent)}
 .rpl-err{color:var(--danger);font-size:12.5px;margin-top:8px}
 .rpl-ft{display:flex;align-items:center;gap:8px;margin-top:14px}
+/* the week's press headers: the Next 12h card, the press's color down its right side and in its bar, and a point
+   aimed into its row of days (Nick, Dec 1 2026, D1 + D4) */
+.mwp-p.mwp-ph{background:none;padding:0;position:relative;justify-content:stretch;margin-right:6px}
+.mwp-ph>.mph-card{height:100%;justify-content:center;border-right:6px solid var(--pt);border-radius:8px 4px 4px 8px}
+.mwp-ph .mph-1{flex-wrap:wrap;white-space:normal;row-gap:0}
+.mwp-ph .mph-spec{white-space:normal}
+.mwp-ph .mdy-bar>i{background:var(--pt)}
+.mwp-pt{position:absolute;right:-11px;top:50%;transform:translateY(-50%);width:11px;height:28px;background:var(--pt);clip-path:polygon(0 0,100% 50%,0 100%);pointer-events:none}
