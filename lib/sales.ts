@@ -5,5 +5,7 @@
  */
 export const pvCountsAsSale = (kind: string | null | undefined, status: string | null | undefined) =>
   kind === "invoice" && !/cancel|holder|quote\s*-\s*closed|closed\s*quote/i.test(status || "") && !/^\s*quote\s*$/i.test(status || "");
-export const orderCountsAsSale = (o: { type?: string | null; status?: string | null; source?: string | null }) =>
-  o.type === "invoice" && !["request", "quote", "quote_sent"].includes(o.status || "") && o.source !== "sample";
+export const orderCountsAsSale = (o: { type?: string | null; status?: string | null; source?: string | null; declined_at?: string | null; discarded_at?: string | null }) =>
+  o.type === "invoice" && !["request", "quote", "quote_sent", "void"].includes(o.status || "") && o.source !== "sample"
+  // a canceled invoice (Completed with declined_at) or a discarded one was never a sale (Dec 1 2026, #50016)
+  && !(o.status === "completed" && o.declined_at) && !o.discarded_at;

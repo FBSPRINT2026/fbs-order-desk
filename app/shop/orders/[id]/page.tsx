@@ -86,7 +86,7 @@ import { FillFromText, type StatusLine } from "@/components/OrderAssist";
 import Timeline from "@/components/Timeline";
 import { useCan, useRole, useSeesMoney } from "@/components/RoleContext";
 import { firstName, renderTemplate, TEMPLATES, type TemplateKey } from "@/lib/crm/templates";
-import { shapeGroups, PAY_TERMS, SIZES, SUPPLIED_PRESS_ID, PATCH_APPLY_ID, patchEach, specialLocEach, isShipFee, lineQty, colorCosts, supplierSizeUp, sizeUpEach, newGLine, newImprint, type Size, type Imprint } from "@/lib/pricing";
+import { owedOf, shapeGroups, PAY_TERMS, SIZES, SUPPLIED_PRESS_ID, PATCH_APPLY_ID, patchEach, specialLocEach, isShipFee, lineQty, colorCosts, supplierSizeUp, sizeUpEach, newGLine, newImprint, type Size, type Imprint } from "@/lib/pricing";
 import OrderHelper from "@/components/OrderHelper";
 import type { HelperAction, HelperOrder } from "@/lib/orderHelperShared";
 import { BIG_SIZES, cardForOrder, finishingIncluded, programForOrder, type DesignCtx, type DesignPrice, type RateCard } from "@/lib/programs";
@@ -369,13 +369,13 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
   useEffect(() => {
     if (!custId) { setCustOwed(null); return; }
     (async () => {
-      const { data: os } = await sb.from("orders").select("id,total").eq("customer_id", custId).eq("type", "invoice").neq("id", id);
+      const { data: os } = await sb.from("orders").select("id,total,status,type,declined_at,discarded_at").eq("customer_id", custId).eq("type", "invoice").neq("id", id);
       const ids = (os || []).map((x) => x.id);
       if (!ids.length) return setCustOwed({ n: 0, owed: 0 });
       const { data: ps } = await sb.from("payments").select("order_id,amount").in("order_id", ids);
       const paid: Record<string, number> = {};
       (ps || []).forEach((p) => { paid[p.order_id] = (paid[p.order_id] || 0) + (+p.amount || 0); });
-      const owing = (os || []).map((x) => (+x.total || 0) - (paid[x.id] || 0)).filter((b) => b > 0.004);
+      const owing = (os || []).map((x) => owedOf(x, +x.total || 0, paid[x.id] || 0)).filter((b) => b > 0.004);
       setCustOwed({ n: owing.length, owed: Math.round(owing.reduce((a, b) => a + b, 0) * 100) / 100 });
     })();
   }, [sb, custId, id]);

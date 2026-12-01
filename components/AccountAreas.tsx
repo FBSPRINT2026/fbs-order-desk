@@ -29,7 +29,7 @@ import RowLink from "@/components/RowLink";
 import { useUrlSearch } from "@/lib/useUrlSearch";
 import PortalSimpleMenu, { SimpleBack, SimpleMenuContext } from "@/components/PortalSimpleMenu";
 
-export type AOrder = { /** an old (Printavo) order finished there: completed / picked up / delivered, or a closed quote */ done?: boolean; /** a logo on it is in digitizing (lib/portalView.ts digitizeNote): the status the customer sees */ digitizing?: string; /** the credit card fee already in its balance (lib/cardFeeIn.ts) */ cardFeeIn?: number; /** which of the customer's order types it is (Cedar: Bulk / Cart), or empty */ order_lane?: string; id: string; number: number; nickname: string; status: string; type: string; total: number; paid: number; balance: number; due_date: string | null; created_at: string; qty: number; price_type?: string; /** payment due date under the customer's terms */ pay_due?: string | null;
+export type AOrder = { /** an old (Printavo) order finished there: completed / picked up / delivered, or a closed quote */ done?: boolean; /** a logo on it is in digitizing (lib/portalView.ts digitizeNote): the status the customer sees */ digitizing?: string; /** the credit card fee already in its balance (lib/cardFeeIn.ts) */ cardFeeIn?: number; /** which of the customer's order types it is (Cedar: Bulk / Cart), or empty */ order_lane?: string; id: string; number: number; nickname: string; status: string; type: string; /** set on a canceled invoice and a closed quote (statusKey shows Canceled / Closed Quote) */ declined_at?: string | null; total: number; paid: number; balance: number; due_date: string | null; created_at: string; qty: number; price_type?: string; /** payment due date under the customer's terms */ pay_due?: string | null;
   /** an old order from before (read-only): opens at `href` and shows its own status name and color */ archived?: boolean; href?: string; statusLabel?: string; statusColor?: string;
   /** an old (Printavo) invoice with a balance: its online invoice, where it can be paid until the cutover */ payUrl?: string;
   /** an old invoice of an account that has moved to the new system: paid here, not on Printavo (Nov 2, Nick) */ payHere?: boolean;
@@ -334,7 +334,7 @@ export default function AccountAreas({ simple = false, titleAsk, newMockup, prog
   // what a row is, in the Orders tab's All list (Oct 24, Nick: "a bubble… that says sent to FBS, quote, or invoice")
   const kindOf = (o: AOrder) => (o.type === "invoice" ? "Order" : o.status === "request" ? (o.sent ? "Sent to FBS" : "Draft") : "Quote");
   const orderTable = (list: AOrder[], cols: "quote" | "work" | "invoice", all = false) => {
-    const rows = list.filter((o) => has(q, o.number, o.nickname, ST[o.status]?.label, ST[o.status]?.portal, o.statusLabel, o.archived ? "archived" : "", o.search));
+    const rows = list.filter((o) => has(q, o.number, o.nickname, ST[statusKey(o)]?.label, ST[statusKey(o)]?.portal, o.statusLabel, o.archived ? "archived" : "", o.search));
     return (
       <div className="aa-card aa-tblcard">
         {/* the same column widths in every list, so Quotes and Orders line up one above the other (Oct 24, Nick) */}

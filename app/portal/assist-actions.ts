@@ -3,7 +3,7 @@ import { getViewer } from "@/lib/supabase/server";
 import { allRows } from "@/lib/readAll";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { aiState, askClaude } from "@/lib/ai/claude";
-import { ST, mergeSettings, statusKey, type Order } from "@/lib/pricing";
+import { owedOf, ST, mergeSettings, statusKey, type Order } from "@/lib/pricing";
 import { SENT_OR_SHOWN, asCustomerSees } from "@/lib/portalView";
 import { customerHold, type Flag } from "@/lib/orderStages";
 import { portalSend } from "@/app/portal/message-actions";
@@ -143,7 +143,7 @@ export async function portalAssist(history: AssistTurn[]): Promise<{ ok: boolean
     };
     const stories = deep.map(story);
     const lines = orders.map((o) => {
-      const bal = o.type === "invoice" ? r2((+o.total || 0) - (paid[o.id] || 0)) : 0;
+      const bal = o.type === "invoice" ? owedOf(o as never, +o.total || 0, paid[o.id] || 0) : 0;
       const g = gmap.get(o.id);
       // on hold, and why: the same hold the order page and the dashboard show (lib/orderStages.ts customerHold)
       const held = o.status !== "completed" ? customerHold(((o as { flags?: Flag[] }).flags || []) as Flag[]) : null;
@@ -151,7 +151,7 @@ export async function portalAssist(history: AssistTurn[]): Promise<{ ok: boolean
     });
     const old = ((arch || []) as { id: string; visual_id: string; nickname: string; status_name: string; order_date: string | null; total: number; qty: number }[])
       .map((a) => `#${a.visual_id} | ${a.order_date || ""} | ${a.nickname || "(no name)"} | past order (${a.status_name}) | total $${(+a.total || 0).toFixed(2)}${a.qty ? ` | ${a.qty} pcs` : ""}`);
-    const due = orders.filter((o) => o.type === "invoice").reduce((a, o) => a + Math.max(0, (+o.total || 0) - (paid[o.id] || 0)), 0);
+    const due = orders.filter((o) => o.type === "invoice").reduce((a, o) => a + Math.max(0, owedOf(o as never, +o.total || 0, paid[o.id] || 0)), 0);
 
     const byNumber = new Map<number, AssistAction>();
     orders.forEach((o) => byNumber.set(o.number, { kind: "open_order", label: "", orderId: o.id, href: `/portal/orders/${o.id}`, number: o.number }));

@@ -3,7 +3,7 @@ import BackLink from "@/components/BackLink";
 import { notFound } from "next/navigation";
 import { getPortalCtx } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ST, statusKey } from "@/lib/pricing";
+import { owedOf, ST, statusKey } from "@/lib/pricing";
 import { withFiles } from "@/lib/messages";
 import type { Project, ProjectOrder, ProjectTask } from "@/lib/projects";
 import PortalProject from "./client";
@@ -20,7 +20,7 @@ export default async function PortalProjectPage({ params, searchParams }: { para
   const qs = ctx.preview ? `?as=${ctx.preview.id}` : "";
   const [{ data: ts }, { data: os }, { data: ar }, { data: ms }] = await Promise.all([
     admin.from("project_tasks").select("*").eq("project_id", id).eq("shop_only", false).order("position"),
-    admin.from("orders").select("id, number, nickname, status, type, total, due_date, project_id, submitted_at").in("customer_id", ctx.customerIds).or(SENT_OR_SHOWN).is("discarded_at", null).order("number", { ascending: false }).limit(500),
+    admin.from("orders").select("id, number, nickname, status, type, total, due_date, project_id, submitted_at, declined_at").in("customer_id", ctx.customerIds).or(SENT_OR_SHOWN).is("discarded_at", null).order("number", { ascending: false }).limit(500),
     admin.from("archived_orders").select("id, visual_id, nickname, status_name, status_color, kind, total, balance, due_date, project_id").is("removed_at", null).in("customer_id", ctx.customerIds).order("order_date", { ascending: false }).limit(500),
     admin.from("messages").select("id, order_id, project_id, topic, author_type, author_name, body, created_at, read_at, attachments").is("hidden_at", null).eq("project_id", id).is("order_id", null).order("created_at"),
   ]);
@@ -30,7 +30,7 @@ export default async function PortalProjectPage({ params, searchParams }: { para
   const paid: Record<string, number> = {};
   (pays || []).forEach((p) => { paid[p.order_id] = (paid[p.order_id] || 0) + (+p.amount || 0); });
   const orders: ProjectOrder[] = [
-    ...visible.filter((o) => o.project_id === id).map((o) => ({ id: o.id, number: o.number, nickname: o.nickname || "", type: o.type, statusLabel: ST[statusKey(o)]?.portal || o.status, statusColor: ST[statusKey(o)]?.c, total: +o.total || 0, balance: o.type === "invoice" ? (+o.total || 0) - (paid[o.id] || 0) : 0, due_date: o.due_date, href: `/portal/orders/${o.id}${qs}` })),
+    ...visible.filter((o) => o.project_id === id).map((o) => ({ id: o.id, number: o.number, nickname: o.nickname || "", type: o.type, statusLabel: ST[statusKey(o)]?.portal || o.status, statusColor: ST[statusKey(o)]?.c, total: +o.total || 0, balance: o.type === "invoice" ? owedOf(o, +o.total || 0, paid[o.id] || 0) : 0, due_date: o.due_date, href: `/portal/orders/${o.id}${qs}` })),
     ...(ar || []).filter((a) => a.project_id === id).map((a) => ({ id: a.id, number: +a.visual_id || 0, nickname: a.nickname || "", type: a.kind, statusLabel: a.status_name, statusColor: a.status_color, total: +a.total || 0, balance: 0, due_date: a.due_date, href: `/portal/archive/${a.id}${qs}`, archived: true })),
   ];
   const linkable = [

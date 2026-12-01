@@ -67,6 +67,16 @@ export const isClosedQuote = (o: { status?: string | null; type?: string | null 
  */
 export const CANCELED = { k: "canceled" as StatusKey, label: "Canceled", portal: "Canceled", type: "invoice" as const, c: "#8A93A3" };
 export const isCanceled = (o: { status?: string | null; type?: string | null; declined_at?: string | null } | null | undefined) => !!o && o.status === "completed" && o.type !== "quote" && !!o.declined_at;
+/**
+ * What's still owed on an order (Nick, Dec 1 2026: #50016 was canceled and still showed a balance due on the customer's
+ * statement). A canceled invoice or a discarded order is owed nothing: never on a statement, a bill, the portal's Pay or
+ * Receive a Payment, never counted as unpaid. Money already paid on one stays theirs (a credit, never a charge). Every
+ * place that works out a balance goes through this.
+ */
+export const owedOf = (o: { status?: string | null; type?: string | null; declined_at?: string | null; discarded_at?: string | null } | null | undefined, total: number, paid: number) => {
+  const b = Math.round(((+total || 0) - (+paid || 0)) * 100) / 100;
+  return o && (isCanceled(o) || o.discarded_at) ? Math.min(0, b) : b;
+};
 /** the status to show for an order: its own, or "closed" for a closed quote (look it up in ST) */
 export const statusKey = (o: { status?: string | null; type?: string | null; revision_at?: string | null; declined_at?: string | null }) => (isClosedQuote(o) ? "closed" : isCanceled(o) ? "canceled" : o.status === "quote" && o.revision_at ? "revision" : String(o.status || ""));
 /**
@@ -1600,7 +1610,7 @@ export function setupWords(c: { groups: { setupItems?: { kind: string }[] }[]; d
 
 export type RunCtx = { /** the same print's pieces on the run's other orders, by `${method}:${design}:${size}` */ qty: Record<string, number>; /** screens made for an earlier order in the run: screen key → its number */ paid: Record<string, number>; /** the other orders */ mates: { id: string; number: number; nickname: string; qty: number }[] };
 export function calcOrder(
-  o: Pick<Order, "lines" | "groups" | "fees" | "discount_pct" | "tax_exempt" | "tax_rate" | "waive_setup"> & { run_ctx?: RunCtx | null;  price_type?: PriceType; discount_amt?: number; discount_type?: "pct" | "amt"; order_type?: Order["order_type"]; sample?: SampleRule | null },
+  o: Pick<Order, "lines" | "groups" | "fees" | "discount_pct" | "tax_exempt" | "tax_rate" | "waive_setup"> & { status?: string | null; type?: string | null; declined_at?: string | null; discarded_at?: string | null; run_ctx?: RunCtx | null;  price_type?: PriceType; discount_amt?: number; discount_type?: "pct" | "amt"; order_type?: Order["order_type"]; sample?: SampleRule | null },
   s: Settings,
   payments: Pick<Payment, "amount">[] = []
 ) {
@@ -1717,7 +1727,7 @@ export function calcOrder(
   const paid = r2(payments.reduce((a, p) => a + num(p.amount), 0));
   // samples pulled off the top are pieces of the order already
   const qty = groups.reduce((a, g, gi) => a + (off.has(gi) || (gs0[gi].sample?.kind === "pre" && gs0[gi].sample?.source === "top") ? 0 : g.qty), 0);
-  return { /** options not counted in the total yet (lib/quoteOptions.ts), by group index */ optionsOff: [...off], groups, lines, items, /** the finishing inside items, item by item */ finishing, setup, materials, fees, shipping, hasShipping: !!shipFee, freeShipping: !!shipFee?.free, shippingTbd: !!shipFee?.tbd, discount, rate, tax, total, paid, balance: r2(total - paid), /** the DTF order minimum's top-up, inside setup */ dtfMin, qty, /** every piece printed, the shop's own included */ allQty: groups.reduce((a, g, gi) => a + (off.has(gi) ? 0 : g.allQty), 0) };
+  return { /** options not counted in the total yet (lib/quoteOptions.ts), by group index */ optionsOff: [...off], groups, lines, items, /** the finishing inside items, item by item */ finishing, setup, materials, fees, shipping, hasShipping: !!shipFee, freeShipping: !!shipFee?.free, shippingTbd: !!shipFee?.tbd, discount, rate, tax, total, paid, balance: owedOf(o, total, paid), /** the DTF order minimum's top-up, inside setup */ dtfMin, qty, /** every piece printed, the shop's own included */ allQty: groups.reduce((a, g, gi) => a + (off.has(gi) ? 0 : g.allQty), 0) };
 }
 
 export const uid = () =>

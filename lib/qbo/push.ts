@@ -200,6 +200,16 @@ export class Pusher {
     if (!qboInvoiceable(o)) {
       if (link0 && link0.source === "created") {
         if (res.void) return this.voidInvoice(row);
+        // Canceled on the order is the staff's answer (Nick, Dec 1 2026: #50016 was canceled and its invoice stayed open in
+        // QuickBooks waiting on a button): voided now, unless money was taken on it (that waits for a person: the payment
+        // has to go somewhere)
+        const canceled = !!(o as { declined_at?: string | null }).declined_at && o.status === "completed" && o.type !== "quote";
+        if (canceled) {
+          const { data: pays } = await this.admin.from("payments").select("amount").eq("order_id", o.id);
+          const took = ((pays || []) as { amount: number }[]).reduce((a, p) => a + (+p.amount || 0), 0);
+          if (took < 0.005) return this.voidInvoice(row);
+          return { status: "needs_review", reason: `#${n} was canceled, but $${took.toFixed(2)} was paid on it. Refund or move that payment, then press "Void in QuickBooks" (invoice #${link0.qbo_id}).`, preview: { action: "void?", qboId: link0.qbo_id } };
+        }
         return { status: "needs_review", reason: `#${n} went back to a quote after it was sent to QuickBooks (invoice #${link0.qbo_id}). Press "Void in QuickBooks" if it's cancelled, or Skip to leave it.`, preview: { action: "void?", qboId: link0.qbo_id } };
       }
       return { status: "skipped", reason: "Quote: quotes aren't sent to QuickBooks." };

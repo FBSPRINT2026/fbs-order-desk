@@ -20,7 +20,7 @@ export type PayMode = "auto" | "not_yet" | "deposit" | "ready";
 export type PayCan = "none" | "deposit" | "full";
 export type PayState = { can: PayCan; why: string; notFinal: boolean; note: string; mode: PayMode };
 
-export function payState(o: { status: string; type?: string | null; pay_mode?: string | null; pay_not_final?: boolean | null; pay_note?: string | null }, x: { paid: number; depositPct: number; /** the customer's payment terms (lib/payTerms.ts): on receipt and net 30 nothing is paid before it's ready; pre-pay pays it all up front */ terms?: PayTerms | null }): PayState {
+export function payState(o: { status: string; type?: string | null; declined_at?: string | null; discarded_at?: string | null; pay_mode?: string | null; pay_not_final?: boolean | null; pay_note?: string | null }, x: { paid: number; depositPct: number; /** the customer's payment terms (lib/payTerms.ts): on receipt and net 30 nothing is paid before it's ready; pre-pay pays it all up front */ terms?: PayTerms | null }): PayState {
   const mode: PayMode = o.pay_mode === "not_yet" || o.pay_mode === "deposit" || o.pay_mode === "ready" ? o.pay_mode : "auto";
   const note = (o.pay_note || "").trim();
   const notFinal = !!o.pay_not_final;
@@ -32,7 +32,8 @@ export function payState(o: { status: string; type?: string | null; pay_mode?: s
   // an order request (sent to FBS, not priced yet) is never paid and never listed to pay (Nov 2, Nick: "they shouldn't be on
   // the payments page… until it becomes a quote or an order")
   if (o.status === "request") return out("none", "We're still reviewing this order. You'll get a quote to approve first.");
-  if (o.status === "void") return out("none", "This order was canceled.");
+  // a canceled invoice (stored Completed with declined_at: isCanceled) or a discarded order is never paid (Dec 1, #50016)
+  if (o.status === "void" || o.discarded_at || (o.status === "completed" && o.type !== "quote" && o.declined_at)) return out("none", "This order was canceled, so nothing is due.");
   if (o.status === "completed" && o.type === "quote") return out("none", "This quote was declined, so nothing is due.");
   if (mode === "not_yet") return out("none", note || "We're finalizing this order. We'll let you know when it's ready to pay.");
   // asked for by hand: the shop's deposit, whatever the terms
