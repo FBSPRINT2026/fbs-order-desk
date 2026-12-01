@@ -13,7 +13,7 @@ import { checkOrderSource } from "@/lib/ai/sourceCheckRun";
 import type { SrcFinding } from "@/lib/sourceCheck";
 import { persFromNames, splitNames } from "@/lib/persNames";
 import { strangeKeys } from "@/lib/orderShape";
-import { calcOrder, LOCATIONS, mergeSettings, orderGroups, shapeGroups, SIZES, uid, type Group, type Order, type Settings } from "@/lib/pricing";
+import { calcOrder, LOCATIONS, mergeSettings, orderGroups, shapeGroups, SIZES, uid, type GLine, type Group, type Order, type Settings } from "@/lib/pricing";
 
 /**
  * "Did I get everything right?" (Oct 23, Nick: "the right panel… never closes until I say, yes, we've got everything
@@ -52,6 +52,21 @@ const ORDER_FIELDS: Record<string, { say: string; set: (v: string) => unknown | 
   waive_setup: { say: "yes/no (no screen and setup charges)", set: (v) => yes(v) },
 };
 const EXTRAS = ["printed_free", "not_printed_free", "printed_charged", "not_printed_charged", "not_extras"];
+/**
+ * A line's extras, set the one way the order page sets them (GroupEditor's Extras stamp): extras / extrasPrint /
+ * extrasFree, and a free line priced $0. The helper's change "extras" and its free edits both come here (Dec 1 2026,
+ * #50211: a free edit wrote extras: "printed_free" on McKenna's extras lines, so nothing priced them at $0 and the
+ * order page didn't show the stamp). A value already true/false is left as it is.
+ */
+function setExtras(l: GLine, v: unknown) {
+  if (v == null || typeof v === "boolean") return;
+  const s = String(v).trim().toLowerCase();
+  if (!EXTRAS.includes(s)) { delete l.extras; return; }
+  if (s === "not_extras") { delete l.extras; delete l.extrasPrint; delete l.extrasFree; if (l.priceOverride === 0) l.priceOverride = null; return; }
+  const free = /_free$/.test(s);
+  l.extras = true; l.extrasPrint = !/^not_printed/.test(s); l.extrasFree = free;
+  l.priceOverride = free ? 0 : l.priceOverride === 0 ? null : l.priceOverride;
+}
 
 /**
  * Anything else on the order (Oct 27, Nick: "there should be no restrictions on what that create order tool can do. If
@@ -93,7 +108,7 @@ function patchDoc(doc0: Record<string, unknown>, ops: PatchOp[]): { ok: true; do
   for (const g of gs as Group[]) {
     if (!g || typeof g !== "object" || !Array.isArray(g.lines) || !Array.isArray(g.imprints)) return { ok: false, error: "a group lost its lines or prints" };
     if (!g.id) g.id = uid();
-    for (const l of g.lines) { if (!l.id) l.id = uid(); if (!l.sizes || typeof l.sizes !== "object") l.sizes = {}; }
+    for (const l of g.lines) { if (!l.id) l.id = uid(); if (!l.sizes || typeof l.sizes !== "object") l.sizes = {}; setExtras(l, l.extras as unknown); }
     for (const d of g.imprints) if (!d.id) d.id = uid();
   }
   if (doc.fees != null && !Array.isArray(doc.fees)) return { ok: false, error: "fees must be a list" };
@@ -390,8 +405,7 @@ export async function applyChanges(admin: SupabaseClient, orderId: string, by: s
         l.persList = list; delete l.pers;
       }
       else if (c.field === "price") { const n = parseFloat(v.replace(/[$,]/g, "")); if (v && !(n >= 0 && n < 10000)) continue; l.priceOverride = v ? Math.round(n * 100) / 100 : null; }
-      else if (v === "not_extras") { delete l.extras; delete l.extrasPrint; delete l.extrasFree; if (l.priceOverride === 0) l.priceOverride = null; }
-      else { const free = /_free$/.test(v); l.extras = true; l.extrasPrint = !/^not_printed/.test(v); l.extrasFree = free; l.priceOverride = free ? 0 : l.priceOverride === 0 ? null : l.priceOverride; }
+      else setExtras(l, v);
     } else if (c.what === "order") {
       const f = ORDER_FIELDS[c.field];
       const x = f ? f.set(v) : undefined;

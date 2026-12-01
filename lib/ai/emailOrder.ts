@@ -405,7 +405,7 @@ export async function emailConversation(admin: SupabaseClient, activityId: strin
 /** run the AI for one email and save the suggestion; returns the draft and the past jobs */
 /** which rules a saved reading was made with: raise it when the reader's rules change, and a saved reading made
  *  before is read again when Create order opens it (Oct 24, Nick: the fix didn't show because the old reading was reused) */
-export const READER_REV = "2026-12-01a";
+export const READER_REV = "2026-12-01b";
 
 export async function suggestEmailOrder(admin: SupabaseClient, activityId: string, by: string, o: { told?: string; jobRef?: string | null; /** several past jobs reordered together in one order (one group per design) */ jobRefs?: string[]; reorderOk?: boolean; lookedUp?: LookedUp | null; /** one of several orders in the email (lib/ai/emailPlan.ts): its files only, saved apart */ part?: EOPart | null;
   /** the Order helper (Nov 6): the only files read (the sizes, the art, their mockup); the rest are reference files */ read?: string[];
@@ -683,7 +683,10 @@ ${staffSays}` : ""}`;
         if (want && got !== want) off.push(`${nm} adds to ${got.toLocaleString("en-US")}, it says ${want.toLocaleString("en-US")}`);
       }
       const ns = (t?: string) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const same = (a?: string, b?: string) => { const x = ns(a), y = ns(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
+      // the same style number, written with or without its brand ("Gildan 18000" = "18000"), never another style that
+      // starts the same (Dec 1 2026, #50212: the youth 18000B's YL 1 was added into the adult 18000's L; 64000B, PC54Y…)
+      const toks = (t?: string) => String(t || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+      const same = (a?: string, b?: string) => { const x = ns(a), y = ns(b); if (!x || !y) return false; if (x === y) return true; const tb = toks(b); return toks(a).some((w) => /\d/.test(w) && tb.includes(w)); };
       if (!off.length) {
         const tot: { style: string; color: string; sizes: Record<string, number> }[] = [];
         for (const x of sc) for (const gm of x.garments || []) {
@@ -691,15 +694,35 @@ ${staffSays}` : ""}`;
           if (!t) { t = { style: String(gm.style || ""), color: String(gm.color || ""), sizes: {} }; tot.push(t); }
           for (const [z, q] of Object.entries(gm.sizes || {})) { const n = qty(q); if (n) t.sizes[z] = (t.sizes[z] || 0) + n; }
         }
-        const drop = new Set<object>(), used = new Set<object>(), miss: string[] = [];
+        const drop = new Set<object>(), used = new Set<object>(), miss: string[] = [], added: string[] = [];
+        // a sheet row the garments left out is still on the paperwork (Dec 1 2026, McKenna #50212: their "Sport Grey
+        // extras" rows and the one youth piece were counted, then dropped with a note): it goes on as its own line, next
+        // to the garment of its style. A row named as extras / overage / spares is their extras line (printed free), its
+        // color without the word. Any customer, any sheet.
+        const XTRA = /\b(extras?|overage|overs|spares?)\b/i;
         for (const t of tot) {
           const hits = all.filter((gm) => same(gm.style, t.style) && ns(gm.color) === ns(t.color));
-          if (!hits.length) { miss.push(`${t.style} ${t.color}`); continue; }
+          if (!hits.length) {
+            const isX = XTRA.test(t.color), color = t.color.replace(XTRA, "").replace(/\s{2,}/g, " ").replace(/^[\s\-–:·,]+|[\s\-–:·,]+$/g, "").trim();
+            const like = all.find((gm) => same(gm.style, t.style) && (!color || ns(gm.color) === ns(color))) || all.find((gm) => same(gm.style, t.style));
+            const home = (p.groups || []).find((g) => (g.garments || []).includes(like as never)) || (p.groups || [])[0];
+            if (home && t.style && Object.keys(t.sizes).length) {
+              const gm = { ...(like ? { brand: like.brand, description: like.description } : {}), style: t.style, color: color || like?.color || "", sizes: { ...t.sizes }, ...(isX ? { note: "Extras" } : {}) };
+              const at = like ? (home.garments || []).indexOf(like as never) : -1;
+              home.garments = [...(home.garments || [])];
+              home.garments.splice(at >= 0 ? at + 1 : home.garments.length, 0, gm as never);
+              all.push(gm as never); used.add(gm);
+              added.push(`${t.style} ${color || t.color}${isX ? " extras" : ""} (${sumOf(t.sizes)})`);
+              continue;
+            }
+            miss.push(`${t.style} ${t.color}`); continue;
+          }
           hits[0].sizes = { ...t.sizes }; used.add(hits[0]);
           for (const h of hits.slice(1)) if (!used.has(h)) drop.add(h);
         }
         if (drop.size) for (const g of p.groups || []) g.garments = (g.garments || []).filter((gm) => !drop.has(gm));
-        if (miss.length) countNote = `On the size sheets but not matched to a garment line: ${miss.join(", ")}.`;
+        if (added.length) countNote = `Added from the size sheets: ${added.join(", ")}.`;
+        if (miss.length) countNote = `${countNote ? countNote + " " : ""}On the size sheets but not matched to a garment line: ${miss.join(", ")}.`;
       } else countNote = `The size sheets don't add up as read: ${off.join("; ")}.`;
     }
   }

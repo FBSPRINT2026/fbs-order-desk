@@ -704,3 +704,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 2:05pm · 1.3.948 · Nick · Solid films: crumbs (short pieces thin all through, a traced picture's in-between edges) taken out instead of thickened
 - Dec 1 2:09pm · 1.3.949 · Nick · Films: hold back the thin-line pass (it roughened the underbase's edges); films as before while it's reworked
 - Dec 1 2:16pm · 1.3.950 · Nick · Separation Studio: a traced picture's in-between shading shapes take the ink of the shape they sit on (proof and films), so gray outlines don't burn as white blobs
+- Dec 1 2:17pm · 1.3.952 · Amanda · Order reader: size sheet rows the reading left out (their extras, a youth piece) go on as lines, extras printed free; 18000 and 18000B never added together. Order helper: extras always set as printed-free flags (#50212, #50211)
