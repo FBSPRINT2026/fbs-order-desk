@@ -994,7 +994,7 @@ export default function SeparationStudio({ id }: { id: string }) {
     // solid films: slivers where the art's shapes meet taken out and lines too thin for the screen drawn at the thinnest
     // it holds, so nothing burns dashed or broken (Dec 1, Nick, #50212); films, the RIP file and the Illustrator file
     const plates = arrange(r.plates), lp = w / st.widthIn;
-    if (st.method === "spot" && !tonal) { setBusy("Checking thin lines…"); await new Promise((res) => setTimeout(res, 20)); for (const p of plates) if (!p.tonal) p.alpha = solidLines(p.alpha, w, h, lp, p.mesh, !!vart?.ok); }
+    void lp; void solidLines; // held back: first try roughened shape edges (Dec 1), being reworked
     hiRef.current = { key, plates, w, h, ppi: outPpi };
     return hiRef.current;
   }
