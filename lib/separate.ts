@@ -1179,6 +1179,8 @@ export function cropToInk(r: SepResult, pad = 2): SepResult {
  * running into"): finer mesh holds finer lines. A line in the art thinner than this burns broken or washes out, so its
  * solid film draws it at this width instead.
  */
+/** a thin piece shorter than this (inches) is a crumb of a shape's edge, not a line */
+export const SPECK_IN = 0.06;
 export const minLineIn = (mesh?: number) => (!mesh || mesh >= 230 ? 0.007 : mesh >= 156 ? 0.01 : 0.014);
 
 /** the largest (max) or smallest (min) value within r of each pixel along rows, then columns (a square), van Herk */
@@ -1219,6 +1221,29 @@ export function solidLines(A: Uint8Array, w: number, h: number, ppi: number, mes
   const opened = squareFilter(squareFilter(on, w, h, r, false), w, h, r, true);
   const thin = new Uint8Array(n); let any = 0;
   for (let i = 0; i < n; i++) if (on[i] && !opened[i]) { thin[i] = 255; any++; }
+  // crumbs: a piece that's thin all through and short (under SPECK_IN long) isn't a line of the art but the edge of a
+  // shape between two inks (a traced picture's soft edges are many thin shapes of in-between colors): taken out, never
+  // thickened. A short piece with any body to it (an eye's highlight) stays
+  if (any) {
+    // label each piece (8 neighbors) and note whether it has body and how long it runs, then take out the crumbs
+    const lenMin = SPECK_IN * ppi, lab = new Int32Array(n), stack = new Int32Array(n), crumb: number[] = [0];
+    let id = 0;
+    for (let s0 = 0; s0 < n; s0++) {
+      if (!on[s0] || lab[s0]) continue;
+      id++; let sp = 0, core = false, x0 = w, y0 = h, x1 = 0, y1 = 0;
+      stack[sp++] = s0; lab[s0] = id;
+      while (sp) {
+        const i = stack[--sp];
+        if (opened[i]) core = true;
+        const x = i % w, y = (i - x) / w;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= h) continue; for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= w) continue; const j = yy * w + xx; if (on[j] && !lab[j]) { lab[j] = id; stack[sp++] = j; } } }
+      }
+      crumb.push(!core && Math.max(x1 - x0, y1 - y0) + 1 < lenMin ? 1 : 0);
+    }
+    any = 0;
+    for (let i = 0; i < n; i++) { if (lab[i] && crumb[lab[i]]) { on[i] = 0; thin[i] = 0; cut++; } if (thin[i]) any = 1; }
+  }
   if (!any && !cut) return A;
   const grow = any ? squareFilter(thin, w, h, r, true) : thin;
   const out = new Uint8Array(n);

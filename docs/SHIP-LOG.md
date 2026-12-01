@@ -701,3 +701,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 1:50pm · 1.3.945 · Nick · Mockup Creator: larger screens' limit follows the picked start size (YL no longer fell back to the YXS)
 - Dec 1 1:50pm · 1.3.946 · Nick · Mockup Creator: larger screens always sized for their smallest youth size (YL too)
 - Dec 1 2:01pm · 1.3.947 · Nick · Solid films: slivers where vector shapes meet taken out, lines thinner than the screen holds drawn at the minimum (0.007" 230+ mesh, 0.01" 156+, 0.014" coarser); films, RIP and Illustrator files
+- Dec 1 2:05pm · 1.3.948 · Nick · Solid films: crumbs (short pieces thin all through, a traced picture's in-between edges) taken out instead of thickened
