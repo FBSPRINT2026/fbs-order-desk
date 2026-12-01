@@ -11,6 +11,8 @@ import { guessHex } from "@/lib/mockup";
 import BackLink from "@/components/BackLink";
 import { useCan, useSeesMoney } from "@/components/RoleContext";
 import SendBillTool from "@/components/tools/SendBillTool";
+import CustomerMessageTool, { MessagesMenu } from "@/components/tools/CustomerMessageTool";
+import type { MessageKind } from "@/lib/customerMessages";
 import { resetTour } from "@/app/portal/tour-actions";
 import CustomerProductionFiles from "@/components/CustomerProductionFiles";
 import CustomerBrands from "@/components/CustomerBrands";
@@ -58,7 +60,8 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
   const { id } = use(params);
   const router = useRouter();
   const canEdit = useCan("editCustomers"), canQuote = useCan("quotes"), canTake = useCan("takePayments"), seesMoney = useSeesMoney();
-  const [billOpen, setBillOpen] = useState(false);
+  const [billOpen, setBillOpen] = useState<false | "bill" | "statement">(false);
+  const [msgKind, setMsgKind] = useState<MessageKind | null>(null);
   const [tourMsg, setTourMsg] = useState("");
   const searchParams = useSearchParams();
   const isNew = searchParams.get("new") === "1";
@@ -249,7 +252,8 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
   return (
     <>
       <BackLink href="/shop/customers" label="Customers" />
-      {billOpen && <SendBillTool customerId={id} onClose={() => setBillOpen(false)} onSent={() => setReload((n) => n + 1)} />}
+      {billOpen && <SendBillTool customerId={id} start={billOpen === "statement" ? "all" : undefined} onClose={() => setBillOpen(false)} onSent={() => setReload((n) => n + 1)} />}
+      {msgKind && <CustomerMessageTool customerId={id} kind={msgKind} onClose={() => setMsgKind(null)} />}
       <div className="page-head" style={{ marginTop: 8 }}>
         <div><h1>{c.company || c.name || "New Customer"}</h1>
           <div className="eyebrow cx-facts">{[c.company ? c.name : "", c.email, c.phone ? fmtPhone(c.phone) : "", c.price_type === "wholesale" ? "Wholesale" : "Retail", PAY_TERMS[c.payment_terms || "receipt"], c.tax_exempt ? "Tax exempt" : ""].filter(Boolean).map((x, i) => <span key={i}>{x}</span>)}{c.is_test ? <span className="ta-tag">Test account</span> : null}</div></div>
@@ -257,7 +261,8 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
           <button className="btn" type="button" onClick={() => setDetailsOpen(true)}>Details</button>
           <a className="btn" href={`/portal?as=${id}`} target="_blank" rel="noreferrer">Their portal</a>
           {/* one bill for one invoice or several, with a Pay button that opens just those (components/tools/SendBillTool.tsx) */}
-          {seesMoney && <button className="btn" type="button" onClick={() => setBillOpen(true)}>Send a bill</button>}
+          {/* Messages ▾ (Nick, Dec 1 2026, F1): a bill, a statement, a payment ask, check-ins, follow-ups, tax forms; one send panel */}
+          <MessagesMenu money={seesMoney} onPick={(k) => (k === "bill" || k === "statement" ? setBillOpen(k) : setMsgKind(k))} />
           {canTake && <a className="btn" href={`/shop/receive-payment?customer=${id}`} title="Run their card, or record a check, ACH or cash, on their open invoices">Receive a payment</a>}
           {/* after a call: their portal's tutorial shows again next time anyone there signs in (Nov 3, Nick) */}
           <button className="btn" type="button" disabled={tourMsg === "…"} title="Show their portal's tutorial again the next time anyone there signs in" onClick={async () => { setTourMsg("…"); const r = await resetTour(id); setTourMsg(r.ok ? "Tutorial reset" : r.error || "Couldn't reset"); setTimeout(() => setTourMsg(""), 4000); }}>{tourMsg && tourMsg !== "…" ? tourMsg : "Reset tutorial"}</button>
@@ -396,7 +401,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
           productionPanel={<CustomerProductionFiles customerId={id} />}
           brandsPanel={<CustomerBrands customerId={id} />}
           textsPanel={textN ? <CustomerTexts customerId={id} /> : undefined} textsCount={textN}
-          statementHref={`/portal/statement?as=${id}`} onSendBill={() => setBillOpen(true)}
+          statementHref={`/portal/statement?as=${id}`} onSendBill={() => setBillOpen("bill")}
           onRecordPayment={async (p) => { const r = await recordLumpPayment(id, p); if (r.ok && !p.preview) { reloadShop(); setReload((n) => n + 1); } return r; }}
           goodsPanel={c.price_type === "wholesale" || os.some((o) => o.price_type === "wholesale") ? <ShopGoods orderIds={os.filter(needsGoods).map((o) => o.id)} customerId={id} onCount={setGoodsOpen} /> : undefined}
           messagesPanel={<ShopMessages customerId={id} customerName={c.name || c.company || "Customer"} shopName={settings?.shop?.name || "FBS Print"}

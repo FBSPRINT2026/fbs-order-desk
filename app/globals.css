@@ -24588,3 +24588,15 @@ button.sst-o{cursor:pointer}button.sst-o:hover{border-color:var(--accent);backgr
 .jm-ask-bg{position:fixed;inset:0;background:rgba(15,23,35,.5);z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
 .jm-ask{max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px}
 .jm-err{color:var(--danger);font-size:13px;margin:0}
+/* Messages ▾ on a customer (components/tools/CustomerMessageTool.tsx, Dec 1 2026) */
+.cmm{position:relative;display:inline-flex}
+.cmm-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:330px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(20,30,50,.18);padding:6px;text-align:left}
+.cmm-g+.cmm-g{border-top:1px solid var(--line-2);margin-top:4px;padding-top:4px}
+.cmm-gl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:700;padding:6px 10px 2px}
+.cmm-it{display:flex;gap:10px;align-items:flex-start;width:100%;border:0;background:none;padding:7px 10px;border-radius:6px;cursor:pointer;font:14px var(--body);color:var(--ink);text-align:left}
+.cmm-it:hover{background:var(--accent-soft)}.cmm-it i{font-style:normal;width:22px;text-align:center;flex:none}
+.cmm-it b{display:block;font-weight:700}.cmm-it small{display:block;font-size:12px;color:var(--ink-3)}
+.cms .field{margin-bottom:10px}.cms textarea{width:100%;font:14px/1.5 var(--body)}
+.cms-seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cms-seg button{border:0;border-right:1px solid var(--line-2);background:var(--surface);padding:0 10px;height:36px;font:600 13px var(--body);color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cms-seg button:last-child{border-right:0}.cms-seg button.on{background:var(--accent-soft);color:var(--accent)}

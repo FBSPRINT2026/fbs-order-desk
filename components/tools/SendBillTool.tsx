@@ -12,7 +12,7 @@ import { money } from "@/lib/format";
  */
 type Pick = "all" | "ready" | "pick";
 
-export default function SendBillTool({ customerId, orderIds, onClose, onSent }: { customerId: string; /** start with just these invoices (the order page) */ orderIds?: string[]; onClose: () => void; onSent?: () => void }) {
+export default function SendBillTool({ customerId, orderIds, start, onClose, onSent }: { customerId: string; /** start with just these invoices (the order page) */ orderIds?: string[]; /** "all": a statement, everything owed (Messages ▾ → Send a statement) */ start?: "all"; onClose: () => void; onSent?: () => void }) {
   const [v, setV] = useState<BillView | null>(null);
   const [err, setErr] = useState("");
   const [mode, setMode] = useState<Pick>(orderIds?.length ? "pick" : "ready");
@@ -32,7 +32,8 @@ export default function SendBillTool({ customerId, orderIds, onClose, onSent }: 
       if (!r.ok) { setErr(r.error); return; }
       setV(r.v); setTo(r.v.to.join(", "));
       // nothing given: start on what's ready to pay (everything owed when nothing is ready yet)
-      if (!orderIds?.length) { const ready = r.v.invoices.filter((o) => o.ready); setMode(ready.length ? "ready" : "all"); setSel((ready.length ? ready : r.v.invoices).map((o) => o.id)); }
+      if (start === "all") { setMode("all"); setSel(r.v.invoices.map((o) => o.id)); }
+      else if (!orderIds?.length) { const ready = r.v.invoices.filter((o) => o.ready); setMode(ready.length ? "ready" : "all"); setSel((ready.length ? ready : r.v.invoices).map((o) => o.id)); }
     }, (e) => live && setErr(e instanceof Error ? e.message : String(e)));
     return () => { live = false; };
   }, [customerId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,7 +60,7 @@ export default function SendBillTool({ customerId, orderIds, onClose, onSent }: 
     <div className="dla-bg dock" role="dialog" aria-label="Send a bill">
       <div className="dla sbl">
         <div className="sbl-head">
-          <div><h2>Send a bill</h2><div className="faint">{v ? `${v.name}${v.terms ? ` · terms: ${v.terms}` : ""}` : "Loading…"}</div></div>
+          <div><h2>{start === "all" ? "Send a statement" : "Send a bill"}</h2><div className="faint">{v ? `${v.name}${v.terms ? ` · terms: ${v.terms}` : ""}` : "Loading…"}</div></div>
           <button type="button" className="btn ghost sbl-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
         {done ? (

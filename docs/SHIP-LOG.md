@@ -735,3 +735,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 5:23pm · 1.3.981 · Amanda · Schedule: booking a job that's already on the schedule moves its booking instead of making a second (#50042 showed twice)
 - Dec 1 5:47pm · 1.3.982 · Nick · Receiving computer asks hourly from 1 PM if the S&S truck came; a paused job shows Resume to anyone; Start on a weekly-run PO asks: whole run or just this order; week press cards: bigger name and operator, press and colors on two lines
 - Dec 1 5:48pm · 1.3.983 · Nick · Receiving: a goods issue sits under the day its job runs (moved to Friday, it's on Friday), not always Today
+- Dec 1 5:55pm · 1.3.984 · Nick · Customer Messages ▾ (F1): Send a bill, statement, ask for a payment, check in, holiday check-in, follow up, reorder reminder, W-9, sales tax certificate, blank; one send panel, new email or reply, from your own mailbox
