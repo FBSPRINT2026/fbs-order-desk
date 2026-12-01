@@ -717,3 +717,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 3:20pm · 1.3.962 · Nick · Supplied labels on Delivery: drop zone (files or an Outlook email), tracking read off each label (AI when the label is only a picture), Done folds it to one line; a label with no tracking shows a box to type it
 - Dec 1 3:24pm · 1.3.963 · Nick · Label tracking read by AI is checked (UPS check digit, FedEx/USPS lengths); a misread is read again by the main model, else left to type
 - Dec 1 4:13pm · 1.3.964 · Nick · Weekly run: click the run on the schedule (Weekly's run box, the flow view's run menu) to Start / Pause / Resume / Done it with its PO checklist; scanning a job on a weekly run offers 'Start the AMS weekly run?' on the phone
+- Dec 1 4:13pm · 1.3.965 · Nick · Schedule: promotional products and other item lines (made by the supplier) need no press time, never on the schedule (#50177's patches)
