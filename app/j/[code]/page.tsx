@@ -78,6 +78,27 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   // press setups: the suggestion (the separations, laid on that press) and what really ran; the inks to pull or mix
   const [{ sheets: press, presses }, inks] = await Promise.all([pressSheets(admin, card, st?.data, myPressId), phoneInks(admin, card, st?.data).catch(() => null)]);
 
+  // a weekly run (Nick, Dec 1 2026: "when you scan one of the jobs… within the weekly run, it should pull up… do you want
+  // to start the weekly run?"): this order's booking on a press for its run day (its production date) with other orders
+  // of the same run day there: the run's POs, worked as one job (components/WeeklyRun.tsx, like the crew menu)
+  const run = await (async () => {
+    if (card.kind !== "o") return null;
+    const { data: me } = await admin.from("orders").select("production_date").eq("id", card.id).maybeSingle();
+    const pd = (me?.production_date as string | null) || "";
+    if (!pd) return null;
+    const { data: mine } = await admin.from("production_slots").select("machine, day").eq("order_id", card.id).is("finished_at", null).order("day").limit(1);
+    const m0 = (mine || [])[0] as { machine: string; day: string } | undefined;
+    if (!m0) return null;
+    const { data: sl } = await admin.from("production_slots").select("id, order_id, status").eq("machine", m0.machine).eq("day", m0.day).not("order_id", "is", null).limit(200);
+    const slots = (sl || []) as { id: string; order_id: string; status: string }[];
+    if (slots.length < 2) return null;
+    const { data: os } = await admin.from("orders").select("id, number, nickname, qty, production_date").in("id", [...new Set(slots.map((x) => x.order_id))]);
+    const om = new Map(((os || []) as { id: string; number: number; nickname: string | null; qty: number; production_date: string | null }[]).map((o) => [o.id, o]));
+    const pos = slots.filter((x) => om.get(x.order_id)?.production_date === pd).map((x) => { const o = om.get(x.order_id)!; return { slotId: x.id, number: String(o.number), name: o.nickname || "", qty: o.qty || 0, status: x.status || "scheduled" }; })
+      .sort((a, b) => +a.number - +b.number);
+    return pos.length >= 2 ? { machine: m0.machine, day: m0.day, pos } : null;
+  })().catch(() => null);
+
   // shipping (staff with the Shipping Center)
   let ship: { t: ShipTarget; existing: Shipment | null } | null = null;
   if (who.can.ship && card.delivery !== "pickup") {
@@ -118,6 +139,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
   return wrap(
     <JobMobile who={who} card={card} mockups={mockups} box={ref?.box || null} designs={designs} press={press} presses={presses} myPress={myPress} inks={inks} ship={ship} shipSettings={settings.ship} checkin={checkin}
-      printer={{ ready: printerReady(ps), dpi: ps.dpi }} />
+      printer={{ ready: printerReady(ps), dpi: ps.dpi }} run={run} />
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import WeeklyRun from "@/components/WeeklyRun";
 import { shortLabel } from "@/lib/jobLabel";
 import { usePayShown } from "@/lib/payLock";
 import { holdOf } from "@/lib/holds";
@@ -583,6 +584,9 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   // a group's name opens a little menu: Print all its work orders (Nick, Nov 13: "click on the group name… print all
   // work orders… yes"), one print with each job's work order on its own sheets (/print/work)
   const [runMenu, setRunMenu] = useState(""), [woMany, setWoMany] = useState<{ ids: string[]; title: string } | null>(null);
+  // a run worked as one job from the schedule (Nick, Dec 1 2026: "you should be able to click on the weekly run and say
+  // start weekly run"): its POs and Start / Pause / Resume / Done (components/WeeklyRun.tsx, the same as the crew phone)
+  const [runPanel, setRunPanel] = useState<{ machine: string; day: string; title: string; cards: Card[] } | null>(null);
   const [grpEdit, setGrpEdit] = useState<Card[] | null>(null); // a same-art run's time being edited
   const [standOpen, setStandOpen] = useState(false); // Where things stand: set every job's real state at once
   const [restart, setRestart] = useState(false); // asking: take every not-started job off the calendar?
@@ -1812,7 +1816,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
                           const allDone = b0.every((x) => x.g.c.slot?.status === "done"), fold = allDone && b0.length > RUN_FOLD && !runsOpen.includes(c0.key);
                           return (
                             <div key={"run" + c0.key} className={"mwp-run" + (fold ? " fold" : "")}>
-                              <div className="mwp-run-h" draggable title="Drag to move the whole run" onDragStart={(e) => startDrag(e, { card: c0, grabMin: 0, group: b0.map((x) => x.g.c) })} onDragEnd={() => { setDrag(null); setOver(""); }}>
+                              <div className="mwp-run-h" draggable role="button" tabIndex={0} title="Click to start, pause or finish the run · drag to move it" onClick={() => setRunPanel({ machine: m.id, day: b0[0].g.day, title, cards: b0.map((x) => x.g.c) })} onKeyDown={(e) => { if (e.key === "Enter") setRunPanel({ machine: m.id, day: b0[0].g.day, title, cards: b0.map((x) => x.g.c) }); }} onDragStart={(e) => startDrag(e, { card: c0, grabMin: 0, group: b0.map((x) => x.g.c) })} onDragEnd={() => { setDrag(null); setOver(""); }}>
                                 <b>{title}{allDone ? " · printed" : ""}</b><span>{clock(b0[0].start)}–{clock(end)} · {fmtMin(mins)} · {b0.length} POs · {pcs.toLocaleString()} pcs</span>
                               </div>
                               {(fold ? b0.slice(0, RUN_FOLD) : b0).map(({ g }) => { const c = g.c, done = c.slot?.status === "done", late = segLate((segs.ofCard.get(c.key) || []).slice(-1)[0] || g); return (
@@ -2724,7 +2728,8 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
                         <div className="msf-run-h"><button type="button" className="msf-run-nm" title="Print all this group's work orders" aria-expanded={runMenu === id} onClick={(e) => { e.stopPropagation(); setRunMenu(runMenu === id ? "" : id); }}>{runTitle(r.map((x) => x.g.c.job))}</button><span>{r.length} jobs · same art · {pcs.toLocaleString()} pcs · {fmtMin(mins)}</span></div>
                         {runMenu === id && (() => { const ids = [...new Set(r.filter((x) => x.g.c.job.kind === "o").map((x) => x.g.c.job.id))]; return (
                           <div className="msf-run-menu" onClick={(e) => e.stopPropagation()}>
-                            <button type="button" className="btn sm primary" disabled={!ids.length} onClick={() => { setRunMenu(""); setWoMany({ ids, title: `${runTitle(r.map((x) => x.g.c.job))} · ${ids.length} jobs` }); }}><PrinterIcon />Print all {ids.length} work orders</button>
+                            <button type="button" className="btn sm primary" onClick={() => { setRunMenu(""); setRunPanel({ machine: m.id, day: r[0].g.day, title: runName(r.map((x) => x.g.c)).title, cards: r.map((x) => x.g.c) }); }}>{r.some((x) => x.g.c.slot?.status === "running") ? "Pause / finish the run" : r.some((x) => x.g.c.slot?.status === "paused") ? "Resume / finish the run" : "Start the run"}</button>
+                            <button type="button" className="btn sm" disabled={!ids.length} onClick={() => { setRunMenu(""); setWoMany({ ids, title: `${runTitle(r.map((x) => x.g.c.job))} · ${ids.length} jobs` }); }}><PrinterIcon />Print all {ids.length} work orders</button>
                             <button type="button" className="btn sm ghost" onClick={() => setRunMenu("")}>Cancel</button>
                           </div>
                         ); })()}
@@ -3545,6 +3550,19 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
       ); })()}
       {downEdit && <DownPanel machines={machines} crews={s.crews} init={downEdit} offs={offs} today={today} win={[vStart, vEnd]} me={me.email} onClose={() => setDownEdit(null)} onSaved={(m) => { setDownEdit(null); setMsg(m); load(); }} />}
       {grpEdit && s && <RunGroupTime s={s} cards={grpEdit} onClose={() => setGrpEdit(null)} onSaved={() => { setGrpEdit(null); load(); }} />}
+      {runPanel && (() => {
+        const pos = runPanel.cards.filter((c) => c.slot && !String(c.slot.id).includes(":")).map((c) => ({ slotId: c.slot!.id, number: String(c.job.number), name: c.job.name || c.need.label, qty: c.need.qty, status: c.slot!.status || "scheduled" }));
+        const st = (s0: string) => (s0 === "done" ? "Printed" : s0 === "running" ? "Printing" : s0 === "paused" ? "Paused" : "Not started");
+        return (
+          <div className="pp-modal" role="dialog" aria-modal="true" aria-label={runPanel.title} onMouseDown={(e) => { if (e.target === e.currentTarget) setRunPanel(null); }}>
+            <div className="pp-sheet msr-run">
+              <div className="pp-sheet-h"><div><b>{runPanel.title}</b> <span className="faint">{shortName(machines.find((x) => x.id === runPanel.machine) || machines[0])} · {new Date(runPanel.day + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · {pos.length} POs · {pos.reduce((t, p) => t + p.qty, 0).toLocaleString()} pcs</span></div><button type="button" className="btn icon ghost" aria-label="Close" onClick={() => setRunPanel(null)}>✕</button></div>
+              <div className="msr-list">{pos.map((p) => <div key={p.slotId} className={"msr-row " + p.status}><b>#{p.number}</b><span>{p.name}</span><small>{p.qty.toLocaleString()} pcs</small><em>{st(p.status)}</em></div>)}</div>
+              <div className="msr-go"><WeeklyRun machine={runPanel.machine} day={runPanel.day} title={runPanel.title} pos={pos} onChanged={(msg) => { setRunPanel(null); setMsg(msg); void load(); }} /></div>
+            </div>
+          </div>
+        );
+      })()}
       {woMany && <WorkOrderView orderId={woMany.ids[0]} ids={woMany.ids} number={`${woMany.ids.length} jobs`} title={woMany.title} onClose={() => setWoMany(null)} />}
       {countJob && <CheckinModal job={countJob} onClose={() => setCountJob(null)} onSaved={(c) => { setCountJob(null); setGoodsRev((x) => x + 1); setMsg(c.status === "issue" ? `#${countJob.number} counted with ${c.lines.filter((l) => l.issue).length} problem${c.lines.filter((l) => l.issue).length === 1 ? "" : "s"}; it's on Goods & Receiving's issues.` : `#${countJob.number} counted in.`); }} />}
       {lockSide && (() => {

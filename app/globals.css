@@ -17040,6 +17040,16 @@ main.main .pc-tbl .tbl td:first-child{white-space:normal;max-width:200px}
 .tp-off{opacity:.45;pointer-events:none;filter:grayscale(.5)}
 html body .scr-j .sc-tag.sup{background:var(--violet-soft);color:var(--violet);font-style:normal;margin-left:0;display:inline-block;margin-top:3px}
 .rql{max-width:720px}
+.msr-run{max-width:560px}
+.jm-wrun{display:flex;flex-direction:column;gap:8px}
+.jm-wrun-k{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--fbs-blue)}
+.jm-wrun-s{margin:0;color:var(--ink-3);font-size:13px}
+.msr-list{display:flex;flex-direction:column;gap:4px;padding:6px 22px 4px;max-height:50vh;overflow:auto}
+.msr-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:baseline;font-size:13.5px;padding:4px 0;border-bottom:1px solid var(--line-2,var(--line))}
+.msr-row small,.msr-row em{color:var(--ink-3);font-style:normal;white-space:nowrap;font-size:12.5px}
+.msr-row.done em{color:var(--ok)}.msr-row.running em{color:var(--fbs-blue)}
+.msr-go{padding:10px 22px 18px}
+html body .mwp-run-h[role=button]{cursor:pointer}
 .slb{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface-2)}
 .slb-drop{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border:2px dashed var(--accent);border-radius:8px;padding:14px;background:var(--accent-soft);color:var(--ink-2);cursor:pointer;font-size:12.5px}
 .slb-drop b{font-size:14px;color:var(--ink)}

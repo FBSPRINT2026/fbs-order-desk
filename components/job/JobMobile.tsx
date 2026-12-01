@@ -18,6 +18,7 @@ import PhoneCheckin, { countGuard } from "./PhoneCheckin";
 import { ScanJob } from "@/components/crew/CrewMenu";
 import PressSheetCard from "./PressSheetCard";
 import PressTimer from "./PressTimer";
+import WeeklyRun, { runTitle, type RunPO } from "@/components/WeeklyRun";
 import PhoneInks from "./PhoneInks";
 import type { PhoneInks as PhoneInksData } from "@/lib/jobInksServer";
 import type { PressOption, PressSheet } from "@/lib/pressActual";
@@ -51,6 +52,7 @@ const I = {
 export default function JobMobile(p: {
   who: JobActor; missing?: string; card?: JobCard; box?: number | null; designs?: Record<string, { number: number; name: string; url: string }>; press?: PressSheet[]; presses?: PressOption[]; /** the press this job is booked on, or this person crews */ myPress?: string; inks?: PhoneInksData | null;
   ship?: { t: ShipTarget; existing: Shipment | null } | null; shipSettings?: ShipSettings; checkin?: CheckJob | null; printer?: { ready: boolean; dpi: number };
+  /** the weekly run this job is on (its press and run day, its POs): scanning it offers the whole run */ run?: { machine: string; day: string; pos: RunPO[] } | null;
   /** the groups' mockup pictures (signed links), for the Proof tool */ mockups?: { name: string; urls: string[]; thumb?: string }[];
 }) {
   const { who, card } = p;
@@ -112,6 +114,20 @@ export default function JobMobile(p: {
         {view !== "home" && <h1 className="jm-viewh">{title[view]}</h1>}
       </section>
       <main className="jm-main">
+        {/* a job on a weekly run: the run is worked as one job (Nick, Dec 1 2026: "do you want to start the weekly run?") */}
+        {p.run && (view === "home" || view === "timer") && (() => {
+          const r = p.run!, left = r.pos.filter((x) => x.status !== "done"), title = t(runTitle(r.pos.map((x) => x.name)));
+          const live = left.some((x) => x.status === "running"), held = !live && left.some((x) => x.status === "paused");
+          return (
+            <div className="jm-card jm-wrun">
+              <div className="jm-wrun-k">{live ? t("PRINTING") : held ? t("PAUSED ON THE PRESS") : left.length ? t("THIS JOB IS ON A WEEKLY RUN") : t("PRINTED")}</div>
+              <h2 className="jm-h">{live || held ? title : left.length ? t("Start the {0}?", title) : title}</h2>
+              <p className="jm-wrun-s">{t("{0} POs · {1} pcs", r.pos.length, r.pos.reduce((a, x) => a + x.qty, 0))}</p>
+              <WeeklyRun machine={r.machine} day={r.day} title={title} t={t} pos={r.pos} onChanged={() => location.reload()} />
+              <div className="cr-runl">{r.pos.map((x) => <span key={x.slotId} className={x.status === "done" ? "done" : ""}><b>#{x.number}</b>{x.name}<small>{t("{0} pcs", x.qty)}</small></span>)}</div>
+            </div>
+          );
+        })()}
         {view === "home" && <Home p={p} job={job} go={go} />}
         {view === "setup" && <Setup card={card} job={job} designs={p.designs || {}} press={p.press || []} presses={p.presses || []} />}
         {view === "notes" && <Notes card={card} job={job} />}
