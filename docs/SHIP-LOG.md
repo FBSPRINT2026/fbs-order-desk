@@ -695,3 +695,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 11:56am · 1.3.939 · Nick · A canceled invoice owes nothing and shows Canceled everywhere: off statements, bills, the portal's Pay, Receive a Payment, unpaid lists and sales; its QuickBooks invoice is voided when it's canceled (#50016)
 - Dec 1 12:31pm · 1.3.940 · Nick · Stax deposits: one deposit's payments can be read (the date range Stax requires is sent with it)
 - Dec 1 12:44pm · 1.3.941 · Nick · Payroll Report: jump to any pay period by date (back to the uAttend history, 2017), ?start= opens one; periods before our payroll say pay is at today's rates
+- Dec 1 1:28pm · 1.3.942 · Nick · Youth screens: pick the size the larger screens start on (Group.youthFrom), any size cut, inside a line too; priced per set; work order shows each set's sizes and pieces

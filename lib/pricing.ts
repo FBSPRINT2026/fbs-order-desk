@@ -452,6 +452,10 @@ export type Group = { id: string; name?: string; /** youth screens charged, ever
   /** youth and adult shirts in this group: true = the prints that don't fit youth shirts get their own youth screens
    *  (each print's Imprint.youth), false = staff said the same screens print all of them; unset = not asked yet (the
    *  Mockup Creator asks once) */ youthSet?: boolean;
+  /** with its own youth screens (youthSet): the size the larger screens start on (Nick, Dec 1 2026, #50258: "YXS and YS get
+   *  a setup, then YM and up get the larger size… it's not always just split between youth and adult"). Every size before
+   *  it prints from the smaller (youth) screens, this one and up from the larger, inside one garment line too. Unset: a
+   *  line of only kids' sizes is youth, the rest adult (onYouthScreen) */ youthFrom?: string;
   /** when mockups were last saved for this group (unlocks the imprints section) */ mockupAt?: string;
   /** the mockup was made in the logo builder (Add logo): Edit mockup opens it there (lib/mockupFresh.ts mockupHref) */ mockupKind?: "logo";
   /** the color behind a logo mockup's picture (Oct 31, Nick: "pick the most used color in that group… a little color
@@ -1331,7 +1335,7 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
     // a print another group gives its own youth screens: a group of only adult shirts (or only youth) prints from that
     // side's screens, so it's priced at that side's pieces across the order
     if (k && seen?.designQty?.get(`${k}|split`) && !youthSplit(g, d)) {
-      const kids = (g.lines || []).map(kidLine), yq = (g.lines || []).reduce((a, l, i) => a + (kids[i] ? billQty(l) : 0), 0);
+      const yq = (g.lines || []).reduce((a, l) => a + (l.shopUse ? 0 : youthPcs(g, l)), 0);
       if (yq === 0) n = seen.designQty.get(`${k}|a`) || n; else if (yq === qty) n = seen.designQty.get(`${k}|y`) || n;
     }
     return Math.max(0, (n > qty ? n : qty) - dtfOff(d));
@@ -1340,15 +1344,14 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
   // for the other. Then they both get the same sleeve. They get the full discount on the sleeve. And only one setup"):
   // a print with its own youth screen is priced at the youth pieces' break on youth shirts and the adult pieces' on
   // adult shirts; every other print at the whole group's
-  const kidAt = (g.lines || []).map(kidLine);
-  const yQty = (g.lines || []).reduce((a, l, i) => a + (kidAt[i] ? billQty(l) : 0), 0), aQty = qty - yQty;
+  const yQty = (g.lines || []).reduce((a, l) => a + (l.shopUse ? 0 : youthPcs(g, l)), 0), aQty = qty - yQty;
   const split = (d: Imprint) => youthSplit(g, d);
   type Side = "a" | "y" | undefined;
   const sideQty0 = (side: Side) => (side === "y" ? yQty : aQty);
   // a print with its own youth screens used in several groups (the same back on every team; Nov 25, Nick, #50227: "you gave
   // them the price breaks on all the backs, right?"): each side priced at that side's pieces across the whole order, less
   // the pieces sent to DTF transfers on that side
-  const dtfSide = (d: Imprint, side: Side) => (d.method === "screen" && d.dtf?.sizes?.length ? (g.lines || []).reduce((a, l, i) => a + ((side === "y") === !!kidAt[i] ? d.dtf!.sizes.reduce((b, z) => b + num((l.sizes as Record<string, number> | undefined)?.[z]), 0) : 0), 0) : 0);
+  const dtfSide = (d: Imprint, side: Side) => (d.method === "screen" && d.dtf?.sizes?.length ? (g.lines || []).reduce((a, l) => a + d.dtf!.sizes.reduce((b, z) => b + ((side === "y") === onYouthScreen(g, l, z) ? num((l.sizes as Record<string, number> | undefined)?.[z]) : 0), 0), 0) : 0);
   const sideKey = (d: Imprint) => (d.method === "screen" ? seen?.links?.get(d.id) : undefined) || (d.design_id ? `${d.method}:${d.design_id}:${printSizeKey(d)}` : "");
   const sideQtyOf = (d: Imprint, side: Side) => { const k = sideKey(d); const n = k ? seen?.designQty?.get(`${k}|${side}`) || 0 : 0; return Math.max(0, Math.max(n, sideQty0(side)) - dtfSide(d, side)); };
   // a program can price both sides at the whole group's break and only charge the youth screens (Group.youthTogether)
@@ -1358,8 +1361,8 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
   const ixOf = (d: Imprint, side?: Side) => ({ ...ixOf0(d, side), q: side && split(d) && !g.youthTogether ? sideQtyOf(d, side) : dq(d) });
   const anySplit = (g.imprints || []).some(split);
   // the youth screens' own underbase: none when every youth shirt is light (a Natural), the same rule as the adult's
-  const kidLight = !!pl.darkAddsColor && !(g.lines || []).some((l, i) => kidAt[i] && billQty(l) > 0 && !isLightColor(l.color, pl));
-  const adultLight = !!pl.darkAddsColor && !(g.lines || []).some((l, i) => !kidAt[i] && billQty(l) > 0 && !isLightColor(l.color, pl));
+  const kidLight = !!pl.darkAddsColor && !(g.lines || []).some((l) => !l.shopUse && youthPcs(g, l) > 0 && !isLightColor(l.color, pl));
+  const adultLight = !!pl.darkAddsColor && !(g.lines || []).some((l) => billQty(l) - youthPcs(g, l) > 0 && !isLightColor(l.color, pl));
   const imprints: (ReturnType<typeof imprintPrice> & { id: string; pmsShared?: string[]; /** PMS inks a color change prints in, charged as matches */ pmsChange?: string[]; /** PMS matches charged on this print */ pmsN?: number;
     /** its own youth screen: the youth print's price each and setup, and the pieces each side is priced at */ youth?: { each: number; setup: number; screens?: number; qty: number; adultQty: number; size: string; /** the adult print's price each on its own shirts (light shirts priced as light) */ adultEach: number } })[] =
     (g.imprints || []).map((d) => {
@@ -1452,14 +1455,18 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
   let persTotal = r2(persItems.reduce((a, x) => a + x.amount, 0));
   // sizes on DTF transfers (the group's screen prints, "+ DTF Transfers"): off their lines, onto a DTF transfer row
   const dtfSz = gs || smp ? new Set<string>() : new Set((g.imprints || []).filter((d) => d.method === "screen" && d.dtf?.sizes?.length && !split(d)).flatMap((d) => d.dtf!.sizes));
-  const lines: LineCalc[] = (g.lines || []).map((l, li) => {
+  const lines: LineCalc[] = (g.lines || []).map((l) => {
     const lq = lineQty(l);
     const adj = Object.entries(pl.colorAdjust || {}).find(([c]) => normColor(c) === normColor(l.color))?.[1] || 0;
     // ghost prints: the print price only, on the group's first garment color (no garment, no finishing, no upcharges)
     const pc = l.ghost ? (g.lines.find((x) => !x.ghost && (x.color || "").trim())?.color || "") : l.color;
     const garmentRaw = l.ghost ? 0 : garmentPrice(l.cost, pl, ti, adj);
     const garmentEach = r2(garmentRaw);
-    const { light, print: basePrint } = printLine(pc, anySplit ? (kidAt[li] ? "y" : "a") : undefined);
+    // youth screens: a line's pieces on each set of screens at that set's print price; a line the size cut runs through
+    // (Group.youthFrom: YXS–YS youth, YM and up adult) is priced at both, by its pieces on each
+    const yq = anySplit ? youthPcs(g, l) : 0, straddle = anySplit && yq > 0 && yq < lq;
+    const pA = printLine(pc, anySplit ? (yq > 0 && !straddle ? "y" : "a") : undefined);
+    const light = pA.light, basePrint = straddle ? r2((printLine(pc, "y").print * yq + pA.print * (lq - yq)) / lq) : pA.print;
     const linePrint = r2(basePrint + locExtra + inkExtra + puffExtra + (l.ghost ? 0 : embSpecial(l)));
     const calcEach = r2(garmentRaw + linePrint + (l.ghost ? 0 : finishEach));
     const hasOv = !!l.shopUse || (l.priceOverride !== null && l.priceOverride !== undefined && (l.priceOverride as unknown) !== "" && !isNaN(+l.priceOverride));
@@ -1655,8 +1662,7 @@ export function calcOrder(
     // pieces counted together for the price break too (Nov 10, Tiger Blue #2845: five teams' backs priced at 193 pieces)
     for (const k of new Set((g.imprints || []).map((d) => seen.links?.get(d.id)).filter((k): k is string => !!k))) m.set(k, (m.get(k) || 0) + q);
     // a print with its own youth screens: each side's pieces too, so youth and adult are each priced at the order's count
-    const kid = (g.lines || []).map(kidLine);
-    const yq = (g.lines || []).reduce((a, l, i) => a + (kid[i] ? billQty(l) : 0), 0);
+    const yq = (g.lines || []).reduce((a, l) => a + (l.shopUse ? 0 : youthPcs(g, l)), 0);
     // every group's adult and youth pieces of the print, and whether any group gives it its own youth screens: a group
     // of only adult (or only youth) shirts is then priced at that side's count too, the same as the split groups' sides
     // (Nov 25, #50227: Genesis and Kings' backs were at all 784 pieces, the other teams' adult backs at the 596 adults)
@@ -1762,10 +1768,31 @@ export function kidLine(l: { sizes?: Partial<Record<Size, number>> }) {
 }
 /** This print has its own youth screens on this group: the group was set for youth screens, the print isn't "same as
  *  adult" and has a youth size, and the group has both youth and adult pieces. */
-export function youthSplit(g: Pick<Group, "youthSet" | "lines">, d: Pick<Imprint, "youth">) {
+export function youthSplit(g: Pick<Group, "youthSet" | "lines" | "youthFrom">, d: Pick<Imprint, "youth">) {
   if (!g.youthSet || !d.youth || d.youth.same || !(d.youth.size || "").trim()) return false;
   const ls = (g.lines || []).filter((l) => lineQty(l) > 0);
-  return ls.some(kidLine) && ls.some((l) => !kidLine(l));
+  const y = ls.reduce((a, l) => a + youthPcs(g, l), 0);
+  return y > 0 && y < ls.reduce((a, l) => a + lineQty(l), 0);
+}
+/** a size of a line prints from the smaller (youth) screens: before the group's youthFrom size, else a line of only kids'
+ *  sizes (every place that splits youth and adult screens goes through this: pricing, the work order) */
+export function onYouthScreen(g: Pick<Group, "youthFrom">, l: { sizes?: Partial<Record<Size, number>> }, z: string) {
+  const from = g.youthFrom ? (SIZES as readonly string[]).indexOf(g.youthFrom) : -1;
+  if (from < 0) return kidLine(l);
+  const i = (SIZES as readonly string[]).indexOf(z);
+  return i >= 0 && i < from;
+}
+/** a line's pieces on the smaller (youth) screens */
+export function youthPcs(g: Pick<Group, "youthFrom">, l: { sizes?: Partial<Record<Size, number>> }) {
+  return Object.entries(l.sizes || {}).reduce((a, [z, q]) => a + (num(q) > 0 && onYouthScreen(g, l, z) ? num(q) : 0), 0);
+}
+/** the sizes on each set of screens, smallest first ("YXS–YS" / "YM–M"), for the work order */
+export function screenSizes(g: Pick<Group, "youthFrom" | "lines">) {
+  const y = new Set<string>(), a = new Set<string>();
+  for (const l of g.lines || []) for (const [z, q] of Object.entries(l.sizes || {})) if (num(q) > 0) (onYouthScreen(g, l, z) ? y : a).add(z);
+  const ord = (x: Set<string>) => [...x].sort((p, q) => (SIZES as readonly string[]).indexOf(p) - (SIZES as readonly string[]).indexOf(q));
+  const span = (x: string[]) => (x.length > 1 ? `${sizeLabel(x[0])}–${sizeLabel(x[x.length - 1])}` : x.map(sizeLabel).join(""));
+  return { youth: span(ord(y)), adult: span(ord(a)) };
 }
 /** True when a size is a youth size. */
 export const isYouth = (z: string) => (YOUTH_SIZES as readonly string[]).includes(z);

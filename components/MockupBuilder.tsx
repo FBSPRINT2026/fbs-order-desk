@@ -50,7 +50,7 @@ import { artFromArtPdf, artFromDrawnMockup, artFromMockupPdf, knockColor, onPage
 import { detectCenter } from "@/lib/visualCenter";
 import { tintBase, tintPhoto } from "@/lib/tintPhoto";
 import { applyDistress } from "@/lib/distress";
-import { PREVIEWABLE_TYPES, KID_SIZES, type GLine, BLACKLIGHT_INK, hasBlacklight, isBlacklightInk, keepBlacklight, effectOf, hasEffect, setEffect, specialInks, inkNames as inkNamesOf } from "@/lib/pricing";
+import { PREVIEWABLE_TYPES, KID_SIZES, SIZES as ALL_SIZES, sizeLabel as szLabel, type GLine, BLACKLIGHT_INK, hasBlacklight, isBlacklightInk, keepBlacklight, effectOf, hasEffect, setEffect, specialInks, inkNames as inkNamesOf } from "@/lib/pricing";
 import DesignSearch, { type OrderArt } from "@/components/DesignSearch";
 import Match from "@/components/InkMatch";
 import ShirtDesigner from "@/components/ShirtDesigner";
@@ -253,6 +253,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   /** youth and adult shirts in this group: their own youth screens (true), the same screens (false), not asked yet
    *  (undefined). Saved as Group.youthSet */
   const [youthSet, setYouthSet] = useState<boolean | undefined>(undefined);
+  /** the size the larger screens start on (Group.youthFrom; Dec 1, Nick, #50258: "a little drop down… which size will the
+   *  larger screens start on") */
+  const [youthFrom, setYouthFrom] = useState<string | undefined>(undefined);
   /** a logo mockup with no order: the colors it goes on, as typed ("Black, Forest Green"), one square each */
   const [logoCols, setLogoCols] = useState("");
   // a saved logo mockup opened again: its colors fill the field
@@ -701,6 +704,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           // its own print scale; a group never drawn starts at real size, one drawn before Nov 5 keeps the style's
           setZoomMap(g.mockupZoom ? { ...g.mockupZoom } : (g.mockupThumbs || []).length ? null : {});
           setYouthSet(g.youthSet);
+          setYouthFrom(g.youthFrom);
           const cm = (g.customerMockups || []).slice(0, 4);
           if (cm.length) {
             const { data: su } = await sb.storage.from("proofs").createSignedUrls(cm.map((m) => m.path), 3600);
@@ -3452,6 +3456,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     }
     if (mockupSaved) { g.mockupAt = new Date().toISOString(); delete g.mockupSkipped; }
     if (youthSet !== undefined) g.youthSet = youthSet;
+    if (youthFrom) g.youthFrom = youthFrom; else delete g.youthFrom;
     g.mockupSize = shownSize && runSizes.includes(shownSize) ? shownSize : undefined;
     // the hand moves on the shirt pictures, kept for the next time it's opened (only this group's prints)
     const ids = new Set(g.imprints.map((x) => x.id));
@@ -4485,6 +4490,20 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                   {k}<span className="faint">{[...new Set(ls.map((l) => [l.style, l.color].filter(Boolean).join(" ")).filter(Boolean))].join(", ")}</span></button>;
               })}
               <span className="spacer" />
+              {(() => {
+                // every size on the group, smallest first; the larger screens start on the one picked (by default the
+                // first size of a line that isn't all kids' sizes)
+                const all = (ALL_SIZES as readonly string[]).filter((z) => lines.some((l) => (orderedBy[l.id] || []).includes(z)));
+                const auto = all.find((z) => adultLines.some((l) => (orderedBy[l.id] || []).includes(z))) || all[1] || "";
+                return all.length > 1 && (
+                  <label className="mk-yfrom" title="Sizes before this print from the youth (smaller) screens">
+                    <span>Larger screens start at</span>
+                    <select value={youthFrom && all.includes(youthFrom) ? youthFrom : auto} onChange={(e) => setYouthFrom(e.target.value === auto ? undefined : e.target.value)}>
+                      {all.slice(1).map((z) => <option key={z} value={z}>{szLabel(z)}</option>)}
+                    </select>
+                  </label>
+                );
+              })()}
               <button type="button" className="linkbtn" title="The youth shirts print from the adult screens" onClick={() => setYouthSet(false)}>Same screens for youth</button>
             </div>
           )}

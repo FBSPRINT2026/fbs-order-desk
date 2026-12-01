@@ -11,7 +11,7 @@ import { needleThreads, stopColors } from "@/lib/needleThreads";
 import { colorHex, WILFLEX_HEX } from "@/lib/inkColors";
 import { dtfPart } from "@/lib/pricing";
 import { paperSize, twoSided, type SimpleSpec } from "@/lib/simpleOrders";
-import { calcOrder, changeWord, inkWord, shopNotes, printHow, termsText, inkNames, isLightColor, isPmsInk, lineQty, needsUnderbase, sizeLabel, youthSplit, kidLine, FULL_COLOR, METHODS, methodLabel, methodShort, SIZES, YOUTH_SIZES, ADULT_SIZES, type Customer, type Design, type Group, type Imprint, type Order, type Payment, type Settings } from "@/lib/pricing";
+import { calcOrder, changeWord, inkWord, shopNotes, printHow, termsText, inkNames, isLightColor, isPmsInk, lineQty, needsUnderbase, sizeLabel, youthSplit, youthPcs, screenSizes, FULL_COLOR, METHODS, methodLabel, methodShort, SIZES, YOUTH_SIZES, ADULT_SIZES, type Customer, type Design, type Group, type Imprint, type Order, type Payment, type Settings } from "@/lib/pricing";
 import { money, parseDate } from "@/lib/format";
 import { qrSvg } from "@/lib/qr";
 import { jobLink } from "@/lib/zpl";
@@ -1232,9 +1232,11 @@ function CloseUp({ d, di, n, p, gi, allLight, colors, qty, page, total, footL, v
   const grp = groups[gi];
   if (grp && !d.visualOnly && youthSplit(grp, d)) {
     const ysz = printSize({ ...d, size: d.youth?.size || "" }, des);
-    const pcs = (kid: boolean) => grp.lines.filter((l) => kidLine(l) === kid).reduce((a, l) => a + lineQty(l), 0);
+    // which sizes go on which screens (Dec 1, Nick, #50258: "YXS and YS get a setup, then YM and up get the larger size…
+    // it needs to be on the work order"): each set's sizes, its pieces and its print size
+    const yp = grp.lines.reduce((a, l) => a + youthPcs(grp, l), 0), ap = grp.lines.reduce((a, l) => a + lineQty(l), 0) - yp, ss = screenSizes(grp);
     const at = specs.findIndex(([k]) => k === "Print size" || k === "Size");
-    if (at >= 0) specs.splice(at, 1, [`Adult (${pcs(false)} pcs)`, sz.label || "—"], [`Youth (${pcs(true)} pcs)`, `${ysz.label || "—"}${d.method === "screen" ? " · own screen" : ""}`]);
+    if (at >= 0) specs.splice(at, 1, [`${ss.adult || "Adult"} · ${ap} pcs`, `${sz.label || "—"}${d.method === "screen" ? " · large screens" : ""}`], [`${ss.youth || "Youth"} · ${yp} pcs`, `${ysz.label || "—"}${d.method === "screen" ? " · small screens" : ""}`]);
   }
   // some sizes on DTF transfers (Nov 25 2026, #50048): the press skips them; the transfers are the same art at their size
   const dtfP = grp && !d.visualOnly && d.method === "screen" ? dtfPart(grp, d) : null;
@@ -1427,15 +1429,16 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
    *  size it prints at on that garment (Oct 31, Nick: the youth page "with nothing on it… put the youth information below") */
   const printLine = (g: Group, d: Imprint, on?: Group["lines"][number]) => {
     const des = d.design_id ? p.designs[d.design_id] : null, ink = d.visualOnly ? [] : on ? inksOnColor(d, inkKeyOf(on)).map((x) => x.name) : inkNames(d.inks);
-    const split = youthSplit(g, d), kid = !!on && kidLine(on);
+    const split = youthSplit(g, d), yOn = on ? youthPcs(g, on) : 0, kid = !!on && yOn > 0 && yOn >= lineQty(on), both = !!on && yOn > 0 && !kid;
+    const ss = split ? screenSizes(g) : null;
     const sz = printSize(split && kid ? { ...d, size: d.youth?.size || "" } : d, des);
     const yLabel = (d.youth?.size || "").replace(/\s*wide$/, "");
     const tail = d.visualOnly ? null : !on
-      ? (split ? <> · Youth <b>{yLabel}</b> (own screen)</> : g.youthSet && d.youth?.same ? " · youth same screen" : null)
-      : split ? (kid ? " · youth screen" : " · adult screen") : g.youthSet && d.youth?.same && kid ? " · same screen as adult" : null;
+      ? (split ? <> · {ss?.youth || "Youth"} <b>{yLabel}</b> (own screen)</> : g.youthSet && d.youth?.same ? " · youth same screen" : null)
+      : split ? (both ? <> · {ss?.youth} at <b>{yLabel}</b> on the small screens</> : kid ? " · youth screen" : " · adult screen") : g.youthSet && d.youth?.same && kid ? " · same screen as adult" : null;
     return (
       <div className="pf-pr" key={d.id}>
-        <b>{d.location}</b> · {d.visualOnly ? MATCH_PREV : <>{printHow(d)}{sz.label ? <> · {split && !on ? "Adult " : ""}<b>{sz.label}</b></> : null}{tail}</>}
+        <b>{d.location}</b> · {d.visualOnly ? MATCH_PREV : <>{printHow(d)}{sz.label ? <> · {split && (!on || both) ? `${ss?.adult || "Adult"} ` : ""}<b>{sz.label}</b></> : null}{tail}</>}
         {ink.length > 0 && <div className="pf-inks">{ink.map((k) => <span key={k}><Swatch c={colorHex(k) || "#ccc"} />{k}</span>)}</div>}
       </div>
     );
@@ -1579,7 +1582,7 @@ function ProofPrint({ d, di, n, p, gi, gname, foot, variant }: { d: Imprint; di:
   const tileW = sz.w && sz.h ? Math.min(0.82, (0.82 * sz.w) / sz.h) : 0.82, tileH = sz.w && sz.h ? Math.min(0.82, (0.82 * sz.h) / sz.w) : 0.82;
   // a visual-only mockup (a reorder production confirms on the print run): the picture, none of our guessed details
   const specs: [string, string][] = d.visualOnly ? [["Location", d.location || "—"], ["Print", MATCH_PREV]] : [
-    ["Location", d.location || "—"], ["Print size", (sz.label || "—") + (o.groups[gi] && youthSplit(o.groups[gi], d) ? ` adult · youth ${(d.youth?.size || "").replace(/\s*wide$/, "")} (own screen)` : o.groups[gi]?.youthSet && d.youth?.same ? " · youth same screen" : "")], ["Placement", d.drop ? `${d.drop}" below the collar` : "Standard"],
+    ["Location", d.location || "—"], ["Print size", (sz.label || "—") + (o.groups[gi] && youthSplit(o.groups[gi], d) ? ` ${screenSizes(o.groups[gi]).adult || "adult"} · ${screenSizes(o.groups[gi]).youth || "youth"} ${(d.youth?.size || "").replace(/\s*wide$/, "")} (own screen)` : o.groups[gi]?.youthSet && d.youth?.same ? " · youth same screen" : "")], ["Placement", d.drop ? `${d.drop}" below the collar` : "Standard"],
     ["Print", printHow(d)],
     ...((): [string, string][] => { const dp = o.groups[gi] && d.method === "screen" ? dtfPart(o.groups[gi], d) : null; return dp ? [["DTF transfers", dp.text]] : []; })(),
   ];
