@@ -586,7 +586,18 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   const [runMenu, setRunMenu] = useState(""), [woMany, setWoMany] = useState<{ ids: string[]; title: string } | null>(null);
   // a run worked as one job from the schedule (Nick, Dec 1 2026: "you should be able to click on the weekly run and say
   // start weekly run"): its POs and Start / Pause / Resume / Done (components/WeeklyRun.tsx, the same as the crew phone)
-  const [runPanel, setRunPanel] = useState<{ machine: string; day: string; title: string; cards: Card[] } | null>(null);
+  const [runPanel, setRunPanel0] = useState<{ machine: string; day: string; title: string; cards: Card[] } | null>(null);
+  // one run, whichever day's part of it was clicked (Nick, Dec 1 2026: "if they're together, they have to stay together…
+  // the one for tomorrow, that's the continued… we treat it just as one run"): every booking on that press for the same
+  // run day (the orders' production date) and customer, run day as its day; a run without one is just what was clicked
+  const setRunPanel = (p: { machine: string; day: string; title: string; cards: Card[] } | null) => {
+    if (!p) return setRunPanel0(null);
+    const c0 = p.cards[0], prod = c0?.job.prod || "";
+    if (!prod) return setRunPanel0(p);
+    const all = cards.filter((c) => c.machine.id === p.machine && c.job.prod === prod && c.job.customer === c0.job.customer && c.slot);
+    const seen = new Set<string>(), whole = [...p.cards, ...all].filter((c) => { const k = c.slot?.id || c.key; if (seen.has(k)) return false; seen.add(k); return true; });
+    setRunPanel0({ ...p, day: prod, title: p.title.replace(/ · continued$/, ""), cards: whole });
+  };
   const [grpEdit, setGrpEdit] = useState<Card[] | null>(null); // a same-art run's time being edited
   const [standOpen, setStandOpen] = useState(false); // Where things stand: set every job's real state at once
   const [restart, setRestart] = useState(false); // asking: take every not-started job off the calendar?
