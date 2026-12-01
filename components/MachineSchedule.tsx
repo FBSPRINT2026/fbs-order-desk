@@ -17,7 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { withPace, operatorOf, parseDuration, type RunLesson } from "@/lib/runLearn";
 import { setRunTime, learnRun } from "@/app/shop/run-time-actions";
 import { addTask } from "@/app/shop/myday-actions";
-import { methodType, partNeed, seedStyleTitles, mergeProduction, estimateRaw, locKey, artsOf, MIN_JOB_MIN, needsForOrder, needsForPrintavo, estimate, fits, suggest, fmtMin, machineForStatus, capacityMin, shiftOn, typicalShift, isOffDay, windowsIn, downsOn, breaksOn, lunchStart, LUNCH_EARLIEST, CREW_ROLES, otFromOn, weekOvertime, payWeekStart, type WeekOT, quickNeed, plusWorkdays, minusWorkdays, type QuickJob, condsFor, condSpeed, withIssue, withClock, withCrewHours, type ClockPunch, type EquipRow, type Station, defaultLayout, layoutCounts, flashesOf, flashesFor, stationsNeeded, pressOnlyOf, subNeed, restNeed, locsOf, PV_READY, type Machine, type Crew, type Down, type Need, type ProductionSettings, type Suggestion, type MachineType } from "@/lib/production";
+import { methodType, partNeed, seedStyleTitles, mergeProduction, estimateRaw, locKey, artsOf, MIN_JOB_MIN, needsForOrder, needsForPrintavo, estimate, fits, suggest, fmtMin, machineForStatus, capacityMin, shiftOn, typicalShift, isOffDay, windowsIn, downsOn, breaksOn, lunchStart, LUNCH_EARLIEST, CREW_ROLES, otFromOn, weekOvertime, payWeekStart, paidOn, OT_LIMIT_MIN, type WeekOT, quickNeed, plusWorkdays, minusWorkdays, type QuickJob, condsFor, condSpeed, withIssue, withClock, withCrewHours, type ClockPunch, type EquipRow, type Station, defaultLayout, layoutCounts, flashesOf, flashesFor, stationsNeeded, pressOnlyOf, subNeed, restNeed, locsOf, PV_READY, type Machine, type Crew, type Down, type Need, type ProductionSettings, type Suggestion, type MachineType } from "@/lib/production";
 import { mergeSettings, isMe, ST, type StatusKey, type Group, type AccountOwner } from "@/lib/pricing";
 import { orderStatusEmail } from "@/app/shop/customer-email-actions";
 import CheckinModal from "@/components/CheckinModal";
@@ -635,7 +635,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   const [rcF, setRcF] = useState({ t: "", pcs: "", why: "Lunch", next: "fulfillment" as "fulfillment" | "ready" | "completed", edit: false });
   // the job's goods in the right-click (Nov 12, Nick: "mark all received, or mark missing"): the same counts as Goods & Receiving
   const [openMove, setOpenMove] = useState(false);
-  const [keyOpen, setKeyOpen] = useState(false) // the Key pop-up (not remembered: a pop-up);
+  const [keyOpen, setKeyOpen] = useState(false); // the Key pop-up (not remembered: a pop-up)
   const [rcPause, setRcPause] = useState(false), [rcSure, setRcSure] = useState(false);
   // the job panel is simple to start with (Nick, Nov 19 2026: "way too much info… just like a simple view"): the run's
   // buttons and what the job is; More opens the rest (times, where the order goes, goods and schedule tiles, Rush / Firm)
@@ -1816,7 +1816,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
             const tint = tintOf(m);
             return [
               // the Next 12h card, in the press's color down its right side and in its bar, a point aimed into its row (Nick, Dec 1, D1 + D4)
-              <div key={"p:" + m.id + w} className="mwp-p mwp-ph" style={{ ["--pt" as string]: tint }} title={m.name}>{pressCard(m, ds.includes(today))}<i className="mwp-pt" aria-hidden /></div>,
+              <div key={"p:" + m.id + w} className="mwp-p mwp-ph" style={{ ["--pt" as string]: tint }} title={m.name}>{weekCard(m)}<i className="mwp-pt" aria-hidden /></div>,
               ...ds.map((d) => {
                 const u = used(m, d), cap = capacityMin(s, m, shiftOn(m, d) ? d : undefined), off = isOffDay(m, d);
                 return (
@@ -2619,6 +2619,29 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
             </>}
           </div>
         </>;
+  };
+  /** the week's press header (Nick, Dec 1 2026, E3): the press, its operator and the press itself, left-justified; the crew's
+   *  hours this pay week against 40 (a mark at 40, the bar in the press's color, amber within 4 hours, red past it) and
+   *  how long until overtime; the crew's scheduled hours at the bottom. Hours so far: the schedule's paid time up to now,
+   *  plus how far the crew's furthest-ahead member is off it on the time clock (crewHours.head). */
+  const weekCard = (m: Machine) => {
+    const ws = payWeekStart(today), wsOrd = ord(ws), tOrd = ord(today);
+    let so = m.crewHours && m.crewHours.ws === ws ? m.crewHours.head : 0;
+    for (let o = wsOrd; o <= tOrd; o++) for (const [a, b] of paidOn(m, fromOrd(o))) so += o < tOrd ? b - a : Math.max(0, Math.min(b, now.min) - a);
+    const h = Math.max(0, so) / 60, lim = OT_LIMIT_MIN / 60, left = lim - h, scale = Math.max(lim + 5, h + 1);
+    const k = !m.crew ? "" : left <= 0 ? "bad" : left <= 4 ? "warn" : "";
+    const sh = shiftOn(m, today) || typicalShift(m);
+    return (
+      <div className="mph-card mwk-card">
+        <div className="mwk-t"><b title={m.name}>{shortName(m)}<IssueTag m={m} /></b>{crewOf(m) ? <span>{crewOf(m)!.leader}</span> : null}</div>
+        <div className="mwk-spec">{pressSpec(m)}</div>
+        {m.crew ? <div className="mwk-ot" title={`${crewOf(m)?.leader ? crewOf(m)!.leader + "'s crew" : "This crew"}: ${h.toFixed(1)} hours this pay week so far`}>
+          <i className={"mwk-bar " + k}><i style={{ width: `${Math.min(100, (h / scale) * 100)}%` }} /><s style={{ left: `${(lim / scale) * 100}%` }} /></i>
+          <small className={k}>{left <= 0 ? `Overtime · ${(-left).toFixed(1)}h over` : `${left.toFixed(1)}h to overtime`}</small>
+        </div> : null}
+        <div className="mwk-sch"><em>Scheduled</em>{clock(sh[0])} – {clock(sh[1])}</div>
+      </div>
+    );
   };
   /** a press's header card (name, crew, clock-in, the press, the day so far): Next 12h's and the week's, one card (Dec 1) */
   const pressCard = (m: Machine, isToday: boolean, cls = "") => (

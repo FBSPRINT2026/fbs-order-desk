@@ -730,3 +730,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 4:42pm · 1.3.975 · Nick · Ready to schedule's brand line follows the box's rounded corners
 - Dec 1 4:44pm · 1.3.976 · Nick · Schedule week view: press headers are the Next 12h card, color-coded (color edge, colored bar, a point into the row)
 - Dec 1 4:50pm · 1.3.977 · Nick · Schedule: Key is a button on the schedule's bar (pop-up); nothing under the week view
+- Dec 1 4:53pm · 1.3.978 · Nick · Week view press headers (E3): left-justified, hours to overtime against 40, scheduled hours at the bottom
