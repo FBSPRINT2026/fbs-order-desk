@@ -2031,7 +2031,8 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   /** every size on the group, smallest first, and where the larger screens start by default (the first size of a line
    *  that isn't all kids' sizes) */
   const ySizesAll = (ALL_SIZES as readonly string[]).filter((z) => lines.some((l) => (orderedBy[l.id] || []).includes(z)));
-  function capSide() { return (onYouth ? capKid : capLarge) || capAll; }
+  // with the larger screens' start picked, no cap on a side means its smallest size is the one shown: nothing smaller
+  function capSide() { return yFromIx >= 0 ? (onYouth ? capKid : capLarge) : (onYouth ? capKid : capLarge) || capAll; }
   const yFromAuto = ySizesAll.find((z) => adultLines.some((l) => (orderedBy[l.id] || []).includes(z))) || ySizesAll[1] || "";
   // where a print sits follows the shown size; how big it can be follows the smallest size ordered
   // an oversized print (Imprint.oversize) may go past the normal max, up to 15" (OVERSIZE_IN)
@@ -5193,7 +5194,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                       {im.oversize && <div className="mk-over on" title={`Past the normal ${NORMAL_MAX_IN}" max, up to ${OVERSIZE_IN}": marked on the work order and runs slower. Size it back to ${NORMAL_MAX_IN}" or under and it's a normal print`}><b>Oversized</b> <span className="faint">up to {OVERSIZE_IN}&quot; · harder to run: marked on the work order, slower on the schedule</span></div>}
                       {capFor(im) && designOf(im) && (() => {
                         const r = ratioIm(im) || 0, cap = Math.floor(sideMaxWidth(im.location, r, body, im) * 4) / 4, w = printWidth(im, im.location, r), over = w > cap + 0.01;
-                        const where = `the ${capFor(im)!.size}, the smallest size ${im.dtf?.sizes?.length ? "the press prints" : "ordered"} (one screen prints every size)`;
+                        const where = youthOn ? `the ${capFor(im)!.size}, the smallest size on ${onYouth ? "the youth screens" : "these screens"}` : `the ${capFor(im)!.size}, the smallest size ${im.dtf?.sizes?.length ? "the press prints" : "ordered"} (one screen prints every size)`;
                         return over
                           ? <div className="mk-capnote over">{w.toFixed(2)}&quot; × {(w * r).toFixed(2)}&quot; is bigger than fits {where}: up to {cap}&quot; wide. It&apos;s shown and printed at {w.toFixed(2)}&quot;; make it smaller or send the {capFor(im)!.size} to DTF.</div>
                           : <div className="mk-capnote">Up to {cap}&quot; wide: the largest that fits {where}.</div>;

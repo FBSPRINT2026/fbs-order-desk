@@ -698,3 +698,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 1:28pm · 1.3.942 · Nick · Youth screens: pick the size the larger screens start on (Group.youthFrom), any size cut, inside a line too; priced per set; work order shows each set's sizes and pieces
 - Dec 1 1:33pm · 1.3.943 · Nick · Work order page 1: both screen sets' sizes and screens on a print with youth screens
 - Dec 1 1:46pm · 1.3.944 · Nick · Mockup Creator: 'Larger screens start at' moved under each print's Youth size; picking it moves the youth and larger screens' size limits (sized for the smallest size on each set)
+- Dec 1 1:50pm · 1.3.945 · Nick · Mockup Creator: larger screens' limit follows the picked start size (YL no longer fell back to the YXS)
