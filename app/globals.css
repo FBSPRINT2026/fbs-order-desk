@@ -3124,6 +3124,8 @@ a.as-ai{text-decoration:none}
 .tmx-kpis{margin:0}
 .tmx-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tmx-period{font-size:15px;min-width:150px;text-align:center}
+.tmx-jump{height:30px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font:14px var(--body);color:var(--ink);background:var(--surface)}
+.tk-oldnote{font-size:12.5px;color:var(--warn);margin-top:4px}
 .tmx-row{align-items:center}
 .tmx-dot{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none;margin:0 10px 0 4px}
 .tmx-dot.in{background:var(--ok)}.tmx-dot.break{background:var(--fbs-orange)}

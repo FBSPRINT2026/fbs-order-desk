@@ -15,11 +15,17 @@ import { allRows } from "@/lib/readAll";
 type Row = { e: Employee; pay: PayLine; issues: number };
 const $ = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }));
 const h2 = (n: number) => n.toFixed(2);
+/** the first pay period run from this Payroll Report (Oct 30 2026 payday); before it, pay rates here are today's */
+const OUR_PAYROLL_FROM = "2026-10-15";
 
 export default function TimePayroll({ d }: { d: TimeData }) {
   const today = localDay(new Date());
-  // the last finished pay period, unless they move it
-  const [start, setStart] = useState(() => periodOf(d.settings, addDays(periodOf(d.settings, today).start, -1)).start);
+  // the last finished pay period, unless they move it; ?start=<any date> opens that day's pay period (Dec 1 2026, Nick:
+  // an audit asks for any pay period back to 2017, the uAttend history)
+  const [start, setStart] = useState(() => {
+    const q = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("start") || "" : "";
+    return periodOf(d.settings, /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : addDays(periodOf(d.settings, today).start, -1)).start;
+  });
   const period = periodOf(d.settings, start);
   const running = period.end >= today;
   const [punches, setPunches] = useState<Punch[] | null>(null);
@@ -92,6 +98,7 @@ export default function TimePayroll({ d }: { d: TimeData }) {
           <button type="button" className="btn sm" onClick={() => setStart(addDays(period.end, 1))} aria-label="Next pay period">→</button>
           <button type="button" className="linkbtn" onClick={() => setStart(periodOf(d.settings, today).start)}>This period</button>
           <button type="button" className="linkbtn" onClick={() => setStart(periodOf(d.settings, addDays(periodOf(d.settings, today).start, -1)).start)}>Last period</button>
+          <input type="date" className="tmx-jump" aria-label="Go to the pay period with this date" value={period.start} min="2017-12-01" max={today} onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) setStart(periodOf(d.settings, e.target.value).start); }} />
         </div>
         <span className="spacer" />
         {approved?.approved_at ? <span className="tmx-ok">✓ Approved by {approved.approved_by} {new Date(approved.approved_at).toLocaleDateString()}{boss && <button type="button" className="linkbtn" onClick={() => approve(false)}> Undo</button>}</span>
@@ -117,7 +124,8 @@ export default function TimePayroll({ d }: { d: TimeData }) {
       {err && <div className="pv-err">{err}</div>}
       <section className="tk-report">
         <div className="tk-report-h">
-          <div><h2>Payroll Report</h2><p>Pay period {dayLabel(period.start)} – {dayLabel(period.end)}, {period.start.slice(0, 4)}{running ? " · so far" : ""}</p></div>
+          <div><h2>Payroll Report</h2><p>Pay period {dayLabel(period.start)} – {dayLabel(period.end)}, {period.start.slice(0, 4)}{running ? " · so far" : ""}</p>
+            {period.end < OUR_PAYROLL_FROM && <p className="tk-oldnote">Hours are from the time clock (uAttend before Nov 2026). Pay is worked out at <b>today&apos;s</b> rates, not what was paid then: what was paid is in QuickBooks Payroll.</p>}</div>
           <div className="tk-report-k">
             <span><small>Regular</small><b className="num">{h2(all.reg)}</b><em>hours</em></span>
             <span className={all.ot ? "ot" : ""}><small>Overtime</small><b className="num">{h2(all.ot)}</b><em>hours</em></span>
