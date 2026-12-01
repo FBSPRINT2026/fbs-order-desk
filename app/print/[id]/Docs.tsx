@@ -26,7 +26,7 @@ import { inkShort, threadShort } from "@/lib/inkShort";
 import { isRelabel, setFor, type NeckLabelSet } from "@/lib/neckLabels";
 import { Fragment, type ReactNode } from "react";
 import DstPicture from "@/components/DstPicture";
-import RosterTable from "@/components/RosterTable";
+import RosterTable, { PersTable, rosterRows } from "@/components/RosterTable";
 import { PrintThumb } from "@/components/LogoThumb";
 /** what a customer reads for a visual-only print (Oct 20, Nick: "the customer would only see the mockup, a dumb mockup") */
 const MATCH_PREV = "Printed to match your previous order";
@@ -437,7 +437,9 @@ function CartWorkOrder(p0: WoProps) {
       return 0.36 + rows * 0.19 + (d.method === "embroidery" && !d.digitized && !d.emb?.file ? 0.18 : 0) + (d.confirm?.size || d.confirm?.ink ? 0.18 : 0);
     };
     const prints = g.imprints.length > 4 ? 0.3 + Math.ceil(g.imprints.length / 2) * 0.2 : g.imprints.reduce((a, d) => a + card(d) + 0.08, 0.05);
-    const head = 0.5 + Math.max(x.firstMk.length > 1 ? 2.0 : 1.75, prints) + x.gnotes.reduce((a, t) => a + 0.08 + Math.ceil(t.length / 115) * 0.19, 0) + 0.2;
+    const head = 0.5 + Math.max(x.firstMk.length > 1 ? 2.0 : 1.75, prints) + x.gnotes.reduce((a, t) => a + 0.08 + Math.ceil(t.length / 115) * 0.19, 0) + 0.2
+      // the names & numbers and personalization lists under the group (components/RosterTable.tsx): a row each, header and footer
+      + ((n) => (n ? 0.5 + n * 0.21 : 0))(rosterRows(g.imprints).length) + ((n) => (n ? 0.5 + n * 0.21 : 0))(x.lines.filter((l) => lineQty(l) > 0).reduce((a, l) => a + persOf(l).length, 0));
     const sizes = SIZES.filter((z) => x.lines.some((l) => l.sizes?.[z]));
     const stacked = sizes.length > 5;
     const rows = x.lines.map((l, i) => {
@@ -447,7 +449,7 @@ function CartWorkOrder(p0: WoProps) {
       const vNew = !!v && (!pv || pv.key !== v.key), sNew = !!s && (vNew || !ps || ps.key !== s.key);
       const extra = (vNew ? 0.28 : 0) + (sNew ? 0.24 : 0) + (prev && (vNew || sNew) ? 0.22 : 0);
       if (x.compact) return extra + 0.12;
-      const subs = (l.garment ? 1 : 0) + (l.note?.trim() ? 1 : 0) + (l.extras || l.shopUse ? 1 : 0) + Math.min(persOf(l).length, PERS_SHOW + 1);
+      const subs = (l.garment ? 1 : 0) + (l.note?.trim() ? 1 : 0) + (l.extras || l.shopUse ? 1 : 0) + (persOf(l).length ? 1 : 0);
       return extra + (stacked ? 0.52 : 0.34) + Math.max(0, subs - 1) * 0.15;
     });
     return { head, rows, tbl: x.compact ? 0.2 : 0.27, allLight, sizes, stacked };
@@ -567,6 +569,7 @@ function CartWorkOrder(p0: WoProps) {
         </div>}
         {head && gnotes.map((t) => <div key={t} className="wj-gn">{t}</div>)}
         {head && <RosterTable imprints={g.imprints} className="wo-rost" />}
+        {head && <PersTable lines={g.lines.filter((l) => lineQty(l) > 0)} className="wo-rost" />}
         {compact
           ? <div className="wo-cg">{ls.map((l, li) => {
               const h = heads(l, li);
@@ -1162,8 +1165,8 @@ function LineRow({ l, sizes, hex, single, colorHexes, cw = [], spots = [] }: { l
         {spots.length > 0 && <div className="lnote w2-spot"><b>Location change:</b> {spots.join(", ")}</div>}
         {l.shopUse ? <div className="lnote"><b>{l.extrasPrint === false ? "Ours, not printed" : "Ours, printed"}</b> (not on the customer&apos;s invoice)</div> : l.extras && <div className="lnote"><b>{l.extrasPrint === false ? "Not printed extras" : "Printed extras"}</b>{l.extrasFree === false ? "" : " (no charge)"}</div>}
         {l.note?.trim() && <div className="lnote">{l.note.trim()}</div>}
-        {pers.length > PERS_SHOW
-          ? <div className="lnote"><b>Personalization:</b> {pers.reduce((a, e) => a + (e.qty || 1), 0)} names ({SIZES.map((z) => [z, pers.filter((e) => e.size === z).reduce((a, e) => a + (e.qty || 1), 0)] as const).filter(([, n]) => n).map(([z, n]) => `${z} ${n}`).join(", ")}) on the {pers[0].loc || "Right Chest"}: the list is in Production files</div>
+        {pers.length > 0
+          ? <div className="lnote"><b>Personalization:</b> {pers.reduce((a, e) => a + (e.qty || 1), 0)} names ({SIZES.map((z) => [z, pers.filter((e) => e.size === z).reduce((a, e) => a + (e.qty || 1), 0)] as const).filter(([, n]) => n).map(([z, n]) => `${z} ${n}`).join(", ")}) on the {pers[0].loc || "Right Chest"}: each one is listed under this group</div>
           : pers.map((e) => <div key={e.id} className="lnote"><b>Personalization:</b> {e.text}{e.size ? ` · ${e.size}` : ""} · {e.qty} · {e.loc || "Right Chest"}</div>)}
       </td>
       {sizes.map((z) => { const n = l.sizes?.[z as keyof typeof l.sizes]; return <td key={z} className="sz">{n ? <><b>{n}</b><i /></> : null}</td>; })}
