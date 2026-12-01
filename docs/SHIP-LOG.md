@@ -719,3 +719,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 4:13pm · 1.3.964 · Nick · Weekly run: click the run on the schedule (Weekly's run box, the flow view's run menu) to Start / Pause / Resume / Done it with its PO checklist; scanning a job on a weekly run offers 'Start the AMS weekly run?' on the phone
 - Dec 1 4:13pm · 1.3.965 · Nick · Schedule: promotional products and other item lines (made by the supplier) need no press time, never on the schedule (#50177's patches)
 - Dec 1 4:17pm · 1.3.966 · Nick · Order page: a mockup drawn again by itself and still stale isn't redrawn again for the same prints (Group.mockupTry): #50227 redrew its 21 groups on every open, 15,000 pictures, the page froze
+- Dec 1 4:18pm · 1.3.967 · Nick · Order page reads its newest 600 events (an order with thousands opened slowly)
