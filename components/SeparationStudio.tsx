@@ -210,7 +210,7 @@ function settleShading(v: VArt, inks: SepInk[], s: SepSettings): VArt {
   const shapes = v.shapes.slice(); let changed = 0;
   for (let j = 1; j < shapes.length; j++) {
     const sh = shapes[j];
-    if (sh.grad || sh.clip?.length || sh.ink) continue; // a gradient, a clipped shape or a named spot swatch is what it says
+    if (sh.grad || sh.clip?.length || sh.ink || sh.fill === "none") continue; // a line drawn as a stroke, a gradient, a clipped shape or a named spot swatch is what it says
     const b = box(sh.ops);
     if (!isFinite(b.x0) || b.area * inchPer * inchPer > SMALL) continue;
     const nj = near(sh.fill);
@@ -220,7 +220,7 @@ function settleShading(v: VArt, inks: SepInk[], s: SepSettings): VArt {
     for (let a = 1; a < 6 && !pt; a++) for (let c = 1; c < 6 && !pt; c++) { const X = b.x0 + ((b.x1 - b.x0) * a) / 6, Y = b.y0 + ((b.y1 - b.y0) * c) / 6; if (inside(j, X, Y)) pt = [X, Y]; }
     if (!pt) continue;
     let under = -1;
-    for (let i = j - 1; i >= 0; i--) if (!shapes[i].grad && inside(i, pt[0], pt[1])) { under = i; break; }
+    for (let i = j - 1; i >= 0; i--) if (!shapes[i].grad && shapes[i].fill !== "none" && inside(i, pt[0], pt[1])) { under = i; break; }
     if (under < 0) continue;
     const nu = near(shapes[under].fill);
     if (nu.i1 !== nj.i1 && nu.i1 !== nj.i2) continue; // what's under it isn't one of its two inks
@@ -237,7 +237,9 @@ function vectorCover(v0: VArt, px: Px, inks: SepInk[], s: SepSettings, blackOver
   const { w, h } = px, n = w * h, m = inks.length;
   const mix = spotMixer(inks, s);
   const rgb = (f: string) => (f.match(/[0-9a-f]{2}/gi) || ["00", "00", "00"]).slice(0, 3).map((x) => parseInt(x, 16)) as [number, number, number];
-  const shares = v.shapes.map((sh) => mix(...rgb(sh.fill), true));
+  // a stroke shape (an outline drawn as a line) prints in its line's color
+  const colorOf = (sh: VArt["shapes"][number]) => (sh.stroke && sh.fill === "none" ? sh.stroke.hex : sh.fill);
+  const shares = v.shapes.map((sh) => mix(...rgb(colorOf(sh)), true));
   // a gradient shape: each ink's share all along the fade (its halftone ramps up and down with it)
   const gshares = v.shapes.map((sh) => sh.grad ? sh.grad.stops.map((st) => ({ t: st.t, s: mix(...rgb(st.hex), true) })) : null);
   gshares.forEach((g, j) => { if (g) { const top = new Float32Array(m + 1); for (const st of g) for (let c = 0; c <= m; c++) top[c] = Math.max(top[c], st.s[c]); shares[j] = top; } });
@@ -266,8 +268,13 @@ function vectorCover(v0: VArt, px: Px, inks: SepInk[], s: SepSettings, blackOver
       } else x.fillStyle = `rgb(${t},${t},${t})`;
       // a clipping mask (Illustrator): fill only inside its outline
       const cl = v.shapes[j].clip;
-      if (cl?.length) { x.save(); for (const c of cl) x.clip(new Path2D(vpathD(c.ops)), c.evenodd ? "evenodd" : "nonzero"); x.fill(paths[j], v.shapes[j].evenodd ? "evenodd" : "nonzero"); x.restore(); }
-      else x.fill(paths[j], v.shapes[j].evenodd ? "evenodd" : "nonzero");
+      const sk = v.shapes[j].fill === "none" ? v.shapes[j].stroke : undefined;
+      const paint = () => {
+        if (sk) { x.strokeStyle = x.fillStyle; x.lineWidth = sk.w; x.lineCap = (["butt", "round", "square"] as const)[sk.cap || 0] || "butt"; x.lineJoin = (["miter", "round", "bevel"] as const)[sk.join || 0] || "miter"; x.stroke(paths[j]); }
+        else x.fill(paths[j], v.shapes[j].evenodd ? "evenodd" : "nonzero");
+      };
+      if (cl?.length) { x.save(); for (const c of cl) x.clip(new Path2D(vpathD(c.ops)), c.evenodd ? "evenodd" : "nonzero"); paint(); x.restore(); }
+      else paint();
     }
     const d = x.getImageData(0, 0, w, h).data;
     for (let i = 0; i < n; i++) { const a = d[i * 4 + 3]; if (a && px.data[i * 4 + 3]) out[i] = Math.round((d[i * 4] * a) / 255); }
@@ -646,7 +653,7 @@ export default function SeparationStudio({ id }: { id: string }) {
       // itself. Setting the file's picture here after the shapes were drawn put a page-size picture under shapes measured
       // by the art, which cut off the outer edge (the sun's ray tips) whenever this download finished last.
       let shapesOnly = false;
-      if (svg) { const { data: sv } = await sb.storage.from("proofs").download(des.file_path); if (sv) { const v = parseSvg(await sv.text()); if (v.ok) { fromShapes.current = true; shapesOnly = true; } setVart(v); } }
+      if (svg) { const { data: sv } = await sb.storage.from("proofs").download(des.file_path); if (sv) { const v = parseSvg(await sv.text(), { strokes: true }); if (v.ok) { fromShapes.current = true; shapesOnly = true; } setVart(v); } }
       const { data: urls } = await sb.storage.from("proofs").createSignedUrls(paths, 3600);
       setOrigUrl(urls?.[1]?.signedUrl || urls?.[0]?.signedUrl || "");
       if (shapesOnly) return;

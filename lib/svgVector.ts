@@ -113,7 +113,10 @@ function pathSegs(d: string): Seg[] {
 const ellipse = (cx: number, cy: number, rx: number, ry: number): Seg[] => { const k = 0.5522847498; return [["M", cx + rx, cy], ["C", cx + rx, cy + k * ry, cx + k * rx, cy + ry, cx, cy + ry], ["C", cx - k * rx, cy + ry, cx - rx, cy + k * ry, cx - rx, cy], ["C", cx - rx, cy - k * ry, cx - k * rx, cy - ry, cx, cy - ry], ["C", cx + k * rx, cy - ry, cx + rx, cy - k * ry, cx + rx, cy], ["Z"]]; };
 
 /** Parse an SVG's filled shapes (browser: uses DOMParser). */
-export function parseSvg(text: string): VArt {
+/** `strokes`: keep stroked outlines as stroke shapes (fill "none" + `stroke`, drawn after the fill they belong to) instead
+ *  of refusing the art (the Separation Studio draws them as the art's own lines; Dec 1 2026, #50212: a pasted Illustrator
+ *  logo with strokes went the picture route and its thin white line burned broken) */
+export function parseSvg(text: string, opts: { strokes?: boolean } = {}): VArt {
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   const svg = doc.querySelector("svg");
   if (!svg) return { ok: false, why: "not an SVG", x: 0, y: 0, w: 0, h: 0, shapes: [] };
@@ -135,7 +138,7 @@ export function parseSvg(text: string): VArt {
   };
   const shapes: VShape[] = [];
   let why = "";
-  const walk = (el: Element, m: M, fill: string, rule: string, strokeOn: boolean, hidden: boolean) => {
+  const walk = (el: Element, m: M, fill: string, rule: string, strokeOn: boolean, hidden: boolean, sk0 = "#000000", sw0 = 1, cap0 = 0, join0 = 0) => {
     const tag = el.tagName.toLowerCase().replace(/^svg:/, "");
     if (["defs", "clippath", "mask", "pattern", "lineargradient", "radialgradient", "symbol", "title", "desc", "metadata", "style"].includes(tag)) return;
     if (prop(el, "display") === "none" || prop(el, "visibility") === "hidden") hidden = true;
@@ -143,9 +146,13 @@ export function parseSvg(text: string): VArt {
     const f = color(prop(el, "fill")), fr = prop(el, "fill-rule") || rule, sk = color(prop(el, "stroke")), op = parseFloat(prop(el, "opacity") || prop(el, "fill-opacity") || "1");
     const fillHere = f === null ? fill : f;
     const strokeHere = sk === null ? strokeOn : sk !== "none";
+    const skHex = sk && sk !== "none" && sk !== "url" ? sk : sk0;
+    const swRaw = prop(el, "stroke-width"), swHere = swRaw ? parseFloat(swRaw) || sw0 : sw0;
+    const capRaw = prop(el, "stroke-linecap"), capHere = capRaw ? Math.max(0, ["butt", "round", "square"].indexOf(capRaw.trim())) : cap0;
+    const joinRaw = prop(el, "stroke-linejoin"), joinHere = joinRaw ? Math.max(0, ["miter", "round", "bevel"].indexOf(joinRaw.trim())) : join0;
     if (tag === "image") { why = "has a picture inside"; return; }
     if (el.getAttribute("clip-path") || el.getAttribute("mask") || prop(el, "clip-path") || prop(el, "mask")) why ||= "uses clipping or masks";
-    if (tag === "g" || tag === "svg" || tag === "a") { for (const c of Array.from(el.children)) walk(c, mm, fillHere, fr, strokeHere, hidden); return; }
+    if (tag === "g" || tag === "svg" || tag === "a") { for (const c of Array.from(el.children)) walk(c, mm, fillHere, fr, strokeHere, hidden, skHex, swHere, capHere, joinHere); return; }
     if (tag === "use") { why ||= "uses <use> references"; return; }
     let segs: Seg[] | null = null;
     const n = (a: string) => parseFloat(el.getAttribute(a) || "0");
@@ -154,17 +161,20 @@ export function parseSvg(text: string): VArt {
     else if (tag === "circle") segs = ellipse(n("cx"), n("cy"), n("r"), n("r"));
     else if (tag === "ellipse") segs = ellipse(n("cx"), n("cy"), n("rx"), n("ry"));
     else if (tag === "polygon" || tag === "polyline") { const p = (el.getAttribute("points") || "").trim().split(/[\s,]+/).map(Number); segs = []; for (let i = 0; i + 1 < p.length; i += 2) segs.push([i ? "L" : "M", p[i], p[i + 1]]); if (tag === "polygon") segs.push(["Z"]); }
-    else if (tag === "line") { if (strokeHere) why ||= "has stroked lines"; return; }
+    else if (tag === "line") { if (!opts.strokes) { if (strokeHere) why ||= "has stroked lines"; return; } segs = [["M", n("x1"), n("y1")], ["L", n("x2"), n("y2")]]; }
     else if (tag === "text") { why ||= "has live text (outline it first)"; return; }
     if (!segs || hidden) return;
-    if (strokeHere) why ||= "has stroked outlines (expand the strokes first)";
-    if (fillHere === "url") { why ||= "has gradients"; return; }
-    if (fillHere === "none" || op <= 0.01) return;
-    if (op < 0.99) why ||= "has see-through shapes";
+    if (strokeHere && (!opts.strokes || sk === "url")) why ||= "has stroked outlines (expand the strokes first)";
     const t = (x: number, y: number) => [mm[0] * x + mm[2] * y + mm[4], mm[1] * x + mm[3] * y + mm[5]].map((v) => v.toFixed(3)).join(" ");
     let ops = "";
     for (const s of segs) ops += s[0] === "M" ? `${t(s[1], s[2])} m\n` : s[0] === "L" ? `${t(s[1], s[2])} l\n` : s[0] === "C" ? `${t(s[1], s[2])} ${t(s[3], s[4])} ${t(s[5], s[6])} c\n` : "h\n";
+    // its outline as a line, drawn over its fill (the art's own paint order)
+    const strokeShape = (): VShape | null => (opts.strokes && strokeHere && swHere > 0 && op > 0.01 ? { fill: "none", evenodd: false, ops, stroke: { hex: skHex, w: swHere * (Math.sqrt(Math.abs(mm[0] * mm[3] - mm[1] * mm[2])) || 1), cap: capHere, join: joinHere } } : null);
+    if (fillHere === "url") { why ||= "has gradients"; return; }
+    if (fillHere === "none" || op <= 0.01) { const st = strokeShape(); if (st) shapes.push(st); return; }
+    if (op < 0.99) why ||= "has see-through shapes";
     shapes.push({ fill: fillHere || "#000000", evenodd: fr === "evenodd", ops });
+    { const st = strokeShape(); if (st) shapes.push(st); }
   };
   walk(svg, ID, "#000000", "nonzero", false, false);
   return { ok: !why && shapes.length > 0, why: why || (shapes.length ? undefined : "no filled shapes"), x: box[0], y: box[1], w: box[2], h: box[3], shapes };
