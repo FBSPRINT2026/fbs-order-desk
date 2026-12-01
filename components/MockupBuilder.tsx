@@ -2015,12 +2015,24 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   const capAll = smallestOrdered(shownG, ordered, body), capG = shownG;
   // a print sending some sizes to DTF transfers (Imprint.dtf, Nick Nov 25 2026, #50048): its screens are sized for the
   // smallest size the press still prints, and the transfer for the smallest of the DTF sizes
-  const capFor = (im?: Pick<Imprint, "dtf"> | null) => (!youthOn && im?.dtf?.sizes?.length ? smallestOrdered(shownG, ordered.filter((z) => !im.dtf!.sizes.includes(z)), body) : capAll);
+  const capFor = (im?: Pick<Imprint, "dtf"> | null) => (youthOn ? capSide() : !youthOn && im?.dtf?.sizes?.length ? smallestOrdered(shownG, ordered.filter((z) => !im.dtf!.sizes.includes(z)), body) : capAll);
   const kidSizes: string[] = youthOn ? [...new Set<string>(kidLines.flatMap((l) => orderedBy[l.id] || []))] : [];
   const kidShown = youthOn ? kidLines[0] : undefined;
-  const capKid = kidShown ? smallestOrdered(garmentFor(kidShown), kidSizes, bodyFor(kidShown)) : null;
-  const capBody = youthOn ? (onYouth ? capKid : null) : capAll;
-  const fitBody = (b: Body, im?: Pick<Imprint, "dtf"> | null) => { const cb = youthOn ? (b.kind === "adult" ? null : capKid) : capFor(im); return !b.cap && cb && cb.widthIn < b.widthIn ? cb : b; };
+  // the size the larger screens start on (Group.youthFrom; Dec 1, Nick, #50258): the youth screens are sized for the
+  // smallest size before it, the larger screens for the smallest size from it on (a YM on the youth shirt), so picking it
+  // moves both sides' limits and the mockups
+  const sizeIx = (z: string) => (ALL_SIZES as readonly string[]).indexOf(z);
+  const yFromIx = youthOn && youthFrom ? sizeIx(youthFrom) : -1;
+  const smallKid = yFromIx >= 0 ? kidSizes.filter((z) => sizeIx(z) < yFromIx) : kidSizes, largeKid = yFromIx >= 0 ? kidSizes.filter((z) => sizeIx(z) >= yFromIx) : [];
+  const capKid = kidShown && smallKid.length ? smallestOrdered(garmentFor(kidShown), smallKid, bodyFor(kidShown)) : null;
+  const capLarge = kidShown && largeKid.length ? smallestOrdered(garmentFor(kidShown), largeKid, bodyFor(kidShown)) : null;
+  const capBody = youthOn ? (onYouth ? capKid : capLarge) : capAll;
+  const fitBody = (b: Body, im?: Pick<Imprint, "dtf"> | null) => { const cb = youthOn ? (b.kind === "adult" ? capLarge : capKid) : capFor(im); return !b.cap && cb && cb.widthIn < b.widthIn ? cb : b; };
+  /** every size on the group, smallest first, and where the larger screens start by default (the first size of a line
+   *  that isn't all kids' sizes) */
+  const ySizesAll = (ALL_SIZES as readonly string[]).filter((z) => lines.some((l) => (orderedBy[l.id] || []).includes(z)));
+  function capSide() { return (onYouth ? capKid : capLarge) || capAll; }
+  const yFromAuto = ySizesAll.find((z) => adultLines.some((l) => (orderedBy[l.id] || []).includes(z))) || ySizesAll[1] || "";
   // where a print sits follows the shown size; how big it can be follows the smallest size ordered
   // an oversized print (Imprint.oversize) may go past the normal max, up to 15" (OVERSIZE_IN)
   const overLocs = new Set(imprints.filter((x) => x.oversize).map((x) => (x.location || "").toLowerCase()));
@@ -4490,20 +4502,6 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                   {k}<span className="faint">{[...new Set(ls.map((l) => [l.style, l.color].filter(Boolean).join(" ")).filter(Boolean))].join(", ")}</span></button>;
               })}
               <span className="spacer" />
-              {(() => {
-                // every size on the group, smallest first; the larger screens start on the one picked (by default the
-                // first size of a line that isn't all kids' sizes)
-                const all = (ALL_SIZES as readonly string[]).filter((z) => lines.some((l) => (orderedBy[l.id] || []).includes(z)));
-                const auto = all.find((z) => adultLines.some((l) => (orderedBy[l.id] || []).includes(z))) || all[1] || "";
-                return all.length > 1 && (
-                  <label className="mk-yfrom" title="Sizes before this print from the youth (smaller) screens">
-                    <span>Larger screens start at</span>
-                    <select value={youthFrom && all.includes(youthFrom) ? youthFrom : auto} onChange={(e) => setYouthFrom(e.target.value === auto ? undefined : e.target.value)}>
-                      {all.slice(1).map((z) => <option key={z} value={z}>{szLabel(z)}</option>)}
-                    </select>
-                  </label>
-                );
-              })()}
               <button type="button" className="linkbtn" title="The youth shirts print from the adult screens" onClick={() => setYouthSet(false)}>Same screens for youth</button>
             </div>
           )}
@@ -5079,6 +5077,15 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                               onChange={(e) => { const t = e.target.value.replace(/[^\d.]/g, ""); setYouth(im.id, { size: t ? `${t}" wide` : "" }); }} /><span className="faint">in</span></label>
                             <label className="mk-youth-same"><input type="checkbox" checked={!!y.same} onChange={(e) => setYouth(im.id, e.target.checked ? { same: true } : { size: `${Math.floor(Math.min(max || 99, place(im).wIn || max) * 2) / 2}" wide` })} />Same as adult</label>
                             {big && <span className="mk-youth-warn">A youth shirt takes up to {Math.round(max * 100) / 100}&quot; here</span>}
+                            {!y.same && ySizesAll.length > 1 && (
+                              <label className="mk-yfrom" title="Sizes before this print from the youth (smaller) screens; this size and up from the larger ones">
+                                <span className="mk-youth-k">Larger screens start at</span>
+                                <select value={youthFrom && ySizesAll.includes(youthFrom) ? youthFrom : yFromAuto} onChange={(e) => setYouthFrom(e.target.value === yFromAuto ? undefined : e.target.value)}>
+                                  {ySizesAll.slice(1).map((z) => <option key={z} value={z}>{szLabel(z)}</option>)}
+                                </select>
+                                <span className="faint">{(() => { const ix = sizeIx(youthFrom && ySizesAll.includes(youthFrom) ? youthFrom : yFromAuto), sm = ySizesAll.filter((z) => sizeIx(z) < ix), lg = ySizesAll.filter((z) => sizeIx(z) >= ix); return `${sm.length ? `${szLabel(sm[0])}${sm.length > 1 ? `–${szLabel(sm[sm.length - 1])}` : ""}` : ""} youth screens · ${lg.length ? `${szLabel(lg[0])}${lg.length > 1 ? `–${szLabel(lg[lg.length - 1])}` : ""}` : ""} larger`; })()}</span>
+                              </label>
+                            )}
                           </div>
                         );
                       })()}
