@@ -715,3 +715,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 2:53pm · 1.3.960 · Nick · Print sizes from words keep a height a height (printSizeText): the order helper saved "14.5 inches tall" as 14.5" wide (#50046's back printed 28" tall)
 - Dec 1 2:54pm · 1.3.961 · Nick · Outbound: on supplied labels the box count is the labels
 - Dec 1 3:20pm · 1.3.962 · Nick · Supplied labels on Delivery: drop zone (files or an Outlook email), tracking read off each label (AI when the label is only a picture), Done folds it to one line; a label with no tracking shows a box to type it
+- Dec 1 3:24pm · 1.3.963 · Nick · Label tracking read by AI is checked (UPS check digit, FedEx/USPS lengths); a misread is read again by the main model, else left to type
