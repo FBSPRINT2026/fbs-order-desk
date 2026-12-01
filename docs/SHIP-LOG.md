@@ -723,3 +723,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 4:20pm · 1.3.968 · Nick · Weekly run panel is the whole run: every booking on the press for the same run day and customer, whichever day's part (today's or the continued) is clicked
 - Dec 1 4:21pm · 1.3.969 · Nick · Phone scan of a weekly-run job offers the whole run (every day's part), not just that day's
 - Dec 1 4:25pm · 1.3.970 · Nick · Weekly run panel: the run days in the clicked box (a box can hold last week's leftovers), POs printed elsewhere left out
+- Dec 1 4:29pm · 1.3.971 · Nick · Schedule: SP/EMB switch no longer leaves old press labels in the week grid (duplicate keys); a job started after hours stays today; breaks a job ran through aren't drawn over it; Ready to schedule fills beside the tools

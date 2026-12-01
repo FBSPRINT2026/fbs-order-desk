@@ -47,16 +47,22 @@ function squished(el: HTMLElement): boolean {
   if (r.height < lh * 2.6) return false;
   return r.width < fs * 4 || r.width + 1 < wordW(el, cs);
 }
+/** a grid whose columns are drawn from the data (a schedule's presses × days, a calendar): every cell's column means
+ *  something, so a cell is never spread across the row (Nick, Dec 1: the schedule's presses and days came apart after
+ *  switching Screen print → Embroidery and back) */
+const laidOut = (row: HTMLElement) => !!(row.style.gridTemplateColumns || row.style.gridTemplateRows || row.dataset.nosquish !== undefined);
 let resized = false;
 function check() {
   // what was fixed: put back when the room is there again (the row as built, measured), after the window changes size
-  if (resized) for (const cell of [...fixed]) {
+  // and a fixed piece React has since reused for something else (a list or board redrawn: other machines, other jobs)
+  for (const cell of [...fixed]) {
     if (!cell.isConnected) { fixed.delete(cell); continue; }
     const row = cell.parentElement; if (!row) continue;
+    if (!resized && cell.dataset.sqText === (cell.textContent || "") && !laidOut(row)) continue;
     const was = { fw: row.style.flexWrap, cf: cell.style.flex, gc: cell.style.gridColumn };
     row.style.flexWrap = row.dataset.sqWrap || ""; cell.style.flex = cell.dataset.sqFlex || ""; cell.style.gridColumn = cell.dataset.sqCol || "";
     const still = [...cell.querySelectorAll<HTMLElement>("*"), cell].some((x) => x.childElementCount === 0 && squished(x));
-    if (still) { row.style.flexWrap = was.fw; cell.style.flex = was.cf; cell.style.gridColumn = was.gc; }
+    if (still && !laidOut(row)) { row.style.flexWrap = was.fw; cell.style.flex = was.cf; cell.style.gridColumn = was.gc; cell.dataset.sqText = cell.textContent || ""; }
     else { fixed.delete(cell); delete cell.dataset.sqfit; }
   }
   resized = false;
@@ -66,7 +72,8 @@ function check() {
     if (!squished(el)) continue;
     const at = rowOf(el); if (!at || at.cell.dataset.sqfit) continue;
     const { row, cell, grid } = at;
-    cell.dataset.sqfit = "1"; cell.dataset.sqFlex = cell.style.flex; cell.dataset.sqCol = cell.style.gridColumn; row.dataset.sqWrap = row.style.flexWrap;
+    if (grid && laidOut(row)) continue;
+    cell.dataset.sqText = cell.textContent || ""; cell.dataset.sqfit = "1"; cell.dataset.sqFlex = cell.style.flex; cell.dataset.sqCol = cell.style.gridColumn; row.dataset.sqWrap = row.style.flexWrap;
     if (grid) cell.style.gridColumn = "1 / -1";
     else { row.style.flexWrap = "wrap"; cell.style.flex = "1 1 100%"; }
     fixed.add(cell);

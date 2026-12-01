@@ -303,8 +303,11 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
   const pending = [...sorted];
   while (pending.length) {
     let c = pending[0];
-    // finished work stays on the day it was done (it never spills into later days or pushes today's jobs)
-    if (c.slot?.status === "done" || c.ran) {
+    // finished work stays on the day it was done (it never spills into later days or pushes today's jobs); so does a job
+    // started after its press's hours or in their last hour: it's running now, past the shift, never "tomorrow" (Nick,
+    // Dec 1, #50258 started 4:03p, drawn on Wednesday 6:30a)
+    const late0 = c.slot?.status === "running" && c.plan && c.startMin != null && c.startMin >= hrs(c.day)[1] - DAY_TAIL;
+    if (c.slot?.status === "done" || c.ran || late0) {
       pending.shift();
       const [s0, s1] = hrs(c.day);
       const prior = out.filter((g) => g.day === c.day).reduce((m, g) => Math.max(m, g.end), s0);
@@ -1797,7 +1800,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
           {machines.map((m) => {
             const tint = tintOf(m);
             return [
-              <div key={m.id + w} className="mwp-p" style={{ ["--pt" as string]: tint }} title={m.name}>
+              <div key={"p:" + m.id + w} className="mwp-p" style={{ ["--pt" as string]: tint }} title={m.name}>
                 <b>{shortName(m)}</b>{crewOf(m) ? <small>{crewOf(m)!.leader}</small> : null}
               </div>,
               ...ds.map((d) => {
@@ -2711,6 +2714,9 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
                       {sh && brkBands(breaksOn(m, bk.d, sh, segs.lunch.get(m.id + "|" + bk.d))).map(({ a: a0, b: b0, lunch, min, clock: ck }) => {
                         const ya = flowY(bi, a0), yb = flowY(bi, b0);
                         if (yb <= ya) return null;
+                        // a planned break that work really ran through (finished, or printing since its real start) wasn't
+                        // taken: no band over that card (Nick, Dec 1: "weird overlays", warm-up drawn across #50013 done 5:32a–9:07a)
+                        if (!ck && items.some((x) => x.y1 < yb - 1 && x.y2 > ya + 1 && (x.g.c.slot?.status === "done" || x.g.c.ran || (x.g.c.slot?.status === "running" && x.g.c.plan)))) return null;
                         const mid = (ya + yb) / 2, inJob = items.some((x) => x.y1 < mid && x.y2 > mid), word = ck || (lunch ? `Lunch ${min} min` : "Warm-up");
                         return <Fragment key={"bk" + a0}>
                           <div className={(lunch ? "ms-lunch" : "ms-warm") + (ck ? " mlc" : "")} style={{ top: ya, height: yb - ya }} title={`${lunch ? "Lunch" : "Warm-up"} ${clockLong(a0)} – ${clockLong(b0)}`} />
