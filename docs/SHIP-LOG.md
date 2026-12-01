@@ -726,3 +726,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 4:29pm · 1.3.971 · Nick · Schedule: SP/EMB switch no longer leaves old press labels in the week grid (duplicate keys); a job started after hours stays today; breaks a job ran through aren't drawn over it; Ready to schedule fills beside the tools
 - Dec 1 4:32pm · 1.3.972 · Nick · Shipped: Reprint label (shipping label, box label, both or work order; pick the boxes) to this computer's Zebra, nothing charged again
 - Dec 1 4:35pm · 1.3.973 · Nick · Schedule: Ready to schedule's bottom lines up with the tools; the same gap above Weekly
+- Dec 1 4:38pm · 1.3.974 · Nick · Schedule: Ready to schedule flows into the presses: brand line along its bottom and a point aimed down
