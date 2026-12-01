@@ -721,3 +721,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 4:17pm · 1.3.966 · Nick · Order page: a mockup drawn again by itself and still stale isn't redrawn again for the same prints (Group.mockupTry): #50227 redrew its 21 groups on every open, 15,000 pictures, the page froze
 - Dec 1 4:18pm · 1.3.967 · Nick · Order page reads its newest 600 events (an order with thousands opened slowly)
 - Dec 1 4:20pm · 1.3.968 · Nick · Weekly run panel is the whole run: every booking on the press for the same run day and customer, whichever day's part (today's or the continued) is clicked
+- Dec 1 4:21pm · 1.3.969 · Nick · Phone scan of a weekly-run job offers the whole run (every day's part), not just that day's

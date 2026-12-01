@@ -83,20 +83,21 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   // of the same run day there: the run's POs, worked as one job (components/WeeklyRun.tsx, like the crew menu)
   const run = await (async () => {
     if (card.kind !== "o") return null;
-    const { data: me } = await admin.from("orders").select("production_date").eq("id", card.id).maybeSingle();
+    const { data: me } = await admin.from("orders").select("production_date, customer_id").eq("id", card.id).maybeSingle();
     const pd = (me?.production_date as string | null) || "";
-    if (!pd) return null;
-    const { data: mine } = await admin.from("production_slots").select("machine, day").eq("order_id", card.id).is("finished_at", null).order("day").limit(1);
-    const m0 = (mine || [])[0] as { machine: string; day: string } | undefined;
+    if (!pd || !me?.customer_id) return null;
+    const { data: mine } = await admin.from("production_slots").select("machine").eq("order_id", card.id).order("day").limit(1);
+    const m0 = (mine || [])[0] as { machine: string } | undefined;
     if (!m0) return null;
-    const { data: sl } = await admin.from("production_slots").select("id, order_id, status").eq("machine", m0.machine).eq("day", m0.day).not("order_id", "is", null).limit(200);
-    const slots = (sl || []) as { id: string; order_id: string; status: string }[];
-    if (slots.length < 2) return null;
-    const { data: os } = await admin.from("orders").select("id, number, nickname, qty, production_date").in("id", [...new Set(slots.map((x) => x.order_id))]);
-    const om = new Map(((os || []) as { id: string; number: number; nickname: string | null; qty: number; production_date: string | null }[]).map((o) => [o.id, o]));
-    const pos = slots.filter((x) => om.get(x.order_id)?.production_date === pd).map((x) => { const o = om.get(x.order_id)!; return { slotId: x.id, number: String(o.number), name: o.nickname || "", qty: o.qty || 0, status: x.status || "scheduled" }; })
+    // the whole run: this customer's orders for the same run day on that press, whatever day each part landed on (a run
+    // that went into the next day is still one run; Nick, Dec 1 2026)
+    const { data: os } = await admin.from("orders").select("id, number, nickname, qty").eq("customer_id", me.customer_id).eq("production_date", pd).is("discarded_at", null);
+    const om = new Map(((os || []) as { id: string; number: number; nickname: string | null; qty: number }[]).map((o) => [o.id, o]));
+    if (om.size < 2) return null;
+    const { data: sl } = await admin.from("production_slots").select("id, order_id, status").eq("machine", m0.machine).in("order_id", [...om.keys()]);
+    const pos = ((sl || []) as { id: string; order_id: string; status: string }[]).map((x) => { const o = om.get(x.order_id)!; return { slotId: x.id, number: String(o.number), name: o.nickname || "", qty: o.qty || 0, status: x.status || "scheduled" }; })
       .sort((a, b) => +a.number - +b.number);
-    return pos.length >= 2 ? { machine: m0.machine, day: m0.day, pos } : null;
+    return pos.length >= 2 ? { machine: m0.machine, day: pd, pos } : null;
   })().catch(() => null);
 
   // shipping (staff with the Shipping Center)
