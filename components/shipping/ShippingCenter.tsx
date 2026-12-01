@@ -12,6 +12,7 @@ import { addTracking } from "@/app/shop/tracking-actions";
 import { requestLabels, labelsPrinted, suppliedShipped } from "@/app/shop/supplied-label-actions";
 import { labelFileZpl } from "@/lib/labelRaster";
 import { myPrinter } from "@/lib/labelPrinter";
+import ReprintLabel from "@/components/shipping/ReprintLabel";
 import { shipPart } from "@/app/shop/parts-actions";
 import { kindsOf, mixParts, MIX_ABBR, MIX_WORD, type MixPart, type MixSlot } from "@/lib/mixParts";
 import type { MachineType } from "@/lib/production";
@@ -63,6 +64,7 @@ export default function ShippingCenter({ embedded = false, shipReq = null, filte
   const [shipped, setShipped] = useState<(Shipment & { label: string; customer: string })[]>([]);
   const wantRef = useRef("");
   // Void labels (Nick, Nov 23 2026: "if we make a mistake on a label… void the labels so we don't get charged")
+  const [reprint, setReprint] = useState<(Shipment & { label: string }) | null>(null);
   const [voidAsk, setVoidAsk] = useState(""), [voidWhy, setVoidWhy] = useState(""), [voidBusy, setVoidBusy] = useState(""), [voidMsg, setVoidMsg] = useState<{ id: string; text: string; ok: boolean } | null>(null);
   async function voidLabels(id: string) {
     setVoidBusy(id); setVoidMsg(null);
@@ -272,7 +274,7 @@ export default function ShippingCenter({ embedded = false, shipReq = null, filte
                   <td className="aa-s">{BILL_LABEL[s.bill_to]}</td>
                   <td className="aa-s">{s.boxes.filter((b) => b.tracking).map((b) => <div key={b.n}><a href={trackingLink(b.tracking!)} target="_blank" rel="noreferrer">{b.tracking}</a></div>)}
                     {voidMsg?.id === s.id && <div className={voidMsg.ok ? "shv-ok" : "shv-err"}>{voidMsg.text}</div>}</td>
-                  <td className="r">{s.boxes.some((b) => b.ep_id && b.tracking) && (voidAsk === s.id ? (
+                  <td className="r" style={{ whiteSpace: "nowrap" }}>{voidAsk !== s.id && s.boxes.length > 0 && <button type="button" className="btn sm" onClick={() => setReprint(s)} title="Print a label again: the shipping label, our box label or the work order">Reprint label</button>}{" "}{s.boxes.some((b) => b.ep_id && b.tracking) && (voidAsk === s.id ? (
                     <span className="shv-ask">
                       <input value={voidWhy} onChange={(e) => setVoidWhy(e.target.value)} placeholder="Why? (optional)" aria-label="Why void" />
                       <button type="button" className="btn sm shv-yes" disabled={voidBusy === s.id} onClick={() => void voidLabels(s.id)}>{voidBusy === s.id ? "Voiding…" : `Void ${s.boxes.filter((b) => b.ep_id && b.tracking).length} label${s.boxes.filter((b) => b.ep_id && b.tracking).length === 1 ? "" : "s"}`}</button>
@@ -287,6 +289,7 @@ export default function ShippingCenter({ embedded = false, shipReq = null, filte
         </div>
       )}
 
+      {reprint && <ReprintLabel s={reprint} label={/^#/.test(reprint.label) ? reprint.label : `#${reprint.label}`} onClose={() => setReprint(null)} onDone={(m) => { setReprint(null); setNote(m); }} />}
       {open && <ShipWindow t={open.item} existing={open.item.shipment} settings={settings.ship} focusBox={open.box}
         onClose={() => { setOpen(null); setTimeout(() => scanRef.current?.focus(), 50); }}
         onDone={(m) => { setOpen(null); setNote(m); load(); setTimeout(() => scanRef.current?.focus(), 50); }} />}

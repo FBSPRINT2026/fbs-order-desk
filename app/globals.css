@@ -24532,3 +24532,20 @@ button.sst-o{cursor:pointer}button.sst-o:hover{border-color:var(--accent);backgr
 .rost-tb td{padding:3px 8px;border-bottom:1px solid var(--line-2,var(--line))}
 .rost-tb .rost-z,.rost-tb .rost-n{white-space:nowrap;font-weight:700}
 .rost-tb tfoot td{color:var(--ink-3);font-size:12px;border:0}
+/* Reprint a label (Shipped; components/shipping/ReprintLabel.tsx) */
+.rpl-bg{position:fixed;inset:0;background:rgba(15,23,35,.25);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px}
+.rpl{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(20,30,50,.18);padding:14px 16px;width:min(380px,100%)}
+.rpl h3{font:800 16px var(--display);margin:0 0 2px}
+.rpl p{margin:0;font-size:12.5px}
+.rpl-l{display:flex;align-items:center;gap:6px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:700;margin:12px 0 6px}
+.rpl-l small{text-transform:none;letter-spacing:0;font-weight:400}.rpl-l .linkbtn{margin-left:auto;text-transform:none;letter-spacing:0}
+.rpl-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.rpl-seg button{border:0;border-right:1px solid var(--line-2);background:var(--surface);padding:7px 0;font:600 12.5px var(--body);color:var(--ink);cursor:pointer;white-space:nowrap}
+.rpl-seg button:last-child{border-right:0}.rpl-seg button.on{background:var(--accent-soft,#eef5ff);color:var(--accent)}.rpl-seg button:disabled{color:var(--ink-3);opacity:.5;cursor:default}
+.rpl-boxes{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow-y:auto}
+.rpl-b{display:flex;align-items:center;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:14px var(--body);color:var(--ink);cursor:pointer;text-align:left}
+.rpl-b i{width:16px;height:16px;border:1.5px solid var(--ink-3);border-radius:4px;flex:none}
+.rpl-b span{flex:1}.rpl-b small{color:var(--ink-3);font-size:12px;white-space:nowrap}
+.rpl-b.on{border-color:var(--accent);background:var(--accent-soft,#f3f8ff)}.rpl-b.on i{background:var(--accent);border-color:var(--accent)}
+.rpl-err{color:var(--danger);font-size:12.5px;margin-top:8px}
+.rpl-ft{display:flex;align-items:center;gap:8px;margin-top:14px}
