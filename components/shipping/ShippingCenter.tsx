@@ -298,10 +298,12 @@ export default function ShippingCenter({ embedded = false, shipReq = null, filte
 function ShipLine({ x, perBox, presets = [], defaultBox = "", missing, showCust, onOpen, trk, onTrk, onTracked, parts, went }: { x: Item; perBox: number; presets?: { name: string; length: number; width: number; height: number }[]; defaultBox?: string; missing?: string[]; showCust: boolean; onOpen: () => void; trk: boolean; onTrk: () => void; onTracked: (msg: string) => void;
   /** a mixed job partly printed: its parts, and the part that already went */ parts?: MixPart[]; went?: Shipment | null }) {
   const late = !!x.due && x.due.slice(0, 10) < new Date().toISOString().slice(0, 10);
-  const boxes = x.shipment?.boxes?.length || estimateBoxes(x.pieces, perBox);
+  const boxes0 = x.shipment?.boxes?.length || estimateBoxes(x.pieces, perBox);
   // customer supplied labels (Nick, Dec 1 2026): Request labels / Print labels on the Zebra / Mark completed
   const sup = x.bill === "supplied" ? x.supplied || { carrier: "", account: "", supplied: true } : null;
   const nl = sup?.labels?.length || 0;
+  // on their labels, a label is a box
+  const boxes = sup && nl ? nl : sup?.requested?.boxes?.length || boxes0;
   const [busy, setBusy] = useState(""), [err, setErr] = useState(""), [ask, setAsk] = useState(false);
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M/i, (_, a) => a.toLowerCase()) : "");
   const supTag = sup ? (nl ? (sup.printed_at ? `printed ${when(sup.printed_at)}` : `${nl} label${nl === 1 ? "" : "s"}`) : sup.requested ? `labels requested ${new Date(sup.requested.at).toLocaleDateString([], { month: "short", day: "numeric" })}` : "waiting on labels") : "";
