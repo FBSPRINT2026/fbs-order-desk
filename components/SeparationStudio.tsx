@@ -327,10 +327,11 @@ export const ART_KINDS = "PNG, JPG, WebP, SVG, Illustrator (.ai), PDF or EPS";
 const isEps = (name: string, type = "") => /\.eps$/i.test(name) || (/postscript/i.test(type) && !/\.ai$/i.test(name));
 const isPdf = (name: string, type = "") => /\.(pdf|ai)$/i.test(name) || /pdf|illustrator/i.test(type);
 /** vector files we read ourselves (EPS, .ai, PDF): their shapes, or null for pictures and SVG */
-export async function readVector(blob: Blob, name: string, type = ""): Promise<VArt | null> {
+/** `strokes`: keep a PDF / .ai file's stroked lines as stroke shapes (the Studio separates them as lines; Dec 1 2026) */
+export async function readVector(blob: Blob, name: string, type = "", o: { strokes?: boolean } = {}): Promise<VArt | null> {
   if (isEps(name, type)) return parseEps(await blob.text());
   if (isPdf(name, type)) {
-    try { return await parsePdf(new Uint8Array(await blob.arrayBuffer()), browserInflate); }
+    try { return await parsePdf(new Uint8Array(await blob.arrayBuffer()), browserInflate, o.strokes ? { strokes: true } : undefined); }
     catch (e) { return { ok: false, why: e instanceof Error ? e.message : "couldn't be read", x: 0, y: 0, w: 1, h: 1, shapes: [] }; }
   }
   return null;
@@ -633,7 +634,7 @@ export default function SeparationStudio({ id }: { id: string }) {
     if (des && (isEps(des.file_name || des.file_path, des.file_type || "") || isPdf(des.file_name || des.file_path, des.file_type || ""))) {
       const [{ data: ev }, { data: su }] = await Promise.all([sb.storage.from("proofs").download(des.file_path), sb.storage.from("proofs").createSignedUrl(des.file_path, 3600)]);
       setOrigUrl(su?.signedUrl || "");
-      const v = ev ? await readVector(ev, des.file_name || des.file_path, des.file_type || "") : null;
+      const v = ev ? await readVector(ev, des.file_name || des.file_path, des.file_type || "", { strokes: true }) : null;
       if (v?.ok) { fromShapes.current = true; setVart(v); return; } // (the picture of it is drawn from the shapes, below)
       if (v) setVart(v); // shows why, and a picture of it is separated instead
       // .ai / PDF that isn't flat shapes: drawn from the file itself at high resolution (sharper than the saved preview)

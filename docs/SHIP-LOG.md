@@ -708,3 +708,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 2:18pm · 1.3.953 · Nick · Ship: Customer supplied labels (upload their label files, one per box, tracking from the file name, Mark shipped; Print labels opens them); third-party billing renamed Bill third party · UPS / FedEx
 - Dec 1 2:19pm · 1.3.954 · Nick · Mockup Creator: a logo color with its ink saved stays folded when reopened (the suggestions made it look unsaved)
 - Dec 1 2:21pm · 1.3.955 · Nick · Separation Studio: SVG art with stroked outlines (pasted from Illustrator) separates as vector, strokes drawn as the art's own lines, instead of going the picture route (#50212's broken white line)
+- Dec 1 2:26pm · 1.3.956 · Nick · Separation Studio: .ai / PDF art with stroked lines separates as vector too (strokes drawn as lines)
