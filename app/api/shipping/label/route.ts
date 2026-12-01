@@ -33,7 +33,7 @@ export async function GET(req: Request) {
         const { data: f } = await admin.storage.from("proofs").download(box.file.path);
         if (!f) throw new Error(`Couldn't open ${box.file.name}.`);
         const b = new Uint8Array(await f.arrayBuffer());
-        if (/\.pdf$/i.test(box.file.name) || f.type === "application/pdf") { const src = await PDFDocument.load(b); for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg); }
+        if (/\.pdf$/i.test(box.file.name) || f.type === "application/pdf") { const src = await PDFDocument.load(b); const idx = box.file.page ? [box.file.page - 1].filter((i) => i < src.getPageCount()) : src.getPageIndices(); for (const pg of await out.copyPages(src, idx)) out.addPage(pg); }
         else {
           if (asPng && /png/i.test(f.type)) return new NextResponse(Buffer.from(b), { headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=600" } });
           const img = /png/i.test(f.type) || /\.png$/i.test(box.file.name) ? await out.embedPng(b) : await out.embedJpg(b);

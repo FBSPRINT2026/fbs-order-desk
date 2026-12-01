@@ -8,7 +8,8 @@ export type ThirdParty = { carrier: "FedEx" | "UPS" | ""; account: string; zip?:
    *  have 3 labels to upload for Illusive"): they send the labels, nothing is billed or bought; `labels` are the files
    *  (proofs bucket), one a box, uploaded on the order's Delivery or in Ship */
   supplied?: boolean; labels?: SuppliedLabel[] };
-export type SuppliedLabel = { path: string; name: string; tracking?: string };
+/** one label: its file, the page of it that's this box's label (a PDF of several), and its tracking */
+export type SuppliedLabel = { path: string; name: string; page?: number; tracking?: string; carrier?: string };
 /** the order ships on labels the customer sent */
 export const isSupplied = (o: { delivery_method?: string | null; third_party?: ThirdParty | null }) => o.delivery_method === "ship" && !!o.third_party?.supplied;
 

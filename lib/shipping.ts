@@ -2,7 +2,7 @@ import type { ShipAddress, ShipSettings } from "@/lib/pricing";
 
 /** Shipping center: boxes, addresses and what we charge. Shared by the shop screens and the server. */
 
-export type Box = { /** a label the customer sent (BillTo supplied): its file in storage (proofs bucket) */ file?: { path: string; name: string }; n: number; length: number | ""; width: number | ""; height: number | ""; weight: number | ""; tracking?: string; label_url?: string; /** the label for the Zebra, and its EasyPost shipment (Reprint labels) */ zpl_url?: string; ep_id?: string };
+export type Box = { /** a label the customer sent (BillTo supplied): its file in storage (proofs bucket) */ file?: { path: string; name: string; /** its page in a PDF of several labels (from 1) */ page?: number }; n: number; length: number | ""; width: number | ""; height: number | ""; weight: number | ""; tracking?: string; label_url?: string; /** the label for the Zebra, and its EasyPost shipment (Reprint labels) */ zpl_url?: string; ep_id?: string };
 /** who pays: FBS, the third party's UPS / FedEx account, or labels the customer sends (a reseller's own, uploaded; Nick,
  *  Dec 1 2026: "customer supplied labels… upload… 3 labels for Illusive") */
 export type BillTo = "fbs" | "ups" | "fedex" | "supplied";
@@ -17,6 +17,17 @@ export type Shipment = {
 };
 
 export const BILL_LABEL: Record<BillTo, string> = { fbs: "Our account (FBS)", ups: "Bill third party · UPS", fedex: "Bill third party · FedEx", supplied: "Customer supplied labels" };
+/** the tracking number printed on a label (its words: "TRACKING #: 1Z 4E5 ...", "TRK# 7712 3456 7890") and its carrier, else "" */
+export function trackingInText(t: string): { tracking: string; carrier: string } {
+  const s = (t || "").replace(/\s+/g, " ");
+  const ups = s.match(/1Z ?(?:[0-9A-Z] ?){16}/i)?.[0];
+  if (ups) return { tracking: ups.replace(/ /g, "").toUpperCase(), carrier: "UPS" };
+  // a number after a tracking word, spaces inside allowed (FedEx 12 / 15 / 20 / 22 digits, USPS 20 / 22)
+  const near = s.match(/(?:TRACKING|TRK|TRACK)\s*(?:#|NO\.?|NUMBER)?\s*:?\s*((?:\d ?){12,22})/i)?.[1]?.replace(/ /g, "");
+  const n = near && [12, 15, 20, 22].includes(near.length) ? near : s.match(/(?<!\d)(?:9\d{19,21}|\d{4} \d{4} \d{4}(?: \d{4} \d{4}(?: \d{2})?)?)(?!\d)/)?.[0]?.replace(/ /g, "") || "";
+  if (!n) return { tracking: "", carrier: "" };
+  return { tracking: n, carrier: /usps|postal/i.test(s) || /^9[2-5]/.test(n) ? "USPS" : /fedex/i.test(s) ? "FedEx" : /ups/i.test(s) ? "UPS" : "" };
+}
 /** a tracking number in a label file's name (UPS 1Z…, FedEx / USPS digits), else "" */
 export const trackingInName = (name: string) => (name.match(/1Z[0-9A-Z]{16}/i)?.[0] || name.match(/(?<!\d)(\d{20,22}|\d{15}|\d{12})(?!\d)/)?.[0] || "").toUpperCase();
 

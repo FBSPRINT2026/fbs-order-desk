@@ -15,7 +15,7 @@ export type ShipTarget = {
   pieces: number; due: string | null; to: ShipAddress; service: string;
   bill: BillTo; account: string; zip: string;
   /** the customer's own carrier account to ship on (EasyPost id, customers.ship_on); empty = FBS's */ shipOn?: string;
-  /** labels the customer sent, uploaded on the order (ThirdParty.labels): the boxes to start from */ labels?: { path: string; name: string; tracking?: string }[];
+  /** labels the customer sent, uploaded on the order (ThirdParty.labels): the boxes to start from */ labels?: { path: string; name: string; page?: number; tracking?: string }[];
 };
 
 /** When a rate arrives: the carrier's date, else business days from today. */
@@ -63,8 +63,8 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
   const defaultSize = settings.boxes.find((b) => b.name === settings.defaultBox) || settings.boxes[0];
   const [boxes, setBoxes] = useState<Box[]>(() => {
     // labels uploaded on the order that this shipment doesn't have yet join it, one a box
-    const have = new Set((existing?.boxes || []).map((b) => b.file?.path).filter(Boolean));
-    const fromOrder = (t.labels || []).filter((l) => !have.has(l.path)).map((l): Box => ({ n: 0, length: "", width: "", height: "", weight: "", file: { path: l.path, name: l.name }, ...(l.tracking ? { tracking: l.tracking } : {}) }));
+    const have = new Set((existing?.boxes || []).map((b) => (b.file ? `${b.file.path}#${b.file.page || 0}` : "")).filter(Boolean));
+    const fromOrder = (t.labels || []).filter((l) => !have.has(`${l.path}#${l.page || 0}`)).map((l): Box => ({ n: 0, length: "", width: "", height: "", weight: "", file: { path: l.path, name: l.name, ...(l.page ? { page: l.page } : {}) }, ...(l.tracking ? { tracking: l.tracking } : {}) }));
     const base = existing?.boxes?.length ? existing.boxes : fromOrder.length ? [] : newBoxes(estimate, defaultSize);
     return [...base.filter((b) => !fromOrder.length || b.file), ...fromOrder].map((b, i) => ({ ...b, n: i + 1 }));
   });
@@ -158,7 +158,10 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
       const path = `shipping/${t.id}/${Date.now()}-${f.name.replace(/[^\w.-]+/g, "_")}`;
       const r = await sb.storage.from("proofs").upload(path, f, { upsert: true, contentType: f.type || "application/octet-stream" });
       if (r.error) { setErr(`Couldn't add ${f.name}: ${r.error.message}`); continue; }
-      add.push({ n: 0, length: "", width: "", height: "", weight: "", file: { path, name: f.name }, tracking: trackingInName(f.name) || undefined });
+      // each page of a PDF is a box's label, its tracking read off it (app/api/shipping/label-read)
+      const j = await fetch("/api/shipping/label-read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) }).then((r) => r.json()).catch(() => null) as { pages?: { tracking: string }[] } | null;
+      const pages = j?.pages?.length ? j.pages : [{ tracking: "" }];
+      pages.forEach((p, k) => add.push({ n: 0, length: "", width: "", height: "", weight: "", file: { path, name: f.name, ...(pages.length > 1 ? { page: k + 1 } : {}) }, tracking: p.tracking || trackingInName(f.name) || undefined }));
     }
     setBoxes((bs) => renumber([...bs.filter((b) => b.file), ...add]));
     setBusy("");
@@ -259,7 +262,7 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
     // supplied labels: the order's Delivery shows the same files
     if (supplied && t.kind === "order") {
       const { data: od } = await sb.from("orders").select("third_party").eq("id", t.id).maybeSingle();
-      await sb.from("orders").update({ third_party: { ...((od?.third_party as object) || { carrier: "", account: "" }), supplied: true, labels: labeled.map((b) => ({ path: b.file!.path, name: b.file!.name, ...(b.tracking ? { tracking: b.tracking } : {}) })) } }).eq("id", t.id);
+      await sb.from("orders").update({ third_party: { ...((od?.third_party as object) || { carrier: "", account: "" }), supplied: true, labels: labeled.map((b) => ({ path: b.file!.path, name: b.file!.name, ...(b.file!.page ? { page: b.file!.page } : {}), ...(b.tracking ? { tracking: b.tracking } : {}) })) } }).eq("id", t.id);
     }
     if (status === "shipped" && t.kind === "order") {
       const nums = boxes.map((b) => (b.tracking || "").trim()).filter(Boolean);
@@ -367,9 +370,9 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
                 {labeled.length > 0 && <div className="fit-wrap"><table className="sw-boxes sw-suplist">
                   <thead><tr><th>Box</th><th>Label</th><th>Tracking #</th><th /></tr></thead>
                   <tbody>{labeled.map((b) => { const i = boxes.indexOf(b); return (
-                    <tr key={b.file!.path} className="ok">
+                    <tr key={`${b.file!.path}#${b.file!.page || 0}`} className="ok">
                       <td className="sw-n">Box {labeled.indexOf(b) + 1}</td>
-                      <td><button type="button" className="linkbtn" onClick={() => void openLabel(b.file!.path)} title="Open it to print">{b.file!.name}</button></td>
+                      <td><button type="button" className="linkbtn" onClick={() => void openLabel(b.file!.path)} title="Open it to print">{b.file!.name}{b.file!.page ? ` · page ${b.file!.page}` : ""}</button></td>
                       <td><input type="text" className="sw-trk" value={b.tracking || ""} placeholder="1Z… / 7…" onChange={(e) => setBox(i, { tracking: e.target.value.trim() })} aria-label={`Box ${labeled.indexOf(b) + 1} tracking`} /></td>
                       <td><button type="button" className="btn icon ghost sm" aria-label="Remove this label" onClick={() => removeBox(i)}>✕</button></td>
                     </tr>); })}</tbody>

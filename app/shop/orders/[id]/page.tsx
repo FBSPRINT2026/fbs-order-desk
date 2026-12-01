@@ -2325,6 +2325,12 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
                     const up = { ship_bill: (t.carrier === "UPS" ? "ups" : "fedex") as "ups" | "fedex", [t.carrier === "UPS" ? "ship_ups_account" : "ship_fedex_account"]: t.account.trim(), ship_bill_zip: (t.zip || "").trim() };
                     sb.from("customers").update(up).eq("id", cust.id).then(() => setCustomers((cs) => cs.map((x) => (x.id === cust.id ? { ...x, ...up } : x))));
                   };
+                  // a label file read: each page of a PDF is one box's label, with the tracking printed on it (Dec 1 2026)
+                  const readLabels = async (path: string, name: string): Promise<SuppliedLabel[]> => {
+                    const j = await fetch("/api/shipping/label-read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) }).then((r) => r.json()).catch(() => null) as { pages?: { tracking: string; carrier: string }[] } | null;
+                    const pages = j?.pages?.length ? j.pages : [{ tracking: "", carrier: "" }];
+                    return pages.map((p, i) => ({ path, name, ...(pages.length > 1 ? { page: i + 1 } : {}), ...(p.tracking || trackingInName(name) ? { tracking: p.tracking || trackingInName(name) } : {}), ...(p.carrier ? { carrier: p.carrier } : {}) }));
+                  };
                   return (
                     <div className="tp-wrap">
                       <label className="check"><input type="checkbox" checked={!!tp && !tp.supplied} onChange={(e) => patch((d) => {
@@ -2350,19 +2356,24 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
                             for (const f of files) {
                               const path = `shipping/${o.id}/${Date.now()}-${f.name.replace(/[^\w.-]+/g, "_")}`;
                               const r = await sb.storage.from("proofs").upload(path, f, { upsert: true, contentType: f.type || "application/octet-stream" });
-                              if (!r.error) add.push({ path, name: f.name, ...(trackingInName(f.name) ? { tracking: trackingInName(f.name) } : {}) });
+                              if (!r.error) add.push(...(await readLabels(path, f.name)));
                             }
                             if (add.length) patch((d) => { if (d.third_party?.supplied) d.third_party = { ...d.third_party, labels: [...(d.third_party.labels || []), ...add] }; });
                           }} />{(tp.labels || []).length ? "+ Add labels" : "Upload their labels"}</label>
                           {(tp.labels || []).map((l, i) => (
-                            <div key={l.path} className="tp-lbl">
+                            <div key={`${l.path}#${l.page || 0}`} className="tp-lbl">
                               <span className="faint">Box {i + 1}</span>
-                              <button type="button" className="linkbtn" title="Open it to print" onClick={async () => { const { data } = await sb.storage.from("proofs").createSignedUrl(l.path, 3600); if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener"); }}>{l.name}</button>
+                              <button type="button" className="linkbtn" title="Open it to print" onClick={async () => { const { data } = await sb.storage.from("proofs").createSignedUrl(l.path, 3600); if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener"); }}>{l.name}{l.page ? ` · page ${l.page}` : ""}</button>
                               <input type="text" aria-label={`Box ${i + 1} tracking`} placeholder="Tracking #" value={l.tracking || ""} onChange={(e) => patch((d) => { const ls = [...(d.third_party?.labels || [])]; ls[i] = { ...ls[i], tracking: e.target.value.trim() }; d.third_party = { ...d.third_party!, labels: ls }; })} />
                               <button type="button" className="btn icon ghost sm" aria-label="Remove this label" onClick={() => patch((d) => { d.third_party = { ...d.third_party!, labels: (d.third_party?.labels || []).filter((_, j) => j !== i) }; })}>✕</button>
                             </div>
                           ))}
-                          <p className="faint">They send the labels: no shipping is charged. Ship starts with these, one a box.</p>
+                          {(tp.labels || []).some((l) => !l.tracking && !l.page) && <button type="button" className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={async () => {
+                            const ls = tp.labels || [], out: SuppliedLabel[] = [];
+                            for (const l of ls) out.push(...(!l.tracking && !l.page ? await readLabels(l.path, l.name) : [l]));
+                            patch((d) => { if (d.third_party?.supplied) d.third_party = { ...d.third_party, labels: out }; });
+                          }}>Read the tracking off the labels</button>}
+                          <p className="faint">They send the labels: no shipping is charged. When it&apos;s ready, Ship (here or in the Shipping Center) opens with these as the boxes; Mark shipped sends the tracking and completes the order.</p>
                         </div>
                       )}
                       {tp && !tp.supplied && (
@@ -2382,7 +2393,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
                   );
                 })()}
                 {o.delivery_method !== "pickup" && o.delivery_method !== "tbd" && (
-                  <div className="grid g2">
+                  <div className={"grid g2" + (o.delivery_method === "ship" && o.third_party?.supplied ? " tp-off" : "")} title={o.delivery_method === "ship" && o.third_party?.supplied ? "Their labels have the address and tracking" : undefined}>
                     <div className="field"><label htmlFor="o-st">{o.delivery_method === "ship" ? "Ship to" : "Deliver to"}</label><textarea id="o-st" rows={3} value={o.ship_to || ""} onChange={(e) => patch((d) => { d.ship_to = e.target.value; })} /></div>
                     {o.delivery_method === "ship" && <div className="field"><label htmlFor="o-tr">Tracking #</label><input id="o-tr" type="text" value={o.tracking || ""} onChange={(e) => patch((d) => { d.tracking = e.target.value; })} /></div>}
                   </div>
