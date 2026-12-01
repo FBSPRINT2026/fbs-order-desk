@@ -28,7 +28,7 @@ async function state(admin: SupabaseClient): Promise<State> {
 }
 const save = (admin: SupabaseClient, s: State) => admin.from("app_keys").upsert({ name: KEY, value: s }, { onConflict: "name" });
 
-async function acct(admin: SupabaseClient): Promise<MailAccount | null> {
+export async function acct(admin: SupabaseClient): Promise<MailAccount | null> {
   const { data } = await admin.from("site_mailbox").select("email, smtp_host, enc_password").eq("id", 1).maybeSingle();
   if (!data?.enc_password || !data.email) return null;
   const host = String(data.smtp_host || DEFAULT_MAIL_HOST);

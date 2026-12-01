@@ -711,3 +711,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 2:26pm · 1.3.956 · Nick · Separation Studio: .ai / PDF art with stroked lines separates as vector too (strokes drawn as lines)
 - Dec 1 2:31pm · 1.3.957 · Nick · Order Delivery: Customer supplied labels under Bill third party (upload their label files, tracking per box, no shipping charged); Ship and the Shipping Center start from them
 - Dec 1 2:40pm · 1.3.958 · Nick · Supplied labels: tracking read off each label, a PDF of several labels split into a box each; Ship to / Tracking grayed out when their labels ship it
+- Dec 1 2:52pm · 1.3.959 · Nick · Customer supplied labels on Outbound: tag under the job, Request Labels (box sizes + weights emailed from portal@, [FBS #] subject), replies' labels put on the job by themselves (every 10 min, every 2 from 4-6 PM), Print Labels on the Zebra, Mark Completed

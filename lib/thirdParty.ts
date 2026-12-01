@@ -7,7 +7,10 @@ export type ThirdParty = { carrier: "FedEx" | "UPS" | ""; account: string; zip?:
   /** customer supplied labels (Nick, Dec 1 2026: "sometimes our resellers will supply us labels… for Andrew, I'm going to
    *  have 3 labels to upload for Illusive"): they send the labels, nothing is billed or bought; `labels` are the files
    *  (proofs bucket), one a box, uploaded on the order's Delivery or in Ship */
-  supplied?: boolean; labels?: SuppliedLabel[] };
+  supplied?: boolean; labels?: SuppliedLabel[];
+  /** asked the customer for them (Request labels): when, who, and the boxes sent (Dec 1 2026, Tiger Blue) */ requested?: { at: string; by: string; to: string[]; boxes: { length: number; width: number; height: number; weight: number }[] };
+  /** printed on the Zebra (Outbound's Print labels), when; Mark completed follows */ printed_at?: string;
+  /** their reply came with labels (the portal inbox), when */ labels_at?: string };
 /** one label: its file, the page of it that's this box's label (a PDF of several), and its tracking */
 export type SuppliedLabel = { path: string; name: string; page?: number; tracking?: string; carrier?: string };
 /** the order ships on labels the customer sent */

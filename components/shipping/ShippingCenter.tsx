@@ -9,6 +9,9 @@ import { custLabel } from "@/lib/format";
 import { mergeSettings, type Customer, type Group, type Settings, type ShipAddress } from "@/lib/pricing";
 import { addressFromText, addressReady, splitSuite, carrierOf, emptyAddress, estimateBoxes, oneLine, trackingLink, BILL_LABEL, type BillTo, type Shipment } from "@/lib/shipping";
 import { addTracking } from "@/app/shop/tracking-actions";
+import { requestLabels, labelsPrinted, suppliedShipped } from "@/app/shop/supplied-label-actions";
+import { labelFileZpl } from "@/lib/labelRaster";
+import { myPrinter } from "@/lib/labelPrinter";
 import { shipPart } from "@/app/shop/parts-actions";
 import { kindsOf, mixParts, MIX_ABBR, MIX_WORD, type MixPart, type MixSlot } from "@/lib/mixParts";
 import type { MachineType } from "@/lib/production";
@@ -24,23 +27,23 @@ import { useUrlSearch } from "@/lib/useUrlSearch";
 
 type NewRow = { third_party?: ThirdParty | null; id: string; number: number; nickname: string; qty: number; due_date: string | null; customer_id: string | null; ship_to: string; ship_method: string; po_number: string };
 type PvRow = { id: string; visual_id: string; nickname: string; qty: number; due_date: string | null; customer_id: string; po_number: string; status_name: string; ship: PvAddress; delivery: string | null; contact: { fullName?: string; email?: string; phone?: string } | null };
-type Item = ShipTarget & { printavo: boolean; shipment: Shipment | null; /** the rest of an order shipped in parts */ rest?: boolean; /** what's in it: SP / EMB / HP */ kinds?: MachineType[]; /** the customer's PO */ po?: string };
+type Item = ShipTarget & { /** customer supplied labels: the order's ThirdParty (requested, printed…) */ supplied?: ThirdParty; printavo: boolean; shipment: Shipment | null; /** the rest of an order shipped in parts */ rest?: boolean; /** what's in it: SP / EMB / HP */ kinds?: MachineType[]; /** the customer's PO */ po?: string };
 
 const fromPv = (a: PvAddress, c: PvRow["contact"], company: string): ShipAddress => ({
   ...emptyAddress(), company: a?.companyName || company, name: a?.customerName || c?.fullName || "",
   street1: a?.address1 || "", street2: a?.address2 || "", city: a?.city || "", state: a?.state || "", zip: a?.zipCode || "",
   country: !a?.country || /^(us|usa|united states)$/i.test(a.country) ? "US" : a.country, phone: c?.phone || "", email: c?.email || "",
 });
-const billOf = (c?: Customer, tp?: ThirdParty | null): { bill: BillTo; account: string; zip: string; labels?: ThirdParty["labels"] } => {
+const billOf = (c?: Customer, tp?: ThirdParty | null): { bill: BillTo; account: string; zip: string; labels?: ThirdParty["labels"]; supplied?: ThirdParty } => {
   // labels the customer sent (Dec 1 2026)
-  if (tp?.supplied) return { bill: "supplied", account: "", zip: "", labels: tp.labels || [] };
+  if (tp?.supplied) return { bill: "supplied", account: "", zip: "", labels: tp.labels || [], supplied: tp };
   // the order's own "Bill third party" wins over the customer's usual (Oct 30)
   if (tp && (tp.account || "").trim() && tp.carrier) return { bill: tp.carrier === "UPS" ? "ups" : "fedex", account: tp.account.trim(), zip: tp.zip || c?.ship_bill_zip || "" };
   const b = (c?.ship_bill || "fbs") as BillTo;
   return { bill: b, account: b === "ups" ? c?.ship_ups_account || "" : b === "fedex" ? c?.ship_fedex_account || "" : "", zip: c?.ship_bill_zip || "" };
 };
 /** What still has to be filled in before an order can ship. */
-const missingOf = (x: Item) => [
+const missingOf = (x: Item) => x.bill === "supplied" ? (!x.pieces ? ["Piece count"] : []) : [
   !addressReady(x.to) && "Ship-to address",
   x.bill !== "fbs" && !x.account && `${x.bill === "ups" ? "UPS" : "FedEx"} account #`,
   x.bill !== "fbs" && !x.zip && "Billing ZIP",
@@ -228,7 +231,7 @@ export default function ShippingCenter({ embedded = false, shipReq = null, filte
               for (const x of sorted) {
                 if (sortBy === "cust" && x.customer !== cur) { cur = x.customer; const n = sorted.filter((y) => y.customer === cur).length; rows.push(<div key={"g" + cur} className="scr-g">{cur}<span>{n} job{n === 1 ? "" : "s"}</span></div>); }
                 const k = x.kind + x.id;
-                rows.push(<ShipLine key={k} x={x} perBox={settings.ship.perBox} missing={miss ? missingOf(x) : undefined} showCust={sortBy === "job"} onOpen={() => setOpen({ item: x, box: null })}
+                rows.push(<ShipLine key={k} x={x} perBox={settings.ship.perBox} presets={settings.ship.boxes} defaultBox={settings.ship.defaultBox} missing={miss ? missingOf(x) : undefined} showCust={sortBy === "job"} onOpen={() => setOpen({ item: x, box: null })}
                   trk={trkOpen === k} onTrk={() => setTrkOpen(trkOpen === k ? "" : k)} onTracked={(m) => { setTrkOpen(""); setNote(m); void load(); }} />);
               }
               return (
@@ -292,27 +295,110 @@ export default function ShippingCenter({ embedded = false, shipReq = null, filte
 }
 
 /** One job on Ready to ship: click it to ship; + Tracking beside Ship for one shipped some other way (Nick, Nov 19 2026) */
-function ShipLine({ x, perBox, missing, showCust, onOpen, trk, onTrk, onTracked, parts, went }: { x: Item; perBox: number; missing?: string[]; showCust: boolean; onOpen: () => void; trk: boolean; onTrk: () => void; onTracked: (msg: string) => void;
+function ShipLine({ x, perBox, presets = [], defaultBox = "", missing, showCust, onOpen, trk, onTrk, onTracked, parts, went }: { x: Item; perBox: number; presets?: { name: string; length: number; width: number; height: number }[]; defaultBox?: string; missing?: string[]; showCust: boolean; onOpen: () => void; trk: boolean; onTrk: () => void; onTracked: (msg: string) => void;
   /** a mixed job partly printed: its parts, and the part that already went */ parts?: MixPart[]; went?: Shipment | null }) {
   const late = !!x.due && x.due.slice(0, 10) < new Date().toISOString().slice(0, 10);
   const boxes = x.shipment?.boxes?.length || estimateBoxes(x.pieces, perBox);
+  // customer supplied labels (Nick, Dec 1 2026): Request labels / Print labels on the Zebra / Mark completed
+  const sup = x.bill === "supplied" ? x.supplied || { carrier: "", account: "", supplied: true } : null;
+  const nl = sup?.labels?.length || 0;
+  const [busy, setBusy] = useState(""), [err, setErr] = useState(""), [ask, setAsk] = useState(false);
+  const when = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M/i, (_, a) => a.toLowerCase()) : "");
+  const supTag = sup ? (nl ? (sup.printed_at ? `printed ${when(sup.printed_at)}` : `${nl} label${nl === 1 ? "" : "s"}`) : sup.requested ? `labels requested ${new Date(sup.requested.at).toLocaleDateString([], { month: "short", day: "numeric" })}` : "waiting on labels") : "";
+  async function printSup() {
+    if (!sup?.labels?.length) return;
+    setBusy("print"); setErr("");
+    try {
+      const sb = createClient();
+      const dpi = (await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "dpi" }) }).then((r) => r.json()).catch(() => ({ dpi: 203 }))).dpi || 203;
+      const zpls: { title: string; zpl: string }[] = [];
+      for (const [i, l] of sup.labels.entries()) {
+        const { data } = await sb.storage.from("proofs").createSignedUrl(l.path, 600);
+        if (!data?.signedUrl) throw new Error(`Couldn't open ${l.name}.`);
+        const zs = await labelFileZpl(data.signedUrl, /\.pdf$/i.test(l.name) || /\.pdf$/i.test(l.path), dpi, l.page);
+        for (const z of zs) zpls.push({ title: `#${x.number} their label ${i + 1} of ${nl}${l.tracking ? ` · ${l.tracking}` : ""}`, zpl: z });
+      }
+      const r = await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "zpl", labels: zpls, order_id: x.id, printer: myPrinter() }) }).then((r) => r.json()).catch(() => null) as { ok?: boolean; message?: string; error?: string } | null;
+      if (!r || r.error) throw new Error(r?.error || "The label printer didn't answer.");
+      await labelsPrinted(x.id);
+      onTracked(`#${x.number}: ${zpls.length} label${zpls.length === 1 ? "" : "s"} sent to the Zebra${r.message ? ` · ${r.message}` : ""}`);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setBusy("");
+  }
+  async function done() {
+    setBusy("done"); setErr("");
+    const r = await suppliedShipped(x.id);
+    setBusy("");
+    if (!r.ok) setErr(r.error); else onTracked(`#${x.number} shipped on their labels: completed`);
+  }
   return (
     <div className={"scr-l" + (trk ? " open" : "")}>
       <div className="scr-r">
         <button type="button" className="scr-main" onClick={onOpen} title={missing?.length ? "Fill in what's missing and ship it" : "Ship it"}>
           <b className="scr-n">#{x.number}</b>
-          <span className="scr-j">{showCust && <b>{x.customer}</b>}{showCust && x.job ? " · " : ""}{x.job || (!showCust ? x.customer : "")}{x.printavo && <em className="sc-tag">Printavo</em>}{x.shipment && <em className="sc-tag draft">Started</em>}</span>
+          <span className="scr-j">{showCust && <b>{x.customer}</b>}{showCust && x.job ? " · " : ""}{x.job || (!showCust ? x.customer : "")}{x.printavo && <em className="sc-tag">Printavo</em>}{x.shipment && !sup && <em className="sc-tag draft">Started</em>}{sup && <><br /><em className="sc-tag sup">Customer supplied labels · {supTag}</em></>}</span>
           <span className="scr-m">{parts ? <span className="scr-parts">{parts.map((q) => <em key={q.kind} className={q.state === "ok" ? (went ? "went" : "ok") : ""} title={q.note}>{MIX_ABBR[q.kind]} {q.state === "ok" ? (went ? `shipped ${went.shipped_at ? new Date(went.shipped_at).toLocaleDateString([], { month: "short", day: "numeric" }) : ""}` : "printed") : q.state === "run" ? "printing" : q.state === "wt" ? "on the schedule" : "not booked"}</em>)}</span>
             : missing?.length ? <><em className="scr-need">Needs {missing.join(", ").toLowerCase()}</em>{(x.kinds || []).map((k) => <em key={k} className={"scr-k " + k} title={MIX_WORD[k]}>{MIX_ABBR[k]}</em>)}</> : <>{x.rest && <em className="scr-rest">The rest · part shipped</em>}{x.pieces || "?"} pcs · {boxes} box{boxes === 1 ? "" : "es"}{addressReady(x.to) ? ` · ${x.to.city}, ${x.to.state}` : ""}{(x.kinds || []).map((k) => <em key={k} className={"scr-k " + k} title={MIX_WORD[k]}>{MIX_ABBR[k]}</em>)}</>}</span>
           <span className={"scr-d" + (late ? " late" : "")}>{late ? "Late · " : ""}{day(x.due)}</span>
         </button>
-        <span className="scr-a">
+        {sup ? <span className="scr-a">
+          {!nl ? <button type="button" className="btn sm primary" onClick={() => setAsk(true)}>{sup.requested ? "Request Again" : "Request Labels"}</button>
+            : sup.printed_at ? <>
+              <button type="button" className="btn sm" disabled={!!busy} onClick={() => void printSup()}>{busy === "print" ? "Printing…" : "Print Again"}</button>
+              <button type="button" className="btn sm primary" disabled={!!busy} onClick={() => void done()}>{busy === "done" ? "Saving…" : "Mark Completed"}</button></>
+            : <button type="button" className="btn sm primary" disabled={!!busy} onClick={() => void printSup()}>{busy === "print" ? "Printing…" : "Print Labels"}</button>}
+        </span> : <span className="scr-a">
           {!(parts && went) && <button type="button" className={"btn sm" + (trk ? " on" : "")} onClick={onTrk} aria-expanded={trk} title="Shipped some other way (FedEx's site, their account): paste the tracking">+ Tracking</button>}
           {parts && went ? <span className="faint scr-wait">Waiting on the rest</span>
             : <button type="button" className={"btn sm" + (missing?.length || parts ? "" : " primary")} onClick={onOpen}>{missing?.length ? "Fill in" : parts ? "Ship part" : "Ship"}</button>}
-        </span>
+        </span>}
       </div>
+      {err && <div className="pv-err" style={{ margin: "4px 12px" }}>{err}</div>}
+      {ask && sup && <RequestLabels x={x} perBox={perBox} presets={presets} defaultBox={defaultBox} onClose={() => setAsk(false)} onSent={(m) => { setAsk(false); onTracked(m); }} />}
       {trk && <TrackForm x={x} onDone={onTracked} onCancel={onTrk} />}
+    </div>
+  );
+}
+
+/**
+ * Request labels (Nick, Dec 1 2026, Tiger Blue): how many boxes, each one's size and weight, and an email to the customer
+ * from portal@ asking for a label each; their reply's labels go on the job by themselves (lib/labelReplies.ts).
+ */
+function RequestLabels({ x, perBox, presets, defaultBox, onClose, onSent }: { x: Item; perBox: number; presets: { name: string; length: number; width: number; height: number }[]; defaultBox: string; onClose: () => void; onSent: (m: string) => void }) {
+  const d = presets.find((p) => p.name === defaultBox) || presets[0] || { name: "", length: 0, width: 0, height: 0 };
+  const start = x.supplied?.requested?.boxes?.length ? x.supplied.requested.boxes : Array.from({ length: estimateBoxes(x.pieces, perBox) }, () => ({ length: d.length, width: d.width, height: d.height, weight: 0 }));
+  const [bs, setBs] = useState<{ length: number | ""; width: number | ""; height: number | ""; weight: number | "" }[]>(start.map((b) => ({ ...b, weight: b.weight || "" })));
+  const [note, setNote] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const num = (v: string) => (v === "" ? "" : Math.max(0, +v || 0));
+  const set = (i: number, k: "length" | "width" | "height" | "weight", v: string) => setBs((l) => l.map((b, j) => (j === i ? { ...b, [k]: num(v) } : b)));
+  const ok = bs.length > 0 && bs.every((b) => +b.length > 0 && +b.width > 0 && +b.height > 0 && +b.weight > 0);
+  async function send() {
+    setBusy(true); setErr("");
+    const r = await requestLabels(x.id, bs.map((b) => ({ length: +b.length, width: +b.width, height: +b.height, weight: +b.weight })), note);
+    setBusy(false);
+    if (!r.ok) setErr(r.error); else onSent(`#${x.number}: asked ${r.to.join(", ")} for ${bs.length} label${bs.length === 1 ? "" : "s"}`);
+  }
+  return (
+    <div className="pp-modal" role="dialog" aria-modal="true" aria-label={`Request labels for #${x.number}`} onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <div className="pp-sheet rql">
+        <div className="pp-sheet-h"><div><b>Request labels · #{x.number}</b> <span className="faint">{x.customer}{x.job ? ` · ${x.job}` : ""}</span></div><button type="button" className="btn icon ghost" aria-label="Close" onClick={onClose}>✕</button></div>
+        <div className="rql-b">
+          <p className="faint">They&apos;re emailed each box&apos;s size and weight from portal@fbsprint.com; the labels they reply with go on this job and show here to print.</p>
+          {presets.length > 0 && <div className="sw-presets"><span className="faint">All boxes:</span>{presets.map((p) => <button key={p.name} type="button" className="chip" onClick={() => setBs((l) => l.map((b) => ({ ...b, length: p.length, width: p.width, height: p.height })))}>{p.name} {p.length}×{p.width}×{p.height}</button>)}</div>}
+          <table className="sw-boxes"><thead><tr><th>Box</th><th>Length</th><th>Width</th><th>Height</th><th>Weight</th><th /></tr></thead><tbody>
+            {bs.map((b, i) => (
+              <tr key={i}><td className="sw-n">Box {i + 1}</td>
+                {(["length", "width", "height"] as const).map((k) => <td key={k}><div className="sw-in"><input type="number" inputMode="decimal" min={0} step="0.5" value={b[k]} onChange={(e) => set(i, k, e.target.value)} aria-label={`Box ${i + 1} ${k}`} /><span>in</span></div></td>)}
+                <td><div className="sw-in"><input type="number" inputMode="decimal" min={0} step="0.1" value={b.weight} onChange={(e) => set(i, "weight", e.target.value)} aria-label={`Box ${i + 1} weight`} /><span>lb</span></div></td>
+                <td>{bs.length > 1 && <button type="button" className="btn icon ghost sm" aria-label={`Remove box ${i + 1}`} onClick={() => setBs((l) => l.filter((_, j) => j !== i))}>✕</button>}</td></tr>
+            ))}
+          </tbody></table>
+          <button type="button" className="btn sm" onClick={() => setBs((l) => [...l, { ...(l[l.length - 1] || { length: d.length, width: d.width, height: d.height }), weight: "" }])}>+ Add a box</button>
+          <label className="sw-note">Note to them (optional)<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          {err && <div className="pv-err">{err}</div>}
+        </div>
+        <div className="sw-bar"><span className="spacer" /><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!ok || busy} onClick={() => void send()}>{busy ? "Sending…" : `Email ${x.customer || "them"} for ${bs.length} label${bs.length === 1 ? "" : "s"}`}</button></div>
+      </div>
     </div>
   );
 }

@@ -17038,6 +17038,9 @@ main.main .pc-tbl .tbl td:first-child{white-space:normal;max-width:200px}
 .tp-lbl input{grid-column:1/-1;height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:14px var(--body);color:var(--ink);background:var(--surface);min-width:0}
 .tp-box .btn.sm{align-self:flex-start}
 .tp-off{opacity:.45;pointer-events:none;filter:grayscale(.5)}
+html body .scr-j .sc-tag.sup{background:var(--violet-soft);color:var(--violet);font-style:normal;margin-left:0;display:inline-block;margin-top:3px}
+.rql{max-width:720px}
+.rql-b{padding:4px 22px 14px;display:flex;flex-direction:column;gap:10px}
 /* a personalized piece's name under its line on the order (Oct 30) */
 html body .ord .line-b .gl > .gl-pers{grid-column:1/-1}
 .gl-pers{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 6px;padding:6px 10px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--r);background:var(--surface-2);font-size:13px}

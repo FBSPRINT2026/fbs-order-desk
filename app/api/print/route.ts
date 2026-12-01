@@ -46,6 +46,15 @@ export async function POST(req: Request) {
     const r = await queueLabels(admin, list.map((n) => ({ title: `#${card.number} ${of ? `box ${n} of ${of}` : `label ${n} of ${count} (box count to write in)`}`, zpl: boxLabelZpl(card, of ? n : 0, of, ps.dpi), kind: "box", order_id: card.kind === "o" ? card.id : null, archived_order_id: card.kind === "a" ? card.id : null })), who.name, typeof b.printer === "string" ? b.printer : null);
     return NextResponse.json(r, { status: r.ok ? 200 : 202 });
   }
+  // a customer's own shipping labels, made into ZPL on the page (lib/labelRaster.ts; Dec 1 2026): staff only
+  if (b.action === "zpl") {
+    if (who.kind !== "staff") return NextResponse.json({ error: "Staff only." }, { status: 403 });
+    const ls = (Array.isArray(b.labels) ? b.labels : []).filter((x: { zpl?: unknown }) => typeof x?.zpl === "string" && /^\^XA/.test(x.zpl as string)).slice(0, 60) as { title?: string; zpl: string }[];
+    if (!ls.length) return NextResponse.json({ error: "No labels." }, { status: 400 });
+    const r = await queueLabels(admin, ls.map((x) => ({ title: String(x.title || "Shipping label").slice(0, 120), zpl: x.zpl, kind: "ship", order_id: typeof b.order_id === "string" ? b.order_id : null })), who.name, typeof b.printer === "string" ? b.printer : null);
+    return NextResponse.json(r, { status: r.ok ? 200 : 202 });
+  }
+  if (b.action === "dpi") return NextResponse.json({ dpi: ps.dpi });
   return NextResponse.json({ error: "Print what?" }, { status: 400 });
 }
 

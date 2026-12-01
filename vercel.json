@@ -19,6 +19,14 @@
     {
       "path": "/api/cron/draftpunk",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/label-replies",
+      "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/cron/label-replies?fast=1",
+      "schedule": "*/2 21-23 * * *"
     }
   ]
 }
