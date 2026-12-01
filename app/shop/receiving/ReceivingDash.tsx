@@ -94,11 +94,12 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue }: { 
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  // each job sits on the day it runs on the press (the Check-In's own day); a goods problem stays on Today
-  // not on the schedule yet: Later (Nov 11, Nick)
+  // each job sits on the day it runs on the press (the Check-In's own day); not on the schedule yet: Later (Nov 11, Nick).
+  // A goods problem goes with its job: moved to Friday, it's under Friday's day (Nick, Dec 1 2026, #50046 moved off
+  // today for a missing shirt still showed on Today); one not on the schedule stays on Today so it's seen
   const dayOf = (j: CheckJob): Day => {
     const d = by === "due" ? j.due : onSched.get(j.ref) || null;
-    return j.state === "issue" || started.has(j.ref) || (d && d <= today) ? "today" : !d ? "later" : d === d1 ? "tomorrow" : d === d2 ? "next" : "later";
+    return started.has(j.ref) || (d && d <= today) || (j.state === "issue" && !onSched.get(j.ref)) ? "today" : !d ? "later" : d === d1 ? "tomorrow" : d === d2 ? "next" : "later";
   };
   // a started job leaves only once its goods were counted: one on the press that was never counted stays on Today, flagged,
   // so nothing goes missing (Nov 12, #50036 was started on the schedule before its goods came in and vanished from here)

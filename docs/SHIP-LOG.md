@@ -734,3 +734,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 4:54pm · 1.3.979 · Nick · Fix the build: the Key pop-up's list was missing its closing tag
 - Dec 1 5:23pm · 1.3.981 · Amanda · Schedule: booking a job that's already on the schedule moves its booking instead of making a second (#50042 showed twice)
 - Dec 1 5:47pm · 1.3.982 · Nick · Receiving computer asks hourly from 1 PM if the S&S truck came; a paused job shows Resume to anyone; Start on a weekly-run PO asks: whole run or just this order; week press cards: bigger name and operator, press and colors on two lines
+- Dec 1 5:48pm · 1.3.983 · Nick · Receiving: a goods issue sits under the day its job runs (moved to Friday, it's on Friday), not always Today
