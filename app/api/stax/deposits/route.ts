@@ -26,7 +26,8 @@ export async function GET(req: Request) {
   const batch = u.searchParams.get("batch");
   const end = u.searchParams.get("end") || new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   const start = u.searchParams.get("start") || new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
-  const path = batch ? `/query/depositDetail?${new URLSearchParams({ batch_id: batch })}` : `/query/deposit?${new URLSearchParams({ startDate: start, endDate: end })}`;
+  // one deposit's payments: Stax refuses depositDetail without a date range too (Dec 1, 2026), so the same window goes with it
+  const path = batch ? `/query/depositDetail?${new URLSearchParams({ batch_id: batch, startDate: start, endDate: end })}` : `/query/deposit?${new URLSearchParams({ startDate: start, endDate: end })}`;
   const r = await fetch(`${STAX}${path}`, { headers: h, cache: "no-store" });
   const text = await r.text();
   let body: unknown = text;

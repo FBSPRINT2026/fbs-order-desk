@@ -693,3 +693,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Nov 30 6:31pm · 1.3.936 · Amanda · Work order lists every personalization under its group (size, name, qty, where, garment; sorted by size), however many, instead of 'the list is in Production files'; each line says how many and points to it; the page fitting counts the names lists
 - Dec 1 11:39am · 1.3.938 · Amanda · Order reader: a garment read from two copies of the paperwork (a PO and its work order) gets the paperwork's sizes, not double (#50200)
 - Dec 1 11:56am · 1.3.939 · Nick · A canceled invoice owes nothing and shows Canceled everywhere: off statements, bills, the portal's Pay, Receive a Payment, unpaid lists and sales; its QuickBooks invoice is voided when it's canceled (#50016)
+- Dec 1 12:31pm · 1.3.940 · Nick · Stax deposits: one deposit's payments can be read (the date range Stax requires is sent with it)
