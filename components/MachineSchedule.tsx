@@ -1793,7 +1793,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
             <div><i className="mky-sw ok" />On time</div><div><i className="mky-sw warn" />A little over</div><div><i className="mky-sw bad" />Well over</div><div><i className="mky-sw pz" />Paused / lunch</div>
             <div className="mky-sub">On the board</div>
             <div><b className="mky-late">#</b>Late</div><div><i className="mky-sw hold" />Hold</div><div><i className="mky-sw ot" />Overtime</div><div><i className="mky-sw brk" />Warm-up / lunch</div>
-          </div></>}
+          </div></div></>}
     </span>
   );
   // Week | Next 12h, small, on each view's own bar (Nick, Nov 19 2026: "make it small… a little divider… show weekends")
