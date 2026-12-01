@@ -101,7 +101,7 @@ import { resetToRequest, unlinkPrintavo } from "@/app/shop/orders/delete-actions
 import QbLogo from "@/components/QbLogo";
 import { clickUpJobOfOrder, reopenClickUpJob } from "@/app/shop/clickup/actions";
 import OrderOrigin from "@/components/OrderOrigin";
-import { mockupGone, mockupHref, mockupStale, remakeMockup } from "@/lib/mockupFresh";
+import { mockupArtKey, mockupGarmentKey, mockupGone, mockupHref, mockupStale, remakeMockup } from "@/lib/mockupFresh";
 import type { DgzSewout } from "@/lib/digitizeStatus";
 import { garmentFor, sameBrand } from "@/lib/garmentMatch";
 import SampleRunTool, { SampleBar, SampleHead } from "@/components/tools/SampleRunTool";
@@ -407,16 +407,16 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
   useEffect(() => {
     const o = latest.current;
     if (!o || !designs.length || redrawBusy.current || ["request", "completed"].includes(o.status)) return;
-    const due = o.groups.filter((g) => {
-      if (!mockupStale(g, designs)) return false;
-      const k = `fbs:redrawn:${g.id}:${g.mockupAt}`;
-      try { if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, "1"); } catch { /* */ }
-      return true;
-    });
+    // once per change, ever (not per visit): a group still stale after being drawn again for the same prints and garments
+    // isn't drawn again for them (#50227 redrew its 21 groups every time anyone opened it: 15,000 pictures, a frozen page)
+    const tryKey = (g: Group) => `${mockupArtKey(g)}|${mockupGarmentKey(g)}`;
+    const due = o.groups.filter((g) => mockupStale(g, designs) && g.mockupTry !== tryKey(g));
     if (!due.length) return;
     redrawBusy.current = true;
     void (async () => {
       setRedrawing(due.map((g) => g.id));
+      const ids = new Set(due.map((g) => g.id));
+      if (latest.current) latest.current = { ...latest.current, groups: latest.current.groups.map((g) => (ids.has(g.id) ? { ...g, mockupTry: tryKey(g) } : g)) };
       try { await save(); } catch { /* */ }
       for (const g of due) await remakeMockup(o.id, g);
       setRedrawing([]); redrawBusy.current = false;

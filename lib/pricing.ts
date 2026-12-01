@@ -470,6 +470,8 @@ export type Group = { id: string; name?: string; /** youth screens charged, ever
    *  its garments and quantities were read off the paperwork */ masterMockup?: number;
   /** what the saved pictures were drawn from: when it changes they're drawn again by themselves (lib/mockupFresh.ts) */ mockupArt?: import("@/lib/mockupFresh").MockupArt;
   /** staff chose to fill in imprints without making a mockup */ mockupSkipped?: boolean;
+  /** the prints and garments (mockupArtKey | mockupGarmentKey) the order page last drew the pictures again for by itself:
+   *  still stale after that, it isn't tried again for the same thing (Dec 1 2026, #50227: 15,000 pictures redrawn in a loop) */ mockupTry?: string;
   /** photos-only pictures of the latest saved mockups (storage paths), shown as thumbnails on the order */ mockupThumbs?: string[];
   /** the size the mockup is shown on (2T, 3T…), picked in the Mockup Creator; else the middle size of the run */ mockupSize?: string;
   /** where each print was dragged to on the shirt pictures in the Mockup Creator (reference-photo pixels, by imprint id or
