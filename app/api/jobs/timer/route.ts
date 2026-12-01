@@ -34,9 +34,17 @@ async function state(admin: ReturnType<typeof createAdminClient>, employeeId: st
   // paused: my last entry on this job stopped with "Paused: …" and nothing running since
   // my last entry on this job, any of the last 3 days: stopped with "Paused: …" (End of shift today, carried on tomorrow)
   // and nothing running since, it's still paused
-  const { data: myLast } = await admin.from("job_time").select(COLS).eq(col(job), job.id).eq("employee_id", employeeId).eq("voided", false).gte("started_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("started_at", { ascending: false }).limit(1);
-  const last = ((myLast || []) as JobTime[])[0];
-  const paused = !running && last?.ended_at && /^Paused/.test(last.note || "") ? last : null;
+  // the job's last entry by anyone, not only mine: a job one operator (or the press computer) paused shows Resume to
+  // whoever opens it next, never Start again (Nick, Dec 1 2026: "if they pause it, the button should not go back to start")
+  const { data: lastAny } = await admin.from("job_time").select(COLS).eq(col(job), job.id).eq("voided", false).gte("started_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("started_at", { ascending: false }).limit(1);
+  const last = ((lastAny || []) as JobTime[])[0];
+  let paused: JobTime | null = !running && last?.ended_at && /^Paused/.test(last.note || "") ? last : null;
+  // paused on the schedule (right-click → Pause) with no timer entry saying so: the same
+  if (!running && !paused && !(last && !last.ended_at)) {
+    const { data: sl } = await admin.from("production_slots").select("label, progress_at, updated_at, note").eq(col(job), job.id).eq("status", "paused").order("updated_at", { ascending: false }).limit(1);
+    const p = ((sl || []) as { label: string | null; progress_at: string | null; updated_at: string; note: string | null }[])[0];
+    if (p) paused = { id: "", employee_id: employeeId, order_id: job.kind === "o" ? job.id : null, archived_order_id: job.kind === "a" ? job.id : null, job_label: "", task: "Run · " + (p.label || "Whole job"), station: last?.station || "", started_at: p.progress_at || p.updated_at, ended_at: p.progress_at || p.updated_at, pieces: null, note: "Paused: on the schedule", source: "schedule", team_id: null, auto_stopped: false, voided: false };
+  }
   const done = [...new Set(((ran || []) as { task: string }[]).map((r) => r.task.replace(/^Run · /, "")))];
   return { running, paused, log: rows, done };
 }

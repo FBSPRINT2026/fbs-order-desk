@@ -24,8 +24,22 @@ const sticky = { get: (k: string) => { try { return localStorage.getItem(k) || "
 /** the order a press runs a job's spots in: the front (chest, pocket) first, then the back, then sleeves, then the rest */
 const rankOf = (l: string) => /front|chest|pocket|crest/i.test(l) ? 0 : /back|yoke|nape|neck/i.test(l) ? 1 : /sleeve|arm|cuff/i.test(l) ? 2 : 3;
 
-export default function PressTimer({ card, presses, myPress = "", mockups = [] }: { card: JobCard; presses: PressOption[]; /** the press this job is booked on, or this person crews */ myPress?: string; /** each group's mockup pictures, to pick a group by its picture */ mockups?: { name: string; urls: string[]; thumb?: string }[] }) {
+export default function PressTimer({ card, presses, myPress = "", mockups = [], run: wrun = null }: { card: JobCard; presses: PressOption[]; /** the weekly / grouped run this job is on: Start asks whether to start the whole run (Nick, Dec 1 2026) */ run?: { machine: string; day: string; title: string; pos: { slotId: string; number: string; status: string }[] } | null; /** the press this job is booked on, or this person crews */ myPress?: string; /** each group's mockup pictures, to pick a group by its picture */ mockups?: { name: string; urls: string[]; thumb?: string }[] }) {
   const { t, locale } = useT();
+  // a PO on a weekly run (Denver #50045 on the AMS run): Start asks first, "Start the weekly run, or just this order?"
+  // (Nick, Dec 1 2026: "it shouldn't let them run it individually, or it should ask them")
+  const [runAsk, setRunAsk] = useState<null | (() => void)>(null), [runBusy, setRunBusy] = useState(false), [runErr, setRunErr] = useState("");
+  const runOpen = !!wrun && wrun.pos.length > 1 && wrun.pos.some((x) => x.status !== "done") && !wrun.pos.some((x) => x.status === "running");
+  const guard = (go: () => void) => (runOpen ? setRunAsk(() => go) : go());
+  async function startRun() {
+    if (!wrun) return;
+    setRunBusy(true); setRunErr("");
+    const left = wrun.pos.filter((x) => x.status !== "done");
+    const r = await fetch("/api/schedule/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: left.map((x) => x.slotId), machine: wrun.machine, day: wrun.day, action: "start" }) }).then((x) => x.json()).catch(() => ({ error: t("Offline. Try again.") }));
+    setRunBusy(false);
+    if (r?.error) return setRunErr(r.error);
+    location.reload();
+  }
   const job = { kind: card.kind, id: card.id };
   // a job of several groups runs one group at a time (Nick, Nov 16 2026, #40382's five groups: "which group are you
   // running?"): each group's work order page has its own QR (?g=2) that opens on it, else the timer asks. Its sides are
@@ -199,8 +213,8 @@ export default function PressTimer({ card, presses, myPress = "", mockups = [] }
           {multi && gPick == null ? null : locs.length > 0 && !nextLoc ? <div className="jm-label">{t("Every side is printed.")}</div> : <>
             <div className="jm-label">{doneRuns.size ? t("Setting up the next side?") : t("What are you setting up?")}</div>
             {locs.length > 1 && <div className="jm-tm-sides" style={{ gridTemplateColumns: `repeat(${Math.min(locs.length, 3)}, minmax(0, 1fr))` }}>{locs.map((l) => <button key={l} type="button" className={"jm-tm-side" + (loc === l ? " on" : "") + (doneRuns.has(l) ? " done" : "")} disabled={doneRuns.has(l)} onClick={() => setLoc(l)}>{doneRuns.has(l) ? "✓ " : ""}{t(multi ? l.replace(/^.* · /, "") : l)}</button>)}</div>}
-            <button type="button" className="jm-go" disabled={!!busy || (presses.length > 0 && !press)} onClick={() => { void keepAwake(true); act("setup", { location: loc }); }}>▶ {t("Start setup")}{loc !== "Whole job" ? ` · ${t(multi ? loc.replace(/^.* · /, "") : loc)}` : ""}</button>
-            <button type="button" className="jm-link" disabled={!!busy || (presses.length > 0 && !press)} onClick={() => { void keepAwake(true); act("run", { location: loc }); }}>{t("Already set up · start printing")}</button>
+            <button type="button" className="jm-go" disabled={!!busy || (presses.length > 0 && !press)} onClick={() => guard(() => { void keepAwake(true); act("setup", { location: loc }); })}>▶ {t("Start setup")}{loc !== "Whole job" ? ` · ${t(multi ? loc.replace(/^.* · /, "") : loc)}` : ""}</button>
+            <button type="button" className="jm-link" disabled={!!busy || (presses.length > 0 && !press)} onClick={() => guard(() => { void keepAwake(true); act("run", { location: loc }); })}>{t("Already set up · start printing")}</button>
             {/* a side or two now, the rest another day: one job, paused with what's printed (Nick, Nov 16 2026) */}
             {doneRuns.size > 0 && <button type="button" className="jm-ghost" disabled={!!busy} onClick={() => { const left = locs.filter((l) => !doneRuns.has(l)); act("later", { done: doneRuns.size / Math.max(1, locs.length), why: t("{0} later", left.map((l) => t(l)).join(", ")) }); }}>{t("{0} later · not now", locs.filter((l) => !doneRuns.has(l)).map((l) => t(l)).join(", "))}</button>}
           </>}
@@ -218,6 +232,13 @@ export default function PressTimer({ card, presses, myPress = "", mockups = [] }
           ))}</ul>
         </div>
       )}
+      {runAsk && wrun && <div className="jm-ask-bg" onClick={() => setRunAsk(null)}><div className="jm-card jm-ask" onClick={(e) => e.stopPropagation()}>
+        <h2 className="jm-h">{t("This order is on the {0}", wrun.title)}</h2>
+        <p className="jm-faint">{t("{0} POs run together. Start the whole run, or just this order?", wrun.pos.length)}</p>
+        <button type="button" className="jm-go" disabled={runBusy} onClick={() => void startRun()}>▶ {runBusy ? t("Saving…") : t("Start the {0}", wrun.title)}</button>
+        <button type="button" className="jm-ghost" disabled={runBusy} onClick={() => { const go = runAsk; setRunAsk(null); go(); }}>{t("Just this order · #{0}", card.number)}</button>
+        {runErr && <p className="jm-err">{runErr}</p>}
+      </div></div>}
       <label className="jm-check"><input type="checkbox" checked={awake} onChange={(e) => keepAwake(e.target.checked)} /> <span>{t("Keep this screen on while I work")}</span></label>
       <p className="jm-faint" style={{ margin: 0 }}>{t("The timer keeps going if your phone sleeps. Scan the job again to get back to it.")}</p>
     </>

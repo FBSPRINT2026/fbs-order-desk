@@ -28,6 +28,17 @@ export async function GET(req: Request) {
     try { return NextResponse.json({ hits: await searchManifests(admin, q) }); }
     catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 }); }
   }
+  // the receiving computer's reminder (Nick, Dec 1 2026): was the S&S truck signed for today, and is anything waiting on it
+  if (sp.get("truckToday")) {
+    try {
+      const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+      const { data: got } = await admin.from("supplier_manifest_lines").select("delivered_at").eq("supplier", "ss").eq("tracking", "").ilike("track_detail", "Delivered by S&S truck%").order("delivered_at", { ascending: false }).limit(1);
+      const last = (got || [])[0]?.delivered_at as string | undefined;
+      const received = !!last && new Date(last).toLocaleDateString("en-CA", { timeZone: "America/Chicago" }) === day;
+      const stops = received ? [] : await truckPending(admin);
+      return NextResponse.json({ day, received, waiting: stops.length });
+    } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 }); }
+  }
   if (new URL(req.url).searchParams.get("truck")) {
     try { return NextResponse.json({ stops: await truckPending(admin) }); }
     catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 }); }

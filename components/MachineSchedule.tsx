@@ -2652,7 +2652,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     return (
       <div className="mph-card mwk-card">
         <div className="mwk-t"><b title={m.name}>{shortName(m)}<IssueTag m={m} /></b>{crewOf(m) ? <span>{crewOf(m)!.leader}</span> : null}</div>
-        <div className="mwk-spec">{pressSpec(m)}</div>
+        <div className="mwk-spec">{pressSpec(m).split(" · ").map((x, i) => <span key={i}>{x}</span>)}</div>
         {m.crew ? <div className="mwk-ot" title={`${crewOf(m)?.leader ? crewOf(m)!.leader + "'s crew" : "This crew"}: ${h.toFixed(1)} hours this pay week so far`}>
           <i className={"mwk-bar " + k}><i style={{ width: `${Math.min(100, (h / scale) * 100)}%` }} /><s style={{ left: `${(lim / scale) * 100}%` }} /></i>
           <small className={k}>{left <= 0 ? `Overtime · ${(-left).toFixed(1)}h over` : `${left.toFixed(1)}h to overtime`}</small>

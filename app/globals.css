@@ -24568,8 +24568,8 @@ button.sst-o{cursor:pointer}button.sst-o:hover{border-color:var(--accent);backgr
 .mky.mky-pop{position:absolute;top:calc(100% + 6px);right:0;z-index:61;width:360px;margin:0;box-shadow:0 12px 32px rgba(20,30,50,.18);padding:10px 14px;text-align:left;white-space:normal;font-weight:400}
 /* the week's press header card (Dec 1 2026, E3): left-justified, spread to fill; hours to overtime; scheduled hours at the bottom */
 .mph-card.mwk-card{justify-content:space-evenly;gap:8px;padding:12px 12px;text-align:left}
-.mwk-t b{display:block;font-size:15px;color:#fff;line-height:1.2}.mwk-t span{display:block;font-size:13px;color:color-mix(in srgb,#fff 80%,var(--fbs-navy))}
-.mwk-spec{font-size:12px;color:color-mix(in srgb,#fff 62%,var(--fbs-navy))}
+.mwk-t b{display:block;font-size:18px;color:#fff;line-height:1.15}.mwk-t span{display:block;font-size:15.5px;font-weight:600;color:color-mix(in srgb,#fff 85%,var(--fbs-navy))}
+.mwk-spec{font-size:12.5px;color:color-mix(in srgb,#fff 62%,var(--fbs-navy))}.mwk-spec span{display:block}
 .mwk-ot small{display:block;font-size:12px;color:color-mix(in srgb,#fff 62%,var(--fbs-navy));white-space:nowrap}
 .mwk-ot small.warn{color:color-mix(in srgb,var(--warn) 60%,#fff);font-weight:700}.mwk-ot small.bad{color:color-mix(in srgb,var(--danger) 50%,#fff);font-weight:700}
 .mwk-bar{display:block;position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.16);margin:0 0 4px}
@@ -24577,3 +24577,14 @@ button.sst-o{cursor:pointer}button.sst-o:hover{border-color:var(--accent);backgr
 .mwk-bar>s{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.8}
 .mwk-sch{border-top:1px solid rgba(255,255,255,.14);padding-top:7px;font-size:12.5px;color:#fff;white-space:nowrap}
 .mwk-sch em{display:block;font-style:normal;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:color-mix(in srgb,#fff 62%,var(--fbs-navy))}
+/* the receiving computer's truck reminder (components/TruckReminder.tsx) */
+.trr-bg{position:fixed;inset:0;background:rgba(15,23,35,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
+.trr{background:var(--surface);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.3);padding:26px 30px;max-width:520px;width:100%;text-align:center}
+.trr-ic svg{width:54px;height:54px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round}
+.trr h2{font:800 24px var(--display);margin:8px 0 6px}
+.trr p{margin:0 0 18px;color:var(--ink-3);font-size:15px}
+.trr-b{display:flex;flex-direction:column;gap:10px;align-items:stretch}.trr-b .btn{height:48px;font-size:16px}
+/* the press timer asks about a job's weekly run before starting it alone (PressTimer, Dec 1 2026) */
+.jm-ask-bg{position:fixed;inset:0;background:rgba(15,23,35,.5);z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
+.jm-ask{max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px}
+.jm-err{color:var(--danger);font-size:13px;margin:0}

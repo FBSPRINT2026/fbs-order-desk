@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Translate from "@/components/Translate";
+import TruckReminder from "@/components/TruckReminder";
 import { stationFind, stationJob, type StationHit, type StationMock } from "@/app/shop/station-actions";
 import type { JobCard } from "@/lib/jobCard";
 import type { Station } from "@/lib/stations";
@@ -49,6 +50,7 @@ export default function StationShell({ station, page }: { station: Station; page
 
   return (
     <div className="stn">
+      {station.key === "rec" && <TruckReminder home={station.home} />}
       <header className="stn-bar">
         <button type="button" className="stn-home" onClick={() => { setPeek(null); window.location.assign(station.home); }} title="Back to the start">
           <svg viewBox="0 0 24 24" aria-hidden><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>

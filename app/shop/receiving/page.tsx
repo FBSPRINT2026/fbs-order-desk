@@ -123,6 +123,8 @@ export default function GoodsReceiving() {
   const [gSide, setGSide] = useSticky<"all" | "fbs" | "customer">("receiving.goodsSide", "all");
   const [shipTab, setShipTab] = useSticky<"today" | "goods">("receiving.ship", "today");
   const [truck, setTruck] = useState(false);
+  // the truck reminder (components/TruckReminder.tsx) opens the truck sign-in with ?truck=1
+  useEffect(() => { try { const u = new URL(window.location.href); if (u.searchParams.get("truck")) { setTruck(true); u.searchParams.delete("truck"); window.history.replaceState(null, "", u.toString()); } } catch { /* ignore */ } }, []);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [q, setQ] = useUrlSearch("q");
   const [hits, setHits] = useState<ManifestHit[] | null>(null);
