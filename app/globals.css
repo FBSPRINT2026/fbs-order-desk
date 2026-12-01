@@ -23900,7 +23900,8 @@ main.main .rvg-sub{margin-bottom:10px}
 .mzc-top > .mzc-ai{margin:0}
 /* Ready to schedule fills the height of the assistant and tools beside it: no gray gap under it (Nick, Dec 1); folded, it's just its line */
 .mzc-top{align-items:stretch}
-.mzc-top > .mzc-rts{margin-bottom:0}
+.mzc .mzc-top > .ms-tools.mzc-rts{margin-bottom:0}
+.mzc-top{margin-bottom:14px}
 .mzc-top > .mzc-rts.closed{align-self:start}
 @media (max-width:1100px){.mzc-top{grid-template-columns:minmax(0,1fr)}}
 .mwp-nav{display:inline-flex;gap:6px;flex-wrap:wrap}
