@@ -131,9 +131,7 @@ export function proposalToGroups(p: ProposedOrder): Group[] {
       im.colors = im.method === "dtf" ? 1 : full && im.method === "screen" ? FULL_COLOR : Math.max(1, Math.min(im.method === "embroidery" ? 15 : 10, Math.round(+(d.colors || 1)) || 1));
       im.inks = (d.inks || "").slice(0, 200);
       // the shop's way of writing it: "11 inches wide" / "11in" / "11 in. W" → 11" wide (a height stays a height)
-      const sz = String(d.size || "").trim();
-      const m = sz.match(/^(\d+(?:\.\d+)?)\s*(?:"|”|''|in\.?|inch(?:es)?)?\s*(w|wide|width|t|tall|h|high|height)?\.?$/i);
-      im.size = (m ? `${m[1]}" ${/^(t|tall|h|high|height)$/i.test(m[2] || "") ? "tall" : "wide"}` : sz).slice(0, 40);
+      im.size = printSizeText(String(d.size || ""));
       im.notes = (d.notes || "").slice(0, 300);
       // puff ink, when the paperwork says puff on a screen print (Oct 30: "3D Puff print" stayed only a note): the print's
       // Puff print box, so it's priced and planned as puff
@@ -157,4 +155,18 @@ export function describeGroups(groups: Group[]) {
     const prints = g.imprints.map((d) => `  - ${methodLabel(d)} on ${d.location || "(no location)"}, ${d.method === "dtf" ? "full color" : d.colors >= FULL_COLOR ? "full color" : `${d.colors} color(s)`}${d.inks ? `, inks ${d.inks}` : ", no inks listed"}${d.size ? `, size ${d.size}` : ", no size"}${d.design_id ? ", logo attached" : ", NO logo attached"}${d.notes ? `, notes: ${d.notes}` : ""}`);
     return [`Group ${i + 1}${g.name ? ` (${g.name})` : ""}:`, " Garments:", ...lines, " Prints:", ...(prints.length ? prints : ["  - none"])].join("\n");
   }).join("\n");
+}
+
+/**
+ * A print size as the shop writes it: "11 inches wide" / "11in" / "11 in. W" → 11" wide, and a height stays a height ("14.5
+ * inches tall", "14.5 H", "tall: 14.5" → 14.5" tall). Every place that sets a print's size from words goes through this
+ * (Dec 1 2026, Nick, #50046: Robert asked for the back "14.5 inches tall", the order helper saved 14.5" wide, and the
+ * back printed 28" tall). A size it can't read stays as written.
+ */
+export function printSizeText(raw: string): string {
+  const sz = String(raw || "").trim();
+  const m = sz.match(/^(?:(w|wide|width|t|tall|h|high|height)\s*:?\s*)?(\d+(?:\.\d+)?)\s*(?:"|”|''|in\.?|inch(?:es)?)?\s*(w|wide|width|t|tall|h|high|height)?\.?$/i);
+  if (!m) return sz.slice(0, 40);
+  const word = m[3] || m[1] || "";
+  return `${m[2]}" ${/^(t|tall|h|high|height)$/i.test(word) ? "tall" : "wide"}`;
 }
