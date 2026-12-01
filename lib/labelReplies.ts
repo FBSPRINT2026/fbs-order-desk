@@ -43,7 +43,7 @@ export async function checkLabelReplies(admin: SupabaseClient) {
         const path = `shipping/${o.id}/${Date.now()}-${name.replace(/[^\w.-]+/g, "_")}`;
         const up = await admin.storage.from("proofs").upload(path, file.content, { upsert: true, contentType: file.type || "application/octet-stream" });
         if (up.error) { out.errors.push(`#${num} ${name}: ${up.error.message}`); continue; }
-        const pages = await readLabelPages(new Uint8Array(file.content), name, file.type);
+        const pages = await readLabelPages(new Uint8Array(file.content), name, file.type, admin);
         pages.forEach((p, i) => add.push({ path, name, ...(pages.length > 1 ? { page: i + 1 } : {}), ...(p.tracking || trackingInName(name) ? { tracking: p.tracking || trackingInName(name) } : {}), ...(p.carrier ? { carrier: p.carrier } : {}) }));
       }
       seen.add(key);

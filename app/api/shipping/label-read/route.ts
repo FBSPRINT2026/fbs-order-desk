@@ -21,5 +21,5 @@ export async function POST(req: Request) {
   const { data: f } = await admin.storage.from("proofs").download(path);
   if (!f) return NextResponse.json({ error: "Couldn't open the label." }, { status: 404 });
   const buf = new Uint8Array(await f.arrayBuffer());
-  return NextResponse.json({ pages: await readLabelPages(buf, path, f.type) });
+  return NextResponse.json({ pages: await readLabelPages(buf, path, f.type, admin) });
 }

@@ -17040,6 +17040,20 @@ main.main .pc-tbl .tbl td:first-child{white-space:normal;max-width:200px}
 .tp-off{opacity:.45;pointer-events:none;filter:grayscale(.5)}
 html body .scr-j .sc-tag.sup{background:var(--violet-soft);color:var(--violet);font-style:normal;margin-left:0;display:inline-block;margin-top:3px}
 .rql{max-width:720px}
+.slb{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface-2)}
+.slb-drop{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border:2px dashed var(--accent);border-radius:8px;padding:14px;background:var(--accent-soft);color:var(--ink-2);cursor:pointer;font-size:12.5px}
+.slb-drop b{font-size:14px;color:var(--ink)}
+.slb-drop u{color:var(--fbs-blue)}
+.slb-drop.over,.slb-list.over,.slb-done.over{outline:2px dashed var(--accent);outline-offset:2px;background:var(--accent-soft)}
+.slb-list{display:flex;flex-direction:column;gap:6px;border-radius:6px}
+.slb-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;align-items:center;font-size:13px}
+.slb-trk{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slb-miss{height:32px;border:1px solid var(--danger);border-radius:6px;padding:0 8px;font:13px var(--body);min-width:0;background:var(--surface)}
+.slb-file{grid-column:2/-1;text-align:left;font-size:12px;color:var(--ink-3);overflow-wrap:anywhere}
+.slb-acts{display:flex;gap:8px;flex-wrap:wrap}
+.slb-done{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13.5px}
+.slb-ok{color:var(--ok)}
+.slb-warn{color:var(--warn)}
 .rql-b{padding:4px 22px 14px;display:flex;flex-direction:column;gap:10px}
 /* a personalized piece's name under its line on the order (Oct 30) */
 html body .ord .line-b .gl > .gl-pers{grid-column:1/-1}
