@@ -2025,7 +2025,8 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   const yFromIx = youthOn && youthFrom ? sizeIx(youthFrom) : -1;
   const smallKid = yFromIx >= 0 ? kidSizes.filter((z) => sizeIx(z) < yFromIx) : kidSizes, largeKid = yFromIx >= 0 ? kidSizes.filter((z) => sizeIx(z) >= yFromIx) : [];
   const capKid = kidShown && smallKid.length ? smallestOrdered(garmentFor(kidShown), smallKid, bodyFor(kidShown)) : null;
-  const capLarge = kidShown && largeKid.length ? smallestOrdered(garmentFor(kidShown), largeKid, bodyFor(kidShown)) : null;
+  // always the smallest youth size on the larger screens (never measured against the youth shirt shown, which may be it)
+  const capLarge = kidShown && largeKid.length ? smallestOrdered(garmentFor(kidShown), largeKid, { ...bodyFor(kidShown), widthIn: 99 }) : null;
   const capBody = youthOn ? (onYouth ? capKid : capLarge) : capAll;
   const fitBody = (b: Body, im?: Pick<Imprint, "dtf"> | null) => { const cb = youthOn ? (b.kind === "adult" ? capLarge : capKid) : capFor(im); return !b.cap && cb && cb.widthIn < b.widthIn ? cb : b; };
   /** every size on the group, smallest first, and where the larger screens start by default (the first size of a line
