@@ -732,3 +732,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 4:50pm · 1.3.977 · Nick · Schedule: Key is a button on the schedule's bar (pop-up); nothing under the week view
 - Dec 1 4:53pm · 1.3.978 · Nick · Week view press headers (E3): left-justified, hours to overtime against 40, scheduled hours at the bottom
 - Dec 1 4:54pm · 1.3.979 · Nick · Fix the build: the Key pop-up's list was missing its closing tag
+- Dec 1 5:23pm · 1.3.981 · Amanda · Schedule: booking a job that's already on the schedule moves its booking instead of making a second (#50042 showed twice)

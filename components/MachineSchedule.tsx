@@ -1129,6 +1129,21 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   /** whose booking a slot is: an order, an old Printavo job, or a hold (a quote's held press time, Production holder) */
   const ownerCols = (job: Job): Record<string, string | boolean | null> => ({ order_id: job.kind === "o" ? job.id : null, archived_order_id: job.kind === "a" ? job.id : null, ...(job.kind === "h" ? { hold_id: job.id } : {}), ...(job.sample === "run" ? { sample: true } : {}), ...(job.issue ? { issue_id: job.issue.id } : {}) });
   /**
+   * The job's booking already on the schedule, not done yet: the same order (or hold, sample, issue), the same kind of
+   * machine work and the same print spots. A new booking for it moves that one instead of making a second (Dec 1 2026,
+   * #50042: dropped twice from a Ready To Schedule list that hadn't caught up, five seconds apart, and the weekly run
+   * showed it twice). Every way a job is booked from here (drop, Shift + drag pin, a lock, the right-click) asks first.
+   */
+  const openSlotOf = async (job: Job, need: { type: string; label: string }, locations?: unknown): Promise<string | null> => {
+    const own = ownerCols(job);
+    let q = createClient().from("production_slots").select("id, locations").eq("kind", need.type).eq("label", need.label).is("finished_at", null).neq("status", "done");
+    for (const k of ["order_id", "archived_order_id", "hold_id", "issue_id"]) q = own[k] ? q.eq(k, own[k] as string) : q.is(k, null);
+    q = q.eq("sample", !!own.sample);
+    const { data } = await q.limit(5);
+    const key = (x: unknown) => JSON.stringify(x ?? null);
+    return ((data || []) as { id: string; locations: unknown }[]).find((r) => key(r.locations) === key(locations ?? null))?.id || null;
+  };
+  /**
    * Booked onto today, a job starts from now at the earliest, live clock on or off (Nick, Nov 13: Make The Schedule at
    * 11 put jobs on this morning). With no time of its own it lines up after the morning's work, before now; a start
    * time of now (to the next 5 minutes) keeps it where the day really is, and it still flows after what's ahead of it.
@@ -2037,7 +2052,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     const inCell = at(mach, d).filter((g) => g.part === 1 && g.c.slot && g.c.key !== c.card?.key).sort((x, y) => x.start - y.start).map((g) => g.c);
     let idx = beforeKey ? inCell.findIndex((x) => x.key === beforeKey) : -1;
     if (idx < 0) idx = inCell.length;
-    let id = c.card?.slot?.id;
+    let id = c.card?.slot?.id || (await openSlotOf(job, need, locsFor(job, need))) || undefined;
     const minutes = estimate(s, need, mach).minutes;
     if (id) {
       const r = await sb.from("production_slots").update({ machine: mach.id, day: d, minutes, start_min: notBefore(d, null), position: idx, updated_at: new Date().toISOString() }).eq("id", id);
@@ -2281,11 +2296,12 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     if (!fits(need, mach)) { setMsg(`#${job.number} can't run on ${shortName(mach)}.`); return; }
     const sb = createClient(), when = Math.round(min / 15) * 15;
     const pos = at(mach, d).filter((x) => x.part === 1 && x.start < when && x.c.key !== dr.card?.key).length;
-    const r = dr.card?.slot
-      ? await sb.from("production_slots").update({ machine: mach.id, day: d, start_min: when, position: pos, locked: "spot", updated_at: new Date().toISOString() }).eq("id", dr.card.slot.id)
+    const have = dr.card?.slot?.id || (await openSlotOf(job, need));
+    const r = have
+      ? await sb.from("production_slots").update({ machine: mach.id, day: d, start_min: when, position: pos, locked: "spot", updated_at: new Date().toISOString() }).eq("id", have)
       : await sb.from("production_slots").insert({ ...ownerCols(job), machine: mach.id, day: d, minutes: dr.card?.minutes || estimate(s, need, mach).minutes, start_min: when, position: pos, kind: need.type, label: need.label, source: "manual", locked: "spot", locations: locsFor(job, need) });
     if (r.error) { setMsg(r.error.message); return; }
-    if (!dr.card?.slot) await dropMissed([{ job, type: need.type }]);
+    if (!have) await dropMissed([{ job, type: need.type }]);
     setMsg(`#${job.number} pinned to ${shortName(mach)} ${dayLbl(d)} ${clockLong(when)}. Re-plan works around it; right-click → Unlock to let it move.`);
     load();
   }
@@ -2320,6 +2336,8 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   rcInit.current = (c: Card, keep: boolean) => openRc(c, (segs.ofCard.get(c.key) || [])[0], 0, 0, keep);
   async function slotFor(c: Card, g: Seg): Promise<Slot | null> {
     if (c.slot) return c.slot;
+    const have = await openSlotOf(c.job, c.need);
+    if (have) { const { data } = await createClient().from("production_slots").select("*").eq("id", have).single(); if (data) return data as Slot; }
     const pos = at(c.machine, g.day).filter((x) => x.part === 1 && x.start < g.start).length;
     const r = await createClient().from("production_slots").insert({ ...ownerCols(c.job), machine: c.machine.id, day: g.day, minutes: c.minutes, start_min: null, position: pos, kind: c.need.type, label: c.need.label, source: "manual", locations: locsFor(c.job, c.need) }).select("*").single();
     if (r.error) { setMsg(r.error.message); return null; }
