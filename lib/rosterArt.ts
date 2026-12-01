@@ -19,6 +19,9 @@ export type RosterSpec = {
   /** extra space between the letters of the name and between the digits of the number (inches) */ nameTrack?: number; numTrack?: number;
   /** every name spread (or, when it's too long, squeezed) to this width (inches); 0 / unset: as spaced */ nameFitIn?: number;
   location: string;
+  /** false: the list is there for production (who gets which name, number and size) and charges nothing, the price already
+   *  covers it (Amanda, Nov 30 2026, #50215: "I do not want you to change any of the pricing") */
+  charge?: boolean;
 };
 export const ROSTER_DEFAULT: Omit<RosterSpec, "rows" | "location"> = { show: "both", font: "Graduate", color: "#FFFFFF", nameIn: 2, numIn: 8, gapIn: 0.5, outline: "" };
 

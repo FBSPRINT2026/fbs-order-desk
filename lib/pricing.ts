@@ -1420,7 +1420,7 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
   const rr = rosterRates(pl);
   const rosters: { imprintId: string; names: number; digits: number; nameEach: number; digitEach: number; amount: number }[] = [];
   for (const im of imps) {
-    const r = im.roster; if (!r?.rows?.length) continue;
+    const r = im.roster; if (!r?.rows?.length || r.charge === false) continue;
     { const c = rosterCount(r); rosters.push({ imprintId: im.id, ...c, nameEach: rr.name, digitEach: rr.digit, amount: r2(c.names * rr.name + c.digits * rr.digit) }); }
     const ls = (g.lines || []).filter((l) => !l.shopUse && lineQty(l) > 0);
     if (!ls.length) continue;

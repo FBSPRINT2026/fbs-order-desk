@@ -24484,3 +24484,10 @@ button.sst-o{cursor:pointer}button.sst-o:hover{border-color:var(--accent);backgr
 .gl-dtf-l { font-weight: 700; font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
 .gl-dtf-each { display: inline-flex; align-items: center; gap: 6px; }
 .gl-dtf-each .gl-dtf-in { width: 90px; height: 32px; }
+
+/* a group's names & numbers, one row per shirt (components/RosterTable.tsx) */
+.rost-tb{width:100%;max-width:520px;border-collapse:collapse;margin:6px 0 10px;font-size:13px}
+.rost-tb th{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)}
+.rost-tb td{padding:3px 8px;border-bottom:1px solid var(--line-2,var(--line))}
+.rost-tb .rost-z,.rost-tb .rost-n{white-space:nowrap;font-weight:700}
+.rost-tb tfoot td{color:var(--ink-3);font-size:12px;border:0}

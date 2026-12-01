@@ -26,6 +26,7 @@ import { inkShort, threadShort } from "@/lib/inkShort";
 import { isRelabel, setFor, type NeckLabelSet } from "@/lib/neckLabels";
 import { Fragment, type ReactNode } from "react";
 import DstPicture from "@/components/DstPicture";
+import RosterTable from "@/components/RosterTable";
 import { PrintThumb } from "@/components/LogoThumb";
 /** what a customer reads for a visual-only print (Oct 20, Nick: "the customer would only see the mockup, a dumb mockup") */
 const MATCH_PREV = "Printed to match your previous order";
@@ -565,6 +566,7 @@ function CartWorkOrder(p0: WoProps) {
           {qrs[gi] && <div className="wj-qr"><div className="qr" dangerouslySetInnerHTML={{ __html: qrs[gi] }} /><small>Group {gi + 1}</small></div>}
         </div>}
         {head && gnotes.map((t) => <div key={t} className="wj-gn">{t}</div>)}
+        {head && <RosterTable imprints={g.imprints} className="wo-rost" />}
         {compact
           ? <div className="wo-cg">{ls.map((l, li) => {
               const h = heads(l, li);

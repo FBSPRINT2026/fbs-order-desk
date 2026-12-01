@@ -689,3 +689,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Nov 30 3:45pm · 1.3.932 · Nick · Youth print areas: the adult area whenever the shirt holds it (YM 13x18, YS 12x16.5, YXS 10x14), not a shrunk share (#50227's YL was capped at 12x16)
 - Nov 30 3:46pm · 1.3.933 · Nick · A mockup always shows a print at the order's size: never shrunk to fit the spot on the picture, never brought down on its own; too big for the smallest size the screens print is a red warning instead
 - Nov 30 4:54pm · 1.3.934 · Nick · Order goods and every garment lookup pick a style number by its brand too: Gildan 5000 no longer priced as Bayside 5000 at S&S (#50225)
+- Nov 30 6:25pm · 1.3.935 · Amanda · Names & numbers show as a list, one row per shirt (size, name, number, where it prints, sorted by size) on the order's Imprints and the work order (components/RosterTable.tsx); a list can be for production only and charge nothing (roster.charge false) (#50215)
