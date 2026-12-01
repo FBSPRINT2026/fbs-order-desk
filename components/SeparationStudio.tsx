@@ -174,7 +174,66 @@ function inkKind(name: string, art: string): { kind: string; word: string; dE: n
  * still knocks it out.
  * Where the art's background was taken out (`px` transparent), nothing prints.
  */
-function vectorCover(v: VArt, px: Px, inks: SepInk[], s: SepSettings, blackOver: boolean): SepCover {
+/**
+ * A traced picture's shading, settled (Dec 1 2026, Nick, #50212: "keeps causing issues"): tracing turns a soft edge or
+ * shading into many small shapes of in-between colors. Each one alone goes to whichever ink it's a hair closer to, so a
+ * smooth gray outline on a gray shirt burned as a row of white blobs on the White film. A shape that's small and sits
+ * between two inks (not clearly its own color) takes the ink of the shape it's drawn on, when that's one of the two,
+ * the way a person reads it: shading inside a gray outline is gray. A small shape that IS its own color (an eye's white
+ * highlight) keeps it. Used for the proof and the films alike.
+ */
+const settled = new WeakMap<VArt, { key: string; v: VArt }>();
+function settleShading(v: VArt, inks: SepInk[], s: SepSettings): VArt {
+  // the inks and the shirt, each color once (the shirt's own ink and the shirt are the same candidate)
+  const cands: string[] = [];
+  for (const c of [...inks.map((k) => k.hex), ...(s.dropGarment && s.garment ? [s.garment] : [])]) if (!cands.some((x) => deltaE(x, c) < 3)) cands.push(c);
+  if (cands.length < 2 || v.shapes.length < 2) return v;
+  const widthIn = (s as SepSettings & { widthIn?: number }).widthIn || 10;
+  const key = cands.join(",") + `|${widthIn}`;
+  const hit = settled.get(v); if (hit?.key === key) return hit.v;
+  const inchPer = widthIn / (v.w || 1), SMALL = 0.12; // sq in
+  const near = (hex: string) => { const d = cands.map((c) => deltaE(hex, c)); const o = d.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]); return { i1: o[0][1], d1: o[0][0], i2: o[1][1], d2: o[1][0] }; };
+  const box = (ops: string) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, area = 0, px0 = NaN, py0 = NaN, sx = NaN, sy = NaN;
+    for (const line of ops.trim().split("\n")) {
+      const p = line.trim().split(/\s+/), op = p.pop(), nums = p.map(Number);
+      for (let i = 0; i + 1 < nums.length; i += 2) { const X = nums[i], Y = nums[i + 1]; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; }
+      if (nums.length >= 2) { const X = nums[nums.length - 2], Y = nums[nums.length - 1]; if (op === "m") { sx = X; sy = Y; } else if (!isNaN(px0)) area += px0 * Y - X * py0; px0 = X; py0 = Y; }
+      else if (op === "h" && !isNaN(sx)) { area += px0 * sy - sx * py0; px0 = sx; py0 = sy; }
+    }
+    return { x0, y0, x1, y1, area: Math.abs(area) / 2 };
+  };
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const paths: (Path2D | null)[] = v.shapes.map(() => null);
+  const pathOf = (j: number) => (paths[j] ||= new Path2D(vpathD(v.shapes[j].ops)));
+  const inside = (j: number, X: number, Y: number) => { const sh = v.shapes[j]; if (sh.clip?.length) return false; return ctx.isPointInPath(pathOf(j), X, Y, sh.evenodd ? "evenodd" : "nonzero"); };
+  const shapes = v.shapes.slice(); let changed = 0;
+  for (let j = 1; j < shapes.length; j++) {
+    const sh = shapes[j];
+    if (sh.grad || sh.clip?.length || sh.ink) continue; // a gradient, a clipped shape or a named spot swatch is what it says
+    const b = box(sh.ops);
+    if (!isFinite(b.x0) || b.area * inchPer * inchPer > SMALL) continue;
+    const nj = near(sh.fill);
+    if (nj.d1 < 4 || nj.d1 / Math.max(0.01, nj.d2) < 0.45) continue; // clearly its own ink
+    // a point inside it, then the shape drawn just under that point
+    let pt: [number, number] | null = null;
+    for (let a = 1; a < 6 && !pt; a++) for (let c = 1; c < 6 && !pt; c++) { const X = b.x0 + ((b.x1 - b.x0) * a) / 6, Y = b.y0 + ((b.y1 - b.y0) * c) / 6; if (inside(j, X, Y)) pt = [X, Y]; }
+    if (!pt) continue;
+    let under = -1;
+    for (let i = j - 1; i >= 0; i--) if (!shapes[i].grad && inside(i, pt[0], pt[1])) { under = i; break; }
+    if (under < 0) continue;
+    const nu = near(shapes[under].fill);
+    if (nu.i1 !== nj.i1 && nu.i1 !== nj.i2) continue; // what's under it isn't one of its two inks
+    if (nu.i1 === nj.i1 && shapes[under].fill === sh.fill) continue;
+    shapes[j] = { ...sh, fill: shapes[under].fill }; changed++;
+  }
+  const out = changed ? { ...v, shapes } : v;
+  settled.set(v, { key, v: out });
+  return out;
+}
+
+function vectorCover(v0: VArt, px: Px, inks: SepInk[], s: SepSettings, blackOver: boolean): SepCover {
+  const v = settleShading(v0, inks, s);
   const { w, h } = px, n = w * h, m = inks.length;
   const mix = spotMixer(inks, s);
   const rgb = (f: string) => (f.match(/[0-9a-f]{2}/gi) || ["00", "00", "00"]).slice(0, 3).map((x) => parseInt(x, 16)) as [number, number, number];

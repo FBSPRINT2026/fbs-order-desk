@@ -703,3 +703,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 2:01pm · 1.3.947 · Nick · Solid films: slivers where vector shapes meet taken out, lines thinner than the screen holds drawn at the minimum (0.007" 230+ mesh, 0.01" 156+, 0.014" coarser); films, RIP and Illustrator files
 - Dec 1 2:05pm · 1.3.948 · Nick · Solid films: crumbs (short pieces thin all through, a traced picture's in-between edges) taken out instead of thickened
 - Dec 1 2:09pm · 1.3.949 · Nick · Films: hold back the thin-line pass (it roughened the underbase's edges); films as before while it's reworked
+- Dec 1 2:16pm · 1.3.950 · Nick · Separation Studio: a traced picture's in-between shading shapes take the ink of the shape they sit on (proof and films), so gray outlines don't burn as white blobs
