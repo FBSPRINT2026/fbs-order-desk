@@ -635,7 +635,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   const [rcF, setRcF] = useState({ t: "", pcs: "", why: "Lunch", next: "fulfillment" as "fulfillment" | "ready" | "completed", edit: false });
   // the job's goods in the right-click (Nov 12, Nick: "mark all received, or mark missing"): the same counts as Goods & Receiving
   const [openMove, setOpenMove] = useState(false);
-  const [keyOpen, setKeyOpen] = useSticky("cal.key", true);
+  const [keyOpen, setKeyOpen] = useState(false) // the Key pop-up (not remembered: a pop-up);
   const [rcPause, setRcPause] = useState(false), [rcSure, setRcSure] = useState(false);
   // the job panel is simple to start with (Nick, Nov 19 2026: "way too much info… just like a simple view"): the run's
   // buttons and what the job is; More opens the rest (times, where the order goes, goods and schedule tiles, Rush / Firm)
@@ -1781,6 +1781,21 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     if (drag.group) { placeGroup(drag.group, m, d, before); return; }
     place(drag.card ? { card: drag.card } : { job: drag.job, need: drag.need }, m, d, before);
   };
+  // the key: a button on the schedule's bar that opens what the marks mean (Nick, Dec 1 2026: "something you click on
+  // the top of the schedule that would… show a pop-up")
+  const keyBtn = (
+    <span className="mky-pw">
+      <button type="button" className={"btn sm" + (keyOpen ? " on" : "")} aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)} title="What the colors and marks mean">Key</button>
+      {keyOpen && <><div className="mky-bg" onClick={() => setKeyOpen(false)} /><div className="mky mky-pop" role="dialog" aria-label="Key"><div className="mky-g">
+            <div className="mky-sub">Goods</div>
+            <div><GoodsTee k="g" t="" />Counted in</div><div><GoodsTee k="a" t="" />Here, not counted</div><div><GoodsTee k="r" t="" />Problem / runs soon</div><div><GoodsTee k="o" t="" />Not here yet</div>
+            <div className="mky-sub">Printing</div>
+            <div><i className="mky-sw ok" />On time</div><div><i className="mky-sw warn" />A little over</div><div><i className="mky-sw bad" />Well over</div><div><i className="mky-sw pz" />Paused / lunch</div>
+            <div className="mky-sub">On the board</div>
+            <div><b className="mky-late">#</b>Late</div><div><i className="mky-sw hold" />Hold</div><div><i className="mky-sw ot" />Overtime</div><div><i className="mky-sw brk" />Warm-up / lunch</div>
+          </div></>}
+    </span>
+  );
   // Week | Next 12h, small, on each view's own bar (Nick, Nov 19 2026: "make it small… a little divider… show weekends")
   const viewSeg = <span className="msv-seg" role="group" aria-label="View">{VIEW_OPTS.map(([k, l]) => <button key={k} type="button" className={view === k ? "on" : ""} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</span>;
   const weekGrid = (ds: string[], title: string) => {
@@ -1788,7 +1803,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     return (
       <section className="ms-wk mwp" key={w}>
         <div className="ms-wk-h"><b>{title}</b><span className="faint">{dayLbl(ds[0])} – {dayLbl(ds[ds.length - 1])}</span><span className="spacer" />
-          <span className="mwp-nav">{viewSeg}<i className="msv-div" aria-hidden /><label className="ms-wknd" title="Show Saturday and Sunday"><input type="checkbox" checked={showWknd} onChange={(e) => setWknd(e.target.checked)} /> Show weekends</label><i className="msv-div" aria-hidden /><button type="button" className="btn sm" onClick={() => setRoll(roll - 1)} aria-label="Back 5 days">‹ 5 days</button><button type="button" className="btn sm" disabled={roll === 0} onClick={() => setRoll(0)}>Today</button><button type="button" className="btn sm" onClick={() => setRoll(roll + 1)} aria-label="Ahead 5 days">5 days ›</button></span></div>
+          <span className="mwp-nav">{keyBtn}<i className="msv-div" aria-hidden />{viewSeg}<i className="msv-div" aria-hidden /><label className="ms-wknd" title="Show Saturday and Sunday"><input type="checkbox" checked={showWknd} onChange={(e) => setWknd(e.target.checked)} /> Show weekends</label><i className="msv-div" aria-hidden /><button type="button" className="btn sm" onClick={() => setRoll(roll - 1)} aria-label="Back 5 days">‹ 5 days</button><button type="button" className="btn sm" disabled={roll === 0} onClick={() => setRoll(0)}>Today</button><button type="button" className="btn sm" onClick={() => setRoll(roll + 1)} aria-label="Ahead 5 days">5 days ›</button></span></div>
         <div className="mwp-g" style={{ gridTemplateColumns: `150px repeat(${ds.length}, minmax(0,1fr))` }}>
           {/* the presses and their crews, from the corner above the press names (Nick, Nov 19 2026) */}
           <div className="mwp-ec"><Link className="linkbtn" href="/shop/settings/production" title="Machines, crews and their hours">Edit crews</Link></div>
@@ -2618,7 +2633,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   );
   const flowView = () => (
     <div className={"msf" + (findWords.length ? " ms-finding" : "")}>
-      <div className="ms-wk-h msv-bar"><b>Next 12 hours</b><span className="spacer" /><span className="mwp-nav"><Link className="linkbtn mwp-ecl" href="/shop/settings/production" title="Machines, crews and their hours">Edit crews</Link><i className="msv-div" aria-hidden />{viewSeg}</span></div>
+      <div className="ms-wk-h msv-bar"><b>Next 12 hours</b><span className="spacer" /><span className="mwp-nav"><Link className="linkbtn mwp-ecl" href="/shop/settings/production" title="Machines, crews and their hours">Edit crews</Link><i className="msv-div" aria-hidden />{keyBtn}<i className="msv-div" aria-hidden />{viewSeg}</span></div>
       <div className="msf-main">
         <div className="msf-grid" style={{ gridTemplateColumns: `40px repeat(${machines.length}, minmax(0,1fr))` }}>
           <div className="msf-corner" />
@@ -3315,18 +3330,6 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   const sideCol = () => (
     <div className="msf-side mzc-r">
         {toolsBox}
-        {/* the key under the search (Nov 12, Nick): what the marks mean, folded to one line when hidden */}
-        <div className={"mky" + (keyOpen ? "" : " shut")}>
-          <div className="mky-h"><span>Key</span>{!keyOpen && <span className="mky-mini"><GoodsTee k="g" t="" /><GoodsTee k="a" t="" /><i className="mky-sw ok" /><i className="mky-sw bad" /></span>}<button type="button" className="linkbtn" onClick={() => setKeyOpen(!keyOpen)}>{keyOpen ? "Hide" : "Show"}</button></div>
-          {keyOpen && <div className="mky-g">
-            <div className="mky-sub">Goods</div>
-            <div><GoodsTee k="g" t="" />Counted in</div><div><GoodsTee k="a" t="" />Here, not counted</div><div><GoodsTee k="r" t="" />Problem / runs soon</div><div><GoodsTee k="o" t="" />Not here yet</div>
-            <div className="mky-sub">Printing</div>
-            <div><i className="mky-sw ok" />On time</div><div><i className="mky-sw warn" />A little over</div><div><i className="mky-sw bad" />Well over</div><div><i className="mky-sw pz" />Paused / lunch</div>
-            <div className="mky-sub">On the board</div>
-            <div><b className="mky-late">#</b>Late</div><div><i className="mky-sw hold" />Hold</div><div><i className="mky-sw ot" />Overtime</div><div><i className="mky-sw brk" />Warm-up / lunch</div>
-          </div>}
-        </div>
         {comingUp()}
       </div>
   );
@@ -3521,7 +3524,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
         {phoneView()}
       </div>
       </div>
-      {sideCol()}
+      {view === "timeline" ? null : sideCol()}
       </div>
 
       {planOpen && <PlannerPanel method={typeF || "screen"} s={s} today={today} holds={holds} admin={isAdmin} spotOf={(id) => { const c = cards.find((x) => x.job.key === "h:" + id); const g = c ? (segs.ofCard.get(c.key) || [])[0] : undefined; return c && g ? `${shortName(c.machine)} · ${dayLbl(g.day)} · ${fmtMin(c.minutes)}` : ""; }} onSave={saveHold} onRemove={removeHold} onClose={() => setPlanOpen(false)} />}

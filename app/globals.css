@@ -24562,3 +24562,7 @@ button.sst-o{cursor:pointer}button.sst-o:hover{border-color:var(--accent);backgr
 .mwp-ph .mph-spec{white-space:normal}
 .mwp-ph .mdy-bar>i{background:var(--pt)}
 .mwp-pt{position:absolute;right:-11px;top:50%;transform:translateY(-50%);width:11px;height:28px;background:var(--pt);clip-path:polygon(0 0,100% 50%,0 100%);pointer-events:none}
+/* the Key: a button on the schedule's bar, its pop-up under it (Dec 1 2026) */
+.mky-pw{position:relative;display:inline-flex}
+.mky-bg{position:fixed;inset:0;z-index:60}
+.mky.mky-pop{position:absolute;top:calc(100% + 6px);right:0;z-index:61;width:360px;margin:0;box-shadow:0 12px 32px rgba(20,30,50,.18);padding:10px 14px;text-align:left;white-space:normal;font-weight:400}
