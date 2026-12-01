@@ -592,11 +592,14 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   // run day (the orders' production date) and customer, run day as its day; a run without one is just what was clicked
   const setRunPanel = (p: { machine: string; day: string; title: string; cards: Card[] } | null) => {
     if (!p) return setRunPanel0(null);
-    const c0 = p.cards[0], prod = c0?.job.prod || "";
-    if (!prod) return setRunPanel0(p);
-    const all = cards.filter((c) => c.machine.id === p.machine && c.job.prod === prod && c.job.customer === c0.job.customer && c.slot);
+    const c0 = p.cards[0], prods = [...new Set(p.cards.map((c) => c.job.prod || "").filter(Boolean))].sort();
+    if (!prods.length) return setRunPanel0(p);
+    // the box's run days (one box can hold a run's leftovers from an earlier week too); a PO already printed on another
+    // day of those runs isn't listed again, only the ones still to print
+    const inBox = new Set(p.cards.map((c) => c.slot?.id || c.key));
+    const all = cards.filter((c) => c.machine.id === p.machine && prods.includes(c.job.prod || "") && c.job.customer === c0.job.customer && c.slot && (inBox.has(c.slot.id) || c.slot.status !== "done"));
     const seen = new Set<string>(), whole = [...p.cards, ...all].filter((c) => { const k = c.slot?.id || c.key; if (seen.has(k)) return false; seen.add(k); return true; });
-    setRunPanel0({ ...p, day: prod, title: p.title.replace(/ · continued$/, ""), cards: whole });
+    setRunPanel0({ ...p, day: prods[prods.length - 1], title: p.title.replace(/ · continued$/, ""), cards: whole });
   };
   const [grpEdit, setGrpEdit] = useState<Card[] | null>(null); // a same-art run's time being edited
   const [standOpen, setStandOpen] = useState(false); // Where things stand: set every job's real state at once
