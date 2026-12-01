@@ -562,7 +562,7 @@ function CartWorkOrder(p0: WoProps) {
             {g.imprints.length === 0 && <div className="wo-none">No prints on this group.</div>}
             {g.imprints.length > 4
               ? <div className="wo-plist">{g.imprints.map((d, di) => <span key={d.id}><b>{sideOf(d, g.imprints)}</b> {colorsLabel(d)}{inkNames(d.inks).length ? ` · ${inkNames(d.inks).join(", ")}` : ""} <i>p. {printPg[di]}</i></span>)}</div>
-              : g.imprints.map((d, di) => <PrintCard key={d.id} d={d} des={d.design_id ? p.designs[d.design_id] : null} all={g.imprints} allLight={allLight} page={printPg[di]} lines={g.lines}
+              : g.imprints.map((d, di) => <PrintCard key={d.id} d={d} des={d.design_id ? p.designs[d.design_id] : null} all={g.imprints} allLight={allLight} page={printPg[di]} lines={g.lines} grp={g}
                   ways={sheets.filter((sh) => sh.di === di && sh.variant?.cw).map((sh) => ({ name: sh.variant!.cw!, on: sh.variant!.color, qty: sh.qty || 0, file: sh.d.emb?.file?.name || "", threads: inkNames(sh.d.inks) }))} />)}
           </div>
           {qrs[gi] && <div className="wj-qr"><div className="qr" dangerouslySetInnerHTML={{ __html: qrs[gi] }} /><small>Group {gi + 1}</small></div>}
@@ -687,7 +687,7 @@ function CartWorkOrder(p0: WoProps) {
                       })}
                     </div>
                   )}
-                  {i === 0 && g.imprints.length > 4 && <div className="wo-cards">{g.imprints.map((d, di) => <PrintCard key={d.id} d={d} des={d.design_id ? p.designs[d.design_id] : null} all={g.imprints} allLight={allLight} page={printPg[di]} lines={g.lines} />)}</div>}
+                  {i === 0 && g.imprints.length > 4 && <div className="wo-cards">{g.imprints.map((d, di) => <PrintCard key={d.id} d={d} des={d.design_id ? p.designs[d.design_id] : null} all={g.imprints} allLight={allLight} page={printPg[di]} lines={g.lines} grp={g} />)}</div>}
                   <div className="foot"><span>{footL}</span><span>Page {pgMk + i} of {total}</span></div>
                 </section>
               );
@@ -959,7 +959,7 @@ function FullWorkOrder(p0: WoProps) {
                     {g.imprints.length === 0 && <div className="wo-none">No prints on this group.</div>}
                     {g.imprints.length > 4
                       ? <div className="wo-plist">{g.imprints.map((d, di) => <span key={d.id}><b>{sideOf(d, g.imprints)}</b> {colorsLabel(d)}{inkNames(d.inks).length ? ` · ${inkNames(d.inks).join(", ")}` : ""} <i>p. {printPg[di]}</i></span>)}</div>
-                      : g.imprints.map((d, di) => <PrintCard key={d.id} d={d} des={d.design_id ? p.designs[d.design_id] : null} all={g.imprints} allLight={allLight} page={printPg[di]} lines={g.lines}
+                      : g.imprints.map((d, di) => <PrintCard key={d.id} d={d} des={d.design_id ? p.designs[d.design_id] : null} all={g.imprints} allLight={allLight} page={printPg[di]} lines={g.lines} grp={g}
                           ways={sheets.filter((sh) => sh.di === di && sh.variant?.cw).map((sh) => ({ name: sh.variant!.cw!, on: sh.variant!.color, qty: sh.qty || 0, file: sh.d.emb?.file?.name || "", threads: inkNames(sh.d.inks) }))} />)}
                   </div>
                 </div>
@@ -1012,7 +1012,7 @@ function FullWorkOrder(p0: WoProps) {
                       })}
                     </div>
                   )}
-                  {i === 0 && g.imprints.length > 4 && <div className="wo-cards">{g.imprints.map((d, di) => <PrintCard key={d.id} d={d} des={d.design_id ? p.designs[d.design_id] : null} all={g.imprints} allLight={allLight} page={printPg[di]} lines={g.lines} />)}</div>}
+                  {i === 0 && g.imprints.length > 4 && <div className="wo-cards">{g.imprints.map((d, di) => <PrintCard key={d.id} d={d} des={d.design_id ? p.designs[d.design_id] : null} all={g.imprints} allLight={allLight} page={printPg[di]} lines={g.lines} grp={g} />)}</div>}
                   {i === 0 && longNotes && !notesPage && <><h2>Notes</h2><div className="notes wo-mk-notes">{notesBlock}</div></>}
                   <div className="foot"><span>{footL}</span><span>Page {pgMk + i} of {total}</span></div>
                 </section>
@@ -1050,7 +1050,7 @@ function sideOf(d: Imprint, all: Imprint[]): string {
 }
 
 /** a print on the work order's first page: the same rows in the same order on every card */
-function PrintCard({ d, des, all, allLight, page, ways = [], lines = [] }: { d: Imprint; des: Design | null; all: Imprint[]; allLight: boolean; page: number; /** the group's garments, for the change letters */ lines?: Group["lines"];
+function PrintCard({ d, des, all, allLight, page, ways = [], lines = [], grp }: { d: Imprint; des: Design | null; all: Imprint[]; allLight: boolean; page: number; /** its group: two sets of screens by size (youth screens) */ grp?: Group; /** the group's garments, for the change letters */ lines?: Group["lines"];
   /** a colorway split: each colorway with its sew file, threads and the garments it's on (one press sheet each) */ ways?: { name: string; on: string; qty: number; file: string; threads: string[] }[] }) {
   const sz = printSize(d, des), sc = screensOf(d, allLight), inks = d.visualOnly || ways.length ? [] : inkNames(d.inks);
   // each change's version letter, the same as on the garment lines and the close-up page
@@ -1092,9 +1092,13 @@ function PrintCard({ d, des, all, allLight, page, ways = [], lines = [] }: { d: 
         {/* a location change (same file, another spot on some garments): on the job page, not only the close-up (Nick,
             Nov 17 2026, #40390: the fleece's Right Chest was only on page 6) */}
         {lines.length > 0 && hasSpotChange(d, lines) && <><i>Location</i><span className="w2-spots">{spotLines(d, lines).map((x) => <span key={x.letter}><b>{x.letter} · {x.spot}</b> {x.what}</span>)}<span className="faint">same file</span></span></>}
-        <i>Size</i><span>{d.visualOnly ? <b>Set on press (reorder)</b> : <>{sz.label ? <b>{sz.label}</b> : "—"} · {dropLabel(d).toLowerCase()}</>}</span>
+        {grp && !d.visualOnly && youthSplit(grp, d) ? (() => {
+          // two sets of screens: each set's sizes and print size on page 1 too (Dec 1, Nick, #50258)
+          const ss = screenSizes(grp), ysz = printSize({ ...d, size: d.youth?.size || "" }, des);
+          return <><i>Size</i><span><b>{ss.adult}</b>: <b>{sz.label || "—"}</b> · <b>{ss.youth}</b>: <b>{ysz.label || "—"}</b> (own screens) · {dropLabel(d).toLowerCase()}</span></>;
+        })() : <><i>Size</i><span>{d.visualOnly ? <b>Set on press (reorder)</b> : <>{sz.label ? <b>{sz.label}</b> : "—"} · {dropLabel(d).toLowerCase()}</>}</span></>}
         {d.method === "embroidery" ? (d.stitches ? <><i>Stitches</i><span>{d.stitches.toLocaleString()}</span></> : null)
-          : sc ? <><i>Screens</i><span>{sc.n ? sc.n : "see separations"} · {d.printStyle === "fashion" ? "no underbase" : sc.under ? "underbase" : "no underbase"}</span></> : null}
+          : sc ? <><i>Screens</i><span>{sc.n ? (grp && youthSplit(grp, d) ? `${sc.n} + ${sc.n} small` : sc.n) : "see separations"} · {d.printStyle === "fashion" ? "no underbase" : sc.under ? "underbase" : "no underbase"}</span></> : null}
       </div>
       {warns.map((w) => <div className="warn" key={w}>{w}</div>)}
     </div>
