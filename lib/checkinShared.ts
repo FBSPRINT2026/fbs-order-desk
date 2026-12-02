@@ -20,6 +20,7 @@ export type CheckJob = {
   ordered: number;             // pieces on the job
   items: CheckItem[]; source: "manifest" | "order";
   shipped: number; arrived: number; lines: number; delivered: number; boxes: number; suppliers: string[];
+  /** boxes delivered so far, of `boxes` (Receiving's Boxes here) */ boxesIn?: number;
   state: JobState; checkins: CheckinRow[];
   /** who works a problem with these goods: the shop for our own blank orders, else the customer (lib/goodsIssues.ts) */
   owner?: "customer" | "shop";

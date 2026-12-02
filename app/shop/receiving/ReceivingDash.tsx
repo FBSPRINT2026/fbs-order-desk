@@ -222,55 +222,71 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue }: { 
     </div>
   );
 
+  /** Boxes here and Pieces counted, two labeled meters side by side on every line (Nick, Dec 1 2026, H3a: "18" read as
+   *  counted): what's arrived, then what's been counted, each with its name above and its number under */
+  const meter = (label: string, pct: number, tone: string, say: string) => (
+    <div className="rvd-mt"><div className="rvd-mt-l">{label}</div><span className={"rvd-mt-b " + tone}><i style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></span><div className={"rvd-mt-v " + tone}>{say}</div></div>
+  );
+  const hereCell = (j: CheckJob) => {
+    if (!j.lines) return meter("Boxes here", 0, "gray", j.state === "checked" ? "No tracking · counted" : "Not sure · no tracking");
+    const bt = j.boxes || j.lines, bi = j.boxes ? (j.boxesIn ?? 0) : j.delivered, all = bi >= bt && j.state !== "partial";
+    return meter("Boxes here", (bi / Math.max(1, bt)) * 100, all ? "blue" : bi ? "amber" : "gray", `${bi} of ${bt}${j.state === "way" && !bi ? " · on the way" : ""}`);
+  };
+  const cntCell = (j: CheckJob, last?: CheckJob["checkins"][number]) => {
+    const c = countOf(j), pcs = pcsOf(j);
+    if (c) return meter("Pieces counted", c.pct, c.off ? "red" : "green", c.say.replace(/^Counted /, "") + (last ? ` · ${new Date(last.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""));
+    if (started.has(j.ref)) return meter("Pieces counted", 0, "red", `On the press · not counted · ${pcs} pcs`);
+    return meter("Pieces counted", 0, "gray", `Not counted yet · ${pcs} pcs`);
+  };
   const DAYS: [Day, string][] = [["today", "Today"], ["tomorrow", "Tomorrow"], ["next", "Next day"], ["later", "Later"]];
   const KINDS: ["all" | JobKind, string][] = [["all", "All"], ["sp", "SP"], ["emb", "EMB"], ["hp", "HP"]];
   return (
     <div className="rvd">
       <div className="rvd-blk">
-        <div className="rvd-bh dark"><b>Counting</b><span>Jobs to count in</span>
-          <div className="rvd-by" role="group" aria-label="Days by">{([["schedule", "Schedule"], ["due", "Due date"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div>
-        </div>
+        <div className="rvd-bh dark"><b>Counting</b><span>Jobs to count in</span></div>
         <div className="rvd-main">
         <section className="panel">
+          {/* the days as big cards, each with how many jobs (Nick, Dec 1 2026, T1a: "they get stuck on one tab"), then
+              Departments, the search and Days by on one labeled line */}
+          <div className="rvd-dcards" role="tablist" aria-label="Day">
+            {DAYS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={!q.trim() && day === k} className={"rvd-dc" + (!q.trim() && day === k ? " on" : "")} onClick={() => { setDay(k); setQ(""); }}>
+              <b>{l}</b><span>{jobs ? n(k) : "…"} job{jobs && n(k) === 1 ? "" : "s"}</span><small>{k === "today" ? "runs today or late" : k === "tomorrow" ? short(d1) : k === "next" ? short(d2) : `after ${short(d2).split(",")[0]}`}</small></button>)}
+            <button type="button" role="tab" aria-selected={!q.trim() && day === "counted"} className={"rvd-dc ok" + (!q.trim() && day === "counted" ? " on" : "")} onClick={() => { setDay("counted"); setQ(""); }}>
+              <b>✓ Counted</b><span>{jobs ? n("counted") : "…"} job{jobs && n("counted") === 1 ? "" : "s"}</span><small>waiting for the press</small></button>
+          </div>
           <div className="rvd-top">
+            <span className="rvd-lbl">Departments</span>
             <div className="rvd-kind" role="tablist">{KINDS.map(([k, l]) => <button key={k} type="button" title={k === "sp" ? "Screen print" : k === "emb" ? "Embroidery" : k === "hp" ? "Heat press" : "Everything"} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l}<span className="rvd-n">{jobs ? kindN(k) : "…"}</span></button>)}</div>
             <input className="rvd-q" placeholder="Find an order or filter: All My Sons, 40478…" value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
-          <div className="rvd-dayrow">
-            <div className="rvd-days" role="tablist">
-              {DAYS.map(([k, l]) => <button key={k} type="button" className={!q.trim() && day === k ? "on" : ""} onClick={() => { setDay(k); setQ(""); }}>{l}<span className="rvd-n">{jobs ? n(k) : "…"}</span></button>)}
-            </div>
-            <button type="button" className={"rvd-cnt" + (!q.trim() && day === "counted" ? " on" : "")} onClick={() => { setDay("counted"); setQ(""); }}>✓ Counted<span className="rvd-n">{jobs ? n("counted") : "…"}</span></button>
+            <span className="rvd-lbl">Days by</span>
+            <div className="rvd-by" role="group" aria-label="Days by">{([["schedule", "Press day"], ["due", "Due date"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div>
           </div>
           {msg && <div className="banner" style={{ margin: "8px 12px 0" }}>{msg}</div>}
           {err ? <div className="empty">{err}</div> : !jobs ? <div className="empty">Loading…</div> : !shown.length && !grayed.length ? <div className="empty">{q.trim() ? "No order matches." : day === "counted" ? "Nothing counted is waiting for the press." : day === "today" ? "Nothing to count in today." : "Nothing to count in that day."}</div> : (
             <div className="tbl-wrap"><table className="tbl rvd-tbl">
-              <thead><tr>{([["number", "Order #"], ["customer", "Customer"], ["due", "Due date"], ["supplier", "Supplier"], ["pcs", "Pieces"], ["status", "Status"]] as const).map(([k, l]) => (
+              <thead><tr>{([["number", "Order #"], ["customer", "Customer"], ["due", "Due date"], ["status", "Boxes here"], ["pcs", "Pieces counted"]] as const).map(([k, l]) => (
                 <th key={k} className={"rvd-th" + (sortBy?.k === k ? " on" : "")} onClick={() => setSortBy((x) => (x?.k === k ? (x.dir === 1 ? { k, dir: -1 } : null) : { k, dir: 1 }))} title="Sort by this">{l}<span className="rvd-ar" aria-hidden>{sortBy?.k === k ? (sortBy.dir === 1 ? "▲" : "▼") : "↕"}</span></th>
               ))}<th /></tr></thead>
-              <tbody>{(sortBy ? [{ key: "all", label: "", hint: "", jobs: shown }] : countSections<CheckJob>(shown)).map((sec) => <Fragment key={sec.key}>{sec.label && <tr className="rvd-secrow"><td colSpan={7}><SecBar k={sec.key} label={sec.label} n={sec.jobs.length} hint={sec.hint} /></td></tr>}{sec.jobs.map((j) => {
-                const st = stOf(j), pcs = j.ordered || j.items.reduce((s2, it) => s2 + Object.values(it.sizes).reduce((a, b) => a + b, 0), 0);
+              <tbody>{(sortBy ? [{ key: "all", label: "", hint: "", jobs: shown }] : countSections<CheckJob>(shown)).map((sec) => <Fragment key={sec.key}>{sec.label && <tr className="rvd-secrow"><td colSpan={6}><SecBar k={sec.key} label={sec.label} n={sec.jobs.length} hint={sec.hint} /></td></tr>}{sec.jobs.map((j) => {
                 return (
                   <tr key={j.ref} className={day === "today" && !q.trim() && j.state !== "way" && j.state !== "none" ? "rvd-urg" : ""}>
-                    <td className="nw rvd-c-no" data-label=""><Link className="ordno" href={j.ref.startsWith("pv:") ? `/shop/archive/${j.ref.slice(3)}` : `/shop/orders/${j.ref}`}>#{j.number}</Link></td>
-                    <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b>{j.nickname ? <div className="sub" data-notranslate>{j.nickname}</div> : null}</td>
+                    <td className="nw rvd-c-no" data-label=""><Link className="ordno" href={j.ref.startsWith("pv:") ? `/shop/archive/${j.ref.slice(3)}` : `/shop/orders/${j.ref}`}>#{j.number}</Link>{j.kind !== "other" && <span className={"rvd-k " + j.kind}>{j.kind.toUpperCase()}</span>}</td>
+                    <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b><div className="sub" data-notranslate>{[j.nickname, supOf(j) || "No manifest"].filter(Boolean).join(" · ")}</div></td>
                     <td className="rvd-from rvd-c-due" data-label=""><span className="rvd-ph">Due </span>{j.due ? short(j.due) : "—"}</td>
-                    <td className="rvd-c-sup" data-label=""><span className="rvd-from">{supOf(j) || "No manifest"}</span>{countOf(j) ? <div className={"sub" + (countOf(j)!.off ? " rvd-off" : "")}>{countOf(j)!.say}</div> : j.lines ? <div className="sub">{`${j.arrived} of ${j.shipped} delivered${j.boxes ? ` · ${j.boxes} box${j.boxes === 1 ? "" : "es"}` : ""}`}</div> : null}</td>
-                    <td className="rvd-pcs rvd-c-pcs" data-label="">{countOf(j) ? <span className={"rvd-bar2" + (countOf(j)!.off ? " off" : "")}><i style={{ width: `${countOf(j)!.pct}%` }} /></span> : j.shipped && j.lines ? <span className="rvd-bar2"><i style={{ width: `${Math.min(100, Math.round((j.arrived / Math.max(1, j.shipped)) * 100))}%` }} /></span> : null}<b>{pcs}</b> <span className="sub">pcs</span></td>
-                    <td className="rvd-c-st" data-label=""><span className={"rvd-pill " + st.tone}>{st.label}</span></td>
+                    <td className="rvd-c-here" data-label="">{hereCell(j)}</td>
+                    <td className="rvd-c-cnt" data-label="">{cntCell(j)}</td>
                     <td className="rvd-act" data-label="">{woBtn(j)}<button type="button" className={"btn sm" + (j.state === "ready" || j.state === "partial" || j.state === "none" ? " primary" : "")} onClick={() => setCount(j)}>{j.state === "issue" ? "Recount" : "Count in"}</button></td>
                   </tr>
                 );
               })}</Fragment>)}
-              {grayed.length > 0 && day !== "counted" && <tr className="rvd-secrow"><td colSpan={7}><SecBar k="counted" label="Counted · waiting for the press" n={grayed.length} hint="drops off when it starts" /></td></tr>}
-              {grayed.map((j) => { const pcs = j.ordered || j.items.reduce((s2, it) => s2 + Object.values(it.sizes).reduce((a, b) => a + b, 0), 0), last = j.checkins[0]; return (
+              {grayed.length > 0 && day !== "counted" && <tr className="rvd-secrow"><td colSpan={6}><SecBar k="counted" label="Counted · waiting for the press" n={grayed.length} hint="drops off when it starts" /></td></tr>}
+              {grayed.map((j) => { const last = j.checkins[0]; return (
                 <tr key={j.ref} className="rvd-done">
                   <td className="nw rvd-c-no" data-label=""><Link className="ordno" href={j.ref.startsWith("pv:") ? `/shop/archive/${j.ref.slice(3)}` : `/shop/orders/${j.ref}`}>#{j.number}</Link></td>
-                  <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b>{j.nickname ? <div className="sub" data-notranslate>{j.nickname}</div> : null}</td>
+                  <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b><div className="sub" data-notranslate>{[j.nickname, supOf(j) || "No manifest"].filter(Boolean).join(" · ")}</div></td>
                   <td className="rvd-from rvd-c-due" data-label=""><span className="rvd-ph">Due </span>{j.due ? short(j.due) : "—"}</td>
-                  <td className="rvd-c-sup" data-label=""><span className="rvd-from">{supOf(j) || "No manifest"}</span></td>
-                  <td className="rvd-pcs rvd-c-pcs" data-label=""><b>{pcs}</b> <span className="sub">pcs</span></td>
-                  <td className="rvd-c-st" data-label=""><span className="rvd-pill ok">✓ Counted{last ? ` · ${new Date(last.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""}</span></td>
+                  <td className="rvd-c-here" data-label="">{hereCell(j)}</td>
+                  <td className="rvd-c-cnt" data-label="">{cntCell(j, last)}</td>
                   <td className="rvd-act" data-label="">{woBtn(j)}<button type="button" className="btn sm ghost" onClick={() => setCount(j)}>Recount</button></td>
                 </tr>
               ); })}</tbody>
@@ -302,12 +318,19 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue }: { 
  * it's what's underneath"): a full-width bar in the section's color, white words, its count, and an arrow pointing
  * down at its jobs. The same bar on the desk and the phone.
  */
+/** what each section means, in a line people can read (Nick, Dec 1 2026: "make the headers easier to read") */
+const SEC_WHY: Record<string, string> = {
+  here: "Everything came. Count it in.", part: "Some boxes came. More are on the way, count what's here.",
+  issue: "Short, damaged or wrong. Worked in the Issue Center.", unknown: "No tracking to go by. It may be on the shelf.",
+  way: "Not delivered yet.", counted: "Counted. It drops off when the press starts it.",
+};
+const SEC_IC: Record<string, string> = { here: "📦", part: "◐", issue: "⚠", unknown: "?", way: "🚚", counted: "✓" };
 function SecBar({ k, label, n, hint }: { k: string; label: string; n: number; hint?: string }) {
   return (
     <div className={"rvd-bar rvd-bar-" + k}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 5v14M5 12l7 7 7-7" /></svg>
-      <span>{label}</span><span className="rvd-bar-n">{n}</span>
-      {hint && <span className="rvd-bar-h">{hint}</span>}
+      <span className="rvd-bar-i" aria-hidden>{SEC_IC[k] || "↓"}</span>
+      <b>{label}</b><span className="rvd-bar-n">{n} job{n === 1 ? "" : "s"}</span>
+      <span className="rvd-bar-h">{SEC_WHY[k] || hint}</span>
     </div>
   );
 }

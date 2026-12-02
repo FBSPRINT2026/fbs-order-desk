@@ -137,13 +137,14 @@ export async function checkinJobs(admin: SupabaseClient, from: string, to: strin
     const arrived = ls.filter(isIn).reduce((s, l) => s + (l.qty_shipped || 0), 0);
     const delivered = ls.filter(isIn).length;
     const boxes = new Set(ls.map((l) => l.box || l.tracking).filter(Boolean)).size;
+    const boxesIn = new Set(ls.filter(isIn).map((l) => l.box || l.tracking).filter(Boolean)).size;
     const openIssue = cs.some((c) => c.status === "issue" && !c.resolved_at);
         // ready to count: every package delivered, and they hold at least what the job needs (60 of 60); delivered but
     // fewer than the job (more coming some other way) is only partly here
     const need = ordered || total(own);
     const state: JobState = openIssue ? "issue" : cs.length ? "checked" : !ls.length ? "none" : delivered === ls.length ? (!need || arrived >= need ? "ready" : "partial") : delivered ? "partial" : "way";
     const { _kind, ...rest } = base as typeof base & { _kind?: JobKind };
-    return { ...rest, ref, kind: _kind || "sp", ordered: ordered || total(own), items, source: ls.length ? "manifest" : "order", shipped, arrived, lines: ls.length, delivered, boxes, suppliers: [...new Set(ls.map((l) => (l.supplier === "ss" ? "S&S" : l.supplier === "sanmar" ? "SanMar" : l.supplier)))], state, checkins: cs, owner: whoWorks({ blanks: ls.some((l) => l.kind === "blanks"), supplier: ls[0]?.supplier || "" }) };
+    return { ...rest, ref, kind: _kind || "sp", ordered: ordered || total(own), items, source: ls.length ? "manifest" : "order", shipped, arrived, lines: ls.length, delivered, boxes, boxesIn, suppliers: [...new Set(ls.map((l) => (l.supplier === "ss" ? "S&S" : l.supplier === "sanmar" ? "SanMar" : l.supplier)))], state, checkins: cs, owner: whoWorks({ blanks: ls.some((l) => l.kind === "blanks"), supplier: ls[0]?.supplier || "" }) };
   };
 
   const jobs: CheckJob[] = [];
