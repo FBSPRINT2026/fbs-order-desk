@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FORMULA_HEX, PMS_HEX, STOCK_HEX, WILFLEX_HEX, colorHex, customInk, isFluorescent, inkChoices, parseCustom } from "@/lib/inkColors";
+import { FORMULA_HEX, PMS_HEX, STOCK_HEX, WILFLEX_HEX, colorHex, customInk, isFluorescent, NEON_PMS, inkChoices, parseCustom } from "@/lib/inkColors";
 import { PMS_COATED } from "@/lib/pms";
 import { findThreads, threadByName, threadLabel, type Thread } from "@/lib/embroidery";
 import type { OrderInk } from "@/lib/orderInks";
@@ -78,11 +78,12 @@ export function InkSelect({ value, onChange, adder }: { value?: { name: string; 
     for (const g of brand.groups) if (g.colors.length) add(g.label, g.colors.map((b) => ({ name: b.ink, hex: b.hex || colorHex(b.ink) || "#888888", sub: b.name !== b.ink ? b.name : undefined })));
     // fluorescents (Electric, neon) are their own group at the end: specialty inks picked on purpose, never the everyday
     // red or blue (Nick, Dec 2 2026; isFluorescent)
-    const plain = (ks: string[]) => ks.filter((k) => !isFluorescent(k)), fluor = [...Object.keys(WILFLEX_HEX), ...Object.keys(STOCK_HEX), ...Object.keys(PMS_HEX)].filter(isFluorescent);
+    // the stock neons are PMS 801–807, right under the stock inks; Wilflex's Electric line isn't offered (Nick, Dec 2 2026)
+    const plain = (ks: string[]) => ks.filter((k) => !isFluorescent(k));
     add("Our stock inks (Wilflex RFU)", plain(Object.keys(WILFLEX_HEX)).map((k) => ({ name: k, hex: colorHex(k) })));
+    add("Stock neons · fluorescent, prints brighter than shown", NEON_PMS.map((k) => ({ name: k, hex: colorHex(k) })));
     add("Our other stock inks (Ink Room)", plain(Object.keys(STOCK_HEX)).map((k) => ({ name: k, hex: colorHex(k) })));
     add("Common PMS", plain(Object.keys(PMS_HEX)).map((k) => ({ name: k, hex: colorHex(k) })));
-    add("Fluorescent · specialty, prints brighter than shown", fluor.map((k) => ({ name: k, hex: colorHex(k), sub: "fluorescent" })));
     if (q) {
       // the whole chart and every PMS the Ink Room has a formula for (Nov 18: 2170 C was missing): inkChoices
       const chart = inkChoices({ pms: true }).filter((k) => /^PMS /.test(k) && !seen.has(k) && has(k)).slice(0, 40).map((k) => ({ name: k, hex: PMS_COATED[k] || colorHex(k) || "#888888" }));

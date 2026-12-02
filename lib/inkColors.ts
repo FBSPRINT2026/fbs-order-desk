@@ -8,14 +8,21 @@ import { collapseRamps, labOfRgb, onLine } from "./gradients";
  */
 export const WILFLEX_HEX: Record<string, string> = {
   White: "#FFFFFF", "Lemon Yellow": "#FFE94A", Yellow: "#FFD100", "Light Gold": "#FFB81C", Gold: "#F2A900",
-  "Dolphin Orange": "#FF6A13", "Bright Orange": "#FF5F00", "Electric Orange": "#FF7A1A", "National Red": "#C8102E",
-  "Drake Red": "#BA0C2F", "Dallas Scarlet": "#D22630", Scarlet: "#CE1126", "Electric Red": "#EF3340", Maroon: "#6F263D",
-  Brandywine: "#7A2638", "Russell Purple": "#4B2E83", "Electric Purple": "#8A3FFC", "Russell Gray": "#8A8D8F",
+  "Dolphin Orange": "#FF6A13", "Bright Orange": "#FF5F00", "National Red": "#C8102E",
+  "Drake Red": "#BA0C2F", "Dallas Scarlet": "#D22630", Scarlet: "#CE1126", Maroon: "#6F263D",
+  Brandywine: "#7A2638", "Russell Purple": "#4B2E83", "Russell Gray": "#8A8D8F",
   "Dark Gray": "#53565A", Tan: "#C4A77D", Aqua: "#00A3AD", "Contact Blue": "#00AEEF", Royal: "#003DA5",
-  "Light Royal": "#1F5FBF", "Bears Navy": "#0B162A", Navy: "#1B2A4A", "Electric Blue": "#0096FF", "Kelly Green": "#00843D",
-  "Light Green": "#78BE20", "Dark Green": "#154734", "Electric Green": "#4CFF00", "Electric Yellow": "#EEFF1A",
-  "Electric Pink": "#FF3EB5", "Black Diamond": "#101820", Black: "#111111",
+  "Light Royal": "#1F5FBF", "Bears Navy": "#0B162A", Navy: "#1B2A4A", "Kelly Green": "#00843D",
+  "Light Green": "#78BE20", "Dark Green": "#154734", "Black Diamond": "#101820", Black: "#111111",
 };
+
+/** Wilflex's Electric inks, off the standard list (Nick, Dec 2 2026: "remove electric yellow, orange, red, pink, purple,
+ *  blue and green from the standard color list… replace it with stock PMS neon colors… 801 through 807"). Kept only so
+ *  older jobs that name one still show its color; nothing offers them any more. */
+export const RETIRED_HEX: Record<string, string> = { "Electric Orange": "#FF7A1A", "Electric Red": "#EF3340", "Electric Purple": "#8A3FFC", "Electric Blue": "#0096FF", "Electric Green": "#4CFF00", "Electric Yellow": "#EEFF1A", "Electric Pink": "#FF3EB5" };
+/** the stock neons: Pantone 801–807, the shop's fluorescent inks (Nick, Dec 2 2026). Fluorescent, so never matched to a
+ *  color by itself (isFluorescent); offered in the pickers as their own group right under the stock inks. */
+export const NEON_PMS = ["PMS 801 C (Neon Blue)", "PMS 802 C (Neon Green)", "PMS 803 C (Neon Yellow)", "PMS 804 C (Neon Orange)", "PMS 805 C (Neon Red)", "PMS 806 C (Neon Pink)", "PMS 807 C (Neon Magenta)"];
 
 /** the shop's everyday ink names that aren't Wilflex standard names (Nov 6, Nick: "I can see athletic gold as a color, but
  *  I can't find it in the drop down on the mockup creator"): offered by every ink picker and shown in their color */
@@ -43,7 +50,7 @@ export const PMS_HEX: Record<string, string> = {
   "PMS 356 C": "#007A33", "PMS 3425 C": "#006341", "PMS 3435 C": "#154734", "PMS 375 C": "#97D700", "PMS 368 C": "#78BE20",
   "PMS 364 C": "#4A7729", "PMS 5535 C": "#205C40", "PMS 7406 C": "#F1C400", "PMS 7548 C": "#FFC600", "PMS 7427 C": "#97233F",
   "PMS 7421 C": "#651D32", "PMS 469 C": "#693F23", "PMS 4625 C": "#4F2C1D", "PMS 7502 C": "#CEB888", "PMS 465 C": "#B9975B",
-  "PMS 802 C (Neon Green)": "#44D62C", "PMS 803 C (Neon Yellow)": "#FFE900", "PMS 804 C (Neon Orange)": "#FFAA4D",
+  "PMS 801 C (Neon Blue)": "#009ACE", "PMS 802 C (Neon Green)": "#44D62C", "PMS 803 C (Neon Yellow)": "#FFE900", "PMS 804 C (Neon Orange)": "#FFAA4D",
   "PMS 805 C (Neon Red)": "#FF7276", "PMS 806 C (Neon Pink)": "#FF3EB5", "PMS 807 C (Neon Magenta)": "#EA27C2",
 };
 
@@ -107,7 +114,7 @@ export const parseCustom = (name: string): { desc: string; hex: string } | null 
 };
 export const colorHex = (name: string) => {
   const cu = parseCustom(name); if (cu) return cu.hex;
-  if (WILFLEX_HEX[name] || STOCK_HEX[name] || PMS_HEX[name] || SHOP_INK_HEX[name]) return WILFLEX_HEX[name] || STOCK_HEX[name] || PMS_HEX[name] || SHOP_INK_HEX[name];
+  if (WILFLEX_HEX[name] || STOCK_HEX[name] || PMS_HEX[name] || SHOP_INK_HEX[name] || RETIRED_HEX[name]) return WILFLEX_HEX[name] || STOCK_HEX[name] || PMS_HEX[name] || SHOP_INK_HEX[name] || RETIRED_HEX[name];
   if (/^#[0-9a-f]{6}$/i.test(name)) return name;
   if (/\bblack ?light\b|\buv\b/i.test(name)) return SHOP_INK_HEX["Blacklight UV"];
   if (/\bglow\b/i.test(name)) return SHOP_INK_HEX["Glow in the Dark"];
@@ -544,7 +551,7 @@ export function inkChoices(opts: { pms?: boolean; extra?: string[] } = {}): stri
   // with `pms`, every PMS the Ink Room has a formula for too (Nov 18, Nick: 2170 C couldn't be picked in the Mockup
   // Creator: the Ink Room had it, the list only offered the old chart's numbers)
   const formulas = opts.pms ? Object.keys(FORMULA_HEX).map((n) => `PMS ${n.replace(/\b([A-Z])([A-Z]+)/g, (_, a: string, b: string) => a + b.toLowerCase())} C`) : [];
-  const out = [...(opts.extra || []), ...Object.keys(STOCK_HEX), ...Object.keys(WILFLEX_HEX), ...Object.keys(SHOP_INK_HEX), ...(opts.pms ? Object.keys(PMS_COATED) : []), ...formulas];
+  const out = [...(opts.extra || []), ...Object.keys(STOCK_HEX).filter((k) => !/\belectric\b/i.test(k)), ...Object.keys(WILFLEX_HEX), ...NEON_PMS, ...Object.keys(SHOP_INK_HEX), ...(opts.pms ? Object.keys(PMS_COATED) : []), ...formulas];
   const seen = new Set<string>();
   return out.filter((n) => { const k = n.trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; });
 }

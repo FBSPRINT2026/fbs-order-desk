@@ -217,8 +217,9 @@ decide; never re-suggest what's under its "Not doing" (Nick, Nov 11 2026).**
   scarlet"). Wilflex's Electric line, neons, fluorescents, day-glo and the Pantone neons (801–814) are specialty inks:
   `isFluorescent` in `lib/inkColors.ts`. Nothing matches a color to one by itself (`closestInk`, `closestPms`,
   `suggestInk`, `bestInk`, `snapInk`, the AI's ink lists): a red in the art is a Scarlet, a pink with no stock pink is a
-  PMS. They come only from a person picking one or the paperwork naming one; the ink pickers list them in their own
-  Fluorescent group at the end.
+  PMS. They come only from a person picking one or the paperwork naming one.
+  The stock neons are Pantone 801–807 (`NEON_PMS`, Nick, Dec 2 2026), listed in the pickers right under the stock inks;
+  Wilflex's Electric line is off every list (`RETIRED_HEX` keeps its colors only for older jobs that name one).
 - **Spot color films are solid** (Nick, Nov 12, #50013's camo: "they should all be solid. No halftones and crisp lines"):
   in the Separation Studio's spot color every color prints as its nearest picked ink, solid, and no plate (underbase
   included) is halftoned; only an ink at an end of a fade picked in the art is (`spotMixer` / `tonalOf` in
