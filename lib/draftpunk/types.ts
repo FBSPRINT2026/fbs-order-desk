@@ -84,8 +84,13 @@ export type SizeGear = {
   heats?: string;
   /** mash thickness on this gear, qt per lb (a sparged cooler mash is thicker than a no-sparge one) */
   mashRatio?: number;
+  /**
+   * what the spent grain keeps, gal per lb: it goes by how the grain drains, not by the sparge (Nick, Dec 1 2026):
+   * drained in a mash tun, batch, fly or no-sparge, about 0.125; a brew-in-a-bag squeezed, 0.06–0.08
+   */
+  absorbGalPerLb?: number;
 };
-export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi", "sparge", "heats", "mashRatio"] as const;
+export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi", "sparge", "heats", "mashRatio", "absorbGalPerLb"] as const;
 
 export type Equipment = {
   name: string;
