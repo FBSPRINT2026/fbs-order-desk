@@ -60,7 +60,7 @@ export function volumes(e: Equipment, w?: Weather) {
   const intoFerm = e.batchGal;
   const postBoilCold = intoFerm + e.trubGal;
   const postBoilHot = postBoilCold / (1 - (e.shrinkPct || 0) / 100);
-  const boilOff = e.boilOffGal * weatherFactor(w);
+  const boilOff = e.boilOffGal * weatherFactor(e.indoors ? undefined : w);
   const preBoil = postBoilHot + (boilOff * e.boilMin) / 60;
   return { intoFerm, postBoilCold, postBoilHot, preBoil, boilOff, bottled: Math.max(0, intoFerm - e.fermLossGal) };
 }
@@ -492,6 +492,8 @@ export function scaleRecipe(r: Recipe, to: Equipment): Recipe {
     // the gear decides the sparge: the small cooler batch sparges, the no-sparge RIMS doesn't
     // and the mash thickness: its own, else a thin no-sparge mash going to a sparged one thickens to 1.5 qt/lb so there's
     // water left to sparge with (and it fits a cooler)
+    // LODO follows the gear it's brewed on (on for the 5 gal RIMS, off on the small cooler until it's worked out there)
+    ...(to.lodo != null && r.water.lodo ? { water: { ...r.water, salts: Object.fromEntries(Object.entries(r.water.salts).map(([k, g]) => [k, (g || 0) * kettle])) as Salts, lodo: { ...r.water.lodo, on: to.lodo } } } : {}),
     mash: { ...r.mash, ...(to.sparge ? { sparge: to.sparge } : {}),
       ...(to.mashRatio ? { ratio: to.mashRatio } : to.sparge && to.sparge !== "none" && r.mash.sparge === "none" && r.mash.ratio > 2 ? { ratio: 1.5 } : {}) },
   };

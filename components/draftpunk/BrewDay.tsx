@@ -201,6 +201,7 @@ export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine 
             </section>
           )}
 
+          {r.equipment.indoors ? <Win title="Brew day weather" className="dp-noprint" note="brewed indoors"><p className="dp-dim" style={{ margin: 0 }}>{r.equipment.gear || r.equipment.name} is brewed indoors, so the weather doesn&apos;t change its boil-off ({r1(r.equipment.boilOffGal, 2)} gal/hr).</p></Win> :
           <Win title="Brew day weather" className="dp-noprint" note={`boil-off ${r1(c.boilOffGal, 2)} gal/hr${w ? ` (${weatherFactor(w) >= 1 ? "+" : ""}${r1((weatherFactor(w) - 1) * 100, 0)}% for the weather)` : ""}`}>
             <div className="dp-row">
               <F label="Air °F"><Num value={w?.tempF} onChange={(n) => onWeather?.({ tempF: n, rh: w?.rh ?? 50, windMph: w?.windMph ?? 0 })} /></F>
@@ -210,7 +211,7 @@ export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine 
             </div>
             <p className="dp-dim" style={{ marginBottom: 0 }}>The water amounts in the steps already allow for it. Calm 70°F day: {r1(r.equipment.boilOffGal, 2)} gal/hr.</p>
             {wErr && <p className="dp-red">{wErr}</p>}
-          </Win>
+          </Win>}
         </div>
 
         <Win title={`Brew sheet: ${r.name}`} note={`OG ${sgFmt(c.og)} · FG ${sgFmt(c.fg)} · ${r1(c.ibu, 0)} IBU · ${r1(c.abv, 1)}% · ${r1(c.intoFermGal, 2)} gal`}>

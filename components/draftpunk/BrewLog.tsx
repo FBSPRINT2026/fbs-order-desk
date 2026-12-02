@@ -97,7 +97,7 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
   // what the day really did
   const mashEff = m.preBoilSg && m.preBoilGal ? mashEffReached(r, m.preBoilSg, m.preBoilGal * shrink) : 0;
   const boilOff = m.preBoilGal && m.postBoilGal ? boilOffReached(m.preBoilGal, m.postBoilGal, m.boilMin || e.boilMin) : 0;
-  const calm = boilOff ? calmBoilOff(boilOff, m.weather) : 0;
+  const calm = boilOff ? calmBoilOff(boilOff, e.indoors ? undefined : m.weather) : 0;
   const bh = m.og && m.intoFermGal ? brewhouseReached(r, m.og, m.intoFermGal) : 0;
   const abv = m.og && m.fg ? abvOf(m.og, m.fg) : 0;
   const att = m.og && m.fg ? ((m.og - m.fg) / (m.og - 1)) * 100 : 0;
@@ -107,6 +107,18 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
   const teach = async () => {
     const sb = createClient();
     const { data: found } = await sb.from("dp_equipment").select("id, data").eq("owner_id", userId).eq("name", e.name).maybeSingle();
+    // a size brewed on its own gear (the small cooler) teaches that gear, never the system it's listed under
+    const sysData = found?.data as Equipment | undefined;
+    const gi = e.gear && sysData?.sizes ? sysData.sizes.findIndex((s) => s.gear?.name === e.gear) : -1;
+    if (found && sysData && gi >= 0) {
+      const g = sysData.sizes![gi].gear!;
+      const glog = boilOff ? [{ date: row.brewed_on, galHr: r1(boilOff, 3), weather: e.indoors ? undefined : m.weather }, ...(g.boilLog || []).filter((b) => b.date !== row.brewed_on)].slice(0, 20) : g.boilLog || [];
+      const ng = { ...g, boilLog: glog, ...(mashEff ? { mashEff: r1(mashEff, 1) } : {}), ...(glog.length ? { boilOffGal: r1(learnedBoilOff(glog, g.boilOffGal ?? e.boilOffGal), 2) } : {}), ...(trub > 0 && trub < 3 ? { trubGal: r1(trub, 2) } : {}) };
+      const sizes = sysData.sizes!.map((s, i) => (i === gi ? { ...s, gear: ng } : s));
+      const { error } = await sb.from("dp_equipment").update({ data: { ...sysData, sizes }, updated_at: new Date().toISOString() }).eq("id", found.id);
+      toast(error ? `Not saved: ${error.message}` : `${e.gear} updated: mash eff ${ng.mashEff ?? e.mashEff}% · boil-off ${ng.boilOffGal ?? e.boilOffGal} gal/hr`);
+      return;
+    }
     const cur = { ...e, ...((found?.data as Equipment) || {}) };
     const log = boilOff ? [{ date: row.brewed_on, galHr: r1(boilOff, 3), weather: m.weather }, ...(cur.boilLog || []).filter((b) => b.date !== row.brewed_on)].slice(0, 20) : cur.boilLog || [];
     const next: Equipment = { ...cur, boilLog: log };
