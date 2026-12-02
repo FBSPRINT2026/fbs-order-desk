@@ -24730,3 +24730,10 @@ table.rvd-tbl td.rvd-c-no{white-space:nowrap}
 .rvg-sub.aa-sub{display:flex;background:none;padding:0;gap:6px;margin:0 0 10px}
 .rvg-sub.aa-sub button{border:1px solid var(--line);border-radius:999px;padding:6px 14px;background:var(--surface);font-size:13.5px}
 .rvg-sub.aa-sub button.on{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:none}
+/* Goods & Receiving on a phone: the three tabs fit one line (words only), the header's buttons stay small */
+@media (max-width:700px){
+  .rvg-tabs button{padding:10px 4px;font-size:13px;gap:4px;min-width:0}
+  .rvg-tabs button svg{display:none}
+  .rvg-tabs button span{overflow:hidden;text-overflow:ellipsis}
+  .rv-head-r .btn[title^="Runs the hourly pass"]{display:none}
+}

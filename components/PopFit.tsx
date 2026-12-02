@@ -14,12 +14,16 @@ function fit(el: HTMLElement) {
   if (el.hasAttribute("data-nopopfit")) return;
   const cs = getComputedStyle(el);
   if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden") return;
-  const vw = window.innerWidth, vh = window.innerHeight;
+  // the window's room, less any scroll bar (a phone-width window with a scroll bar measured a full-width bar as narrower)
+  const vw = document.documentElement.clientWidth || window.innerWidth, vh = document.documentElement.clientHeight || window.innerHeight;
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return;
   // a layer that covers the window or hugs a whole edge (backdrop, modal, side panel, toast bar) isn't a pop-up
   if ((r.width >= vw - 2 && r.height >= vh - 2) || r.height >= vh - 2 || r.width >= vw - 2) return;
-  if (cs.bottom !== "auto" && cs.top === "auto") return; // anchored to the bottom on purpose (a toast, a dock)
+  // anchored to the bottom on purpose (a toast, a dock, a phone's tab bar): its stylesheet sets bottom, nobody set a top.
+  // A browser reports a computed top for it too, so it's told by where it sits (Dec 1 2026: Receiving's phone tab bar was
+  // given top:8px and grew to cover the whole screen)
+  if (!el.style.top && cs.bottom !== "auto" && Math.abs(r.bottom - (vh - parseFloat(cs.bottom || "0"))) < 1.5) return;
   const set = (k: "top" | "left" | "maxHeight" | "overflowY", v: string) => { if (el.style[k] !== v) el.style[k] = v; };
   if (r.height > vh - PAD * 2) { set("maxHeight", `${vh - PAD * 2}px`); set("overflowY", "auto"); }
   const h = Math.min(r.height, vh - PAD * 2);
