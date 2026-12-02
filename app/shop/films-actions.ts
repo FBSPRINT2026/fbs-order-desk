@@ -21,7 +21,7 @@ const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? 
 
 export type FilmPrint = {
   orderId: string; number: number; job: string; customer: string; customerId: string | null; printed: string; imprintId: string; designId: string | null;
-  location: string; inks: { name: string; hex: string }[]; colors: number; pic: string;
+  location: string; inks: { name: string; hex: string }[]; colors: number; pic: string; /** the full-size picture, opened on a tap */ big: string;
   kind: FilmKind | null; where: string; from: number | null; auto: boolean; by: string;
   /** the same logo printed on an earlier job (a hint it may be a reprint; never marked for him) */ before: { number: number; date: string } | null;
 };
@@ -31,15 +31,16 @@ type FilmRow = { id: string; order_id: string | null; imprint_id: string | null;
 export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows: FilmPrint[] } | { ok: false; error: string }> {
   try {
     const { admin } = await staff();
-    const orders = await readAll<{ id: string; number: number; nickname: string | null; groups: Group[] | null; completed_at: string | null; updated_at: string; customer_id: string | null }>((a, z) =>
-      admin.from("orders").select("id, number, nickname, groups, completed_at, updated_at, customer_id").in("status", ["production", "fulfillment", "ready", "completed"]).is("declined_at", null).gt("number", 0).gte("created_at", since).order("id").range(a, z));
-    const ids = orders.map((o) => o.id);
-    const cust = new Map<string, string>(), films = new Map<string, FilmRow>(), done = new Map<string, string>();
+    const orders = await readAll<{ id: string; number: number; nickname: string | null; groups: Group[] | null; completed_at: string | null; updated_at: string; customer_id: string | null; status: string }>((a, z) =>
+      admin.from("orders").select("id, number, nickname, groups, completed_at, updated_at, customer_id, status").in("status", ["production", "fulfillment", "ready", "completed"]).is("declined_at", null).gt("number", 0).gte("created_at", since).order("id").range(a, z));
+    const cust = new Map<string, string>(), tests = new Set<string>(), films = new Map<string, FilmRow>(), done = new Map<string, string>();
     const cids = [...new Set(orders.map((o) => o.customer_id).filter(Boolean))] as string[];
     for (let i = 0; i < cids.length; i += 300) {
-      const { data } = await admin.from("customers").select("id, company, name").in("id", cids.slice(i, i + 300));
-      for (const c of (data || []) as { id: string; company: string | null; name: string | null }[]) cust.set(c.id, c.company || c.name || "—");
+      const { data } = await admin.from("customers").select("id, company, name, is_test").in("id", cids.slice(i, i + 300));
+      for (const c of (data || []) as { id: string; company: string | null; name: string | null; is_test: boolean | null }[]) { cust.set(c.id, c.company || c.name || "—"); if (c.is_test) tests.add(c.id); }
     }
+    // a test customer's jobs never printed (ABC / XYZ Test Company: Nick, Dec 2 2026)
+    const ids = orders.filter((o) => !o.customer_id || !tests.has(o.customer_id)).map((o) => o.id);
     for (let i = 0; i < ids.length; i += 200) {
       const part = ids.slice(i, i + 200);
       const [{ data: fs }, { data: ss }] = await Promise.all([
@@ -50,7 +51,9 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
       for (const f of (fs || []) as FilmRow[]) { const k = `${f.order_id}|${f.imprint_id}`; const was = films.get(k); if (!was || f.used || !was.used) films.set(k, f); }
       for (const s of (ss || []) as { order_id: string; day: string }[]) if (!done.has(s.order_id) || s.day > done.get(s.order_id)!) done.set(s.order_id, s.day);
     }
-    // the print's picture: its own art as shown, else the logo's preview, else the group's mockup
+    // the picture: the group's mockup (one picture with the front and the back: Nick, Dec 2 2026, "he needs to quickly see
+    // the front and the back at the same time"), else the logo's preview, else the print's art as shown (a cream logo
+    // alone on a light box can't be seen: #50022)
     const dIds = [...new Set(orders.flatMap((o) => (o.groups || []).flatMap((g) => (g.imprints || []).map((d) => d.design_id).filter(Boolean))))] as string[];
     const prev = new Map<string, string>();
     for (let i = 0; i < dIds.length; i += 300) {
@@ -58,7 +61,9 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
       for (const d of (data || []) as { id: string; preview_path: string | null }[]) if (d.preview_path) prev.set(d.id, d.preview_path);
     }
     const rows: (FilmPrint & { path: string })[] = [];
-    for (const o of orders) for (const g of o.groups || []) for (const d of g.imprints || []) {
+    // only jobs that printed: past the press (Fulfillment, Ready, Completed), or still In Production with a run marked done
+    const shown = new Set(ids), printed = orders.filter((o) => shown.has(o.id) && (o.status !== "production" || done.has(o.id)));
+    for (const o of printed) for (const g of o.groups || []) for (const d of g.imprints || []) {
       if (d.method !== "screen" || g.sample) continue;
       const f = films.get(`${o.id}|${d.id}`);
       const names = inkNames(d.inks || "");
@@ -66,7 +71,7 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
         orderId: o.id, number: o.number, job: o.nickname || g.name || "", customer: (o.customer_id && cust.get(o.customer_id)) || "—", customerId: o.customer_id,
         printed: done.get(o.id) || (o.completed_at || o.updated_at).slice(0, 10), imprintId: d.id, designId: d.design_id || null,
         location: d.location || "Print", inks: names.map((n) => ({ name: n, hex: colorHex(n) || "#999999" })), colors: d.colors || names.length || 1,
-        path: (d as { shownArt?: string }).shownArt || (d.design_id && prev.get(d.design_id)) || groupPictures(g)[0] || "", pic: "",
+        path: groupPictures(g)[0] || (d.design_id && prev.get(d.design_id)) || (d as { shownArt?: string }).shownArt || "", pic: "", big: "",
         kind: f && (f.used || f.result !== "bad") ? kindOf(f.made_by) : null, where: f?.dropbox || "", from: f?.from_order ?? null,
         auto: !!f && f.made_by === "studio" && !f.checked_by, by: f?.checked_by || f?.by || "", before: null,
       });
@@ -81,13 +86,14 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
       if (!xs.some((x) => x.number === r.number)) xs.push({ number: r.number, date: r.printed });
       seen.set(k, xs);
     }
-    const paths = [...new Set(rows.map((r) => r.path).filter(Boolean))];
+    const full = (x: string) => x.replace(/-thumb\.png$/, ".png");
+    const paths = [...new Set(rows.flatMap((r) => [r.path, full(r.path)]).filter(Boolean))];
     const url = new Map<string, string>();
     for (let i = 0; i < paths.length; i += 200) {
       const { data } = await admin.storage.from("proofs").createSignedUrls(paths.slice(i, i + 200), 3600);
       for (const s of data || []) if (s.signedUrl && s.path) url.set(s.path, s.signedUrl);
     }
-    return { ok: true, rows: rows.map(({ path, ...r }) => ({ ...r, pic: url.get(path) || "" })) };
+    return { ok: true, rows: rows.map(({ path, ...r }) => ({ ...r, pic: url.get(path) || "", big: url.get(full(path)) || url.get(path) || "" })) };
   } catch (e) { return fail(e); }
 }
 

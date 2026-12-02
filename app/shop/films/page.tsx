@@ -19,6 +19,9 @@ export default function FilmsPage() {
   const [rows, setRows] = useState<FilmPrint[] | null>(null), [err, setErr] = useState("");
   const [show, setShow] = useSticky<"todo" | "all">("films.show", "todo", AWAY);
   const [q, setQ] = useState("");
+  // a tap on a job's picture blows its mockup up over the page (Nick, Dec 2 2026); a tap or Esc closes it
+  const [zoom, setZoom] = useState<{ src: string; name: string } | null>(null);
+  useEffect(() => { if (!zoom) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setZoom(null); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [zoom]);
   const [card, setCard] = useSticky<FilmKind | "todo" | "all">("films.card", "todo", AWAY);
   useEffect(() => { filmPrints().then((r) => (r.ok ? setRows(r.rows) : setErr(r.error))); }, []);
   const key = (r: FilmPrint) => `${r.orderId}|${r.imprintId}`;
@@ -74,10 +77,10 @@ export default function FilmsPage() {
             <div key={g.c} className="flm-cust">
               <div className="flm-ch"><b data-notranslate>{g.c}</b><small>{all.length} print{all.length === 1 ? "" : "s"} · {g.jobs.length} job{g.jobs.length === 1 ? "" : "s"}</small><span>{left ? `${left} to answer` : "✓ all marked"}</span></div>
               {g.jobs.map((ps) => {
-                const j = ps[0], pic = ps.find((p) => p.pic)?.pic;
+                const j = ps[0], pp = ps.find((p) => p.pic), pic = pp?.pic, big = pp?.big;
                 return (
                   <div key={j.orderId} className="flm-job">
-                    <div className="flm-pic">{pic ? <img src={pic} alt="" loading="lazy" /> : <span>No picture</span>}</div>
+                    <div className="flm-pic">{pic ? <button type="button" title="See the mockup big" onClick={() => setZoom({ src: big || pic, name: `#${j.number} ${j.job}` })}><img src={pic} alt="" loading="lazy" /></button> : <span>No picture</span>}</div>
                     <div className="flm-main">
                       <div className="flm-jt"><Link className="ordno" href={`/shop/orders/${j.orderId}`}>#{j.number}</Link><b data-notranslate>{j.job}</b><small>Printed {day(j.printed)}</small></div>
                       {ps.map((r) => (
@@ -100,6 +103,7 @@ export default function FilmsPage() {
           );
         })}
       </section>
+      {zoom && <div className="flm-zoom" data-nopopfit role="dialog" aria-label="Mockup" onClick={() => setZoom(null)}><div><b data-notranslate>{zoom.name}</b><button type="button" className="btn" onClick={() => setZoom(null)}>Close</button></div><img src={zoom.src} alt="" /></div>}
     </>
   );
 }
