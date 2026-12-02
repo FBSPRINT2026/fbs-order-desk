@@ -486,6 +486,7 @@ function Advances({ d, role, open, setOpen, onDone }: { d: Data; role: string; o
       .sort((a, b) => b.list[b.list.length - 1].given_on.localeCompare(a.list[a.list.length - 1].given_on));
   };
   const active = groupsOf(d.advances.filter((a) => !a.closed_at)), closed = groupsOf(d.advances.filter((a) => !!a.closed_at));
+  const [showClosed, setShowClosed] = useSticky("payroll.advClosed", true);
   async function save() {
     setErr("");
     const amount = parseFloat(amt.replace(/[$,]/g, ""));
@@ -530,48 +531,59 @@ function Advances({ d, role, open, setOpen, onDone }: { d: Data; role: string; o
       )}
       {/* Active, then Closed under it; one person's advances together (Nick, Dec 1 2026: "sometimes I have to put 2
           paychecks in together, so they have to be grouped… indicate 2 check advances on 2 separate days") */}
-      {([["Active", "being taken out of their checks", active], ["Closed", "paid off", closed]] as const).map(([title, sub, groups]) => (
-        <div key={title} className="pc-advsec">
-          <div className="pc-advh"><b>{title}</b><span className="faint">{groups.reduce((s2, g) => s2 + g.list.length, 0)} advance{groups.reduce((s2, g) => s2 + g.list.length, 0) === 1 ? "" : "s"} · {sub}</span></div>
-          <div className="tbl-wrap pc-tbl">
-            <table className="tbl">
-              <thead><tr><th>Employee</th><th>Given</th><th className="r">Amount</th><th>Plan</th><th className="r">Repaid</th><th className="r">Left</th><th className="r">This payday</th><th>Status</th></tr></thead>
-              <tbody>{groups.length === 0 ? <tr><td colSpan={8} className="faint">{title === "Active" ? "No advances being repaid. Issue one with the button above." : "Nothing paid off yet."}</td></tr> : groups.map((g) => {
-                const e = byId.get(g.emp), name = e ? `${e.last_name}, ${e.first_name}` : "—";
-                const one = (a: Adv, inGroup: boolean) => { const x = figs(a); return (
-                  <tr key={a.id} className={inGroup ? "pc-adv-sub" : ""}>
-                    <td>{inGroup ? <span className="pc-adv-n">{a.note || "Advance"}</span> : <><b>{name}</b>{a.note && <div className="sub">{a.note}</div>}</>}</td>
-                    <td className="nw">{dayLabel(a.given_on)}</td>
-                    <td className="r">{$(+a.amount)}</td>
-                    <td>{planLabel(a)}</td>
-                    <td className="r">{$(x.repaid)}</td>
-                    <td className="r">{inGroup ? $(Math.max(0, x.left)) : <b>{$(Math.max(0, x.left))}</b>}</td>
-                    <td className="r">{x.now ? $(x.now) : <span className="faint">—</span>}</td>
-                    <td>{a.closed_at ? <span className="pc-ok">Paid off</span> : advanceLeft(a, d.payments, d.p.start) > 0 ? <span className="faint">Repaying</span> : <span className="faint">Last payment this payday</span>}</td>
-                  </tr>
-                ); };
-                if (g.list.length === 1) return one(g.list[0], false);
-                const t = g.list.map(figs), sum = (f: (v: ReturnType<typeof figs>) => number) => r2(t.reduce((s2, v) => s2 + f(v), 0));
-                return (
-                  <Fragment key={g.emp}>
-                    <tr className="pc-adv-grp">
-                      <td><b>{name}</b><div className="sub"><span className="pc-adv-tag">{g.list.length} check advances</span> on {g.list.length} separate days</div></td>
-                      <td className="nw">{g.list.map((a) => dayLabel(a.given_on)).join(" · ")}</td>
-                      <td className="r"><b>{$(sum((v) => v.amount))}</b></td>
-                      <td className="faint">together</td>
-                      <td className="r">{$(sum((v) => v.repaid))}</td>
-                      <td className="r"><b>{$(Math.max(0, sum((v) => v.left)))}</b></td>
-                      <td className="r">{sum((v) => v.now) ? $(sum((v) => v.now)) : <span className="faint">—</span>}</td>
-                      <td>{title === "Closed" ? <span className="pc-ok">Paid off</span> : <span className="faint">Repaying</span>}</td>
+      {/* one table, so Active's and Closed's columns line up; each starts with a full-width band of its own color
+          (Nick, Dec 1 2026: "hard to read between active and closed"); Closed folds away */}
+      <div className="tbl-wrap pc-tbl pc-advtbl">
+        <table className="tbl">
+          <colgroup><col className="pc-ac-emp" /><col className="pc-ac-day" /><col className="pc-ac-n" /><col className="pc-ac-plan" /><col className="pc-ac-n" /><col className="pc-ac-n" /><col className="pc-ac-n" /><col className="pc-ac-st" /></colgroup>
+          <thead><tr><th>Employee</th><th>Given</th><th className="r">Amount</th><th>Plan</th><th className="r">Repaid</th><th className="r">Left</th><th className="r">This payday</th><th>Status</th></tr></thead>
+          {([["Active", "being taken out of their checks", active], ["Closed", "paid off", closed]] as const).map(([title, sub, groups]) => {
+            const n = groups.reduce((s2, g) => s2 + g.list.length, 0), shut = title === "Closed" && !showClosed;
+            const owed = r2(groups.reduce((s2, g) => s2 + g.list.reduce((s3, a) => s3 + Math.max(0, figs(a).left), 0), 0));
+            return (
+              <tbody key={title} className={"pc-advgrp " + (title === "Active" ? "on" : "off")}>
+                <tr className="pc-advband"><td colSpan={8}>
+                  <span className="pc-advband-t">{title}</span><span className="pc-advband-n">{n}</span>
+                  <span className="pc-advband-s">{n === 1 ? "advance" : "advances"} · {sub}{title === "Active" && owed ? ` · ${$(owed)} still owed` : ""}</span>
+                  {title === "Closed" && n > 0 && <button type="button" className="linkbtn pc-advband-x" onClick={() => setShowClosed(!showClosed)}>{showClosed ? "Hide" : "Show"}</button>}
+                </td></tr>
+                {shut ? null : groups.length === 0 ? <tr><td colSpan={8} className="faint">{title === "Active" ? "No advances being repaid. Issue one with the button above." : "Nothing paid off yet."}</td></tr> : groups.map((g) => {
+                  const e = byId.get(g.emp), name = e ? `${e.last_name}, ${e.first_name}` : "—";
+                  const one = (a: Adv, inGroup: boolean) => { const x = figs(a); return (
+                    <tr key={a.id} className={inGroup ? "pc-adv-sub" : ""}>
+                      <td>{inGroup ? <span className="pc-adv-n" title={a.note || ""}>{a.note || "Advance"}</span> : <><b>{name}</b>{a.note && <div className="sub pc-adv-note" title={a.note}>{a.note}</div>}</>}</td>
+                      <td className="nw">{dayLabel(a.given_on)}</td>
+                      <td className="r">{$(+a.amount)}</td>
+                      <td>{planLabel(a)}</td>
+                      <td className="r">{$(x.repaid)}</td>
+                      <td className="r">{inGroup ? $(Math.max(0, x.left)) : <b>{$(Math.max(0, x.left))}</b>}</td>
+                      <td className="r">{x.now ? $(x.now) : <span className="faint">—</span>}</td>
+                      <td>{a.closed_at ? <span className="pc-ok">Paid off</span> : advanceLeft(a, d.payments, d.p.start) > 0 ? <span className="faint">Repaying</span> : <span className="faint">Last payment this payday</span>}</td>
                     </tr>
-                    {g.list.map((a) => one(a, true))}
-                  </Fragment>
-                );
-              })}</tbody>
-            </table>
-          </div>
-        </div>
-      ))}
+                  ); };
+                  if (g.list.length === 1) return one(g.list[0], false);
+                  const t = g.list.map(figs), sum = (f: (v: ReturnType<typeof figs>) => number) => r2(t.reduce((s2, v) => s2 + f(v), 0));
+                  return (
+                    <Fragment key={g.emp}>
+                      <tr className="pc-adv-grp">
+                        <td><b>{name}</b><div className="sub"><span className="pc-adv-tag">{g.list.length} check advances</span> on {g.list.length} separate days</div></td>
+                        <td className="nw">{g.list.map((a) => dayLabel(a.given_on)).join(" · ")}</td>
+                        <td className="r"><b>{$(sum((v) => v.amount))}</b></td>
+                        <td className="faint">together</td>
+                        <td className="r">{$(sum((v) => v.repaid))}</td>
+                        <td className="r"><b>{$(Math.max(0, sum((v) => v.left)))}</b></td>
+                        <td className="r">{sum((v) => v.now) ? $(sum((v) => v.now)) : <span className="faint">—</span>}</td>
+                        <td>{title === "Closed" ? <span className="pc-ok">Paid off</span> : <span className="faint">Repaying</span>}</td>
+                      </tr>
+                      {g.list.map((a) => one(a, true))}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            );
+          })}
+        </table>
+      </div>
     </section>
   );
 }

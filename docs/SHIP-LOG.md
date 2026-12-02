@@ -757,3 +757,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 7:26pm · 1.3.1003 · Nick · Issue Center: messages open tall enough to read whole; the sizes list fits the panel
 - Dec 1 7:28pm · 1.3.1004 · Nick · Receiving on a phone: section headings in the same colors and style as the desk
 - Dec 1 7:32pm · 1.3.1005 · Nick · Issue Center search box at full field height on a phone
+- Dec 1 7:54pm · 1.3.1006 · Nick · Paycheck advances: Active and Closed in one table with lined-up columns, each under its own colored band (Active blue with what's still owed, Closed green and grayed, can fold away); long notes one line
