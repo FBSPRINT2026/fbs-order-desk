@@ -1,5 +1,6 @@
 import { paperInks } from "@/lib/inkColors";
 import { fillFromLogo, logosOnFile, mergeLogoGroups } from "@/lib/ai/logosOnFile";
+import { mergeSamePrintGroups } from "@/lib/ai/samePrintGroups";
 import "server-only";
 import { applyMasters, loadMasters } from "@/lib/masterMockups";
 import { describeFromStyles, stylesFromHistory } from "@/lib/ai/stylesFromHistory";
@@ -406,7 +407,7 @@ export async function emailConversation(admin: SupabaseClient, activityId: strin
 /** run the AI for one email and save the suggestion; returns the draft and the past jobs */
 /** which rules a saved reading was made with: raise it when the reader's rules change, and a saved reading made
  *  before is read again when Create order opens it (Oct 24, Nick: the fix didn't show because the old reading was reused) */
-export const READER_REV = "2026-12-02c";
+export const READER_REV = "2026-12-02d";
 
 export async function suggestEmailOrder(admin: SupabaseClient, activityId: string, by: string, o: { told?: string; jobRef?: string | null; /** several past jobs reordered together in one order (one group per design) */ jobRefs?: string[]; reorderOk?: boolean; lookedUp?: LookedUp | null; /** one of several orders in the email (lib/ai/emailPlan.ts): its files only, saved apart */ part?: EOPart | null;
   /** the Order helper (Nov 6): the only files read (the sizes, the art, their mockup); the rest are reference files */ read?: string[];
@@ -989,6 +990,19 @@ ${staffSays}` : ""}`;
         groups = m.groups;
         mergedFrom = was.map((x) => groups.indexOf(m.into.get(x) || x));
         mergedAway = new Set(was.map((x, i) => (m.into.get(x) !== x ? i : -1)).filter((i) => i >= 0));
+      }
+    }
+    // garments with the same prints (same art, spot, method and size) are one group, logo on file or not (#50280)
+    {
+      const was = [...groups];
+      const m = mergeSamePrintGroups(groups, (im) => art[im.id] || "");
+      if (m.groups.length < was.length) {
+        for (const [old, ng] of m.into) if (old !== ng && mockups[old.id]) { mockups[ng.id] = [...new Set([...(mockups[ng.id] || []), ...mockups[old.id]])]; delete mockups[old.id]; }
+        groups = m.groups;
+        // in terms of the reading's own groups: where each went after both merges, and the ones that went into another
+        const prev = mergedFrom || was.map((_, i) => i);
+        mergedFrom = prev.map((i) => groups.indexOf(m.into.get(was[i]) || was[i]));
+        mergedAway = new Set([...mergedAway, ...prev.map((i, gi) => (was[i] && m.into.get(was[i]) !== was[i] ? gi : -1)).filter((gi) => gi >= 0)]);
       }
     }
     // a mockup the AI didn't tie to a group goes with the first one
