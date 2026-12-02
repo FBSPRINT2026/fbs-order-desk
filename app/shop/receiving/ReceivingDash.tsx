@@ -20,6 +20,7 @@ export type DashTruckRow = { key: string; number: number; href: string; who: str
   /** who's sending it (a vendor's name), and its tracking: for the Customer shipments box */ sub?: string; trks?: { carrier: string; tracking: string; status: string; delivered: boolean }[];
   /** for Watch: arrives after it's needed, or its day went by; when it was delivered; what went wrong with it */ late?: boolean; deliveredAt?: string | null; problem?: string };
 type Day = "today" | "tomorrow" | "next" | "later" | "counted";
+const CACHE_KEY = "fbs:rcvJobs";
 type StPick = "here" | "part" | "not" | "issue" | "counted";
 const ST_OF: Record<Exclude<StPick, "counted">, JobState[]> = { here: ["ready"], part: ["partial"], not: ["way", "none"], issue: ["issue"] };
 const ST_CARDS: [StPick, string, string, string][] = [["here", "All here", "every box came · count it", "here"], ["part", "Part here", "more boxes coming", "part"], ["not", "Not here", "on the way or no tracking", "unknown"], ["issue", "Issues", "short, damaged or wrong", "issue"], ["counted", "✓ Counted", "waiting for the press", "counted"]];
@@ -69,6 +70,14 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
   useEffect(() => { const m = window.matchMedia("(max-width: 700px)"); const f = () => setPhone(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   const [ptab, setPtab] = useState<"count" | "trucks" | "issues">("count");
 
+  // the last list, shown at once while the new one loads (Nick, Dec 1 2026: "the numbers to paint faster… not a 2-second
+  // delay every time we go back"): kept in this browser for a few hours, replaced by every load
+  useEffect(() => {
+    try {
+      const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null") as { at: number; list: CheckJob[]; on: string[]; sched: [string, string][] } | null;
+      if (c && Date.now() - c.at < 6 * 3600e3 && !jobs) { setStarted(new Set(c.on)); setOnSched(new Map(c.sched)); setJobs(c.list); }
+    } catch { /* nothing kept */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // this week and next (a Friday's "next day" is Monday)
   const load = useCallback(async () => {
     setErr("");
@@ -94,6 +103,7 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
       for (const x of (data || []) as { archived_order_id: string; status: string; day: string }[]) take("pv:" + x.archived_order_id, x);
     }
     setStarted(on); setOnSched(sched); setJobs(list);
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), list, on: [...on], sched: [...sched] })); } catch { /* full or blocked: fine */ }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -252,25 +262,24 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
   return (
     <div className="rvd">
       <div className="rvd-blk">
-        {/* View by in the panel's header (Nick, Dec 1 2026: "move this here") */}
-        <div className="rvd-bh dark"><b>Counting</b><span>Jobs to count in</span><span className="rvd-vb"><span className="rvd-lbl">View by</span><div className="rvd-by" role="group" aria-label="View by">{([["schedule", "Schedule"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div></span></div>
         <div className="rvd-main">
-        <section className="panel">
           {/* the days as big cards, each with how many jobs (Nick, Dec 1 2026, T1a: "they get stuck on one tab"), then
               Departments, the search and Days by on one labeled line */}
           {by === "status" ? <div className="rvd-dcards" role="tablist" aria-label="Status">
             {ST_CARDS.map(([k, l, sub, tone]) => <button key={k} type="button" role="tab" aria-selected={!q.trim() && stPick === k} className={"rvd-dc st-" + tone + (!q.trim() && stPick === k ? " on" : "")} onClick={() => { setStPick(k); setQ(""); }}>
-              <b>{l}</b><span>{jobs ? stN(k) : "…"} job{jobs && stN(k) === 1 ? "" : "s"}</span><small>{sub}</small></button>)}
+              <b>{l}</b><span>{jobs ? stN(k) : "…"}</span><small>{sub}</small></button>)}
           </div> : <div className="rvd-dcards" role="tablist" aria-label="Day">
             {DAYS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={!q.trim() && day === k} className={"rvd-dc" + (!q.trim() && day === k ? " on" : "")} onClick={() => { setDay(k); setQ(""); }}>
-              <b>{l}</b><span>{jobs ? n(k) : "…"} job{jobs && n(k) === 1 ? "" : "s"}</span><small>{k === "today" ? "runs today or late" : k === "tomorrow" ? short(d1) : k === "next" ? short(d2) : `after ${short(d2).split(",")[0]}`}</small></button>)}
+              <b>{l}</b><span>{jobs ? n(k) : "…"}</span><small>{k === "today" ? "runs today or late" : k === "tomorrow" ? short(d1) : k === "next" ? short(d2) : `after ${short(d2).split(",")[0]}`}</small></button>)}
             <button type="button" role="tab" aria-selected={!q.trim() && day === "counted"} className={"rvd-dc ok" + (!q.trim() && day === "counted" ? " on" : "")} onClick={() => { setDay("counted"); setQ(""); }}>
-              <b>✓ Counted</b><span>{jobs ? n("counted") : "…"} job{jobs && n("counted") === 1 ? "" : "s"}</span><small>waiting for the press</small></button>
+              <b>✓ Counted</b><span>{jobs ? n("counted") : "…"}</span><small>waiting for the press</small></button>
           </div>}
+        <section className="panel rvd-list">
           <div className="rvd-top">
             <span className="rvd-lbl">Departments</span>
             <div className="rvd-kind" role="tablist">{KINDS.map(([k, l]) => <button key={k} type="button" title={k === "sp" ? "Screen print" : k === "emb" ? "Embroidery" : k === "hp" ? "Heat press" : "Everything"} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l}<span className="rvd-n">{jobs ? kindN(k) : "…"}</span></button>)}</div>
             <input className="rvd-q" placeholder="Find an order or filter: All My Sons, 40478…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <span className="rvd-vb"><span className="rvd-lbl">View by</span><div className="rvd-by" role="group" aria-label="View by">{([["schedule", "Schedule"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div></span>
           </div>
           {msg && <div className="banner" style={{ margin: "8px 12px 0" }}>{msg}</div>}
           {err ? <div className="empty">{err}</div> : !jobs ? <div className="empty">Loading…</div> : !shown.length && !grayed.length ? <div className="empty">{q.trim() ? "No order matches." : day === "counted" ? "Nothing counted is waiting for the press." : day === "today" ? "Nothing to count in today." : "Nothing to count in that day."}</div> : (
@@ -306,16 +315,13 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
         </section>
         </div>
       </div>
-      <aside className="rvd-blk rvd-rcv">
-        <div className="rvd-bh teal"><b>Receiving</b><span>Trucks and tracking</span></div>
-        <div className="rvd-side">
-        <section className="panel rvd-trk">
+      <aside className="rvd-rcv">
+        <section className="panel rvd-trucks">
           <div className="panel-h"><h2>Trucks</h2><div className="chips">{(["today", "tomorrow"] as const).map((k) => <button key={k} type="button" className={"chip" + (truckDay === k ? " on" : "")} onClick={() => setTruckDay(k)}>{k === "today" ? "Today" : "Tomorrow"}</button>)}</div></div>
-        </section>
         {truck("ss", "S&S", "ss")}
         {truck("sanmar", "SanMar", "sm")}
         {truck("other", "Customer shipments", "cs")}
-        </div>
+        </section>
       </aside>
       {modals}
     </div>

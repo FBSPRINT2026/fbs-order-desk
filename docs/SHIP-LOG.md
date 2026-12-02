@@ -746,3 +746,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 6:42pm · 1.3.992 · Nick · Receiving: Departments, search and View by stay on one line when there's room
 - Dec 1 6:45pm · 1.3.993 · Nick · Receiving: View by sits in the Counting panel's header
 - Dec 1 6:45pm · 1.3.994 · Nick · Receiving: View by reads Schedule · Due date · Status
+- Dec 1 6:50pm · 1.3.995 · Nick · Goods & Receiving one look: full-width tab bar, day cards as one summary card, the list in one panel with a light toolbar (department chips, search, View by), trucks as one panel; Counting paints at once from the last list while the rest loads

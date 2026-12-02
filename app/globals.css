@@ -24685,3 +24685,48 @@ table.rvd-tbl td.rvd-c-no{white-space:nowrap}
 .rvd-vb .rvd-by button{all:unset;cursor:pointer;padding:0 12px;height:32px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:var(--ink-2);border-left:1px solid var(--line);white-space:nowrap;background:var(--surface)}
 .rvd-vb .rvd-by button:first-child{border-left:0}.rvd-vb .rvd-by button.on{background:var(--accent-soft);color:var(--accent)}
 .rvd-bh > span.rvd-vb{opacity:1;color:inherit}.rvd-vb .rvd-by button b{font:inherit}
+/* ===== Goods & Receiving, one look (Nick, Dec 1 2026: "close, but far… make it all look better"):
+   the title, one tab bar, a summary card, then one white panel per list. No boxes inside boxes. ===== */
+.rvg-tabs{display:flex;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0 14px;border-bottom:1px solid var(--line)}
+.rvg-tabs button{flex:1;justify-content:center;border-radius:0;margin:0;padding:12px 10px;border-bottom:3px solid transparent;font-size:14.5px}
+.rvg-tabs button + button{border-left:1px solid var(--line-2)}
+.rvg-tabs button.on{background:var(--accent-soft);color:var(--accent);border-bottom-color:var(--accent)}
+.rvg-tabs em{background:var(--line-2)}.rvg-tabs button.on em:not(.bad){background:var(--accent);color:#fff}
+.rvd{grid-template-columns:minmax(0,1fr) 300px;margin-top:0}
+.rvd-blk{background:none;border:0;border-radius:0;overflow:visible}
+.rvd-blk > .rvd-main{padding:0;gap:14px}
+/* the day (or status) cards as one summary card, like the order page's */
+.rvd-dcards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+.rvd-dcards::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--fbs-fade)}
+.rvd-dc{border:0;border-right:1px solid var(--line-2);border-radius:0;padding:16px 16px 12px;background:none}
+.rvd-dc:last-child{border-right:0}
+.rvd-dc b{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.rvd-dc span{font-size:26px;font-weight:800;line-height:1.15;margin-top:2px}
+.rvd-dc.on{background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:inset 0 -3px 0 var(--accent);border-color:var(--line-2)}
+.rvd-dc.on span,.rvd-dc.on b{color:var(--accent)}
+.rvd-dc.ok b{color:var(--ok)}
+.rvd-dc[class*="st-"].on{background:color-mix(in srgb,var(--stc) 7%,var(--surface));box-shadow:inset 0 -3px 0 var(--stc);border-color:var(--line-2)}
+@media (max-width:900px){.rvd-dcards{grid-template-columns:repeat(5,minmax(0,1fr))}.rvd-dc{padding:12px 8px 10px}.rvd-dc span{font-size:20px}.rvd-dc small{display:none}}
+/* the list's panel: a light toolbar on top (departments as chips, the search, View by) */
+.rvd-list{overflow:hidden}
+.rvd-list .rvd-top{background:var(--surface-2);border-bottom:1px solid var(--line);padding:10px 12px;margin:0;gap:10px}
+.rvd-list .rvd-top .rvd-lbl{display:none}
+.rvd-list .rvd-kind{border:0;border-radius:0;overflow:visible;display:flex;gap:4px;margin:0;flex:none;min-width:0;background:none}
+.rvd-list .rvd-kind button{border:1px solid var(--line)!important;border-radius:999px;padding:5px 12px;font-size:13px;background:var(--surface);color:var(--ink-2)}
+.rvd-list .rvd-kind button.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))!important;color:var(--accent)}
+.rvd-list .rvd-kind button.on .rvd-n{background:var(--accent);color:#fff}
+.rvd-list .rvd-q{height:34px}
+.rvd-list .rvd-vb{margin-left:0}.rvd-list .rvd-vb .rvd-lbl{display:inline}
+/* trucks: one panel, each supplier a plain list under its colored name */
+.rvd-rcv{min-width:0;align-self:start}
+.rvd-trucks{overflow:hidden}
+.rvd-trucks .panel-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px}
+.rvd-trucks .rvd-sup{border:0;border-radius:0;border-top:1px solid var(--line)}
+.rvd-trucks .rvd-sup .rvd-sup-h{background:none!important;padding:10px 14px 4px}
+.rvd-trucks .rvd-sup-r{border-top:0;padding:5px 14px}
+.rvd-trucks .rvd-sup-f{border-top:0;padding:8px 14px 12px}
+@media (max-width:1100px){.rvd{grid-template-columns:minmax(0,1fr)}}
+/* Shipments' two lists as the secondary toolbar's chips */
+.rvg-sub.aa-sub{display:flex;background:none;padding:0;gap:6px;margin:0 0 10px}
+.rvg-sub.aa-sub button{border:1px solid var(--line);border-radius:999px;padding:6px 14px;background:var(--surface);font-size:13.5px}
+.rvg-sub.aa-sub button.on{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:none}

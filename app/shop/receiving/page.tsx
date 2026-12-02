@@ -294,6 +294,20 @@ export default function GoodsReceiving() {
     };
   }, [data]);
 
+  // the Counting tab doesn't wait for the shipments' data (Nick, Dec 1 2026: "a 2-second delay every time we go back")
+  if ((!data || !v) && view === "dash") return (
+    <>
+      <div className="page-head"><div><div className="eyebrow">Receiving</div><h1>Goods &amp; Receiving</h1></div>
+        <div className="rv-head-r"><div className="row" style={{ gap: 8, justifyContent: "flex-end" }}><TruckButton at={truckAt} onClick={() => setTruck(true)} /></div></div></div>
+      <div className="rvg-tabs" data-toolbar role="tablist">
+        <button type="button" role="tab" aria-selected className="on"><span>Counting</span></button>
+        <button type="button" role="tab" aria-selected={false} onClick={() => setView("issues")}><span>Issue Center</span></button>
+        <button type="button" role="tab" aria-selected={false} onClick={() => setView(shipTab)}><span>Shipments</span></button>
+      </div>
+      <ReceivingDash trucks={[]} localDay={(iso) => { if (!iso) return ""; if (iso.length === 10) return iso; const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }} onTruck={() => setTruck(true)} truckAt={truckAt} />
+      {truck && <TruckModal onClose={() => setTruck(false)} onDone={(m) => { setTruck(false); setNote(m); loadTruck(); load(); }} />}
+    </>
+  );
   if (!data || !v) return <div className="empty">Loading…</div>;
   const unlinked = (pending || []).filter((g) => !g.us);
   // goods tied to Printavo orders (until go-live): into today's lists too
