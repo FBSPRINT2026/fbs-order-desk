@@ -27,7 +27,7 @@ export default function FilmsLine({ orderId, imprintId }: { orderId: string; imp
     setBusy(false); setPick(false);
     if (r.ok) setF((await load(orderId, true))[imprintId] || null);
   };
-  const tone = (k: FilmKind | null) => (k === "studio" ? "blue" : k === "reprint" ? "green" : k ? "amber" : "gray");
+  const tone = (k: FilmKind | null) => (k === "studio" ? "blue" : k === "reprint" ? "green" : k === "customer" ? "violet" : k ? "amber" : "gray");
   const go = (where: string) => (where ? <a className="btn sm" href={filmHref(where)} target="_blank" rel="noreferrer">Go to folder</a> : null);
   return (
     <div className="flm-line">

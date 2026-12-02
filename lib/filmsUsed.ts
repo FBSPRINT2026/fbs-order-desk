@@ -11,11 +11,14 @@ export const FILM_KINDS: { k: FilmKind; label: string; short: string; tone: stri
   { k: "studio", label: "System separations", short: "System seps", tone: "blue" },
   { k: "own", label: "Jose made film", short: "Jose made", tone: "amber" },
   { k: "reprint", label: "Reprint of old film", short: "Reprint", tone: "green" },
+  // the customer sent their own separations (Tiger Blue; Nick, Dec 2 2026): a print with Customer separations on it
+  // (Imprint.custSeps) reads this way by itself until someone marks it otherwise
+  { k: "customer", label: "Customer supplied separations", short: "Customer seps", tone: "violet" },
 ];
 /** a films record's maker as one of the kinds (Separo, Illustrator and "other" are films made by hand) */
 export const kindOf = (madeBy: string | null | undefined): FilmKind | null =>
   !madeBy ? null : madeBy === "studio" ? "studio" : madeBy === "reprint" ? "reprint" : madeBy === "customer" ? "customer" : "own";
-export const kindLabel = (k: FilmKind | null) => (k === "customer" ? "The customer's films" : k === "own" ? "Jose made film" : k === "reprint" ? "Reprint of old film" : k === "studio" ? "System separations" : "Not marked");
+export const kindLabel = (k: FilmKind | null) => (k === "customer" ? "Customer supplied separations" : k === "own" ? "Jose made film" : k === "reprint" ? "Reprint of old film" : k === "studio" ? "System separations" : "Not marked");
 /** a link someone pasted, or a folder path: opens Dropbox for a path */
 export const filmHref = (where: string) => {
   const w = (where || "").trim(); if (!w) return ""; if (/^https?:\/\//i.test(w)) return w;

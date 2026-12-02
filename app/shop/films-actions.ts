@@ -6,6 +6,7 @@ import { groupPictures } from "@/lib/mockupFresh";
 import { colorHex } from "@/lib/inkColors";
 import { inkNames, printSizeKey, type Group } from "@/lib/pricing";
 import { kindOf, type FilmKind } from "@/lib/filmsUsed";
+import { lineColor, mainLine, shirtBg } from "@/lib/mockup";
 
 /**
  * Films (Nick, Dec 2 2026): every screen print and what went on press, marked by Jose in one tap (the Films tool,
@@ -24,6 +25,8 @@ export type FilmPrint = {
   /** the same film: the same logo at the same spot and size ("" when the print has no logo on file); prints sharing it
    *  are marked together on the Films tool (Nick, Dec 2 2026) */ same: string;
   location: string; inks: { name: string; hex: string }[]; colors: number; pic: string; /** the full-size picture, opened on a tap */ big: string;
+  /** the print's own art (signed), drawn on its garment's color (`shirt`, a CSS background) */ art: string; shirt: string; size: string;
+  /** the customer sent their own separations for it (Imprint.custSeps) */ theirs: boolean;
   kind: FilmKind | null; where: string; from: number | null; auto: boolean; by: string;
   /** the same logo printed on an earlier job (a hint it may be a reprint; never marked for him) */ before: { number: number; date: string } | null;
 };
@@ -67,7 +70,7 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
       const { data } = await admin.from("designs").select("id, preview_path").in("id", dIds.slice(i, i + 300));
       for (const d of (data || []) as { id: string; preview_path: string | null }[]) if (d.preview_path) prev.set(d.id, d.preview_path);
     }
-    const rows: (FilmPrint & { path: string })[] = [];
+    const rows: (FilmPrint & { path: string; artPath: string })[] = [];
     // only jobs that printed: past the press (Fulfillment, Ready, Completed), or still In Production with a run marked done
     const shown = new Set(ids), printed = orders.filter((o) => shown.has(o.id) && (o.status !== "production" || done.has(o.id)));
     for (const o of printed) for (const g of o.groups || []) for (const d of g.imprints || []) {
@@ -80,7 +83,9 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
         same: d.design_id ? `${d.design_id}|${(d.location || "").trim().toLowerCase()}|${printSizeKey(d)}` : "",
         location: d.location || "Print", inks: names.map((n) => ({ name: n, hex: colorHex(n) || "#999999" })), colors: d.colors || names.length || 1,
         path: groupPictures(g)[0] || (d.design_id && prev.get(d.design_id)) || (d as { shownArt?: string }).shownArt || "", pic: "", big: "",
-        kind: f ? kindOf(f.made_by) : null, where: f?.dropbox || "", from: f?.from_order ?? null,
+        artPath: (d as { shownArt?: string }).shownArt || (d.design_id && prev.get(d.design_id)) || "", art: "",
+        shirt: (() => { const c = lineColor(mainLine(g.lines || [])); return c ? shirtBg(c) : ""; })(), size: d.size || "", theirs: !!d.custSeps?.films?.length,
+        kind: f ? kindOf(f.made_by) : d.custSeps?.films?.length ? "customer" : null, where: f?.dropbox || "", from: f?.from_order ?? null,
         auto: !f && tried.has(`${o.id}|${d.id}`), by: f?.checked_by || f?.by || "", before: null,
       });
     }
@@ -95,13 +100,13 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
       seen.set(k, xs);
     }
     const full = (x: string) => x.replace(/-thumb\.png$/, ".png");
-    const paths = [...new Set(rows.flatMap((r) => [r.path, full(r.path)]).filter(Boolean))];
+    const paths = [...new Set(rows.flatMap((r) => [r.path, full(r.path), r.artPath]).filter(Boolean))];
     const url = new Map<string, string>();
     for (let i = 0; i < paths.length; i += 200) {
       const { data } = await admin.storage.from("proofs").createSignedUrls(paths.slice(i, i + 200), 3600);
       for (const s of data || []) if (s.signedUrl && s.path) url.set(s.path, s.signedUrl);
     }
-    return { ok: true, rows: rows.map(({ path, ...r }) => ({ ...r, pic: url.get(path) || "", big: url.get(full(path)) || url.get(path) || "" })) };
+    return { ok: true, rows: rows.map(({ path, artPath, ...r }) => ({ ...r, pic: url.get(path) || "", big: url.get(full(path)) || url.get(path) || "", art: url.get(artPath) || "" })) };
   } catch (e) { return fail(e); }
 }
 
@@ -158,7 +163,7 @@ export async function orderFilms(orderId: string): Promise<{ ok: true; prints: R
       // last time: the same logo, the same spot first
       const same = ((past || []) as { order_id: string; design_id: string; location: string; made_by: string; dropbox: string; from_order: number | null; created_at: string }[]).filter((x) => x.design_id === d.design_id);
       const l = same.find((x) => x.location === d.location) || same[0];
-      out[d.id] = { kind: m ? kindOf(m.made_by) : null, where: m?.dropbox || "", from: m?.from_order ?? null, by: m?.checked_by || m?.by || "", at: m?.created_at || "",
+      out[d.id] = { kind: m ? kindOf(m.made_by) : d.custSeps?.films?.length ? "customer" : null, where: m?.dropbox || "", from: m?.from_order ?? null, by: m?.checked_by || m?.by || "", at: m?.created_at || "",
         last: l ? { number: num.get(l.order_id) || 0, orderId: l.order_id, kind: kindOf(l.made_by)!, where: l.dropbox || "", from: l.from_order, at: l.created_at } : null };
     }
     return { ok: true, prints: out };
