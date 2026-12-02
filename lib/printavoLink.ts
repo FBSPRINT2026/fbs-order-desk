@@ -43,7 +43,13 @@ export async function readPrintavoPage(url: string): Promise<PrintavoOrder> {
 }
 
 /** the page's HTML (read by the portal, or in a browser and handed in) → the order as text and its files */
-export function parsePrintavoHtml(html: string, url: string): PrintavoOrder {
+export function parsePrintavoHtml(html0: string, url: string): PrintavoOrder {
+  // each size cell says its size ("S: 20"), and the empty ones go: Printavo's size table has hidden columns (6M–5T, 5XL,
+  // 6XL) that don't line up with the headers once it's text (Nick, Dec 2 2026, #11666: 20 / 16 / 5 / 5 read as YXS–YL)
+  const html = html0.replace(/<t([dh])\b([^>]*\bjq-size_size_([a-z0-9]+)\b[^>]*)>([\s\S]*?)<\/t[dh]>/gi, (_m, _t, _a, size: string, inner: string) => {
+    const n = ent(inner.replace(/<[^>]+>/g, "")).trim();
+    return /^\d+$/.test(n) && +n > 0 ? `<td>${size.toUpperCase()}: ${n}</td>` : "";
+  });
   const title = ent(html.match(/<title>([^<]*)<\/title>/i)?.[1] || "").replace(/^Printavo\s*-\s*/i, "").replace(/\s*-\s*[^-]*$/, "").trim() || "Printavo order";
   const files: { url: string; name: string }[] = [], seen = new Set<string>();
   const add = (u: string, name: string) => { const f = fileUrl(u); if (!/^https:\/\//.test(f) || seen.has(f)) return; seen.add(f); files.push({ url: f, name }); };
