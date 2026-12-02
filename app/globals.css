@@ -24894,3 +24894,50 @@ table.rvd-tbl td.rvd-c-no{white-space:nowrap}
   .isc-detail > .isc-dh > .btn:not(.isc-back){order:1;margin-left:auto}
   .isc-detail > .isc-dh .isc-dt{order:2;flex:1 1 100%}
 }
+/* ===== Counting, Dec 1 2026 evening (Nick: "I don't like this gray toolbar… should just match shipping"; "the compressed
+   view… not like it is on the full screen"; "partially here yellow, problem red, ready to count green… why is it black") =====
+   one color per state, everywhere on Receiving: ready to count green, part here yellow, problem red, not sure gray,
+   on the way slate, counted blue */
+.rvd{--st-here:var(--ok);--st-part:color-mix(in srgb,var(--warn) 85%,#000);--st-issue:var(--danger);--st-unknown:#6B7689;--st-way:#5B6B82;--st-counted:var(--fbs-blue,var(--accent))}
+.rvd-bar-here{--sec:var(--st-here)}.rvd-bar-part{--sec:var(--st-part)}.rvd-bar-issue{--sec:var(--st-issue)}.rvd-bar-unknown{--sec:var(--st-unknown)}.rvd-bar-way{--sec:var(--st-way)}.rvd-bar-counted{--sec:var(--st-counted)}
+.rvd .rvd-bar{background:color-mix(in srgb,var(--sec,var(--ink-3)) 10%,var(--surface));box-shadow:inset 4px 0 var(--sec,var(--ink-3));border:0}
+.rvd .rvd-bar-part{background:color-mix(in srgb,var(--warn) 16%,var(--surface))}
+.rvd .rvd-bar-day{--sec:var(--ink-2);background:var(--surface-2)}
+/* nothing black beside a section's heading, whatever table mode it's in */
+.rvd .rvd-secrow,.rvd .rvd-secrow td,table.rvd-tbl.tbl-stack tr.rvd-secrow{box-shadow:none!important;border-left:0!important;background:none}
+/* each job's row: a thin stripe in its section's color, white otherwise (no pink wash) */
+.rvd .rvd-urg,.rvd .rvd-urg td{background:none}
+.rvd tr[class*="rvd-s-"] td:first-child{box-shadow:inset 3px 0 var(--stc,transparent)}
+table.rvd-tbl.tbl-stack tr[class*="rvd-s-"]{box-shadow:inset 3px 0 var(--stc,transparent)!important}
+table.rvd-tbl.tbl-stack tr[class*="rvd-s-"] td:first-child{box-shadow:none}
+.rvd tr.rvd-s-here{--stc:var(--st-here)}.rvd tr.rvd-s-part{--stc:var(--st-part)}.rvd tr.rvd-s-issue{--stc:var(--st-issue)}.rvd tr.rvd-s-unknown{--stc:var(--st-unknown)}.rvd tr.rvd-s-way{--stc:var(--st-way)}.rvd tr.rvd-s-counted{--stc:var(--st-counted)}
+.rvd tr.rvd-s-issue td{background:color-mix(in srgb,var(--danger) 3%,var(--surface))}
+/* the status cards in the same colors */
+.rvd-dc.st-here{--stc:var(--ok)}.rvd-dc.st-part{--stc:color-mix(in srgb,var(--warn) 85%,#000)}.rvd-dc.st-counted{--stc:var(--fbs-blue,var(--accent))}
+/* the meters: all boxes here green, counted blue */
+.rvd-mt-v.green{color:var(--ok)}.rvd-mt-v.blue{color:var(--fbs-blue,var(--accent))}
+/* the list sits right in the panel like Shipments' does: no box around it, a white toolbar */
+.rv2 .rvd-list{border:0!important;box-shadow:none!important;background:none;border-radius:0;margin:0 -16px -16px;overflow:visible;container:rvdl / inline-size}
+.rv2 .rvd-list .rvd-top,.rvd-list .rvd-top{background:none;border-bottom:0;padding:0 16px 12px;flex-wrap:wrap;gap:8px 10px}
+.rv2 .rvd-list .tbl-wrap{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+.rvd-seg{flex:none}
+.rvd-seg i{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:0 6px;background:var(--line-2);color:var(--ink-2)}
+.rvd-seg button.on i{background:var(--accent);color:#fff}
+.rvd-list .rvd-q{flex:1 1 160px;min-width:140px;height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:14px var(--body)}
+.rvd-list .rvd-vb{margin-left:auto}
+/* boxes here and pieces counted share a column: side by side when there's room, one over the other when not */
+.rvd-mts{display:flex;gap:16px;align-items:flex-start}
+.rvd-mts .rvd-mt{min-width:0;width:150px}
+.rvd-due2{display:none}
+td.rvd-c-mt{vertical-align:top;padding-top:12px}
+.rvd-wo svg{flex:none}
+@container rvdl (max-width:900px){
+  .rvd-mts{flex-direction:column;gap:8px}
+  .rvd-mts .rvd-mt{width:130px}
+  .rvd-wo span{display:none}
+  .rvd-wo{padding:0 9px}
+}
+@container rvdl (max-width:760px){
+  table.rvd-tbl .rvd-c-due{display:none}
+  .rvd-due2{display:block}
+}

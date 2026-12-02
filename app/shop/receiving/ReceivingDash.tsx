@@ -62,7 +62,7 @@ export default function ReceivingDash({ shipments, issues, top, onCount }: {
   const [wo, setWo] = useState<CheckJob | null>(null);
   const [msg, setMsg] = useState("");
   // old Printavo jobs (pv:) have no work order of ours
-  const woBtn = (j: CheckJob) => j.ref.startsWith("pv:") ? null : <button type="button" className="btn sm rvd-wo" onClick={() => setWo(j)} title="Open this job's work order to print"><PrinterIcon />Work order</button>;
+  const woBtn = (j: CheckJob) => j.ref.startsWith("pv:") ? null : <button type="button" className="btn sm rvd-wo" onClick={() => setWo(j)} title="Open this job's work order to print" aria-label="Work order"><PrinterIcon /><span>Work order</span></button>;
   const today = ymd(new Date()), d1 = nextWork(today), d2 = nextWork(d1);
   // a phone gets its own view (Nick, Nov 12, option A: "needs to be really good on the phone… that's where we will use it")
   const [phone, setPhone] = useState(false);
@@ -218,11 +218,11 @@ export default function ReceivingDash({ shipments, issues, top, onCount }: {
   const hereCell = (j: CheckJob) => {
     if (!j.lines) return meter("Boxes here", 0, "gray", j.state === "checked" ? "No tracking · counted" : "Not sure · no tracking");
     const bt = j.boxes || j.lines, bi = j.boxes ? (j.boxesIn ?? 0) : j.delivered, all = bi >= bt && j.state !== "partial";
-    return meter("Boxes here", (bi / Math.max(1, bt)) * 100, all ? "blue" : bi ? "amber" : "gray", `${bi} of ${bt}${j.state === "way" && !bi ? " · on the way" : ""}`);
+    return meter("Boxes here", (bi / Math.max(1, bt)) * 100, all ? "green" : bi ? "amber" : "gray", `${bi} of ${bt}${j.state === "way" && !bi ? " · on the way" : ""}`);
   };
   const cntCell = (j: CheckJob, last?: CheckJob["checkins"][number]) => {
     const c = countOf(j), pcs = pcsOf(j);
-    if (c) return meter("Pieces counted", c.pct, c.off ? "red" : "green", c.say.replace(/^Counted /, "") + (last ? ` · ${new Date(last.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""));
+    if (c) return meter("Pieces counted", c.pct, c.off ? "red" : "blue", c.say.replace(/^Counted /, "") + (last ? ` · ${new Date(last.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""));
     if (started.has(j.ref)) return meter("Pieces counted", 0, "red", `On the press · not counted · ${pcs} pcs`);
     return meter("Pieces counted", 0, "gray", `Not counted yet · ${pcs} pcs`);
   };
@@ -245,42 +245,40 @@ export default function ReceivingDash({ shipments, issues, top, onCount }: {
           </div> : <div className="rvd-dcards" role="tablist" aria-label="Day">
             {DAYS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={!q.trim() && day === k} className={"rvd-dc" + (!q.trim() && day === k ? " on" : "")} onClick={() => { setDay(k); setQ(""); }}>
               <b>{l}</b><span>{jobs ? n(k) : "…"}</span><small>{k === "today" ? "runs today or late" : k === "tomorrow" ? short(d1) : k === "next" ? short(d2) : `after ${short(d2).split(",")[0]}`}</small></button>)}
-            <button type="button" role="tab" aria-selected={!q.trim() && day === "counted"} className={"rvd-dc ok" + (!q.trim() && day === "counted" ? " on" : "")} onClick={() => { setDay("counted"); setQ(""); }}>
+            <button type="button" role="tab" aria-selected={!q.trim() && day === "counted"} className={"rvd-dc st-counted" + (!q.trim() && day === "counted" ? " on" : "")} onClick={() => { setDay("counted"); setQ(""); }}>
               <b>✓ Counted</b><span>{jobs ? n("counted") : "…"}</span><small>waiting for the press</small></button>
           </div>}
         <section className="panel rvd-list">
           <div className="rvd-top">
             <span className="rvd-lbl">Departments</span>
-            <div className="rvd-kind" role="tablist">{KINDS.map(([k, l]) => <button key={k} type="button" title={k === "sp" ? "Screen print" : k === "emb" ? "Embroidery" : k === "hp" ? "Heat press" : "Everything"} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l}<span className="rvd-n">{jobs ? kindN(k) : "…"}</span></button>)}</div>
+            <div className="shp-seg rvd-seg" role="tablist" aria-label="Department">{KINDS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={kind === k} title={k === "sp" ? "Screen print" : k === "emb" ? "Embroidery" : k === "hp" ? "Heat press" : "Everything"} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l}<i>{jobs ? kindN(k) : "…"}</i></button>)}</div>
             <input className="rvd-q" placeholder="Find an order or filter: All My Sons, 40478…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <span className="rvd-vb"><span className="rvd-lbl">View by</span><div className="rvd-by" role="group" aria-label="View by">{([["schedule", "Schedule"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div></span>
+            <span className="rvd-vb"><span className="rvd-lbl">View by</span><div className="shp-seg rvd-seg" role="group" aria-label="View by">{([["schedule", "Schedule"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div></span>
           </div>
           {msg && <div className="banner" style={{ margin: "8px 12px 0" }}>{msg}</div>}
           {err ? <div className="empty">{err}</div> : !jobs ? <div className="empty">Loading…</div> : !shown.length && !grayed.length ? <div className="empty">{q.trim() ? "No order matches." : day === "counted" ? "Nothing counted is waiting for the press." : day === "today" ? "Nothing to count in today." : "Nothing to count in that day."}</div> : (
             <div className="tbl-wrap"><table className="tbl rvd-tbl">
-              <thead><tr>{([["number", "Order #"], ["customer", "Customer"], ["due", "Due date"], ["status", "Boxes here"], ["pcs", "Pieces counted"]] as const).map(([k, l]) => (
-                <th key={k} className={"rvd-th" + (sortBy?.k === k ? " on" : "")} onClick={() => setSortBy((x) => (x?.k === k ? (x.dir === 1 ? { k, dir: -1 } : null) : { k, dir: 1 }))} title="Sort by this">{l}<span className="rvd-ar" aria-hidden>{sortBy?.k === k ? (sortBy.dir === 1 ? "▲" : "▼") : "↕"}</span></th>
+              <thead><tr>{([["number", "Order #"], ["customer", "Customer"], ["due", "Due date"], ["status", "Boxes here · Pieces counted"]] as const).map(([k, l]) => (
+                <th key={k} className={"rvd-th" + (k === "due" ? " rvd-c-due" : k === "status" ? " rvd-c-mt" : "") + (sortBy?.k === k ? " on" : "")} onClick={() => setSortBy((x) => (x?.k === k ? (x.dir === 1 ? { k, dir: -1 } : null) : { k, dir: 1 }))} title="Sort by this">{l}<span className="rvd-ar" aria-hidden>{sortBy?.k === k ? (sortBy.dir === 1 ? "▲" : "▼") : "↕"}</span></th>
               ))}<th /></tr></thead>
-              <tbody>{(sortBy ? [{ key: "all", label: "", hint: "", jobs: shown }] : by === "status" ? daySections(shown) : countSections<CheckJob>(shown)).map((sec) => <Fragment key={sec.key}>{sec.label && <tr className="rvd-secrow"><td colSpan={6}><SecBar k={sec.key} label={sec.label} n={sec.jobs.length} hint={sec.hint} /></td></tr>}{sec.jobs.map((j) => {
+              <tbody>{(sortBy ? [{ key: "all", label: "", hint: "", jobs: shown }] : by === "status" ? daySections(shown) : countSections<CheckJob>(shown)).map((sec) => <Fragment key={sec.key}>{sec.label && <tr className="rvd-secrow"><td colSpan={5}><SecBar k={sec.key} label={sec.label} n={sec.jobs.length} hint={sec.hint} /></td></tr>}{sec.jobs.map((j) => {
                 return (
-                  <tr key={j.ref} className={day === "today" && !q.trim() && j.state !== "way" && j.state !== "none" ? "rvd-urg" : ""}>
+                  <tr key={j.ref} className={"rvd-s-" + (sec.key === "all" || sec.key === "day" ? ({ ready: "here", partial: "part", issue: "issue", none: "unknown", way: "way", checked: "counted" } as Record<string, string>)[j.state] : sec.key)}>
                     <td className="nw rvd-c-no" data-label=""><Link className="ordno" href={j.ref.startsWith("pv:") ? `/shop/archive/${j.ref.slice(3)}` : `/shop/orders/${j.ref}`}>#{j.number}</Link>{j.kind !== "other" && <span className={"rvd-k " + j.kind}>{j.kind.toUpperCase()}</span>}</td>
-                    <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b><div className="sub" data-notranslate>{[j.nickname, supOf(j) || "No manifest"].filter(Boolean).join(" · ")}</div></td>
+                    <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b><div className="sub" data-notranslate>{[j.nickname, supOf(j) || "No manifest"].filter(Boolean).join(" · ")}</div>{j.due && <div className="sub rvd-due2">Due {short(j.due)}</div>}</td>
                     <td className="rvd-from rvd-c-due" data-label=""><span className="rvd-ph">Due </span>{j.due ? short(j.due) : "—"}</td>
-                    <td className="rvd-c-here" data-label="">{hereCell(j)}</td>
-                    <td className="rvd-c-cnt" data-label="">{cntCell(j)}</td>
+                    <td className="rvd-c-mt" data-label=""><div className="rvd-mts">{hereCell(j)}{cntCell(j)}</div></td>
                     <td className="rvd-act" data-label="">{woBtn(j)}<button type="button" className={"btn sm" + (j.state === "ready" || j.state === "partial" || j.state === "none" ? " primary" : "")} onClick={() => setCount(j)}>{j.state === "issue" ? "Recount" : "Count in"}</button></td>
                   </tr>
                 );
               })}</Fragment>)}
-              {grayed.length > 0 && day !== "counted" && <tr className="rvd-secrow"><td colSpan={6}><SecBar k="counted" label="Counted · waiting for the press" n={grayed.length} hint="drops off when it starts" /></td></tr>}
+              {grayed.length > 0 && day !== "counted" && <tr className="rvd-secrow"><td colSpan={5}><SecBar k="counted" label="Counted · waiting for the press" n={grayed.length} hint="drops off when it starts" /></td></tr>}
               {grayed.map((j) => { const last = j.checkins[0]; return (
-                <tr key={j.ref} className="rvd-done">
+                <tr key={j.ref} className="rvd-done rvd-s-counted">
                   <td className="nw rvd-c-no" data-label=""><Link className="ordno" href={j.ref.startsWith("pv:") ? `/shop/archive/${j.ref.slice(3)}` : `/shop/orders/${j.ref}`}>#{j.number}</Link></td>
-                  <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b><div className="sub" data-notranslate>{[j.nickname, supOf(j) || "No manifest"].filter(Boolean).join(" · ")}</div></td>
+                  <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b><div className="sub" data-notranslate>{[j.nickname, supOf(j) || "No manifest"].filter(Boolean).join(" · ")}</div>{j.due && <div className="sub rvd-due2">Due {short(j.due)}</div>}</td>
                   <td className="rvd-from rvd-c-due" data-label=""><span className="rvd-ph">Due </span>{j.due ? short(j.due) : "—"}</td>
-                  <td className="rvd-c-here" data-label="">{hereCell(j)}</td>
-                  <td className="rvd-c-cnt" data-label="">{cntCell(j, last)}</td>
+                  <td className="rvd-c-mt" data-label=""><div className="rvd-mts">{hereCell(j)}{cntCell(j, last)}</div></td>
                   <td className="rvd-act" data-label="">{woBtn(j)}<button type="button" className="btn sm ghost" onClick={() => setCount(j)}>Recount</button></td>
                 </tr>
               ); })}</tbody>
