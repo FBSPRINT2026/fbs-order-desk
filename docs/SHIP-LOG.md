@@ -755,3 +755,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 7:23pm · 1.3.1001 · Nick · Issue Center flow: what's wrong on top (1 short · Royal/White · Large · 1 piece), what happened, then who works it: Contact the supplier or Contact the customer, with that one's email or message under it; contacting moves it to Ours or Customer's
 - Dec 1 7:26pm · 1.3.1002 · Nick · Counting list keeps its table layout in the two-thirds panel: meters one over the other and Work order as its icon before the customer column gets squeezed
 - Dec 1 7:26pm · 1.3.1003 · Nick · Issue Center: messages open tall enough to read whole; the sizes list fits the panel
+- Dec 1 7:28pm · 1.3.1004 · Nick · Receiving on a phone: section headings in the same colors and style as the desk

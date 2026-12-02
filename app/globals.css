@@ -24985,3 +24985,11 @@ td.rvd-c-mt{vertical-align:top;padding-top:12px}
   .rvd-due2{display:block}
 }
 table.rvd-tbl td.rvd-c-cu{min-width:180px}
+/* the phone's counting list: the same section headings and colors as the desk */
+.rvm{--st-here:var(--ok);--st-part:color-mix(in srgb,var(--warn) 85%,#000);--st-issue:var(--danger);--st-unknown:#6B7689;--st-way:#5B6B82;--st-counted:var(--fbs-blue,var(--accent))}
+.rvm .rvd-bar{padding:8px 12px;gap:8px;border:0;border-radius:8px;box-shadow:inset 4px 0 var(--sec,var(--ink-3));background:color-mix(in srgb,var(--sec,var(--ink-3)) 10%,var(--surface));flex-wrap:wrap}
+.rvm .rvd-bar b{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--sec)}
+.rvm .rvd-bar-d{display:none}
+.rvm .rvd-bar-n{background:var(--sec);color:#fff;font-size:11.5px;padding:0 7px;border-radius:999px;line-height:18px}
+.rvm .rvd-bar .rvd-bar-h{flex:1 1 100%;margin:0;font-size:12.5px;color:var(--ink-3);text-align:left}
+.rvm .rvd-bar-part{background:color-mix(in srgb,var(--warn) 13%,var(--surface))}
