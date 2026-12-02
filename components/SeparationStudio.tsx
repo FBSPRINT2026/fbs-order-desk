@@ -80,6 +80,7 @@ type Studio = SepSettings & { widthIn: number; lpi: number; angle: number; dpi: 
   filmPos?: "center" | "lc" | "rc"; filmOffsetIn?: number; filmFlip?: boolean;
   /** which size was typed: the width (default) or the height (`heightIn`, kept when the art's proportions change) */
   sizeBy?: "w" | "h"; heightIn?: number;
+  /** the order's print size the width was last taken from: when the order's size changes, the order wins (#50227) */ sizeOf?: string;
   /** dot gain on press, taken off the halftone plates ahead of time (Illustrator file and films); 0 if the RIP does it.
    *  (`gain` from SepSettings is filled from this; an old saved films-only `gain` is ignored.) */
   pressGain?: number };
@@ -568,7 +569,22 @@ export default function SeparationStudio({ id }: { id: string }) {
     // the shirt: saved, else the order's garment color; none picked = every color prints
     const garment = (saved.garment as string) ?? (row0.garment_color ? hexOfShirt(row0.garment_color) : "");
     const im = orderGroups((o as Order) || { groups: [], lines: [] } as never).flatMap((g) => g.imprints).find((x) => x.id === row0.imprint_id);
-    const widthIn = saved.widthIn || parseFloat(String(im?.size || "").replace(/[^\d.]/g, " ").trim().split(/\s+/)[0]) || 11;
+    // the print's size on the order is the size (Dec 2, #50227: the backs went to 12.75" and 10.75" wide on the order, but
+    // each separation kept the 12" and 10" it was made with, and the films printed small). A separation remembers which
+    // order size its width came from (sizeOf); when the order's size changes, the order's size wins and it says so. A width
+    // changed here in the studio stands until the order's size changes again. A youth separation goes by the youth size.
+    const youthRow = /\(youth\)/i.test(row0.location || "");
+    const ordSize = String((youthRow ? (im as { youth?: { size?: string } } | undefined)?.youth?.size : "") || im?.size || "");
+    const ordN = parseFloat(ordSize.replace(/[^\d.]/g, " ").trim().split(/\s+/)[0]) || 0, ordTall = /tall|high/i.test(ordSize);
+    const ordW = ordTall ? 0 : ordN, ordH = ordTall ? ordN : 0;
+    const sizeOf = (saved as { sizeOf?: string }).sizeOf;
+    // a size by height ("16.5\" tall") is checked once the art's shape is known (tallCheck below)
+    const orderMoved = !!ordW && !!saved.widthIn && (sizeOf != null ? sizeOf !== ordSize : Math.abs(saved.widthIn - ordW) > 0.01);
+    const tallMoved = !!ordH && sizeOf != null && sizeOf !== ordSize;
+    tallCheck.current = !!ordH && sizeOf == null && !(saved.sizeBy === "h" && Math.abs((saved.heightIn || 0) - ordH) < 0.01) ? ordH : 0;
+    const widthIn = orderMoved ? ordW : saved.widthIn || ordW || 11;
+    if (orderMoved) setMsg(`The order's print size changed: ${ordW}" wide now (this separation was ${saved.widthIn}"). Print Films again if the old ones went out.`);
+    if (tallMoved) setMsg(`The order's print size changed: ${ordH}" tall now. Print Films again if the old ones went out.`);
     // the inks the order names for this print (the mockup's, snapped to the customer's brand colors): a found ink close
     // to one of them takes its name (Oct 16, Nick: #40070 found PMS 179 C / Cool Gray 4 C for their PMS 199 C / Cool Gray 5 C)
     im0.current = im ? { colors: im.colors, size: im.size || "" } : null;
@@ -580,7 +596,7 @@ export default function SeparationStudio({ id }: { id: string }) {
     }
     // a fashion hit on the order (Oct 16, Nick): no underbase unless the separation was already set otherwise
     const fashion = im?.printStyle === "fashion";
-    setSt((s) => ({ ...s, ...saved, garment, widthIn, method: (saved.method as SepSettings["method"]) || s.method, ...(fashion && !saved.underbase ? { underbase: "off" as const } : {}) }));
+    setSt((s) => ({ ...s, ...saved, garment, widthIn, ...(ordSize ? { sizeOf: ordSize } : {}), ...(orderMoved ? { sizeBy: "w" as const, heightIn: undefined } : {}), ...(tallMoved ? { sizeBy: "h" as const, heightIn: ordH } : {}), method: (saved.method as SepSettings["method"]) || s.method, ...(fashion && !saved.underbase ? { underbase: "off" as const } : {}) }));
     if (fashion) setMsg(`Fashion hit on the order: no underbase. Each color prints, flashes and prints again through the same screen${im?.softHand ? ", with soft hand additive" : ""}.`);
     // a new separation starts from what the coach has learned (Make Separations Better, last 30 days)
     if (!saved.inks?.length) {
@@ -1023,6 +1039,8 @@ export default function SeparationStudio({ id }: { id: string }) {
   const designRef = useRef<(Design & { print_plan?: PrintPlan | null }) | null>(null);
   const orderInks = useRef<{ name: string; hex: string }[]>([]);
   const im0 = useRef<{ colors?: number | string; size?: string } | null>(null);
+  /** an older separation of a print sized by height: the order's height (in), checked against its width once the art's shape is known */
+  const tallCheck = useRef(0);
   /** the order's own ink name for a found color, when one is close (ΔE under 20) */
   const orderName = (hex: string) => { let best = "", bd = 20; for (const k of orderInks.current) { const d = deltaE(hex, k.hex); if (d < bd) { bd = d; best = k.name; } } return best; };
   const hiRef = useRef<{ key: string; plates: Plate[]; w: number; h: number; ppi: number } | null>(null);
@@ -1084,6 +1102,11 @@ export default function SeparationStudio({ id }: { id: string }) {
     return "";
   }, [res, artAsp, st.widthIn]);
   // sized by its height: the height stays when the art's proportions change (a crop, a new trace)
+  // an older separation of a print the order sizes by height: when its width doesn't make that height, the order's height wins
+  useEffect(() => {
+    const h = tallCheck.current; if (!h || !artAsp) return; tallCheck.current = 0;
+    if (Math.abs(st.widthIn * artAsp - h) > 0.1) { set({ sizeBy: "h", heightIn: h, widthIn: h / artAsp }); setMsg(`Sized to the order: ${h}" tall (this separation was ${Math.round(st.widthIn * artAsp * 100) / 100}" tall). Print Films again if the old ones went out.`); }
+  }, [artAsp]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (st.sizeBy === "h" && st.heightIn && artAsp) { const w = st.heightIn / artAsp; if (Math.abs(w - st.widthIn) > 0.005) set({ widthIn: w }); } }, [artAsp]); // eslint-disable-line react-hooks/exhaustive-deps
   // where the art sits on the film: a left chest 4" right of the screen's center as you look at the film (the wearer's
   // left is on your right with the shirt facing up), a right chest 4" left; sleeves and bags burned upside down
