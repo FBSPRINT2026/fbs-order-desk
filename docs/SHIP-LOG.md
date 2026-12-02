@@ -784,3 +784,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 2 3:30pm · 1.3.1030 · Nick · Shipping: an order set back to Ready after a shipment went shows on Ready to ship as the rest (#50073's embroidery was missing)
 - Dec 2 4:58pm · 1.3.1032 · Amanda · SanMar photos: a front shot on a model is swapped for the flat shot beside its back (#50253 ST350LS)
 - Dec 2 5:02pm · 1.3.1033 · Nick · Separations follow the order's print size: a changed size (wide or tall, youth too) wins over the width a separation was made with (#50227's backs stayed 12"/10")
+- Dec 2 5:58pm · 1.3.1035 · Amanda · Send proof: a visual mockup's prints that are filled in (spot, inks, size) count as confirmed; only what's missing stops the send, by name

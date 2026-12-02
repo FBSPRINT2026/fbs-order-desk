@@ -91,8 +91,14 @@ export async function sendProofs(admin: SupabaseClient, orderId: string, me: Sta
   if (email && !customer?.email) return { ok: false as const, error: "This order's customer has no email address." };
   // a visual mockup (a picture) or their separations: every print filled in and confirmed first (Nov 6, Nick: "you cannot
   // put that in there without filling out… the print one, print two")
-  { const { orderGroups } = await import("@/lib/pricing"); const open = orderGroups(order as never).flatMap((g) => g.imprints.filter((im) => (g.visualMockup || im.custSeps) && !im.ok).map((im) => im.location || "a print"));
-    if (open.length) return { ok: false as const, error: `Confirm every print first (${[...new Set(open)].join(", ")}): a visual mockup is only a picture, so its inks, threads and sizes have to be filled in.` }; }
+  // A print that's filled in counts as confirmed (Amanda, Dec 2 2026: art picked, the spot picked, the ink picked, and Send
+  // still said "confirm every print first"): only what's really missing stops it, and the message names it.
+  { const { orderGroups } = await import("@/lib/pricing"); const open = orderGroups(order as never).flatMap((g) => g.imprints.filter((im) => g.visualMockup || im.custSeps).map((im) => {
+      if (im.ok) return "";
+      const miss = [!String(im.location || "").trim() && "the spot", !String(im.inks || "").trim() && (im.method === "embroidery" ? "the threads" : "the inks"), !String(im.size || "").trim() && "the size"].filter(Boolean);
+      return miss.length ? `${im.location || "a print"}: ${miss.join(", ")}` : "";
+    }).filter(Boolean));
+    if (open.length) return { ok: false as const, error: `Fill in every print first (${[...new Set(open)].join("; ")}): a visual mockup is only a picture, so its inks, threads and sizes come from the print.` }; }
   const mocks = await currentMockups(admin, orderId);
   if (!mocks.length) return { ok: false as const, error: "Make a mockup in the Mockup Creator first." };
   const { live } = await liveProofs(admin, orderId);
