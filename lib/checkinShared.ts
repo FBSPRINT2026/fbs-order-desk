@@ -41,7 +41,7 @@ export type CheckJob = {
 export const COUNT_SECTIONS: { key: string; label: string; hint: string; states: JobState[] }[] = [
   { key: "here", label: "Here · ready to count", hint: "every box delivered", states: ["ready"] },
   { key: "part", label: "Part here", hint: "more boxes coming", states: ["partial"] },
-  { key: "issue", label: "Problem · recount", hint: "in the Issue Center", states: ["issue"] },
+  { key: "issue", label: "Issue · recount", hint: "in the Issue Center", states: ["issue"] },
   { key: "unknown", label: "Not sure if it's here", hint: "no tracking to go by", states: ["none"] },
   { key: "way", label: "On the way", hint: "not delivered yet", states: ["way"] },
 ];

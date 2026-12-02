@@ -25,7 +25,7 @@ const ST_OF: Record<Exclude<StPick, "counted">, JobState[]> = { here: ["ready"],
 const ST_CARDS: [StPick, string, string, string][] = [["here", "All here", "every box came · count it", "here"], ["part", "Part here", "more boxes coming", "part"], ["not", "Not here", "on the way or no tracking", "unknown"], ["issue", "Issues", "short, damaged or wrong", "issue"], ["counted", "✓ Counted", "waiting for the press", "counted"]];
 
 const STATE: Record<JobState, { label: string; tone: string }> = {
-  ready: { label: "All here", tone: "ok" }, partial: { label: "Partly here", tone: "warn" }, issue: { label: "Problem", tone: "bad" },
+  ready: { label: "All here", tone: "ok" }, partial: { label: "Partly here", tone: "warn" }, issue: { label: "Issue", tone: "bad" },
   way: { label: "On the way", tone: "info" }, none: { label: "No tracking", tone: "gray" }, checked: { label: "Counted", tone: "ok" },
 };
 const RANK: Record<JobState, number> = { ready: 0, partial: 1, issue: 2, way: 3, none: 4, checked: 5 };

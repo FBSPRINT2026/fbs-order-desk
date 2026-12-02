@@ -1,6 +1,6 @@
 "use client";
 import { PayButton, PayCover } from "@/components/PayLock";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSticky } from "@/lib/useSticky";
@@ -475,8 +475,17 @@ function Advances({ d, role, open, setOpen, onDone }: { d: Data; role: string; o
   const [write, setWrite] = useState(role === "owner"), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const people = d.employees.filter((e) => e.active && !e.payday_skip);
   const byId = new Map(d.employees.map((e) => [e.id, e]));
-  const list = [...d.advances].sort((a, b) => (a.closed_at ? 1 : 0) - (b.closed_at ? 1 : 0) || b.given_on.localeCompare(a.given_on));
   const thisPay = (id: string) => d.rows.flatMap((r) => r.advances).find((x) => x.advance.id === id)?.take || 0;
+  type Adv = Data["advances"][number];
+  const figs = (a: Adv) => { const repaid = r2(d.payments.filter((p) => p.advance_id === a.id).reduce((s2, p) => s2 + +p.amount, 0)); return { amount: +a.amount, repaid, left: r2(+a.amount - repaid), now: thisPay(a.id) }; };
+  // one group per person, oldest advance first inside it; people by their newest advance
+  const groupsOf = (xs: Adv[]) => {
+    const m = new Map<string, Adv[]>();
+    for (const a of xs) m.set(a.employee_id, [...(m.get(a.employee_id) || []), a]);
+    return [...m.entries()].map(([emp, list]) => ({ emp, list: list.sort((a, b) => a.given_on.localeCompare(b.given_on)) }))
+      .sort((a, b) => b.list[b.list.length - 1].given_on.localeCompare(a.list[a.list.length - 1].given_on));
+  };
+  const active = groupsOf(d.advances.filter((a) => !a.closed_at)), closed = groupsOf(d.advances.filter((a) => !!a.closed_at));
   async function save() {
     setErr("");
     const amount = parseFloat(amt.replace(/[$,]/g, ""));
@@ -519,27 +528,50 @@ function Advances({ d, role, open, setOpen, onDone }: { d: Data; role: string; o
           {err && <div className="pv-err" style={{ flexBasis: "100%" }}>{err}</div>}
         </div>
       )}
-      <div className="tbl-wrap pc-tbl">
-        <table className="tbl">
-          <thead><tr><th>Employee</th><th>Given</th><th className="r">Amount</th><th>Plan</th><th className="r">Repaid</th><th className="r">Left</th><th className="r">This payday</th><th>Status</th></tr></thead>
-          <tbody>{list.length === 0 ? <tr><td colSpan={8} className="faint">No paycheck advances yet. Issue one with the button above.</td></tr> : list.map((a) => {
-            const e = byId.get(a.employee_id), repaid = r2(d.payments.filter((p) => p.advance_id === a.id).reduce((s, p) => s + +p.amount, 0));
-            const left = r2(+a.amount - repaid), now = thisPay(a.id);
-            return (
-              <tr key={a.id}>
-                <td><b>{e ? `${e.last_name}, ${e.first_name}` : "—"}</b>{a.note && <div className="sub">{a.note}</div>}</td>
-                <td>{dayLabel(a.given_on)}</td>
-                <td className="r">{$(+a.amount)}</td>
-                <td>{planLabel(a)}</td>
-                <td className="r">{$(repaid)}</td>
-                <td className="r"><b>{$(Math.max(0, left))}</b></td>
-                <td className="r">{now ? $(now) : <span className="faint">—</span>}</td>
-                <td>{a.closed_at ? <span className="pc-ok">Paid off</span> : advanceLeft(a, d.payments, d.p.start) > 0 ? <span className="faint">Repaying</span> : <span className="faint">Last payment this payday</span>}</td>
-              </tr>
-            );
-          })}</tbody>
-        </table>
-      </div>
+      {/* Active, then Closed under it; one person's advances together (Nick, Dec 1 2026: "sometimes I have to put 2
+          paychecks in together, so they have to be grouped… indicate 2 check advances on 2 separate days") */}
+      {([["Active", "being taken out of their checks", active], ["Closed", "paid off", closed]] as const).map(([title, sub, groups]) => (
+        <div key={title} className="pc-advsec">
+          <div className="pc-advh"><b>{title}</b><span className="faint">{groups.reduce((s2, g) => s2 + g.list.length, 0)} advance{groups.reduce((s2, g) => s2 + g.list.length, 0) === 1 ? "" : "s"} · {sub}</span></div>
+          <div className="tbl-wrap pc-tbl">
+            <table className="tbl">
+              <thead><tr><th>Employee</th><th>Given</th><th className="r">Amount</th><th>Plan</th><th className="r">Repaid</th><th className="r">Left</th><th className="r">This payday</th><th>Status</th></tr></thead>
+              <tbody>{groups.length === 0 ? <tr><td colSpan={8} className="faint">{title === "Active" ? "No advances being repaid. Issue one with the button above." : "Nothing paid off yet."}</td></tr> : groups.map((g) => {
+                const e = byId.get(g.emp), name = e ? `${e.last_name}, ${e.first_name}` : "—";
+                const one = (a: Adv, inGroup: boolean) => { const x = figs(a); return (
+                  <tr key={a.id} className={inGroup ? "pc-adv-sub" : ""}>
+                    <td>{inGroup ? <span className="pc-adv-n">{a.note || "Advance"}</span> : <><b>{name}</b>{a.note && <div className="sub">{a.note}</div>}</>}</td>
+                    <td className="nw">{dayLabel(a.given_on)}</td>
+                    <td className="r">{$(+a.amount)}</td>
+                    <td>{planLabel(a)}</td>
+                    <td className="r">{$(x.repaid)}</td>
+                    <td className="r">{inGroup ? $(Math.max(0, x.left)) : <b>{$(Math.max(0, x.left))}</b>}</td>
+                    <td className="r">{x.now ? $(x.now) : <span className="faint">—</span>}</td>
+                    <td>{a.closed_at ? <span className="pc-ok">Paid off</span> : advanceLeft(a, d.payments, d.p.start) > 0 ? <span className="faint">Repaying</span> : <span className="faint">Last payment this payday</span>}</td>
+                  </tr>
+                ); };
+                if (g.list.length === 1) return one(g.list[0], false);
+                const t = g.list.map(figs), sum = (f: (v: ReturnType<typeof figs>) => number) => r2(t.reduce((s2, v) => s2 + f(v), 0));
+                return (
+                  <Fragment key={g.emp}>
+                    <tr className="pc-adv-grp">
+                      <td><b>{name}</b><div className="sub"><span className="pc-adv-tag">{g.list.length} check advances</span> on {g.list.length} separate days</div></td>
+                      <td className="nw">{g.list.map((a) => dayLabel(a.given_on)).join(" · ")}</td>
+                      <td className="r"><b>{$(sum((v) => v.amount))}</b></td>
+                      <td className="faint">together</td>
+                      <td className="r">{$(sum((v) => v.repaid))}</td>
+                      <td className="r"><b>{$(Math.max(0, sum((v) => v.left)))}</b></td>
+                      <td className="r">{sum((v) => v.now) ? $(sum((v) => v.now)) : <span className="faint">—</span>}</td>
+                      <td>{title === "Closed" ? <span className="pc-ok">Paid off</span> : <span className="faint">Repaying</span>}</td>
+                    </tr>
+                    {g.list.map((a) => one(a, true))}
+                  </Fragment>
+                );
+              })}</tbody>
+            </table>
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

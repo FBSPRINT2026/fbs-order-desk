@@ -13,7 +13,7 @@ import { useSticky } from "@/lib/useSticky";
  */
 const STATE: Record<JobState, { label: string; c: string; hint: string }> = {
   ready: { label: "Ready to count", c: "#1E9E5A", hint: "Every package on the manifest has been delivered" },
-  issue: { label: "Problem", c: "#C2352B", hint: "Counted in with a problem that isn't resolved yet" },
+  issue: { label: "Issue", c: "#C2352B", hint: "Counted in with a problem that isn't resolved yet" },
   partial: { label: "Partly here", c: "#C98A0C", hint: "Some of the packages have been delivered" },
   way: { label: "On the way", c: "#2F7FD0", hint: "Shipped (on a manifest), not delivered yet" },
   none: { label: "No tracking", c: "#7C8799", hint: "No supplier manifest for this job: count from the job's items when it shows up" },
