@@ -119,7 +119,7 @@ function SizesField({ sizes, onChange }: { sizes?: BatchSize[]; batchGal?: numbe
   };
   const setGear = (label: string, g: SizeGear | undefined) => onChange((sizes || []).map((s) => (s.label === label ? { ...s, gear: g } : s)));
   const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
-  const FIELDS: [keyof SizeGear, string, string][] = [["mashTunGal", "Mash tun", "gal"], ["kettleGal", "Kettle", "gal"], ["boilMin", "Boil", "min"], ["boilOffGal", "Boil-off", "gal/hr"], ["tunDeadGal", "Tun dead space", "gal"], ["trubGal", "Kettle loss", "gal"], ["fermLossGal", "Fermenter loss", "gal"], ["mashEff", "Mash efficiency", "%"], ["shrinkPct", "Cooling shrink", "%"], ["fermenterGal", "Fermenter holds", "gal"]];
+  const FIELDS: [keyof SizeGear, string, string][] = [["mashTunGal", "Mash tun", "gal"], ["mashRatio", "Mash thickness", "qt/lb"], ["kettleGal", "Kettle", "gal"], ["boilMin", "Boil", "min"], ["boilOffGal", "Boil-off", "gal/hr"], ["tunDeadGal", "Tun dead space", "gal"], ["trubGal", "Kettle loss", "gal"], ["fermLossGal", "Fermenter loss", "gal"], ["mashEff", "Mash efficiency", "%"], ["shrinkPct", "Cooling shrink", "%"], ["fermenterGal", "Fermenter holds", "gal"]];
   return (
     <div style={{ marginTop: 8 }}>
       <div className="dp-row">
@@ -135,6 +135,8 @@ function SizesField({ sizes, onChange }: { sizes?: BatchSize[]; batchGal?: numbe
           {open === s.label && (
             <div className="dp-row" style={{ gap: 8, marginTop: 6 }}>
               <F label="Gear" grow="1 1 220px"><input value={s.gear?.name || ""} placeholder="Small cooler + Speidel 12 L" onChange={(e) => setGear(s.label, { ...(s.gear || {}), name: e.target.value })} /></F>
+              <F label="Sparge"><select value={s.gear?.sparge || ""} onChange={(e) => setGear(s.label, { name: s.gear?.name || "Its own gear", ...(s.gear || {}), sparge: (e.target.value || undefined) as SizeGear["sparge"] })}><option value="">System&apos;s</option><option value="batch">Batch sparge</option><option value="fly">Fly sparge</option><option value="none">No sparge</option></select></F>
+              <F label="Heats the water with" grow="1 1 180px"><input value={s.gear?.heats || ""} placeholder="Sous vide" onChange={(e) => setGear(s.label, { name: s.gear?.name || "Its own gear", ...(s.gear || {}), heats: e.target.value || undefined })} /></F>
               <F label="Fermenter"><input value={s.gear?.fermenterName || ""} onChange={(e) => setGear(s.label, { name: s.gear?.name || "Its own gear", ...(s.gear || {}), fermenterName: e.target.value || undefined })} /></F>
               {FIELDS.map(([k, l, u]) => (
                 <F key={k} label={`${l} (${u})`}><input className="dp-nw" inputMode="decimal" value={(s.gear?.[k] as number | undefined) ?? ""} placeholder="system's" onChange={(e) => setGear(s.label, { name: s.gear?.name || "Its own gear", ...(s.gear || {}), [k]: num(e.target.value) })} /></F>

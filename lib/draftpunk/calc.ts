@@ -489,6 +489,11 @@ export function scaleRecipe(r: Recipe, to: Equipment): Recipe {
     miscs: r.miscs.map((m) => ({ ...m, amount: m.amount * (inFerm(m.use) ? ferm : kettle) })),
     yeasts: r.yeasts.map((y) => ({ ...y, packs: Math.max(1, Math.round(y.packs * ferm)) })),
     water: { ...r.water, salts: Object.fromEntries(Object.entries(r.water.salts).map(([k, g]) => [k, (g || 0) * kettle])) as Salts },
+    // the gear decides the sparge: the small cooler batch sparges, the no-sparge RIMS doesn't
+    // and the mash thickness: its own, else a thin no-sparge mash going to a sparged one thickens to 1.5 qt/lb so there's
+    // water left to sparge with (and it fits a cooler)
+    mash: { ...r.mash, ...(to.sparge ? { sparge: to.sparge } : {}),
+      ...(to.mashRatio ? { ratio: to.mashRatio } : to.sparge && to.sparge !== "none" && r.mash.sparge === "none" && r.mash.ratio > 2 ? { ratio: 1.5 } : {}) },
   };
   // rice hulls: the amount this system uses at this size, when it says (shared out if there's more than one aid)
   if (to.aidLb != null) {

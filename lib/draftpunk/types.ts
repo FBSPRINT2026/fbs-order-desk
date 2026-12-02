@@ -78,8 +78,14 @@ export type SizeGear = {
   boilMin?: number; boilOffGal?: number; trubGal?: number; fermLossGal?: number; tunDeadGal?: number; mashEff?: number;
   shrinkPct?: number; hopUtilPct?: number; mashEvapGalPerHr?: number; kettleGal?: number; mashTunGal?: number;
   fermenterName?: string; fermenterGal?: number; fermenterMaxPsi?: number; notes?: string;
+  /** how the grain is rinsed on this gear (Nick, Dec 1 2026: the small batch is batch sparged, no RIMS) */
+  sparge?: "batch" | "fly" | "none";
+  /** what heats the water and holds the mash ("Sous vide in the HLT", "RIMS tube") */
+  heats?: string;
+  /** mash thickness on this gear, qt per lb (a sparged cooler mash is thicker than a no-sparge one) */
+  mashRatio?: number;
 };
-export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi"] as const;
+export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi", "sparge", "heats", "mashRatio"] as const;
 
 export type Equipment = {
   name: string;
@@ -123,6 +129,12 @@ export type Equipment = {
   fermenterMaxPsi?: number; fermenterName?: string;
   /** where this system brews (its brew-day weather comes from here, no phone location needed) */
   place?: { name: string; lat: number; lon: number };
+  /** how the grain is rinsed on this system; a recipe brewed on it (or a size of it) takes this */
+  sparge?: "batch" | "fly" | "none";
+  /** what heats the water and holds the mash */
+  heats?: string;
+  /** mash thickness on this system, qt per lb */
+  mashRatio?: number;
   /** this brewer brews low oxygen: new recipes on this equipment start with LODO on */
   lodo?: boolean;
   /** each logged brew day's real boil-off with its weather, newest first (the calm-day boil-off is learned from these) */
