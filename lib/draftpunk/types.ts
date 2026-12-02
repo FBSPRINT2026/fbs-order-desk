@@ -66,13 +66,30 @@ export type FermStep = { name: string; days: number; tempF: number; until?: "day
   /** pressure fermentation: the spunding valve's PSI during this step (Fermzilla; Nick, Nov 24 2026) */
   psi?: number };
 
+/**
+ * One batch size a system brews. Each size can be brewed on its own gear (Nick, Dec 1 2026: "each size is brewed on
+ * different gear… the batches are 2.5 gallons, 5 gallons and 10 gallons": the 2.5 on a small cooler and a Speidel
+ * 12 L): its gear's numbers replace the system's at that size, and a size without its own gear uses the system's,
+ * with the kettle losses scaled to it.
+ */
+export type BatchSize = { label: string; batchGal: number; aidLb?: number; gear?: SizeGear };
+export type SizeGear = {
+  name: string;
+  boilMin?: number; boilOffGal?: number; trubGal?: number; fermLossGal?: number; tunDeadGal?: number; mashEff?: number;
+  shrinkPct?: number; hopUtilPct?: number; mashEvapGalPerHr?: number; kettleGal?: number; mashTunGal?: number;
+  fermenterName?: string; fermenterGal?: number; fermenterMaxPsi?: number; notes?: string;
+};
+export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi"] as const;
+
 export type Equipment = {
   name: string;
   /**
    * the batch sizes this system brews (Nick, Nov 24 2026: "BrewBuilt No-Sparge RIMS, and then 3 gallon, 5 gallon,
    * 10 gallon"): each a label and its volume into the fermenter; losses left in the kettle scale with it
    */
-  sizes?: { label: string; batchGal: number; aidLb?: number }[];
+  sizes?: BatchSize[];
+  /** the gear this size is brewed on, when it isn't the system's own (shown with the size) */
+  gear?: string;
   /** rice hulls (any process aid) used at this size, lb (Nick, Nov 24 2026: ½ lb small batch, 1 lb 5 gal, 1½ lb 10 gal) */
   aidLb?: number;
   /** volume into the fermenter, gal */

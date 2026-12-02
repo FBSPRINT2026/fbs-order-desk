@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import { r1, volumes } from "@/lib/draftpunk/calc";
 import { fmtDate } from "@/lib/draftpunk/defaults";
 import { DEFAULT_EQUIPMENT } from "@/lib/draftpunk/library";
-import type { Equipment } from "@/lib/draftpunk/types";
+import type { BatchSize, SizeGear, Equipment } from "@/lib/draftpunk/types";
 import { useToast } from "./Shell";
 import { F, Num, Win } from "./ui";
 import Chambers from "./Chambers";
@@ -102,18 +102,49 @@ export default function EquipmentEditor({ userId }: { userId: string }) {
   );
 }
 
-/** the batch sizes this system brews (3, 5, 10 gal): each one a choice under the system in a recipe's Equipment */
-function SizesField({ sizes, onChange }: { sizes?: { label: string; batchGal: number; aidLb?: number }[]; batchGal?: number; onChange: (s: { label: string; batchGal: number; aidLb?: number }[] | undefined) => void }) {
+/**
+ * The batch sizes this system brews (2.5, 5, 10 gal), each a choice under the system in a recipe, and the gear each one
+ * is brewed on when it isn't the system's own (Nick, Dec 1 2026: "each size is brewed on different gear").
+ */
+function SizesField({ sizes, onChange }: { sizes?: BatchSize[]; batchGal?: number; onChange: (s: BatchSize[] | undefined) => void }) {
   const [text, setText] = useState((sizes || []).map((s) => s.label.replace(/\s*gal$/, "")).join(", "));
+  const [open, setOpen] = useState("");
   const commit = () => {
-    // "3, 5, 10" are packaged gallons; into the fermenter is 10% more (5 gal → 5.5)
-    const list = text.split(/[,\s]+/).map(Number).filter((n) => n > 0).map((n) => ({ label: `${n} gal`, batchGal: Math.round(n * 1.1 * 100) / 100, aidLb: sizes?.find((s) => s.label === `${n} gal`)?.aidLb ?? Math.round(n * 0.15 * 2) / 2 }));
+    // "2.5, 5, 10" are packaged gallons; into the fermenter is 10% more (5 gal → 5.5); a size's gear stays with it
+    const list = text.split(/[,\s]+/).map(Number).filter((n) => n > 0).map((n) => {
+      const was = sizes?.find((s) => s.label === `${n} gal`);
+      return { label: `${n} gal`, batchGal: was?.batchGal ?? Math.round(n * 1.1 * 100) / 100, aidLb: was?.aidLb ?? Math.round(n * 0.15 * 2) / 2, ...(was?.gear ? { gear: was.gear } : {}) };
+    });
     onChange(list.length ? list : undefined);
   };
+  const setGear = (label: string, g: SizeGear | undefined) => onChange((sizes || []).map((s) => (s.label === label ? { ...s, gear: g } : s)));
+  const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
+  const FIELDS: [keyof SizeGear, string, string][] = [["mashTunGal", "Mash tun", "gal"], ["kettleGal", "Kettle", "gal"], ["boilMin", "Boil", "min"], ["boilOffGal", "Boil-off", "gal/hr"], ["tunDeadGal", "Tun dead space", "gal"], ["trubGal", "Kettle loss", "gal"], ["fermLossGal", "Fermenter loss", "gal"], ["mashEff", "Mash efficiency", "%"], ["shrinkPct", "Cooling shrink", "%"], ["fermenterGal", "Fermenter holds", "gal"]];
   return (
-    <div className="dp-row" style={{ marginTop: 8 }}>
-      <F label="Batch sizes I brew (gal)" grow="1 1 220px"><input value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} placeholder="e.g. 3, 5, 10" /></F>
-      <span className="dp-dim" style={{ alignSelf: "flex-end", paddingBottom: 8 }}>{(sizes || []).map((s) => `${s.label} → ${s.batchGal} gal into the fermenter`).join(" · ")}</span>
+    <div style={{ marginTop: 8 }}>
+      <div className="dp-row">
+        <F label="Batch sizes I brew (gal)" grow="1 1 220px"><input value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} placeholder="e.g. 2.5, 5, 10" /></F>
+      </div>
+      {(sizes || []).map((s) => (
+        <div key={s.label} className="dp-size">
+          <div className="dp-row" style={{ gap: 8 }}>
+            <b>{s.label}</b><span className="dp-dim">{s.batchGal} gal into the fermenter · {s.gear ? `on ${s.gear.name}` : "on this system"}</span>
+            <button type="button" className="dp-btn" onClick={() => setOpen(open === s.label ? "" : s.label)}>{s.gear ? "Its gear" : "Brewed on other gear"}</button>
+            {s.gear && <button type="button" className="dp-linkbtn" onClick={() => setGear(s.label, undefined)}>Use this system</button>}
+          </div>
+          {open === s.label && (
+            <div className="dp-row" style={{ gap: 8, marginTop: 6 }}>
+              <F label="Gear" grow="1 1 220px"><input value={s.gear?.name || ""} placeholder="Small cooler + Speidel 12 L" onChange={(e) => setGear(s.label, { ...(s.gear || {}), name: e.target.value })} /></F>
+              <F label="Fermenter"><input value={s.gear?.fermenterName || ""} onChange={(e) => setGear(s.label, { name: s.gear?.name || "Its own gear", ...(s.gear || {}), fermenterName: e.target.value || undefined })} /></F>
+              {FIELDS.map(([k, l, u]) => (
+                <F key={k} label={`${l} (${u})`}><input className="dp-nw" inputMode="decimal" value={(s.gear?.[k] as number | undefined) ?? ""} placeholder="system's" onChange={(e) => setGear(s.label, { name: s.gear?.name || "Its own gear", ...(s.gear || {}), [k]: num(e.target.value) })} /></F>
+              ))}
+              <F label="Into the fermenter (gal)"><input className="dp-nw" inputMode="decimal" value={s.batchGal} onChange={(e) => onChange((sizes || []).map((x) => (x.label === s.label ? { ...x, batchGal: Number(e.target.value) || x.batchGal } : x)))} /></F>
+              <F label="Rice hulls (lb)"><input className="dp-nw" inputMode="decimal" value={s.aidLb ?? ""} onChange={(e) => onChange((sizes || []).map((x) => (x.label === s.label ? { ...x, aidLb: num(e.target.value) } : x)))} /></F>
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

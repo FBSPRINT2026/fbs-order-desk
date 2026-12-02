@@ -423,3 +423,4 @@
 .dp-scaleog .dp-n { width: 7ch; }
 .dp-scaleog label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
 .dp-scaleog-done { flex-basis: 100%; }
+.dp-size { padding: 8px 0; border-top: 1px solid var(--dp-line); }

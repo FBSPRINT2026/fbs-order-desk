@@ -44,7 +44,7 @@ export default function Overview({ r, equip, planned, onBrew, canBrew }: { r: Re
             {sys.e.sizes.map((s) => <button key={s.label} type="button" className={Math.abs(gal - s.batchGal) < 0.05 ? "on" : ""} onClick={() => setGal(s.batchGal)}>{s.label}</button>)}
           </span>
         ) : <span className="dp-chip">{r1(r.equipment.batchGal, 2)} gal</span>}
-        <span className="dp-dim">{sgFmt(c.og)} OG · {r1(c.ibu, 0)} IBU · {r1(c.abv, 1)}% · SRM {r1(c.srm, 1)}</span>
+        <span className="dp-dim">{shown.equipment.gear ? `on ${shown.equipment.gear} · ` : ""}{sgFmt(c.og)} OG · {r1(c.ibu, 0)} IBU · {r1(c.abv, 1)}% · SRM {r1(c.srm, 1)}</span>
         {canBrew && <button type="button" className="dp-btn dp-go dp-ov-brew" onClick={() => onBrew(shown.equipment.batchGal)}>Brew it</button>}
       </div>
 

@@ -4,6 +4,7 @@
  * builder can run them on every keystroke and the server can check them.
  */
 import type { Calc, Equipment, Fermentable, IbuMethod, Recipe, RFerm, RHop, Salts, WaterProfile, Weather } from "./types";
+import { GEAR_KEYS } from "./types";
 export type { Salts };
 
 export const r1 = (n: number, d = 1) => { const p = 10 ** d; return Math.round((Number.isFinite(n) ? n : 0) * p) / p; };
@@ -455,7 +456,13 @@ export function toPercents(r: Recipe): Recipe {
 export function atSize(e: Equipment, batchGal: number): Equipment {
   const k = batchGal / Math.max(e.batchGal, 0.01);
   const size = e.sizes?.find((s) => Math.abs(s.batchGal - batchGal) < 0.05);
-  return { ...e, batchGal, trubGal: Math.round(e.trubGal * k * 100) / 100, aidLb: size?.aidLb ?? e.aidLb };
+  // a size brewed on its own gear takes that gear's numbers whole; otherwise the system's, losses scaled to the size
+  if (size?.gear) {
+    const own: Partial<Equipment> = {};
+    for (const key of GEAR_KEYS) if (size.gear[key] != null) (own as Record<string, unknown>)[key] = size.gear[key];
+    return { ...e, ...own, batchGal, gear: size.gear.name, aidLb: size.aidLb ?? e.aidLb };
+  }
+  return { ...e, batchGal, gear: undefined, trubGal: Math.round(e.trubGal * k * 100) / 100, aidLb: size?.aidLb ?? e.aidLb };
 }
 /** an addition's rate: per gallon of wort at the end of the boil for what goes in the kettle, per gallon in the
  *  fermenter for what goes in the fermenter (Nick, Nov 24 2026: "a measurement per gallon… just like a percentage") */

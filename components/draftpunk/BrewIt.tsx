@@ -94,6 +94,7 @@ export default function BrewIt({ recipeId, userId, r, equip, shelf, gal0, when0,
         <div className="dp-bi-sec">
           <div className="dp-bi-l">Size</div>
           <span className="dp-seg">{sys.e.sizes.map((s) => <button key={s.label} type="button" className={Math.abs(gal - s.batchGal) < 0.05 ? "on" : ""} onClick={() => setGal(s.batchGal)}>{s.label}</button>)}</span>
+          {final.equipment.gear && <span className="dp-dim" style={{ marginLeft: 8 }}>on {final.equipment.gear}{final.equipment.fermenterName ? ` · ${final.equipment.fermenterName}` : ""}</span>}
         </div>
       )}
       <div className="dp-bi-sec">
