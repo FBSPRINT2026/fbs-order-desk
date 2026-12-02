@@ -27,9 +27,14 @@ export function brewSteps(r: Recipe): BrewStep[] {
   const lodo = r.water.lodo?.on;
   if (mashed.length && r.type !== "extract") {
     const first = r.mash.steps[0];
-    if (lodo) add({ phase: "mash", title: "LODO: boil the strike water 5 minutes to drive out oxygen, then chill it to strike temperature", detail: "Add the metabisulfite (and salts) once it's cooled; stir gently, no splashing" });
-    add({ phase: "mash", title: `Heat ${amt(r.mash.sparge === "none" || r.type === "biab" ? c.mashWaterGal : (r.mash.ratio * c.totalGrainLb) / 4, "gal")} of strike water to ${r1(c.strikeTempF, 0)}°F`,
-      detail: [r.water.source.name, ...saltList(split.mash), split.lacticMl ? `${r1(split.lacticMl, 1)} ml lactic acid (88%)` : ""].filter(Boolean).join(" + ") });
+    // every volume says where it's measured: the strike water in the pot it's heated in, counting what stays behind in
+    // the pot, hoses, pump or RIMS tube on the way to the mash (Nick, Dec 2 2026)
+    const intoMash = r.mash.sparge === "none" || r.type === "biab" ? c.mashWaterGal : (r.mash.ratio * c.totalGrainLb) / 4;
+    const lost = e.transferGal || 0, fill = intoMash + lost, pot = e.heatPot || "pot";
+    if (lodo && e.deox === "yeast") add({ phase: "mash", title: `LODO: fill the ${pot} with ${amt(fill, "gal")} of water (measured in the ${pot}) and warm it to 95–100°F`, detail: "Add a pinch of bread yeast and a little dextrose, stir gently and rest 30 minutes: the yeast eats the oxygen. Then heat it without splashing (the heat kills the yeast)" });
+    else if (lodo) add({ phase: "mash", title: `LODO: boil the ${amt(fill, "gal")} of strike water 5 minutes to drive out oxygen, then chill it to strike temperature`, detail: "Add the metabisulfite (and salts) once it's cooled; stir gently, no splashing" });
+    add({ phase: "mash", title: `Heat ${amt(fill, "gal")} of strike water in the ${pot} to ${r1(c.strikeTempF, 0)}°F`,
+      detail: [`measured in the ${pot}`, lost ? `about ${amt(lost, "gal")} stays in the ${pot}, hoses and pump on the way, so ${amt(intoMash, "gal")} reaches the mash` : "", r.water.source.name, ...saltList(split.mash), split.lacticMl ? `${r1(split.lacticMl, 1)} ml lactic acid (88%)` : "", lodo ? "metabisulfite last, right before it goes in" : ""].filter(Boolean).join(" · ") });
     add({ phase: "mash", title: lodo ? `Underlet: pump the water up through ${amt(c.totalGrainLb, "lb")} of grain` : `Mash in ${amt(c.totalGrainLb, "lb")} of grain`, detail: `Aim for ${first ? first.tempF : 152}°F · expected mash pH ${r1(c.mashPh, 2)}${lodo ? " · mash cap on, recirculate gently below the surface" : ""}` });
     let waterQt = r.mash.ratio * c.totalGrainLb;
     r.mash.steps.forEach((s, i) => {
@@ -43,7 +48,7 @@ export function brewSteps(r: Recipe): BrewStep[] {
     });
     if (r.mash.sparge !== "none" && c.spargeWaterGal > 0) add({ phase: "mash", title: `${r.mash.sparge === "fly" ? "Fly" : "Batch"} sparge with ${amt(c.spargeWaterGal, "gal")} at ${r.mash.spargeTempF}°F`, detail: saltList(split.sparge).length ? [r.water.source.name, ...saltList(split.sparge)].join(" + ") : undefined });
   }
-  add({ phase: "boil", title: `Collect ${amt(c.preBoilGal, "gal")} of wort`, detail: `Pre-boil gravity should be about ${sgFmt(c.preBoilGravity)}` });
+  add({ phase: "boil", title: `Collect ${amt(c.preBoilGal, "gal")} of wort in the kettle`, detail: `Measured in the kettle, hot, before the boil${e.tunDeadGal ? ` (about ${amt(e.tunDeadGal, "gal")} stays in the mash tun)` : ""} · pre-boil gravity about ${sgFmt(c.preBoilGravity)}` });
   if (r.type === "extract" || r.type === "partial_mash") {
     const ext = r.ferms.filter((f) => !isMashed(f) && !f.late);
     if (ext.length) add({ phase: "boil", title: "Off the heat, stir in the extract", detail: ext.map((f) => `${amt(f.lb, "lb")} ${f.name}`).join(" · ") });
@@ -61,7 +66,7 @@ export function brewSteps(r: Recipe): BrewStep[] {
   const wp = r.hops.filter((h) => h.use === "whirlpool");
   if (wp.length) add({ phase: "chill", title: `Whirlpool at ${wp[0].tempF || 180}°F`, detail: wp.map((h) => `${amt(h.oz, "oz")} ${h.name} for ${h.min} min`).join(" · "), min: Math.max(...wp.map((h) => h.min)) });
   const ft = r.ferment[0]?.tempF || r.yeasts[0]?.tempLow || 66;
-  add({ phase: "chill", title: `Chill to ${ft}°F and transfer ${amt(e.batchGal, "gal")} to the fermenter`, detail: `OG should be ${sgFmt(c.og)}${lodo ? " · closed transfer, no splashing" : ""}` });
+  add({ phase: "chill", title: `Chill to ${ft}°F and transfer ${amt(e.batchGal, "gal")} to the fermenter`, detail: `Measured in the fermenter${e.trubGal ? ` · about ${amt(e.trubGal, "gal")} of trub and hops stays in the kettle` : ""} · OG should be ${sgFmt(c.og)}${lodo ? " · closed transfer, no splashing" : ""}` });
   add({ phase: "chill", title: "Aerate and pitch the yeast", detail: r.yeasts.map((y) => `${y.packs} × ${y.lab ? y.lab + " " : ""}${y.name}`).join(" · ") });
   for (const s of r.ferment) add({ phase: "ferment", title: `${s.name}: ${s.tempF}°F${s.psi ? ` at ${s.psi} PSI on the spunding valve` : ""}`, detail: !s.until || s.until === "days" ? `${s.days} days` : undefined });
   const closed = !!(lodo || e.fermenterMaxPsi);

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { atSize, calcRecipe, isAid, r1, scaleRecipe, sgFmt } from "@/lib/draftpunk/calc";
+import { atSize, calcRecipe, isAid, r1, scaleRecipe, sgFmt, volumes } from "@/lib/draftpunk/calc";
 import { fmtDate } from "@/lib/draftpunk/defaults";
 import type { Equipment, Recipe, RHop, RMisc } from "@/lib/draftpunk/types";
 import { Win } from "./ui";
@@ -68,6 +68,27 @@ export default function Overview({ r, equip, planned, onBrew, canBrew }: { r: Re
             <tr className="dp-dim"><td>Sparge</td><td className="dp-num" colSpan={2}>{shown.mash.sparge === "none" ? "No sparge" : `${r1(c.spargeWaterGal, 2)} gal at ${shown.mash.spargeTempF}°F`}</td></tr>
           </tbody></table>
         </Win>
+        {(() => {
+          // every volume and the vessel it's measured in (Nick, Dec 2 2026: "I am figuring the volume in the pot")
+          const e = shown.equipment, v = volumes(e, shown.weather), pot = e.heatPot || "pot";
+          const intoMash = shown.mash.sparge === "none" || shown.type === "biab" ? c.mashWaterGal : (shown.mash.ratio * c.totalGrainLb) / 4;
+          const rows: [string, number, string?][] = [
+            [`Fill the ${pot}`, intoMash + (e.transferGal || 0), e.transferGal ? `${r1(e.transferGal, 2)} gal stays in the ${pot} and hoses` : undefined],
+            ["Reaches the mash", intoMash],
+            ...(c.spargeWaterGal > 0 ? [["Sparge water", c.spargeWaterGal] as [string, number]] : []),
+            ["In the kettle before the boil", v.preBoil, e.tunDeadGal ? `${r1(e.tunDeadGal, 2)} gal stays in the mash tun` : undefined],
+            ["In the kettle at the end of the boil (hot)", v.postBoilHot],
+            ["Into the fermenter", v.intoFerm, e.trubGal ? `${r1(e.trubGal, 2)} gal stays in the kettle` : undefined],
+            ["Into the keg", v.bottled],
+          ];
+          return (
+            <Win title="Volumes" note="what's in each vessel">
+              <table className="dp-tbl"><tbody>
+                {rows.map(([l, g, n]) => <tr key={l}><td>{l}{n ? <div className="dp-dim dp-ov-sub">{n}</div> : null}</td><td className="dp-num"><b>{r1(g, 2)} gal</b></td></tr>)}
+              </tbody></table>
+            </Win>
+          );
+        })()}
         <Win title="Water" note={shown.water.target?.name || shown.water.source.name}>
           <div className="dp-dim" style={{ marginBottom: 6 }}>Ca {r1(c.water.ca, 0)} · Mg {r1(c.water.mg, 0)} · Na {r1(c.water.na, 0)} · SO₄ {r1(c.water.so4, 0)} · Cl {r1(c.water.cl, 0)} · mash pH {c.mashPh ? r1(c.mashPh, 2).toFixed(2) : "-"}</div>
           <table className="dp-tbl"><tbody>

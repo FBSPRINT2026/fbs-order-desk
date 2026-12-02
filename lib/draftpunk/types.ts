@@ -96,10 +96,13 @@ export type SizeGear = {
   indoors?: boolean;
   /** low-oxygen brewing on this gear; a recipe brewed on it takes this (Nick: LODO is dialed in only on the 5 gal) */
   lodo?: boolean;
+  transferGal?: number;
+  heatPot?: string;
+  deox?: "boil" | "yeast";
   /** this gear's own brew days' boil-off, newest first (it learns from its own brews, never the system's) */
   boilLog?: { date: string; galHr: number; weather?: Weather }[];
 };
-export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi", "sparge", "heats", "mashRatio", "absorbGalPerLb", "indoors", "lodo"] as const;
+export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi", "sparge", "heats", "mashRatio", "absorbGalPerLb", "indoors", "lodo", "transferGal", "heatPot", "deox"] as const;
 
 export type Equipment = {
   name: string;
@@ -151,6 +154,16 @@ export type Equipment = {
   mashRatio?: number;
   /** brewed indoors: the weather doesn't change its boil-off */
   indoors?: boolean;
+  /**
+   * Volumes are what's in the vessel (Nick, Dec 2 2026: "whenever we talk about volume I am figuring the volume in the
+   * pot… I transfer it and then I lose some in the hoses"): the strike water is measured in the pot it's heated in, and
+   * this much of it stays behind on the way to the mash (pot below the valve, hoses, pump, RIMS tube)
+   */
+  transferGal?: number;
+  /** the pot the water is heated in ("Blichmann kettle", "HLT") */
+  heatPot?: string;
+  /** how the strike water's oxygen is taken out for LODO: boiled, or scavenged by yeast */
+  deox?: "boil" | "yeast";
   /** this brewer brews low oxygen: new recipes on this equipment start with LODO on */
   lodo?: boolean;
   /** each logged brew day's real boil-off with its weather, newest first (the calm-day boil-off is learned from these) */
