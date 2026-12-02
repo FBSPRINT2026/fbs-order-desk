@@ -754,3 +754,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 7:20pm · 1.3.1000 · Nick · Counting: Problem is called Issue; section headings read like the cards (state name in its color, count, description on the right). Paycheck advances: Active and Closed lists, one person's advances grouped ("2 check advances on 2 separate days")
 - Dec 1 7:23pm · 1.3.1001 · Nick · Issue Center flow: what's wrong on top (1 short · Royal/White · Large · 1 piece), what happened, then who works it: Contact the supplier or Contact the customer, with that one's email or message under it; contacting moves it to Ours or Customer's
 - Dec 1 7:26pm · 1.3.1002 · Nick · Counting list keeps its table layout in the two-thirds panel: meters one over the other and Work order as its icon before the customer column gets squeezed
+- Dec 1 7:26pm · 1.3.1003 · Nick · Issue Center: messages open tall enough to read whole; the sizes list fits the panel

@@ -214,8 +214,8 @@ function Detail({ i, ctx, reload, onBack, onBall }: { i: CenterIssue; ctx: Cente
       </div>
 
       {i.items.length > 1 && <div className="tbl-wrap"><table className="tbl isc-tbl">
-        <thead><tr><th>Style</th><th>Color</th><th>Size</th><th className="r">Should be</th><th className="r">Counted</th><th>Problem</th></tr></thead>
-        <tbody>{i.items.map((it, k) => <tr key={k}><td>{it.style}</td><td>{it.color}</td><td>{it.size}</td><td className="r">{it.expected}</td><td className="r">{it.received}</td><td className="isc-owed">{it.issue === "over" ? `${it.received - it.expected} extra` : `${it.owed || it.bad} ${it.issue === "short" ? "short" : it.issue === "mispick" ? "wrong" : "damaged"}`}{it.note ? <span className="sub"> · {it.note}</span> : null}</td></tr>)}</tbody>
+        <thead><tr><th>Garment</th><th>Size</th><th className="r">Should be</th><th className="r">Counted</th><th>Problem</th></tr></thead>
+        <tbody>{i.items.map((it, k) => <tr key={k}><td>{[it.style, it.color].filter(Boolean).join(" ")}</td><td>{it.size}</td><td className="r">{it.expected}</td><td className="r">{it.received}</td><td className="isc-owed">{it.issue === "over" ? `${it.received - it.expected} extra` : `${it.owed || it.bad} ${it.issue === "short" ? "short" : it.issue === "mispick" ? "wrong" : "damaged"}`}{it.note ? <span className="sub"> · {it.note}</span> : null}</td></tr>)}</tbody>
       </table></div>}
 
       <div className="isc-sec">
@@ -242,7 +242,7 @@ function Detail({ i, ctx, reload, onBack, onBall }: { i: CenterIssue; ctx: Cente
           {theyWontTalk && <div className="isc-warn">{sup} won&apos;t talk to us about orders on the customer&apos;s account. Contact {name === "the customer" ? "the customer" : name} so they can.</div>}
           <div className="isc-k">Email {sup}{rep ? ` · ${rep}` : " · no rep email on file yet"}</div>
           <input className="isc-subj" value={vSubj} onChange={(e) => setVSubj(e.target.value)} aria-label="Subject" />
-          <textarea value={vBody} onChange={(e) => setVBody(e.target.value)} rows={6} aria-label={`Email to ${sup}`} />
+          <textarea value={vBody} onChange={(e) => setVBody(e.target.value)} rows={Math.min(14, Math.max(6, vBody.split("\n").length + 1))} aria-label={`Email to ${sup}`} />
           <div className="isc-act">
             <a className="btn primary" href={mailto(rep, vSubj, vBody)}>Open in my email</a>
             <button type="button" className="btn" onClick={() => void navigator.clipboard?.writeText(`${vSubj}\n\n${vBody}`).then(() => setSay("Copied."))}>Copy</button>
@@ -250,7 +250,7 @@ function Detail({ i, ctx, reload, onBack, onBall }: { i: CenterIssue; ctx: Cente
           </div>
         </> : <>
           <div className="isc-k">{how === "portal" ? `Tell ${name} · portal + email` : `Text ${name}${phone ? ` · ${phone}` : ""}`}</div>
-          <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} aria-label={`Message to ${name}`} />
+          <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={Math.min(10, Math.max(4, msg.split("\n").length + 2))} aria-label={`Message to ${name}`} />
           <div className="isc-act">
             {how === "portal"
               ? <>
