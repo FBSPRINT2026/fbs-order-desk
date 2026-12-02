@@ -24737,3 +24737,127 @@ table.rvd-tbl td.rvd-c-no{white-space:nowrap}
   .rvg-tabs button span{overflow:hidden;text-overflow:ellipsis}
   .rv-head-r .btn[title^="Runs the hourly pass"]{display:none}
 }
+/* ===== Goods & Receiving V2 (Nick, Dec 1 2026): the left two thirds is one panel that switches Counting · Issue Center
+   in its header; the right third is Shipments, always there. Both headers are one height, both number cards line up. ===== */
+.rv2{display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:16px;align-items:start}
+@media (max-width:1100px){.rv2{grid-template-columns:minmax(0,1fr)}}
+.rv2 > .panel{min-width:0;overflow:hidden;margin:0}
+.rv2-l{container:rv2l / inline-size}
+.rv2-h{display:flex;align-items:center;gap:12px;min-height:60px;box-sizing:border-box;padding:10px 16px;border-bottom:1px solid var(--line)}
+.rv2-h h2{margin:0;font-family:var(--display);font-size:18px;white-space:nowrap}
+.rv2-d{margin-left:auto;font-size:12.5px;color:var(--ink-3);text-align:right;min-width:0}
+.rv2-b{padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.rv2-sw{display:inline-grid;grid-template-columns:repeat(2,auto);border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.rv2-sw button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;font-weight:700;font-size:14.5px;color:var(--ink-2);background:var(--surface);white-space:nowrap}
+.rv2-sw button + button{border-left:1px solid var(--line)}
+.rv2-sw button:hover{color:var(--ink)}
+.rv2-sw button.on{background:var(--accent-soft);color:var(--accent)}
+.rv2-sw button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.rv2-sw em{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--line-2);color:var(--ink-2)}
+.rv2-sw button.on em{background:var(--accent);color:#fff}.rv2-sw em.bad,.rv2-sw button.on em.bad{background:var(--danger);color:#fff}
+.rv2-back{margin:0 0 12px}
+/* inside the left panel: the counting tool without its own outer grid */
+.rv2 .rvd{display:block;margin:0}
+.rv2 .rvd-blk > .rvd-main{gap:14px}
+/* the three summary cards: four across, one height */
+.rvd-dcards.shp-cards,.rvd-dcards.isc-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.shp-cards .rvd-dc,.isc-cards .rvd-dc{padding:16px 14px 12px}
+.rv2 .rvd-dc small{display:block}
+@container rv2l (max-width:640px){.rvd-dcards{grid-template-columns:repeat(3,minmax(0,1fr))}.rvd-dcards.isc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ----- Shipments ----- */
+.shp{container:shp / inline-size}
+.shp .rv2-b{padding-bottom:6px}
+.shp-cards .rvd-dc span{font-size:24px}
+.shp-tools{display:flex;flex-direction:column;gap:8px}
+.shp-tools .chips{display:flex;gap:6px;flex-wrap:wrap}
+.shp-q{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:14px var(--body);color:var(--ink);width:100%;box-sizing:border-box;background:var(--surface)}
+.shp-list{display:flex;flex-direction:column;margin:0 -16px}
+.shp-g{border-top:1px solid var(--line)}
+.shp-gh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:10px 16px 4px}
+.shp-gh b{font-size:14px;font-weight:800}
+.shp-gh small{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.shp-g.ss .shp-gh b{color:var(--danger)}.shp-g.sm .shp-gh b{color:var(--fbs-blue,var(--accent))}.shp-g.cs .shp-gh b{color:#7F77DD}.shp-g.nl .shp-gh b{color:color-mix(in srgb,var(--warn) 80%,#000)}
+.shp-r{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 16px;font-size:13.5px}
+.shp-r.click{cursor:pointer}.shp-r.click:hover{background:var(--surface-2)}
+.shp-r + .shp-r{border-top:1px solid var(--line-2)}
+.shp-no .ordno{font-weight:700}
+.shp-w{min-width:0;display:flex;flex-direction:column}
+.shp-w b{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shp-w small{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shp-trk{font-size:12px;align-self:flex-start;display:none}
+.shp-r:hover .shp-trk{display:inline}
+.shp-s{justify-self:end}
+.shp-pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;background:var(--line-2);color:var(--ink-2)}
+.shp-pill.ok{background:color-mix(in srgb,var(--ok) 13%,var(--surface));color:color-mix(in srgb,var(--ok) 80%,#000)}
+.shp-pill.info{background:color-mix(in srgb,var(--fbs-blue,var(--accent)) 13%,var(--surface));color:var(--fbs-blue,var(--accent))}
+.shp-pill.bad{background:color-mix(in srgb,var(--danger) 11%,var(--surface));color:var(--danger)}
+.shp-truck{display:flex;justify-content:center;padding:8px 16px 12px}
+.shp-none{padding:18px 16px;text-align:center;color:var(--ink-3);font-size:13.5px;border-top:1px solid var(--line)}
+.shp-more,.shp-all{all:unset;cursor:pointer;display:block;padding:9px 16px;font-size:13px;font-weight:600;color:var(--accent)}
+.shp-all{border-top:1px solid var(--line);text-align:center;color:var(--ink-3);font-weight:500}
+.shp-more:hover,.shp-all:hover{text-decoration:underline}
+@container shp (max-width:360px){.shp-r{grid-template-columns:56px minmax(0,1fr)}.shp-s{grid-column:2;justify-self:start}}
+/* on a phone: the Shipments tab, no panel header */
+.shp.phone{border-radius:12px}
+.shp.phone .rv2-b{padding:12px}
+.shp.phone .shp-list{margin:0 -12px}.shp.phone .shp-gh,.shp.phone .shp-r{padding-left:12px;padding-right:12px}
+.shp.phone .shp-trk{display:inline}
+
+/* ----- the Issue Center (O3: the problem strip, a timeline, the next step under it) ----- */
+.isc-grid{grid-template-columns:minmax(260px,340px) minmax(0,1fr)}
+@container isc (max-width:900px){.isc-grid{grid-template-columns:minmax(260px,320px) minmax(0,1fr)}}
+@container isc (max-width:640px){.isc-grid{grid-template-columns:minmax(0,1fr)}}
+.isc-list .toolbar{flex-direction:column;align-items:stretch}
+.isc-list .toolbar .chips{display:flex;gap:6px;flex-wrap:wrap}
+.isc-list .toolbar input{flex:none;width:100%;box-sizing:border-box}
+.isc-row{gap:1px}
+.isc-r1{justify-content:space-between;flex-wrap:nowrap}
+.isc-r1 b{font-size:14.5px;text-decoration:underline;text-underline-offset:2px}
+.isc-run{font-size:12px;font-weight:700;color:var(--ink-2);white-space:nowrap}.isc-run.late{color:var(--danger)}
+.isc-nm{font-size:14.5px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.isc-cu{font-size:12.5px;color:var(--ink-3)}
+.isc-pb{font-size:13px;color:var(--danger);margin-top:3px}.isc-pb b{font-weight:800}
+.isc-st{font-size:12px;font-weight:700;color:var(--ink-3)}
+.isc-st.bad{color:var(--danger)}.isc-st.warn{color:color-mix(in srgb,var(--warn) 80%,#000)}.isc-st.ok{color:var(--ok)}
+.isc-detail{gap:14px;padding:0 0 16px}
+.isc-detail > *{margin-left:16px;margin-right:16px}
+.isc-detail > .isc-dh{margin:0;padding:12px 16px;border-bottom:1px solid var(--line);align-items:center}
+.isc-dt h2{font-size:18px}
+.isc-strip{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--danger) 30%,var(--surface));background:color-mix(in srgb,var(--danger) 5%,var(--surface));border-radius:10px;padding:12px 14px}
+.isc-strip.closed{border-color:color-mix(in srgb,var(--ok) 30%,var(--surface));background:color-mix(in srgb,var(--ok) 5%,var(--surface))}
+.isc-strip-t{display:flex;flex-direction:column;min-width:0;flex:1 1 220px}
+.isc-strip-t b{font-size:24px;font-weight:800;color:var(--danger);line-height:1.15}
+.isc-strip.closed .isc-strip-t b{color:var(--ok)}
+.isc-strip-t span{font-size:13px;color:var(--ink-2)}
+.isc-ball{display:inline-grid;grid-template-columns:repeat(2,auto);border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface);flex:none}
+.isc-ball button{all:unset;box-sizing:border-box;cursor:pointer;height:36px;padding:0 14px;display:inline-flex;align-items:center;font-size:13.5px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.isc-ball button + button{border-left:1px solid var(--line)}
+.isc-ball button.on{background:var(--accent-soft);color:var(--accent)}
+.isc-ball button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.isc-tl{list-style:none;margin:2px 0 0 6px;padding:0 0 0 18px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.isc-tl li{position:relative;display:flex;flex-direction:column;gap:1px;font-size:14px;--c:var(--ink-3)}
+.isc-tl li::before{content:"";position:absolute;left:-26px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--c);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--c)}
+.isc-tl li .sub{font-size:12.5px;color:var(--ink-3)}
+.isc-tl li .isc-pics{margin-top:6px}
+.isc-tl .t-blue{--c:var(--fbs-blue,var(--accent))}.isc-tl .t-red{--c:var(--danger)}.isc-tl .t-green{--c:var(--ok)}.isc-tl .t-amber{--c:var(--warn)}.isc-tl .t-gray{--c:#8C96A6}
+.isc-tl .t-dim{--c:var(--line)}.isc-tl .t-dim b{color:var(--ink-3);font-weight:600}
+.isc-note{margin-top:6px}.isc-note input{flex:1 1 200px;min-width:0}
+.isc-next{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+.isc-next textarea{border:1px solid var(--line);border-radius:6px;padding:10px 12px;font:inherit;font-size:14px;line-height:1.45;resize:vertical;background:var(--surface);color:var(--ink);min-height:84px}
+.isc-next .btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.isc-then{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.isc-then .isc-k{margin-right:2px}
+.isc-rep{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface-2)}
+.isc-tbl td,.isc-tbl th{font-size:13px}
+.isc-back{margin-right:4px}
+/* a phone: the list or the picked one, never both */
+.isc-grid.one > .isc-list{display:none}
+@media (max-width:760px){
+  .isc-detail > .isc-dh{flex-wrap:wrap}
+  .isc-strip-t b{font-size:21px}
+  .isc-then .btn,.isc-next .isc-act .btn{flex:1 1 auto}
+}
+/* the phone's Shipments and Issues tabs */
+.rvm-pane{padding-bottom:80px}
+.rvm-pane .isc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}

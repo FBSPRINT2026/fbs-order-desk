@@ -748,3 +748,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 6:45pm · 1.3.994 · Nick · Receiving: View by reads Schedule · Due date · Status
 - Dec 1 6:50pm · 1.3.995 · Nick · Goods & Receiving one look: full-width tab bar, day cards as one summary card, the list in one panel with a light toolbar (department chips, search, View by), trucks as one panel; Counting paints at once from the last list while the rest loads
 - Dec 1 6:54pm · 1.3.996 · Nick · Phone fixes: PopFit no longer moves bottom-pinned bars (Receiving's phone tab bar covered the screen); Receiving's tabs fit a phone
+- Dec 1 7:13pm · 1.3.997 · Nick · Goods & Receiving V2: Counting · Issue Center switch on the left two thirds, Shipments always on the right; Issue Center reworked (We're on it / Customer's on it, problem strip, timeline of who counted it in and what they found, next step underneath)

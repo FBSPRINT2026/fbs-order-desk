@@ -1,9 +1,7 @@
 "use client";
 import Link from "next/link";
-import { trackingUrl } from "@/lib/goods";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import CheckinModal from "@/components/CheckinModal";
-import GoodsIssues from "@/components/GoodsIssues";
 import WorkOrderView, { PrinterIcon } from "@/components/WorkOrderView";
 import { useSticky } from "@/lib/useSticky";
 import { createClient } from "@/lib/supabase/client";
@@ -18,7 +16,8 @@ import { countSections, type CheckJob, type JobKind, type JobState } from "@/lib
  */
 export type DashTruckRow = { key: string; number: number; href: string; who: string; boxes: number; supplier: string; at: string | null; state: string;
   /** who's sending it (a vendor's name), and its tracking: for the Customer shipments box */ sub?: string; trks?: { carrier: string; tracking: string; status: string; delivered: boolean }[];
-  /** for Watch: arrives after it's needed, or its day went by; when it was delivered; what went wrong with it */ late?: boolean; deliveredAt?: string | null; problem?: string };
+  /** for Watch: arrives after it's needed, or its day went by; when it was delivered; what went wrong with it */ late?: boolean; deliveredAt?: string | null; problem?: string;
+  /** how it's coming (ups, fedex, ss, freight…), not on a job yet, the day it's needed by, the customer's PO */ via?: string; unlinked?: boolean; need?: string | null; po?: string };
 type Day = "today" | "tomorrow" | "next" | "later" | "counted";
 const CACHE_KEY = "fbs:rcvJobs";
 type StPick = "here" | "part" | "not" | "issue" | "counted";
@@ -29,16 +28,17 @@ const STATE: Record<JobState, { label: string; tone: string }> = {
   ready: { label: "All here", tone: "ok" }, partial: { label: "Partly here", tone: "warn" }, issue: { label: "Problem", tone: "bad" },
   way: { label: "On the way", tone: "info" }, none: { label: "No tracking", tone: "gray" }, checked: { label: "Counted", tone: "ok" },
 };
-/** a carrier's tracking status in a word or two */
-const TRACK_WORD: Record<string, string> = { pre_transit: "Label made", in_transit: "In transit", out_for_delivery: "Out for delivery", delivered: "Delivered", available_for_pickup: "At the carrier", return_to_sender: "Returning", failure: "Problem", cancelled: "Cancelled", error: "Problem", unknown: "Label made" };
 const RANK: Record<JobState, number> = { ready: 0, partial: 1, issue: 2, way: 3, none: 4, checked: 5 };
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /** the next working day after a day (Mon–Fri) */
 const nextWork = (day: string) => { const d = new Date(day + "T12:00:00"); do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6); return ymd(d); };
-const wkd = (day: string) => new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" });
 const short = (day: string | null) => (day ? new Date(day.slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "");
 
-export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = null }: { trucks: DashTruckRow[]; localDay: (iso: string | null | undefined) => string; onTruck: () => void; /** when the S&S truck was received today */ truckAt?: string | null; /** open the Issue Center at this issue */ onIssue?: (id: string) => void }) {
+export default function ReceivingDash({ shipments, issues, top, onCount }: {
+  /** the Shipments pane and the Issue Center, for the phone's Trucks and Issues tabs (the desk shows them beside and in place of this) */
+  shipments?: ReactNode; issues?: ReactNode; /** the panel's header line (the Counting · Issue Center switch), on the desk */ top?: ReactNode;
+  /** how many jobs are left to count (for the Counting switch) */ onCount?: (n: number) => void;
+}) {
   const [jobs, setJobs] = useState<CheckJob[] | null>(null);
   // jobs the press has started (or finished): their goods are on the press, off this list (Nov 11, Nick)
   const [started, setStarted] = useState<Set<string>>(new Set());
@@ -55,7 +55,6 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
   const [by, setBy] = useSticky<"schedule" | "due" | "status">("receiving.dashBy", "schedule", AWAY);
   // View by Status (Nick, Dec 1 2026): the cards become All here / Part here / Not here / Issues / Counted
   const [stPick, setStPick] = useSticky<StPick>("receiving.dashSt", "here", AWAY);
-  const [truckDay, setTruckDay] = useSticky<"today" | "tomorrow">("receiving.truckDay", "today", AWAY);
   const [q, setQ] = useState("");
   // click a column to sort by it, again to reverse (Nov 11, Nick)
   const [sortBy, setSortBy] = useState<{ k: "number" | "customer" | "due" | "supplier" | "pcs" | "status"; dir: 1 | -1 } | null>(null);
@@ -122,6 +121,7 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
   const live = useMemo(() => all.filter((j) => kind === "all" || j.kind === kind), [all, kind]);
   const open = useMemo(() => live.filter((j) => j.state !== "checked"), [live]);
   const counted = useMemo(() => live.filter((j) => j.state === "checked"), [live]);
+  useEffect(() => { if (jobs) onCount?.(open.length); }, [jobs, open.length, onCount]);
   const n = (d: Day) => (d === "counted" ? counted.length : open.filter((j) => dayOf(j) === d).length);
   // once a job's been counted, what was counted is what shows (Nov 16, Nick: #50061 counted 14 short read "690 of 690
   // delivered" with a full bar): the carrier's boxes delivered say nothing about what's in them
@@ -153,28 +153,6 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
     if (day === "counted") return { shown: [] as CheckJob[], grayed: counted.slice().sort((a, b) => (a.day || "").localeCompare(b.day || "") || a.number - b.number) };
     return { shown: open.filter((j) => dayOf(j) === day).sort(sort), grayed: counted.filter((j) => dayOf(j) === day).sort(sort) };
   }, [open, counted, q, day, by, stPick, sortBy, onSched]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const tDay = truckDay === "today" ? today : d1;
-  const truckOf = (sup: string) => trucks.filter((r) => r.supplier === sup && localDay(r.at) === tDay && (truckDay === "tomorrow" || r.state !== "arrived" || localDay(r.at) === today));
-  const truck = (sup: string, name: string, cls: string) => {
-    const rs = truckOf(sup), boxes = rs.reduce((a, r) => a + (r.boxes || 0), 0);
-    return (
-      <div className={"rvd-sup " + cls}>
-        <div className="rvd-sup-h"><span>{name}</span><small>{rs.length ? `${rs.length} ${sup === "other" ? "shipment" : "order"}${rs.length === 1 ? "" : "s"}${boxes ? ` · ${boxes} box${boxes === 1 ? "" : "es"}` : ""}` : "nothing"}</small></div>
-        {rs.map((r) => sup === "other" ? (
-          // everyone else's (Nov 19, Nick: "customer shipments… just like S&S and SanMar… showing tracking"): who sent it
-          // and each tracking number with where it is
-          <div key={r.key} className="rvd-sup-r rvd-sup-t">
-            <span>{r.number ? <Link className="ordno" href={r.href}>#{r.number}</Link> : null} <span data-notranslate>{r.who}</span>{r.sub ? <small data-notranslate> · {r.sub}</small> : null}</span>
-            <small>{r.boxes ? `${r.boxes} box${r.boxes === 1 ? "" : "es"}` : ""}</small>
-            {(r.trks || []).filter((k) => k.tracking).slice(0, 3).map((k) => <a key={k.tracking} className="rvd-trk" href={trackingUrl(k.carrier, k.tracking)} target="_blank" rel="noreferrer" data-notranslate>{k.carrier} {k.tracking}<em className={k.delivered ? "ok" : ""}>{k.delivered ? "Delivered" : TRACK_WORD[k.status] || "On the way"}</em></a>)}
-          </div>
-        ) : <div key={r.key} className="rvd-sup-r"><span>{r.number ? <Link className="ordno" href={r.href}>#{r.number}</Link> : null} <span data-notranslate>{r.who}</span></span><small>{r.boxes} box{r.boxes === 1 ? "" : "es"}</small></div>)}
-        {!rs.length && <div className="rvd-sup-r faint">{sup === "other" ? "Nothing tracked to arrive" : "Nothing on the manifests"} {truckDay === "today" ? "today" : `for ${wkd(d1)}`}.</div>}
-        {sup === "ss" && truckDay === "today" && <div className="rvd-sup-f"><TruckButton at={truckAt} onClick={onTruck} sm /></div>}
-      </div>
-    );
-  };
 
   const modals = <>
       {wo && <WorkOrderView orderId={wo.ref} number={wo.number} title={[wo.customer, wo.nickname].filter(Boolean).join(" · ")} onClose={() => setWo(null)} />}
@@ -219,16 +197,11 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
           </>}
         </div>
       </>}
-      {ptab === "trucks" && <div className="rvm-list">
-        <div className="rvm-chips">{(["today", "tomorrow"] as const).map((k) => <button key={k} type="button" className={truckDay === k ? "on" : ""} onClick={() => setTruckDay(k)}>{k === "today" ? "Today" : "Tomorrow"}</button>)}</div>
-        {truck("ss", "S&S", "ss")}
-        {truck("sanmar", "SanMar", "sm")}
-        {truck("other", "Customer shipments", "cs")}
-      </div>}
-      {ptab === "issues" && <div className="rvm-list"><GoodsIssues href={(i) => (i.order_id ? `/shop/orders/${i.order_id}` : `/shop/archive/${i.archived_order_id}`)} /></div>}
+      {ptab === "trucks" && <div className="rvm-list rvm-pane">{shipments}</div>}
+      {ptab === "issues" && <div className="rvm-list rvm-pane">{issues}</div>}
       <nav className="rvm-nav" aria-label="Goods & Receiving">
         {([["count", "Count in", <svg key="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z" /><path d="M3 8l9 5 9-5M12 13v8" /></svg>],
-          ["trucks", "Trucks", <svg key="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><rect x="1" y="6" width="14" height="10" /><path d="M15 10h4l3 3v3h-7z" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="18" r="2" /></svg>],
+          ["trucks", "Shipments", <svg key="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><rect x="1" y="6" width="14" height="10" /><path d="M15 10h4l3 3v3h-7z" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="18" r="2" /></svg>],
           ["issues", "Issues", <svg key="i" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18v.5" /></svg>]] as const).map(([k, l, ic]) => (
           <button key={k} type="button" className={ptab === k ? "on" : ""} onClick={() => setPtab(k)}>{ic}<span>{l}</span></button>
         ))}
@@ -263,6 +236,7 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
     <div className="rvd">
       <div className="rvd-blk">
         <div className="rvd-main">
+          {top}
           {/* the days as big cards, each with how many jobs (Nick, Dec 1 2026, T1a: "they get stuck on one tab"), then
               Departments, the search and Days by on one labeled line */}
           {by === "status" ? <div className="rvd-dcards" role="tablist" aria-label="Status">
@@ -315,14 +289,6 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
         </section>
         </div>
       </div>
-      <aside className="rvd-rcv">
-        <section className="panel rvd-trucks">
-          <div className="panel-h"><h2>Trucks</h2><div className="chips">{(["today", "tomorrow"] as const).map((k) => <button key={k} type="button" className={"chip" + (truckDay === k ? " on" : "")} onClick={() => setTruckDay(k)}>{k === "today" ? "Today" : "Tomorrow"}</button>)}</div></div>
-        {truck("ss", "S&S", "ss")}
-        {truck("sanmar", "SanMar", "sm")}
-        {truck("other", "Customer shipments", "cs")}
-        </section>
-      </aside>
       {modals}
     </div>
   );

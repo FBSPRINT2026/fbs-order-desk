@@ -17,6 +17,9 @@ type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export type LogEv = { at: string; by: string; what: string };
 export type CenterIssue = GoodsIssue & {
   assignee: string; told_at: string | null; log: LogEv[];
+  /** who's working it: us, or the customer (set by hand, else worked out: ballOf) */ ball: "us" | "customer" | "";
+  /** the count that found it: who counted, when, what they wrote, how many boxes */ counted: { by: string; at: string; note: string; boxes: number | null; received: number; expected: number } | null;
+  /** when the goods were delivered (the carrier's scan), how, and how many boxes */ delivered: { at: string; how: string; boxes: number } | null;
   customer: string; contact: string; phone: string; email: string; runs: string | null; press: string;
 };
 export type CenterCtx = { issues: CenterIssue[]; staff: { email: string; name: string }[]; me: string; shop: string; shopPhone: string; shipTo: string; reps: { customer_id: string | null; supplier: string; email: string }[] };
@@ -37,8 +40,29 @@ export async function issueCenter(): Promise<R<CenterCtx>> {
       admin.from("settings").select("data").eq("id", 1).maybeSingle(),
     ]);
     const ids = base.map((i) => i.id);
-    const { data: extra } = ids.length ? await admin.from("goods_issues").select("id, assignee, told_at, log").in("id", ids) : { data: [] };
-    const ex = new Map(((extra || []) as { id: string; assignee: string; told_at: string | null; log: LogEv[] }[]).map((x) => [x.id, x]));
+    const { data: extra } = ids.length ? await admin.from("goods_issues").select("id, assignee, told_at, log, ball").in("id", ids) : { data: [] };
+    const ex = new Map(((extra || []) as { id: string; assignee: string; told_at: string | null; log: LogEv[]; ball: string | null }[]).map((x) => [x.id, x]));
+    // the count that found each one, and when its goods were delivered (Nick, Dec 1 2026: "who counted it in, what they found")
+    const ckIds = [...new Set(base.map((i) => i.checkin_id).filter(Boolean))] as string[];
+    const { data: cks } = ckIds.length ? await admin.from("goods_checkins").select("id, by, created_at, note, boxes, received, expected").in("id", ckIds) : { data: [] };
+    const ck = new Map(((cks || []) as { id: string; by: string; created_at: string; note: string | null; boxes: number | null; received: number; expected: number }[]).map((c) => [c.id, c]));
+    const ordIds = [...new Set(base.map((i) => i.order_id).filter(Boolean))] as string[], arcIds = [...new Set(base.map((i) => i.archived_order_id).filter(Boolean))] as string[];
+    const [{ data: ml1 }, { data: ml2 }] = await Promise.all([
+      ordIds.length ? admin.from("supplier_manifest_lines").select("order_id, archived_order_id, tracking, box, method, delivered_at, track_detail").in("order_id", ordIds).not("delivered_at", "is", null).limit(3000) : Promise.resolve({ data: [] }),
+      arcIds.length ? admin.from("supplier_manifest_lines").select("order_id, archived_order_id, tracking, box, method, delivered_at, track_detail").in("archived_order_id", arcIds).not("delivered_at", "is", null).limit(3000) : Promise.resolve({ data: [] }),
+    ]);
+    type MLx = { order_id: string | null; archived_order_id: string | null; tracking: string; box: string | null; method: string; delivered_at: string; track_detail: string | null };
+    const dlv = new Map<string, MLx[]>();
+    for (const l of [...(ml1 || []), ...(ml2 || [])] as MLx[]) { const k = l.order_id || l.archived_order_id || ""; dlv.set(k, [...(dlv.get(k) || []), l]); }
+    const deliveredOf = (i: GoodsIssue) => {
+      // a carrier's delivery only: counting in marks lines delivered too ("Counted in by …"), and that's the count, not a delivery
+      const ls = (dlv.get(i.order_id || i.archived_order_id || "") || []).filter((l) => !/^Counted in by/i.test(l.track_detail || ""));
+      if (!ls.length) return null;
+      const at = ls.map((l) => l.delivered_at).sort()[0];
+      const trk = ls.map((l) => l.tracking).filter(Boolean)[0] || "";
+      const how = /^1Z/i.test(trk) ? "UPS" : trk ? (ls[0].method || "Carrier") : /s&s|ss/i.test(i.supplier) ? "S&S truck" : ls[0].method || "";
+      return { at, how, boxes: new Set(ls.map((l) => l.box || l.tracking).filter(Boolean)).size };
+    };
     const custIds = [...new Set(base.map((i) => i.customer_id).filter(Boolean))] as string[];
     const { data: cs } = custIds.length ? await admin.from("customers").select("id, company, name, phone, email").in("id", custIds) : { data: [] };
     const cust = new Map(((cs || []) as { id: string; company: string; name: string; phone: string | null; email: string | null }[]).map((c) => [c.id, c]));
@@ -52,7 +76,10 @@ export async function issueCenter(): Promise<R<CenterCtx>> {
     const settings = mergeSettings(s?.data);
     const issues: CenterIssue[] = base.map((i) => {
       const c = i.customer_id ? cust.get(i.customer_id) : undefined, x = ex.get(i.id), r = i.order_id ? run.get(i.order_id) : undefined;
-      return { ...i, assignee: x?.assignee || "", told_at: x?.told_at || null, log: x?.log || [],
+      const c0 = i.checkin_id ? ck.get(i.checkin_id) : undefined;
+      return { ...i, assignee: x?.assignee || "", told_at: x?.told_at || null, log: x?.log || [], ball: (x?.ball === "us" || x?.ball === "customer" ? x.ball : "") as CenterIssue["ball"],
+        counted: c0 ? { by: c0.by, at: c0.created_at, note: c0.note || "", boxes: c0.boxes, received: c0.received, expected: c0.expected } : null,
+        delivered: deliveredOf(i),
         customer: c?.company || c?.name || "", contact: c?.name || "", phone: c?.phone || "", email: c?.email || "",
         runs: r?.day || null, press: r ? mName.get(r.machine) || "" : "" };
     });
@@ -73,6 +100,16 @@ export async function issueAssign(id: string, who: string): Promise<R> {
   try {
     const { email, admin } = await staff();
     await note(admin, id, email, who ? `Given to ${who.split("@")[0]}` : "Taken off everyone", { assignee: who });
+    revalidatePath("/shop/receiving");
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
+/** who's working it now: us, or the customer (Nick, Dec 1 2026: "we're working it, customer's working it") */
+export async function issueBall(id: string, ball: "us" | "customer"): Promise<R> {
+  try {
+    const { email, admin } = await staff();
+    await note(admin, id, email, ball === "us" ? "We're on it" : "The customer's on it", { ball });
     revalidatePath("/shop/receiving");
     return { ok: true };
   } catch (e) { return fail(e); }

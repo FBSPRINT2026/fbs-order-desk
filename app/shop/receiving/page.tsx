@@ -17,7 +17,8 @@ import SearchInput from "@/components/SearchInput";
 import { SS_SHIP, FREE_CODE, paidShipLines } from "@/lib/goodsShip";
 import { PaidShipAsk } from "@/components/PaidShipAsk";
 import { useSticky } from "@/lib/useSticky";
-import ReceivingDash, { TruckButton } from "./ReceivingDash";
+import ReceivingDash, { type DashTruckRow } from "./ReceivingDash";
+import ShipmentsPane from "./ShipmentsPane";
 import ReceivingSettings from "@/components/ReceivingSettings";
 import { allRows } from "@/lib/readAll";
 import { useUrlSearch } from "@/lib/useUrlSearch";
@@ -91,6 +92,8 @@ const fuzzyHas = (text: string, query: string) => {
 };
 /** The full FBS orders / customer goods boards are hidden for now: those tabs just filter today's update. */
 const SHOW_BOARDS = false as boolean;
+/** a timestamp's day here (a bare date is already one) */
+const dayHere = (iso: string | null | undefined) => { if (!iso) return ""; if (iso.length === 10) return iso; const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const nextBiz = (d: string) => { const x = new Date(d.slice(0, 10) + "T12:00"); do { x.setDate(x.getDate() + 1); } while (x.getDay() === 0 || x.getDay() === 6); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 type Pkg = { key: string; kind: "blanks" | "goods"; orderId: string; number: number; who: string; label: string; tracking: string; carrier: string; status: string; detail: string; at: string | null; delivered: boolean; need: string | null; href: string };
 
@@ -175,6 +178,10 @@ export default function GoodsReceiving() {
   const [view, setViewState] = useState<View>("dash");
   // open issues, on the Issue Center button (counted by the center itself once opened; first from the issues list)
   const [issueN, setIssueN] = useState(0), [issuePick, setIssuePick] = useState("");
+  const [countN, setCountN] = useState<number | null>(null);
+  // a phone gets the Counting tool's own phone view, with Shipments and Issues as its bottom tabs
+  const [phone, setPhone] = useState(false);
+  useEffect(() => { const m = window.matchMedia("(max-width: 700px)"); const f = () => setPhone(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   useEffect(() => { void import("@/app/shop/issue-center-actions").then((m) => m.issueCenter()).then((r) => { if (r.ok) setIssueN(r.issues.filter((i) => !i.closed_at).length); }); }, []);
   const [pending, setPending] = useState<PendingShipment[] | null>(null);
   const [pvGoods, setPvGoods] = useState<PrintavoGoods[]>([]);
@@ -209,7 +216,10 @@ export default function GoodsReceiving() {
   // Check-In: this week's jobs ready to count, and open check-in problems (badges on the Check-In button)
   const [ck, setCk] = useState<{ ready: number; issue: number } | null>(null);
   useEffect(() => { fetch("/api/goods/checkin", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j.jobs) setCk({ ready: (j.jobs as { state: string; day: string }[]).filter((x) => x.state === "ready" && x.day <= j.today).length, issue: (j.problems || []).length }); }).catch(() => {}); }, [refreshKey]);
-  useEffect(() => { const v = new URLSearchParams(window.location.search).get("view"); if (v === "issues" || v === "today" || v === "goods" || v === "resolve" || v === "settings") setViewState(v);
+  useEffect(() => { const sp = new URLSearchParams(window.location.search), v = sp.get("view");
+    // a link to one issue (?issue=<id>) opens the Issue Center at it
+    if (sp.get("issue")) { setIssuePick(sp.get("issue")!); setViewState("issues"); return; }
+    if (v === "issues" || v === "today" || v === "goods" || v === "resolve" || v === "settings") setViewState(v);
     // the old Shipments tabs' links open Goods on the same goods
     else if (v === "fbs" || v === "customer" || v === "ignored") { setViewState("goods"); if (v === "ignored") setGPick("ignored"); else setGSide(v); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -294,17 +304,51 @@ export default function GoodsReceiving() {
     };
   }, [data]);
 
-  // the Counting tab doesn't wait for the shipments' data (Nick, Dec 1 2026: "a 2-second delay every time we go back")
-  if ((!data || !v) && view === "dash") return (
+  /**
+   * Goods & Receiving, V2 (Nick, Dec 1 2026: "a 2/3 panel and then a right panel… the right pane always stays frozen"):
+   * the title with Relink orders and Settings; on the left two thirds, one panel whose header switches Counting · Issue
+   * Center; on the right third, Shipments, the same whichever is picked. Both panels' headers and number cards line up.
+   * The full shipment lists (by carrier, ignored, search of old manifests) open from the bottom of Shipments.
+   */
+  const head = (
+    <div className="page-head">
+      <div><div className="eyebrow">Receiving</div><h1>Goods &amp; Receiving</h1></div>
+      <div className="rv-head-r"><div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+        <button type="button" className="btn" disabled={aiBusy} onClick={(e) => askAi(e.shiftKey)} title="Runs the hourly pass now: refreshes tracking, links exact matches, and has the AI recommend a job for the rest. (Runs on its own every hour, Mon–Fri 6 a.m.–6 p.m.) Shift-click: the AI looks at every shipment again.">{aiBusy ? "Relinking…" : "↻ Relink orders"}</button>
+        <button type="button" className={"btn" + (view === "settings" ? " primary" : "")} onClick={() => setView(view === "settings" ? "dash" : "settings")} title="Goods & Receiving settings: the manifest mailbox, and importing a manifest file by hand">⚙ Settings</button>
+      </div></div>
+    </div>
+  );
+  const issuesEl = <IssueCenter onCount={setIssueN} start={issuePick} />;
+  const twoPane = (shipEl: React.ReactNode) => phone ? (
     <>
-      <div className="page-head"><div><div className="eyebrow">Receiving</div><h1>Goods &amp; Receiving</h1></div>
-        <div className="rv-head-r"><div className="row" style={{ gap: 8, justifyContent: "flex-end" }}><TruckButton at={truckAt} onClick={() => setTruck(true)} /></div></div></div>
-      <div className="rvg-tabs" data-toolbar role="tablist">
-        <button type="button" role="tab" aria-selected className="on"><span>Counting</span></button>
-        <button type="button" role="tab" aria-selected={false} onClick={() => setView("issues")}><span>Issue Center</span></button>
-        <button type="button" role="tab" aria-selected={false} onClick={() => setView(shipTab)}><span>Shipments</span></button>
+      {head}
+      {note && <div className="banner" style={{ marginBottom: 10 }}>{note}</div>}
+      <ReceivingDash shipments={shipEl} issues={issuesEl} />
+    </>
+  ) : (
+    <>
+      {head}
+      {note && <div className="banner" style={{ marginBottom: 10 }}>{note}</div>}
+      <div className="rv2">
+        <section className="panel rv2-l">
+          <div className="rv2-h">
+            <div className="rv2-sw" role="tablist" aria-label="Counting or Issue Center">
+              <button type="button" role="tab" aria-selected={view !== "issues"} className={view !== "issues" ? "on" : ""} onClick={() => setView("dash")}>Counting{countN !== null && <em>{countN}</em>}</button>
+              <button type="button" role="tab" aria-selected={view === "issues"} className={view === "issues" ? "on" : ""} onClick={() => setView("issues")}>Issue Center{issueN ? <em className="bad">{issueN}</em> : null}</button>
+            </div>
+            <span className="rv2-d">{view === "issues" ? "Short, damaged or wrong goods · tell them, fix it" : "Jobs to count in · today first"}</span>
+          </div>
+          <div className="rv2-b">{view === "issues" ? issuesEl : <ReceivingDash onCount={setCountN} />}</div>
+        </section>
+        {shipEl}
       </div>
-      <ReceivingDash trucks={[]} localDay={(iso) => { if (!iso) return ""; if (iso.length === 10) return iso; const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }} onTruck={() => setTruck(true)} truckAt={truckAt} />
+    </>
+  );
+  const twoPaneView = view === "dash" || view === "issues";
+  if ((!data || !v) && twoPaneView) return (
+    <>
+      {twoPane(<ShipmentsPane rows={[]} localDay={dayHere} truckAt={truckAt} onTruck={() => setTruck(true)} onLink={() => {}} loading phone={phone} />)}
       {truck && <TruckModal onClose={() => setTruck(false)} onDone={(m) => { setTruck(false); setNote(m); loadTruck(); load(); }} />}
     </>
   );
@@ -527,30 +571,22 @@ export default function GoodsReceiving() {
   // FBS pane boxes
   const fbsToday = arriving.filter((a) => a.when === "today" || a.when === "past").length;
 
+  // every shipment for the Shipments pane (ignored ones left out; the full lists still have them)
+  const shipRows: DashTruckRow[] = liveRows.map((x) => ({ key: x.key, number: x.number, href: x.href, who: x.who, boxes: x.boxes, supplier: x.supplier, via: x.via, at: x.at, state: x.state, sub: x.sub, po: x.po,
+    trks: x.trks.map((k) => ({ carrier: k.carrier, tracking: k.tracking, status: k.status, delivered: k.delivered })), unlinked: x.unlinked, need: x.need,
+    late: x.late || (x.state !== "arrived" && !!x.at && localDay(x.at) < t0), deliveredAt: x.deliveredAt,
+    problem: x.state === "problem" ? (x.noScan ? "Never scanned" : TRACK[x.trks.map((k) => k.status).find((st) => PROBLEM.includes(st)) || ""] || "Problem") : undefined }));
+  const rowByKey = (k: string) => liveRows.find((x) => x.key === k);
+  const shipEl = <ShipmentsPane rows={shipRows} localDay={localDay} truckAt={truckAt} onTruck={() => setTruck(true)} phone={phone}
+    onLink={(k) => { const r = rowByKey(k); if (r) { if (r.link) setLinking(r); else setView("resolve"); } }}
+    onOpen={(k) => { const r = rowByKey(k); if (r) setItems(r); }} onAll={() => setView("today")} />;
+
   return (
     <>
-      <div className="page-head">
-        <div><div className="eyebrow">Receiving</div><h1>Goods &amp; Receiving</h1></div>
-
-        <div className="rv-head-r"><div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
-          
-          <button type="button" className="btn" disabled={aiBusy} onClick={(e) => askAi(e.shiftKey)} title="Runs the hourly pass now: refreshes tracking, links exact matches, and has the AI recommend a job for the rest. (Runs on its own every hour, Mon–Fri 6 a.m.–6 p.m.) Shift-click: the AI looks at every shipment again.">{aiBusy ? "Relinking…" : "↻ Attempt to Relink Orders"}</button>
-          <TruckButton at={truckAt} onClick={() => setTruck(true)} />
-          <button type="button" className={"btn" + (view === "settings" ? " primary" : "")} onClick={() => setView(view === "settings" ? "dash" : "settings")} title="Goods & Receiving settings: the manifest mailbox, and importing a manifest file by hand">⚙ Settings</button>
-        </div>
-</div>
-      </div>
+      {twoPaneView ? twoPane(shipEl) : <>
+      {head}
       {note && <div className="banner" style={{ marginBottom: 10 }}>{note}</div>}
-      {/* goods issues across every customer: check-in problems and tracking gone wrong (Nov 2, components/GoodsIssues.tsx) */}
-      {/* goods issues are worked in the Issue Center; the dashboard lists them small on the right (Nov 16, Nick) */}
-      {/* Dashboard on its own, the shipment views under Shipments (Nov 11, Nick) */}
-      {/* three sections, one look (Nov 19, Nick, A+): Dashboard · Issue Center · Shipments, each with its soft icon tile */}
-      {/* three tabs (Nick, Dec 1 2026: "box fatigue… just call it counting and issue center, and then shipments as 3 tabs") */}
-      <div className="rvg-tabs" data-toolbar role="tablist">
-        <button type="button" role="tab" aria-selected={view === "dash"} className={view === "dash" ? "on" : ""} onClick={() => setView("dash")}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg><span>Counting</span></button>
-        <button type="button" role="tab" aria-selected={view === "issues"} className={view === "issues" ? "on" : ""} onClick={() => setView("issues")}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg><span>Issue Center</span>{issueN ? <em className="bad">{issueN}</em> : null}</button>
-        <button type="button" role="tab" aria-selected={view === "today" || view === "goods"} className={view === "today" || view === "goods" ? "on" : ""} onClick={() => setView(shipTab)}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 4h13v12H1zM14 8h4l4 4v4h-8" /><circle cx="5.5" cy="18.5" r="2" /><circle cx="18.5" cy="18.5" r="2" /></svg><span>Shipments</span></button>
-      </div>
+      <div className="rv2-back"><button type="button" className="btn sm" onClick={() => setView("dash")}>‹ Back to Goods &amp; Receiving</button></div>
       {(view === "today" || view === "goods") && <>
         <div className="aa-sub rvg-sub" role="tablist">
           <button type="button" className={view === "today" ? "on" : ""} onClick={() => { setShipTab("today"); setView("today"); }}>Arriving &amp; tracking<span>{searched.filter((r) => r.state !== "arrived").length}</span></button>
@@ -567,7 +603,6 @@ export default function GoodsReceiving() {
         </div>
       </>}
         {/* Resolution center: hidden from the tabs for now (Link order pop-ups handle linking); still at ?view=resolve */}
-      {view === "issues" && <IssueCenter onCount={setIssueN} start={issuePick} />}
       {SHOW_BOARDS && (view as string) === "customer" && <>
         {pvCust.length > 0 && (
           <section className="rv-pane" style={{ marginBottom: 14, minHeight: 0 }}>
@@ -583,7 +618,6 @@ export default function GoodsReceiving() {
           {!pending ? <div className="empty">Loading…</div> : <ResolveList list={pending} onDone={() => { loadPending(); load(); setRefreshKey((k) => k + 1); }} />}
         </>
       )}
-      {view === "dash" && <ReceivingDash onIssue={(id) => { setIssuePick(id); setView("issues"); }} trucks={searched.map((x) => ({ key: x.key, number: x.number, href: x.href, who: x.who, boxes: x.boxes, supplier: x.supplier, at: x.at, state: x.state, sub: x.sub, trks: x.trks.map((k) => ({ carrier: k.carrier, tracking: k.tracking, status: k.status, delivered: k.delivered })), late: x.late || (x.state !== "arrived" && !!x.at && localDay(x.at) < t0), deliveredAt: x.deliveredAt, problem: x.state === "problem" ? (x.noScan ? "Never scanned" : TRACK[x.trks.map((k) => k.status).find((st) => PROBLEM.includes(st)) || ""] || "Problem") : undefined }))} localDay={localDay} onTruck={() => setTruck(true)} truckAt={truckAt} />}
       {view === "settings" && <ReceivingSettings upBusy={upBusy} onUpload={upload} />}
       {view === "goods" && (
         <section className="rv-day">
@@ -684,6 +718,7 @@ export default function GoodsReceiving() {
         </section>
 
       </div>
+      </>}
       </>}
       {items && <ItemsModal r={items} onClose={() => setItems(null)} onLink={items.unlinked && items.link ? () => { const r = items; setItems(null); setLinking(r); } : undefined} />}
       {linking && <LinkModal r={linking} onClose={() => setLinking(null)} onDone={(m) => { setLinking(null); setNote(m); load(); loadPending(); setRefreshKey((k) => k + 1); if (q.trim().length >= 2) setQ(q + " "); }} />}
