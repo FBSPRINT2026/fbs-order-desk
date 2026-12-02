@@ -92,7 +92,7 @@ export async function stampOrderMockups(sb: SB, orderId: string, groups: { custo
   // the customer's own uploads that aren't anyone's mockup yet: on the order's files as they are, never stamped
   for (const g of groups) for (const m of g.customerMockups || []) {
     if (savedAsMockup(g, m.path) || have.has(m.path)) continue;
-    const { error } = await sb.from("art_files").insert({ order_id: orderId, name: m.name || m.path.split("/").pop() || "Their file", file_path: m.path, file_type: /\.png$/i.test(m.path) ? "image/png" : /\.jpe?g$/i.test(m.path) ? "image/jpeg" : /\.(pdf|ai)$/i.test(m.path) ? "application/pdf" : null, category: "art", note: "Sent by the customer in the portal." });
+    const { error } = await sb.from("art_files").insert({ order_id: orderId, name: m.name || m.path.split("/").pop() || "Their file", file_path: m.path, file_type: /\.png$/i.test(m.path) ? "image/png" : /\.jpe?g$/i.test(m.path) ? "image/jpeg" : /\.(pdf|ai)$/i.test(m.path) ? "application/pdf" : null, category: null, note: "Sent by the customer in the portal." });
     if (!error) { have.add(m.path); added++; }
   }
   const todo = groups.flatMap((g) => (g.customerMockups || []).filter((m) => savedAsMockup(g, m.path)));
