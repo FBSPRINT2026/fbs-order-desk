@@ -737,3 +737,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 5:48pm · 1.3.983 · Nick · Receiving: a goods issue sits under the day its job runs (moved to Friday, it's on Friday), not always Today
 - Dec 1 5:55pm · 1.3.984 · Nick · Customer Messages ▾ (F1): Send a bill, statement, ask for a payment, check in, holiday check-in, follow up, reorder reminder, W-9, sales tax certificate, blank; one send panel, new email or reply, from your own mailbox
 - Dec 1 6:09pm · 1.3.985 · Nick · Messages: bill and statement in the one send panel (bill: tick invoices, none to start; statement: no ticks), pick people or reply to any of their emails (everyone on it), your signature and the card under it; Nick's signature is the portal one; Amanda's and Claudia's ready to copy
+- Dec 1 6:10pm · 1.3.986 · Nick · Amanda's signature without a title
