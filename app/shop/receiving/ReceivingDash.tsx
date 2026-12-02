@@ -253,7 +253,7 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
     <div className="rvd">
       <div className="rvd-blk">
         {/* View by in the panel's header (Nick, Dec 1 2026: "move this here") */}
-        <div className="rvd-bh dark"><b>Counting</b><span>Jobs to count in</span><span className="rvd-vb"><span className="rvd-lbl">View by</span><div className="rvd-by" role="group" aria-label="View by">{([["schedule", "Press day"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div></span></div>
+        <div className="rvd-bh dark"><b>Counting</b><span>Jobs to count in</span><span className="rvd-vb"><span className="rvd-lbl">View by</span><div className="rvd-by" role="group" aria-label="View by">{([["schedule", "Schedule"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div></span></div>
         <div className="rvd-main">
         <section className="panel">
           {/* the days as big cards, each with how many jobs (Nick, Dec 1 2026, T1a: "they get stuck on one tab"), then
