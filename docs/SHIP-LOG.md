@@ -744,3 +744,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 6:39pm · 1.3.990 · Nick · Goods & Receiving: three tabs (Counting · Issue Center · Shipments), sections as S1a, View by Status (All here / Part here / Not here / Issues / Counted), Watch and Issues off the right
 - Dec 1 6:42pm · 1.3.991 · Nick · Receiving: no 'Receive more' link; the Truck received button opens the truck again for what came later
 - Dec 1 6:42pm · 1.3.992 · Nick · Receiving: Departments, search and View by stay on one line when there's room
+- Dec 1 6:45pm · 1.3.993 · Nick · Receiving: View by sits in the Counting panel's header

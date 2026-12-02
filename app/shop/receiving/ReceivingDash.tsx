@@ -252,7 +252,8 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
   return (
     <div className="rvd">
       <div className="rvd-blk">
-        <div className="rvd-bh dark"><b>Counting</b><span>Jobs to count in</span></div>
+        {/* View by in the panel's header (Nick, Dec 1 2026: "move this here") */}
+        <div className="rvd-bh dark"><b>Counting</b><span>Jobs to count in</span><span className="rvd-vb"><span className="rvd-lbl">View by</span><div className="rvd-by" role="group" aria-label="View by">{([["schedule", "Press day"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div></span></div>
         <div className="rvd-main">
         <section className="panel">
           {/* the days as big cards, each with how many jobs (Nick, Dec 1 2026, T1a: "they get stuck on one tab"), then
@@ -270,8 +271,6 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
             <span className="rvd-lbl">Departments</span>
             <div className="rvd-kind" role="tablist">{KINDS.map(([k, l]) => <button key={k} type="button" title={k === "sp" ? "Screen print" : k === "emb" ? "Embroidery" : k === "hp" ? "Heat press" : "Everything"} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l}<span className="rvd-n">{jobs ? kindN(k) : "…"}</span></button>)}</div>
             <input className="rvd-q" placeholder="Find an order or filter: All My Sons, 40478…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <span className="rvd-lbl">View by</span>
-            <div className="rvd-by" role="group" aria-label="View by">{([["schedule", "Press day"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div>
           </div>
           {msg && <div className="banner" style={{ margin: "8px 12px 0" }}>{msg}</div>}
           {err ? <div className="empty">{err}</div> : !jobs ? <div className="empty">Loading…</div> : !shown.length && !grayed.length ? <div className="empty">{q.trim() ? "No order matches." : day === "counted" ? "Nothing counted is waiting for the press." : day === "today" ? "Nothing to count in today." : "Nothing to count in that day."}</div> : (
