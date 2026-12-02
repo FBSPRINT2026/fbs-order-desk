@@ -25058,6 +25058,9 @@ table.rvd-tbl td.rvd-c-cu{min-width:180px}
 .flm-act{display:flex;flex-direction:column;gap:6px;min-width:0}.flm-act .flm-ex{grid-column:auto}
 .flm-top{display:flex;flex-direction:column;gap:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.flm-top .flm-ex{grid-column:auto}
 .flm-in{font-size:12.5px}
+.flm-subp{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-left:3px solid color-mix(in srgb,var(--warn) 55%,var(--surface));background:color-mix(in srgb,var(--warn) 6%,var(--surface));border-radius:0 6px 6px 0}
+.flm-subp .flm-ex{grid-column:auto}.flm-subp .flm-one small{font-weight:400;font-size:12px}
+.flm-done{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;font-size:12.5px;padding-top:4px}.flm-done b{font-weight:700}.flm-done b.t-amber{color:color-mix(in srgb,var(--warn) 80%,#000)}.flm-done b.t-green{color:color-mix(in srgb,var(--ok) 80%,#000)}.flm-done .linkbtn{margin-left:6px}
 .flm-act>.flm-seg,.flm-top>.flm-seg{align-self:flex-start;max-width:100%}
 .flm-seg button.on.t-violet,.flm-tag.t-violet{background:var(--violet-soft);color:var(--violet)}
 @media (max-width:760px){.flm-ln{grid-template-columns:64px minmax(0,1fr)}.flm-act,.flm-in{grid-column:1/-1}}

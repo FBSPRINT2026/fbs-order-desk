@@ -103,16 +103,19 @@ export default function FilmsPage() {
     );
   };
   /** after the kind: where the film is (a Dropbox file, for Jose's film and a reprint) or which job's film */
-  const extras = (rs: FilmPrint[], forAll = "") => {
+  // the panel under Jose made film / Reprint of old film: the Dropbox file, and, when the card has other prints, the box
+  // "All film for this job is in this one file" (Nick, Dec 2 2026: never ticked to start; ticking marks the rest the same)
+  const extras = (rs: FilmPrint[], box?: { all: FilmPrint[]; on: boolean; others: number; set: (on: boolean) => void }) => {
     const kind = kindOfAll(rs), jobs = new Set(rs.map((r) => r.orderId)).size;
     if (kind !== "own" && kind !== "reprint") return null;
     const files = new Set(rs.map((r) => r.where)), r = rs[0];
     const first = [...rs].sort((a, b) => a.printed.localeCompare(b.printed) || a.number - b.number)[0];
-    return <>
-      <FilmPick customerId={r.customerId} job={r.job} printed={r.printed} where={files.size === 1 ? r.where : ""} label={forAll} onPick={(w) => where(rs, { where: w })} />
+    return <div className="flm-subp">
+      <FilmPick customerId={r.customerId} job={r.job} printed={r.printed} where={files.size === 1 ? r.where : ""} onPick={(w) => where(box?.on ? box.all : rs, { where: w })} />
+      {box && <label className="flm-one"><input type="checkbox" checked={box.on} onChange={(e) => box.set(e.target.checked)} /><span>All film for this job is in this one file</span><small className="faint">{box.on ? `(all ${box.others + 1} prints)` : `(marks the other ${box.others} print${box.others === 1 ? "" : "s"} the same)`}</small></label>}
       {kind === "reprint" && jobs === 1 && <label className="flm-ex">From job # <input className="flm-num" inputMode="numeric" defaultValue={r.from || ""} placeholder="e.g. 40102" onBlur={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ""), 10) || null; if (v !== r.from) where(rs, { from: v }); }} /><span className="faint">the job on the old film, if you know it</span></label>}
       {kind === "reprint" && jobs > 1 && <div className="flm-ex faint">The later jobs are reprints of #{first.number}&apos;s film</div>}
-    </>;
+    </div>;
   };
   const hints = (rs: FilmPrint[]) => { const t = [...new Set(rs.filter(isTodo).flatMap((r) => [r.before && new Set(rs.map((x) => x.orderId)).size === 1 ? `Same logo printed on #${r.before.number} (${day(r.before.date)})` : "", r.auto ? "Print Films was pressed for it" : ""]).filter(Boolean))]; return t.length ? <div className="flm-ex faint">{t.join(" · ")}</div> : null; };
   const artOf = (f: Film) => { const p = f.prints.find((x) => x.art) || f.prints[0]; return <div className="flm-art" style={p.shirt ? { background: p.shirt } : undefined}>{p.art ? <img src={p.art} alt="" loading="lazy" /> : <span>{p.location}</span>}</div>; };
@@ -137,7 +140,15 @@ export default function FilmsPage() {
               <div className="flm-ch"><b data-notranslate>{g.c}</b><small>{g.all.length} print{g.all.length === 1 ? "" : "s"} · {g.jobs} job{g.jobs === 1 ? "" : "s"}</small><span>{left ? `${left} to answer` : "✓ all marked"}</span></div>
               {g.cards.map((cd) => {
                 const j = cd.jobs[0], many = cd.jobs.length > 1, open = apart.has(cd.key);
-                const one = cd.films.length > 1 && (oneFile[cd.key] ?? !cd.prints.some((p) => p.kind && (p.kind !== cd.prints[0].kind || p.where !== cd.prints[0].where)));
+                // one file: ticked here, or, coming back, every print already marked the same way with the same file
+                const lead = cd.prints[0], sameAll = cd.prints.every((p) => !p.auto && (p.kind === "own" || p.kind === "reprint") && p.kind === lead.kind && !!p.where && p.where === lead.where);
+                const one = cd.films.length > 1 && (oneFile[cd.key] ?? sameAll);
+                const src = one ? cd.films.find((f) => kindOfAll(f.prints) === "own" || kindOfAll(f.prints) === "reprint") || cd.films[0] : null;
+                const setOne = (on: boolean, f: Film) => {
+                  setOneFile((m) => ({ ...m, [cd.key]: on }));
+                  const k = kindOfAll(f.prints);
+                  if (on && k) { const rest = cd.prints.filter((p) => !f.prints.includes(p)); void pick(rest, k); const w = f.prints[0].where; if (w) where(rest, { where: w }); }
+                };
                 const pp = cd.jobs.map((x) => cd.prints.find((p) => p.orderId === x.orderId && p.pic)).find(Boolean);
                 const shown = allJobs.has(cd.key) ? cd.jobs : cd.jobs.slice(0, SHOW_JOBS);
                 return (
@@ -158,15 +169,18 @@ export default function FilmsPage() {
                         ); })}
                         <button type="button" className="linkbtn flm-same" onClick={() => flip(setApart, cd.key)}>Mark them all at once</button>
                       </> : <>
-                        {cd.films.length > 1 && <label className="flm-one"><input type="checkbox" checked={one} onChange={(e) => setOneFile((m) => ({ ...m, [cd.key]: e.target.checked }))} /><span>All film in one file</span></label>}
-                        {one && <div className="flm-top">{seg(cd.prints, `every print${many ? ` on ${cd.jobs.length} jobs` : ""}`)}{extras(cd.prints, `for all ${cd.films.length}${many ? `, all ${cd.jobs.length} jobs` : ""}`)}{hints(cd.prints)}</div>}
-                        {cd.films.map((f) => (
-                          <div key={f.key} className="flm-ln">
-                            {artOf(f)}
-                            {locOf(f, cd.jobs.length)}
-                            {one ? <div className="flm-in faint">in the one file</div> : <div className="flm-act">{seg(f.prints, f.prints[0].location)}{extras(f.prints)}{hints(f.prints)}</div>}
-                          </div>
-                        ))}
+                        {cd.films.map((f) => {
+                          const box = cd.films.length > 1 ? { all: cd.prints, on: one, others: cd.films.length - 1, set: (on: boolean) => setOne(on, f) } : undefined;
+                          const kOne = src ? kindOfAll(src.prints) : null;
+                          return (
+                            <div key={f.key} className="flm-ln">
+                              {artOf(f)}
+                              {locOf(f, cd.jobs.length)}
+                              {one && src && f !== src ? <div className="flm-done"><b className={"t-" + (kOne === "reprint" ? "green" : "amber")}>✓ {FILM_KINDS.find((x) => x.k === kOne)?.label}</b><span className="faint"> · in the one file</span><button type="button" className="linkbtn" onClick={() => setOneFile((m) => ({ ...m, [cd.key]: false }))}>Mark this one differently</button></div>
+                                : <div className="flm-act">{seg(f.prints, f.prints[0].location)}{extras(f.prints, box)}{hints(f.prints)}</div>}
+                            </div>
+                          );
+                        })}
                         {many && <div className="flm-ex flm-sub faint"><span>One tap marks all {cd.jobs.length} jobs</span><button type="button" className="linkbtn" onClick={() => flip(setApart, cd.key)}>Mark them one by one</button></div>}
                       </>}
                     </div>
