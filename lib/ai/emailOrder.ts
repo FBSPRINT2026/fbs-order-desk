@@ -1,3 +1,4 @@
+import { paperInks } from "@/lib/inkColors";
 import { fillFromLogo, logosOnFile, mergeLogoGroups } from "@/lib/ai/logosOnFile";
 import "server-only";
 import { applyMasters, loadMasters } from "@/lib/masterMockups";
@@ -405,7 +406,7 @@ export async function emailConversation(admin: SupabaseClient, activityId: strin
 /** run the AI for one email and save the suggestion; returns the draft and the past jobs */
 /** which rules a saved reading was made with: raise it when the reader's rules change, and a saved reading made
  *  before is read again when Create order opens it (Oct 24, Nick: the fix didn't show because the old reading was reused) */
-export const READER_REV = "2026-12-01b";
+export const READER_REV = "2026-12-02a";
 
 export async function suggestEmailOrder(admin: SupabaseClient, activityId: string, by: string, o: { told?: string; jobRef?: string | null; /** several past jobs reordered together in one order (one group per design) */ jobRefs?: string[]; reorderOk?: boolean; lookedUp?: LookedUp | null; /** one of several orders in the email (lib/ai/emailPlan.ts): its files only, saved apart */ part?: EOPart | null;
   /** the Order helper (Nov 6): the only files read (the sizes, the art, their mockup); the rest are reference files */ read?: string[];
@@ -749,6 +750,9 @@ ${staffSays}` : ""}`;
   });
   // the art by its name when the number points elsewhere (Oct 22, Logotology #40106: the AI said Variation 1 is the blue
   // logo and Variation 2 the black one, but gave each the other's File number, so the arts came in switched)
+  // inks as the paperwork writes them ("Red 186", "Lt Pink 1767") in our names, "PMS 186 C" (paperInks; Nick, Dec 2 2026,
+  // McKenna #50211: none were read as PMS, so the Mockup Creator guessed every color, Electric Red among them)
+  for (const pg of p.groups || []) for (const pr of pg.prints || []) if (pr.inks) pr.inks = paperInks(String(pr.inks));
   for (const pg of p.groups || []) for (const pr of pg.prints || []) {
     const nm = String(pr.art_file_name || "").trim().toLowerCase();
     if (!nm) continue;

@@ -62,7 +62,7 @@ import { loadInkFormulas } from "@/lib/inkFormulas";
 import { levelBack } from "@/lib/levelBack";
 import { maskBehindHood, snapToEdge } from "@/lib/hoodSnap";
 import { FULL_WHY, isFullColorWhy } from "@/lib/fullColor";
-import { PMS_HEX, STOCK_HEX, WILFLEX_HEX, addStockInks, bestInk, colorChangeWant, colorHex, deltaE, detectColors, paintPrint, recolorTrim, suggestInk, inkChoices, FORMULA_HEX } from "@/lib/inkColors";
+import { PMS_HEX, STOCK_HEX, WILFLEX_HEX, addStockInks, bestInk, colorChangeWant, pmsIn, colorHex, deltaE, detectColors, paintPrint, recolorTrim, suggestInk, inkChoices, FORMULA_HEX } from "@/lib/inkColors";
 import { PMS_COATED } from "@/lib/pms";
 import { closestThread, isThreadName, threadByName, threadChoices, threadLabel } from "@/lib/embroidery";
 import { needleThreads } from "@/lib/needleThreads";
@@ -923,7 +923,8 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           const map: Paint["map"] = {};
           // inks already named on the order (the customer's proof: "White, PMS 368 C") win over our closest guess:
           // each logo color gets the nearest of those (Oct 9: a guessed PMS 360 C replaced her PMS 368 C)
-          const named = (im.inks || "").split(/\s*[,;+]\s*|\s+\/\s+|\s+and\s+/i).map((z) => z.trim()).filter((z) => z && !/^(none|removed)$/i.test(z));
+          // a PMS written the paperwork's way ("Red 186", "Lt Pink 1767") is that PMS (pmsIn; Dec 2 2026, McKenna #50211)
+          const named = (im.inks || "").split(/\s*[,;+]\s*|\s+\/\s+|\s+and\s+/i).map((z) => z.trim()).filter((z) => z && !/^(none|removed)$/i.test(z)).map((z) => (colorHex(z) && !pmsIn(z) ? z : pmsIn(z) || z));
           const asked = named.filter((z) => colorHex(z));
           // a PMS named on the order that isn't in our color list (Oct 23, HALFF #40119: "PMS 2178 C" from our own mockup
           // sheet was dropped, the order looked one ink short and both were swapped for guesses, PMS 648 C and 7696 C): still

@@ -112,6 +112,28 @@ export const parseCustom = (name: string): { desc: string; hex: string } | null 
   const m = /^custom\b:?\s*(.*?)\s*\((#[0-9a-f]{6})\)\s*$/i.exec((name || "").trim());
   return m ? { desc: m[1] === "hand-matched" ? "" : m[1], hex: m[2].toUpperCase() } : null;
 };
+/**
+ * The Pantone in an ink the way people write it on paperwork (Nick, Dec 2 2026, McKenna #50211: their form said
+ * "Lt Pink 1767; Red 186; White; Maroon 188" and none of it was read as a PMS, so the logo's colors were guessed):
+ * "Red 186", "186 Red", "Lt Pink 1767", "PMS186C", "Pantone 2955 U", "Cool Gray 11" → "PMS 186 C" … when that number is
+ * a real Pantone (the chart or the Ink Room's formulas). Never a thread ("Madeira 1981 Carmine") or a stock ink's own name.
+ */
+export function pmsIn(text: string): string | null {
+  const t = (text || "").trim().replace(/\s+/g, " ");
+  if (!t || /\b(madeira|isacord|robison|polyneon|sulky|gunold|marathon|fufu|thread)\b/i.test(t)) return null;
+  if (WILFLEX_HEX[t] || STOCK_HEX[t] || SHOP_INK_HEX[t] || RETIRED_HEX[t]) return null;
+  const known = (k: string) => (PMS_COATED[k] || PMS_HEX[k] ? k : null);
+  const gray = t.match(/\b(cool|warm)\s*gr[ae]y\s*(\d{1,2})\b/i);
+  if (gray) { const k = `PMS ${gray[1][0].toUpperCase()}${gray[1].slice(1).toLowerCase()} Gray ${gray[2]} C`; if (known(k)) return k; }
+  const nums = [...t.matchAll(/(?:^|[^\d#.])(?:pms|pantone)?\s*(\d{3,4})\s*-?\s*(?:c|u|cp|up)?(?![\d"'%x])/gi)].map((m) => m[1]);
+  if (nums.length !== 1) return null;
+  const n = nums[0], k = `PMS ${n} C`;
+  return known(k) || (FORMULA_HEX[n] ? k : null);
+}
+
+/** a written ink list ("Lt Pink 1767; Red 186; White; Maroon 188") in our names: each PMS as "PMS 1767 C", the rest kept */
+export const paperInks = (inks: string) => (inks || "").split(/\s*[,;+]\s*|\s+\/\s+|\s+and\s+/i).map((z) => z.trim()).filter(Boolean).map((z) => pmsIn(z) || z).join(", ");
+
 export const colorHex = (name: string) => {
   const cu = parseCustom(name); if (cu) return cu.hex;
   if (WILFLEX_HEX[name] || STOCK_HEX[name] || PMS_HEX[name] || SHOP_INK_HEX[name] || RETIRED_HEX[name]) return WILFLEX_HEX[name] || STOCK_HEX[name] || PMS_HEX[name] || SHOP_INK_HEX[name] || RETIRED_HEX[name];
@@ -121,7 +143,11 @@ export const colorHex = (name: string) => {
   const m = name.trim().replace(/^(pms|pantone)\s*/i, "").replace(/\s*c$/i, "");
   // a thread by its name ("Madeira 1981 Carmine", "Isacord 0670 Cream"): its color, wherever an embroidery print's
   // threads are shown with the inks' swatches (Oct 31: a work order showed them gray)
-  return (m ? FORMULA_HEX[m.toUpperCase().replace(/\s+/g, " ")] || PMS_COATED[`PMS ${m.replace(/\b[a-z]/g, (c) => c.toUpperCase())} C`] || "" : "") || threadByName(name)?.hex || "";
+  const direct = (m ? FORMULA_HEX[m.toUpperCase().replace(/\s+/g, " ")] || PMS_COATED[`PMS ${m.replace(/\b[a-z]/g, (c) => c.toUpperCase())} C`] || "" : "") || threadByName(name)?.hex || "";
+  if (direct) return direct;
+  // a PMS written with a word beside it ("Red 186", "Lt Pink 1767"): its color
+  const p = pmsIn(name);
+  return p ? PMS_COATED[p] || PMS_HEX[p] || FORMULA_HEX[p.replace(/^PMS\s*/, "").replace(/\s*C$/, "")] || "" : "";
 };
 
 /** Main flat colors in a logo (transparent pixels ignored), largest first. */
