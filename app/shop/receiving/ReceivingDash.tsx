@@ -161,7 +161,7 @@ export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = nul
           </div>
         ) : <div key={r.key} className="rvd-sup-r"><span>{r.number ? <Link className="ordno" href={r.href}>#{r.number}</Link> : null} <span data-notranslate>{r.who}</span></span><small>{r.boxes} box{r.boxes === 1 ? "" : "es"}</small></div>)}
         {!rs.length && <div className="rvd-sup-r faint">{sup === "other" ? "Nothing tracked to arrive" : "Nothing on the manifests"} {truckDay === "today" ? "today" : `for ${wkd(d1)}`}.</div>}
-        {sup === "ss" && truckDay === "today" && <div className="rvd-sup-f"><TruckButton at={truckAt} onClick={onTruck} sm />{truckAt && <button type="button" className="linkbtn rvd-more" onClick={onTruck}>More came later? Receive more</button>}</div>}
+        {sup === "ss" && truckDay === "today" && <div className="rvd-sup-f"><TruckButton at={truckAt} onClick={onTruck} sm /></div>}
       </div>
     );
   };
@@ -347,6 +347,7 @@ function SecBar({ k, label, n, hint }: { k: string; label: string; n: number; hi
 /** the S&S truck's button, the same wherever it shows (the page's top, the S&S box): Receive the S&S truck, or once it's
  *  in today, ✓ Truck received · 10:42a on one line (Nick, Dec 1 2026) */
 export function TruckButton({ at, onClick, sm }: { at: string | null; onClick: () => void; sm?: boolean }) {
-  if (at) return <span className={"rvd-trk-ok" + (sm ? " sm" : "")} title="The S&S truck was received today">✓ Truck received · {new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M/, (_, a: string) => a.toLowerCase())}</span>;
+  // received: still opens the truck, to receive what came later (Nick, Dec 1 2026: "you could click it back in")
+  if (at) return <button type="button" className={"rvd-trk-ok" + (sm ? " sm" : "")} onClick={onClick} title="Received today. Click to receive the rest if more came later">✓ Truck received · {new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M/, (_, a: string) => a.toLowerCase())}</button>;
   return <button type="button" className={"btn primary" + (sm ? " sm" : "")} onClick={onClick}>🚚 Receive the S&amp;S truck</button>;
 }

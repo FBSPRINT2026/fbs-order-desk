@@ -742,3 +742,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 6:29pm · 1.3.988 · Nick · Receiving: department tag beside the order number, section headers read left to right
 - Dec 1 6:31pm · 1.3.989 · Nick · Receiving: both S&S truck buttons say 'Receive the S&S truck', and '✓ Truck received · time' once it's in today
 - Dec 1 6:39pm · 1.3.990 · Nick · Goods & Receiving: three tabs (Counting · Issue Center · Shipments), sections as S1a, View by Status (All here / Part here / Not here / Issues / Counted), Watch and Issues off the right
+- Dec 1 6:42pm · 1.3.991 · Nick · Receiving: no 'Receive more' link; the Truck received button opens the truck again for what came later

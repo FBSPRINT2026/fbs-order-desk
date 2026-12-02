@@ -24677,3 +24677,4 @@ table.rvd-tbl td.rvd-c-no{white-space:nowrap}
 .rvd-dc.st-here{--stc:var(--fbs-blue,var(--accent))}.rvd-dc.st-part{--stc:color-mix(in srgb,var(--warn) 80%,#000)}.rvd-dc.st-unknown{--stc:#6B7689}.rvd-dc.st-issue{--stc:var(--danger)}.rvd-dc.st-counted{--stc:var(--ok)}
 .rvd-dc[class*="st-"] b{color:var(--stc)}
 .rvd-dc[class*="st-"].on{border-color:var(--stc);background:color-mix(in srgb,var(--stc) 10%,var(--surface));box-shadow:inset 0 -4px 0 var(--stc)}.rvd-dc[class*="st-"].on span{color:var(--stc)}
+.rvd-trk-ok{cursor:pointer;font-family:inherit}
