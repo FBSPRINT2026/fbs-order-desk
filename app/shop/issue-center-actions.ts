@@ -116,6 +116,19 @@ export async function issueBall(id: string, ball: "us" | "customer"): Promise<R>
   } catch (e) { return fail(e); }
 }
 
+/** the supplier was emailed about it (from the person's own email: the page opens it written): we're on it */
+export async function issueVendor(id: string, supplier: string, subject: string): Promise<R> {
+  try {
+    const { email, admin } = await staff();
+    const { data: i } = await admin.from("goods_issues").select("status").eq("id", id).maybeSingle();
+    if (!i) return { ok: false, error: "That issue isn't here." };
+    const now = new Date().toISOString();
+    await note(admin, id, email, `Emailed ${supplier}${subject ? `: ${subject}` : ""}`, { ball: "us", ...(i.status === "open" ? { status: "reported", reported_at: now, reported_by: email } : {}) });
+    revalidatePath("/shop/receiving");
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
 /**
  * Tell the customer: "portal" posts it on the order's goods conversation and emails them by their settings
  * (staffMessage); "text" records a text sent from the shop's phone (the page opens Messages with it written). Either way
@@ -138,7 +151,7 @@ export async function issueTell(id: string, how: "portal" | "text", body: string
     }
     const now = new Date().toISOString();
     await note(admin, id, email, how === "portal" ? `Told them in the portal${emailed ? " and by email" : ""}: "${text}"` : `Texted them: "${text}"`,
-      { told_at: now, ...(i.status === "open" ? { status: "reported", reported_at: now, reported_by: email } : {}) });
+      { told_at: now, ball: "customer", ...(i.status === "open" ? { status: "reported", reported_at: now, reported_by: email } : {}) });
     revalidatePath("/shop/receiving");
     return { ok: true, emailed };
   } catch (e) { return fail(e); }

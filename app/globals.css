@@ -24960,3 +24960,16 @@ td.rvd-c-mt{vertical-align:top;padding-top:12px}
 .pc-adv-sub td{font-size:13px;color:var(--ink-2)}
 .pc-adv-sub td:first-child{padding-left:30px}
 .pc-adv-n{display:inline-flex;align-items:center;gap:6px}.pc-adv-n::before{content:"↳";color:var(--ink-3)}
+/* the Issue Center's flow (Nick, Dec 1 2026): what's wrong on top, what happened, then who works it: contact the supplier
+   or contact the customer, one or the other, and that one's message under it */
+.isc-strip-l{font-size:15px;font-weight:700;color:var(--ink)}
+.isc-who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.isc-who button{all:unset;box-sizing:border-box;cursor:pointer;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;background:var(--surface);min-width:0}
+.isc-who button b{font-size:14.5px;color:var(--ink)}
+.isc-who button small{font-size:12px;color:var(--ink-3)}
+.isc-who button:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.isc-who button.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.isc-who button.on b{color:var(--accent)}
+.isc-who button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.isc-subj{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:14px var(--body);color:var(--ink);background:var(--surface)}
+.isc-warn{font-size:13px;color:color-mix(in srgb,var(--warn) 80%,#000);background:color-mix(in srgb,var(--warn) 12%,var(--surface));border-radius:8px;padding:8px 12px}

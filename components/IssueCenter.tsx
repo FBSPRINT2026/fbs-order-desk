@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSticky } from "@/lib/useSticky";
-import { issueBall, issueCenter, issueFix, issueReopen, issueTell, type CenterCtx, type CenterIssue, type FixHow } from "@/app/shop/issue-center-actions";
-import { issueEmail, mailto, supplierName, type IssueItem } from "@/lib/goodsIssueShared";
+import { issueBall, issueCenter, issueFix, issueReopen, issueTell, issueVendor, type CenterCtx, type CenterIssue, type FixHow } from "@/app/shop/issue-center-actions";
+import { issueEmail, mailto, supplierName, TALKS_TO_US, type IssueItem } from "@/lib/goodsIssueShared";
 import { fmtPhone } from "@/lib/phone";
 import { openOrderGoodsForOrder } from "@/components/tools/OrderGoodsTool";
 
@@ -58,10 +58,22 @@ function draft(i: CenterIssue, shop: string) {
   const what = p.length === 1 ? `came in with a problem: ${p[0]}.` : `came in with a problem:\n${p.map((x) => `- ${x}`).join("\n")}\n`;
   return `Hi${f ? ` ${f}` : ""}, it's ${shop}. The goods for your job ${job} ${what}${i.runs ? ` It's set to run ${day(i.runs)}.` : ""} ${ask}`.replace(/\n /g, "\n");
 }
+/** when we last reached out about it: told the customer, or emailed the supplier */
+const vendorAt = (i: CenterIssue) => [...i.log].reverse().find((e) => /^Emailed /.test(e.what))?.at || null;
+const SIZE_WORD: Record<string, string> = { XS: "X-Small", S: "Small", M: "Medium", L: "Large", XL: "X-Large" };
+/** the first thing wrong in words: "Royal/White · Large · 1 piece" */
+function itemLine(i: CenterIssue) {
+  const it = i.items[0];
+  if (!it) return i.detail;
+  const n = it.issue === "over" ? Math.max(0, it.received - it.expected) : it.owed || it.bad || Math.max(0, it.expected - it.received);
+  return [[it.style, it.color].filter(Boolean).join(" "), it.size ? SIZE_WORD[it.size.toUpperCase()] || it.size : "", `${n} piece${n === 1 ? "" : "s"}`].filter(Boolean).join(" · ") + (i.items.length > 1 ? ` · +${i.items.length - 1} more` : "");
+}
 /** where it stands, in the list */
 function standing(i: CenterIssue): { t: string; tone: "bad" | "warn" | "ok" | "" } {
   if (i.closed_at) return { t: `Closed ${shortDay(i.closed_at)}${i.closed_how ? ` · ${i.closed_how}` : ""}`, tone: "ok" };
-  if (!i.told_at) return { t: "Nobody's told them yet", tone: "bad" };
+  const v = vendorAt(i);
+  if (!i.told_at && v) return { t: `Emailed ${supplierName(i.supplier)} ${shortDay(v)}`, tone: "" };
+  if (!i.told_at) return { t: ballOf(i) === "us" && i.owner === "shop" ? `Nobody's contacted ${supplierName(i.supplier)} yet` : "Nobody's told them yet", tone: "bad" };
   if (i.status === "replacing") return { t: `Fix on the way · told them ${shortDay(i.told_at)}`, tone: "" };
   return { t: `Told them ${shortDay(i.told_at)}${ballOf(i) === "customer" ? " · waiting on them" : ""}`, tone: "warn" };
 }
@@ -126,7 +138,7 @@ export default function IssueCenter({ onCount, start, onCounts }: { onCount?: (n
             </button>
           ); })}
         </section>
-        {cur ? <Detail key={cur.id} i={cur} ctx={d} reload={load} onBack={phone ? () => setShowOne(false) : undefined} /> : !phone ? <section className="panel isc-detail"><div className="isc-none">Pick an issue.</div></section> : null}
+        {cur ? <Detail key={cur.id} i={cur} ctx={d} reload={load} onBack={phone ? () => setShowOne(false) : undefined} onBall={(b) => { setPick(cur.id); setTab(b); }} /> : !phone ? <section className="panel isc-detail"><div className="isc-none">Pick an issue.</div></section> : null}
       </div>
     </div>
   );
@@ -134,22 +146,28 @@ export default function IssueCenter({ onCount, start, onCounts }: { onCount?: (n
 
 type Ev = { at: string; t: string; s?: string; tone: "blue" | "red" | "gray" | "green" | "amber" | "dim"; pics?: string[] };
 
-function Detail({ i, ctx, reload, onBack }: { i: CenterIssue; ctx: CenterCtx; reload: () => Promise<void>; onBack?: () => void }) {
+function Detail({ i, ctx, reload, onBack, onBall }: { i: CenterIssue; ctx: CenterCtx; reload: () => Promise<void>; onBack?: () => void; /** it moved to Ours or Customer's: follow it there */ onBall: (b: "us" | "customer") => void }) {
   const [how, setHow] = useState<"portal" | "text">(i.order_id ? "portal" : "text");
   const [msg, setMsg] = useState(() => draft(i, ctx.shop));
   const [busy, setBusy] = useState(""), [say, setSay] = useState(""), [bad, setBad] = useState("");
   const [fix, setFix] = useState<FixHow | null>(null), [words, setWords] = useState("");
-  const [repOpen, setRepOpen] = useState(false), [noteT, setNoteT] = useState("");
+  const [noteT, setNoteT] = useState("");
+  // who works it: we contact the supplier, or the customer does (Nick, Dec 1 2026: "toggle between contacting S&S and
+  // contacting the customer"); picking one is who's on it
+  const [who, setWho] = useState<"vendor" | "customer">(i.ball === "customer" ? "customer" : i.ball === "us" ? "vendor" : i.owner === "shop" ? "vendor" : "customer");
+  const mail0 = issueEmail(i, { shipTo: ctx.shipTo, signer: ctx.shop });
+  const [vSubj, setVSubj] = useState(mail0.subject), [vBody, setVBody] = useState(mail0.body);
+  const pickWho = (w: "vendor" | "customer") => { if (w === who) return; setWho(w); onBall(w === "vendor" ? "us" : "customer"); void issueBall(i.id, w === "vendor" ? "us" : "customer").then(() => reload()); };
   const go = async (k: string, f: () => Promise<{ ok: boolean; error?: string }>, done: string) => {
     setBusy(k); setBad(""); setSay("");
     const r = await f(); setBusy("");
     if (!r.ok) { setBad(r.error || "Couldn't."); return false; }
     setSay(done); await reload(); return true;
   };
-  const ball = ballOf(i), name = first(i.contact) || "the customer";
-  const owed = i.items.reduce((a, it) => a + (it.owed || 0), 0);
+  const name = first(i.contact) || "the customer";
   const rep = ctx.reps.find((r) => r.supplier === (i.supplier || "other"))?.email || "";
-  const repMail = i.owner === "shop" ? issueEmail(i, { shipTo: ctx.shipTo, signer: ctx.shop }) : null;
+  const sup = supplierName(i.supplier);
+  const theyWontTalk = i.owner === "customer" && !TALKS_TO_US[i.supplier];
   const phone = i.phone ? fmtPhone(i.phone) : "";
   const smsHref = i.phone ? `sms:${i.phone.replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(msg)}` : "";
   const whose = i.owner === "shop" ? `our order${i.supplier ? ` from ${supplierName(i.supplier)}` : ""}` : `their goods${i.supplier ? ` from ${supplierName(i.supplier)}` : ""}`;
@@ -190,11 +208,9 @@ function Detail({ i, ctx, reload, onBack }: { i: CenterIssue; ctx: CenterCtx; re
       <div className={"isc-strip" + (i.closed_at ? " closed" : "")}>
         <div className="isc-strip-t">
           <b>{headline(i)}</b>
-          <span>{[it0 ? [it0.style, it0.color].filter(Boolean).join(" ") : "", it0?.size, it0 && it0.issue !== "over" ? `${it0.received} of ${it0.expected}` : "", i.items.length > 1 ? `+${i.items.length - 1} more` : "", whose].filter(Boolean).join(" · ")}</span>
+          <span className="isc-strip-l">{itemLine(i)}</span>
+          <span>{[it0 && it0.issue !== "over" ? `got ${it0.received} of ${it0.expected}` : "", whose].filter(Boolean).join(" · ")}</span>
         </div>
-        {!i.closed_at && <div className="isc-ball" role="radiogroup" aria-label="Who's working it">
-          {(["us", "customer"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={ball === k} className={ball === k ? "on" : ""} disabled={!!busy} onClick={() => ball !== k && void go("ball", () => issueBall(i.id, k), k === "us" ? "We're on it." : `${name === "the customer" ? "The customer's" : `${name}'s`} on it.`)}>{k === "us" ? "We're on it" : "Customer's on it"}</button>)}
-        </div>}
       </div>
 
       {i.items.length > 1 && <div className="tbl-wrap"><table className="tbl isc-tbl">
@@ -207,7 +223,7 @@ function Detail({ i, ctx, reload, onBack }: { i: CenterIssue; ctx: CenterCtx; re
         <ol className="isc-tl">
           {evs.map((e, k) => <li key={k} className={"t-" + e.tone}><b>{e.t}</b><span className="sub">{[when(e.at), e.s].filter(Boolean).join(" · ")}</span>
             {e.pics?.length ? <span className="isc-pics">{e.pics.map((u, n) => <a key={n} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`Photo ${n + 1}`} /></a>)}</span> : null}</li>)}
-          {!i.closed_at && !i.told_at && <li className="t-dim"><b>Nobody told yet</b></li>}
+          {!i.closed_at && !i.told_at && !vendorAt(i) && <li className="t-dim"><b>Nobody contacted yet</b></li>}
         </ol>
         <div className="isc-act isc-note">
           <input type="text" value={noteT} onChange={(e) => setNoteT(e.target.value)} placeholder="Add a note: a call, what they said…" aria-label="Add a note"
@@ -217,27 +233,38 @@ function Detail({ i, ctx, reload, onBack }: { i: CenterIssue; ctx: CenterCtx; re
       </div>
 
       {!i.closed_at ? <div className="isc-next">
-        <div className="isc-k">Next step · {how === "portal" ? `tell ${name} (portal + email)` : `text ${name}${phone ? ` at ${phone}` : ""}`}</div>
-        <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} aria-label={`Message to ${name}`} />
-        <div className="isc-act">
-          {how === "portal"
-            ? <>
-              <button type="button" className="btn primary" disabled={!!busy || !msg.trim()} onClick={() => void go("tell", () => issueTell(i.id, "portal", msg), `Sent to ${name}'s portal (and email, by their settings).`)}>{busy === "tell" ? "Sending…" : `Send to ${name === "the customer" ? "them" : name}`}</button>
-              <button type="button" className="btn" onClick={() => setHow("text")}>Text instead</button>
-            </>
-            : <>
-              {smsHref ? <a className="btn primary" href={smsHref}>Open in Messages</a> : <span className="faint">No phone on the account.</span>}
-              <button type="button" className="btn" onClick={() => void navigator.clipboard?.writeText(msg).then(() => setSay("Copied."))}>Copy</button>
-              <button type="button" className="btn" disabled={!!busy || !msg.trim()} onClick={() => void go("tell", () => issueTell(i.id, "text", msg), "Marked as texted.")} title="After you've sent it from the phone">I texted it</button>
-              {i.order_id && <button type="button" className="btn ghost" onClick={() => setHow("portal")}>Portal instead</button>}
-            </>}
-          {repMail && <button type="button" className={"btn" + (repOpen ? " on" : "")} onClick={() => setRepOpen(!repOpen)}>Email {supplierName(i.supplier)}{owed ? ` for ${owed} more` : ""}</button>}
+        <div className="isc-k">Next step · who&apos;s going to work it?</div>
+        <div className="isc-who" role="radiogroup" aria-label="Who works it">
+          <button type="button" role="radio" aria-checked={who === "vendor"} className={who === "vendor" ? "on" : ""} onClick={() => pickWho("vendor")}><b>Contact {sup}</b><small>{i.owner === "shop" ? "our order: we chase it" : "we chase it for them"}</small></button>
+          <button type="button" role="radio" aria-checked={who === "customer"} className={who === "customer" ? "on" : ""} onClick={() => pickWho("customer")}><b>Contact {name === "the customer" ? "the customer" : name}</b><small>{i.owner === "customer" ? "their goods: they chase it" : "tell them what's up"}</small></button>
         </div>
-        {repMail && repOpen && <div className="isc-rep">
-          <div className="faint">It&apos;s our order, so we chase {supplierName(i.supplier)}.{!rep && " No rep email on file yet."}</div>
-          <pre className="isc-mail">{repMail.subject}{"\n\n"}{repMail.body}</pre>
-          <div className="isc-act"><a className="btn" href={mailto(rep, repMail.subject, repMail.body)}>Open in my email</a><button type="button" className="btn" onClick={() => void navigator.clipboard?.writeText(`${repMail.subject}\n\n${repMail.body}`).then(() => setSay("Copied."))}>Copy</button></div>
-        </div>}
+        {who === "vendor" ? <>
+          {theyWontTalk && <div className="isc-warn">{sup} won&apos;t talk to us about orders on the customer&apos;s account. Contact {name === "the customer" ? "the customer" : name} so they can.</div>}
+          <div className="isc-k">Email {sup}{rep ? ` · ${rep}` : " · no rep email on file yet"}</div>
+          <input className="isc-subj" value={vSubj} onChange={(e) => setVSubj(e.target.value)} aria-label="Subject" />
+          <textarea value={vBody} onChange={(e) => setVBody(e.target.value)} rows={6} aria-label={`Email to ${sup}`} />
+          <div className="isc-act">
+            <a className="btn primary" href={mailto(rep, vSubj, vBody)}>Open in my email</a>
+            <button type="button" className="btn" onClick={() => void navigator.clipboard?.writeText(`${vSubj}\n\n${vBody}`).then(() => setSay("Copied."))}>Copy</button>
+            <button type="button" className="btn" disabled={!!busy} onClick={() => void go("vend", () => issueVendor(i.id, sup, vSubj), `Marked: emailed ${sup}.`).then((ok) => ok && onBall("us"))} title="After you've sent it">I emailed {sup}</button>
+          </div>
+        </> : <>
+          <div className="isc-k">{how === "portal" ? `Tell ${name} · portal + email` : `Text ${name}${phone ? ` · ${phone}` : ""}`}</div>
+          <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} aria-label={`Message to ${name}`} />
+          <div className="isc-act">
+            {how === "portal"
+              ? <>
+                <button type="button" className="btn primary" disabled={!!busy || !msg.trim()} onClick={() => void go("tell", () => issueTell(i.id, "portal", msg), `Sent to ${name}'s portal (and email, by their settings).`).then((ok) => ok && onBall("customer"))}>{busy === "tell" ? "Sending…" : `Send to ${name === "the customer" ? "them" : name}`}</button>
+                <button type="button" className="btn" onClick={() => setHow("text")}>Text instead</button>
+              </>
+              : <>
+                {smsHref ? <a className="btn primary" href={smsHref}>Open in Messages</a> : <span className="faint">No phone on the account.</span>}
+                <button type="button" className="btn" onClick={() => void navigator.clipboard?.writeText(msg).then(() => setSay("Copied."))}>Copy</button>
+                <button type="button" className="btn" disabled={!!busy || !msg.trim()} onClick={() => void go("tell", () => issueTell(i.id, "text", msg), "Marked as texted.").then((ok) => ok && onBall("customer"))} title="After you've sent it from the phone">I texted it</button>
+                {i.order_id && <button type="button" className="btn ghost" onClick={() => setHow("portal")}>Portal instead</button>}
+              </>}
+          </div>
+        </>}
         <div className="isc-then">
           <span className="isc-k">Then</span>
           {fixes.map((f) => <button key={f.k} type="button" disabled={!!busy} className={"btn" + (fix === f.k ? " on" : "")} title={f.s} onClick={() => { setFix(fix === f.k ? null : f.k); setWords(""); }}>{f.t}</button>)}
