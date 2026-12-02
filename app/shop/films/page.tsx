@@ -15,9 +15,10 @@ import { FILM_KINDS, filmHref, filmName, type FilmKind } from "@/lib/filmsUsed";
 const AWAY = 2 * 3600 * 1000;
 const day = (d: string) => new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
+type Card = { key: string; same: boolean; prints: FilmPrint[] };
+
 export default function FilmsPage() {
   const [rows, setRows] = useState<FilmPrint[] | null>(null), [err, setErr] = useState("");
-  const [show, setShow] = useSticky<"todo" | "all">("films.show", "todo", AWAY);
   const [q, setQ] = useState("");
   // a tap on a job's picture blows its mockup up over the page (Nick, Dec 2 2026); a tap or Esc closes it
   const [zoom, setZoom] = useState<{ src: string; name: string } | null>(null);
@@ -25,15 +26,22 @@ export default function FilmsPage() {
   const [card, setCard] = useSticky<FilmKind | "todo" | "all">("films.card", "todo", AWAY);
   useEffect(() => { filmPrints().then((r) => (r.ok ? setRows(r.rows) : setErr(r.error))); }, []);
   const key = (r: FilmPrint) => `${r.orderId}|${r.imprintId}`;
-  const set = (r: FilmPrint, patch: Partial<FilmPrint>) => setRows((xs) => xs && xs.map((x) => (key(x) === key(r) ? { ...x, ...patch } : x)));
+  const setMany = (rs: FilmPrint[], patch: (r: FilmPrint) => Partial<FilmPrint>) => { const ks = new Map(rs.map((r) => [key(r), r])); setRows((xs) => xs && xs.map((x) => (ks.has(key(x)) ? { ...x, ...patch(x) } : x))); };
   // an answer stays in the To answer list until the page is opened again, so the list doesn't jump while working down it
   const [answered, setAnswered] = useState<Set<string>>(new Set());
-  const pick = async (r: FilmPrint, kind: FilmKind) => {
-    const was = { kind: r.kind, auto: r.auto };
-    set(r, { kind, auto: false }); setAnswered((s) => new Set(s).add(key(r)));
-    const x = await markFilms({ orderId: r.orderId, imprintId: r.imprintId, kind, where: r.where, from: r.from });
-    if (!x.ok) { set(r, was); setErr(x.error); }
+  // a same-logo card opened up to mark its jobs one by one (not remembered)
+  const [apart, setApart] = useState<Set<string>>(new Set());
+  /** mark one print or every print of a same-logo card at once; a reprint across jobs is of the first job's film */
+  const pick = async (rs: FilmPrint[], kind: FilmKind) => {
+    const first = [...rs].sort((a, b) => a.printed.localeCompare(b.printed) || a.number - b.number)[0];
+    const todo = rs.map((r) => ({ r, from: kind === "reprint" && rs.length > 1 && r.number !== first.number ? r.from || first.number : r.from }));
+    setMany(rs, (r) => ({ kind, auto: false, from: todo.find((t) => key(t.r) === key(r))?.from ?? r.from }));
+    setAnswered((s) => { const n2 = new Set(s); rs.forEach((r) => n2.add(key(r))); return n2; });
+    const res = await Promise.all(todo.map(({ r, from }) => markFilms({ orderId: r.orderId, imprintId: r.imprintId, kind, where: r.where, from })));
+    const bad = res.find((x) => !x.ok);
+    if (bad && !bad.ok) { setErr(bad.error); filmPrints().then((r) => r.ok && setRows(r.rows)); }
   };
+  const where = (rs: FilmPrint[], patch: { where?: string; from?: number | null }) => { setMany(rs, () => patch); rs.forEach((r) => void filmsWhere({ orderId: r.orderId, imprintId: r.imprintId, ...patch })); };
   const isTodo = (r: FilmPrint) => !r.kind || r.auto;
   const n = useMemo(() => {
     const xs = rows || [];
@@ -50,18 +58,49 @@ export default function FilmsPage() {
       return true;
     });
   }, [rows, q, card, answered]);
-  // by customer (A–Z), each customer's jobs newest first, each job's prints together
+  // by customer (A–Z). The same logo at the same spot and size on several jobs is one card, marked once (Nick, Dec 2
+  // 2026: "if you know it's the exact same logo… combine all those… select it one time"); the rest by job. Newest first.
   const groups = useMemo(() => {
-    const m = new Map<string, Map<string, FilmPrint[]>>();
-    for (const r of list) { const c = m.get(r.customer) || new Map(); c.set(r.orderId, [...(c.get(r.orderId) || []), r]); m.set(r.customer, c); }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([c, jobs]) => ({ c, jobs: [...jobs.values()].sort((a, b) => b[0].printed.localeCompare(a[0].printed) || b[0].number - a[0].number) }));
+    const m = new Map<string, FilmPrint[]>();
+    for (const r of list) m.set(r.customer, [...(m.get(r.customer) || []), r]);
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([c, ps]) => {
+      const bySame = new Map<string, FilmPrint[]>();
+      for (const r of ps) if (r.same) bySame.set(r.same, [...(bySame.get(r.same) || []), r]);
+      const cards: Card[] = [], inSame = new Set<string>();
+      for (const [k, xs] of bySame) if (new Set(xs.map((x) => x.orderId)).size > 1) { cards.push({ key: "s:" + k, same: true, prints: xs }); xs.forEach((x) => inSame.add(key(x))); }
+      const byJob = new Map<string, FilmPrint[]>();
+      for (const r of ps) if (!inSame.has(key(r))) byJob.set(r.orderId, [...(byJob.get(r.orderId) || []), r]);
+      for (const [k, xs] of byJob) cards.push({ key: "j:" + k, same: false, prints: xs });
+      const newest = (x: Card) => x.prints.reduce((a, b) => (b.printed > a.printed || (b.printed === a.printed && b.number > a.number) ? b : a));
+      for (const x of cards) x.prints.sort((a, b) => b.printed.localeCompare(a.printed) || b.number - a.number);
+      cards.sort((a, b) => newest(b).printed.localeCompare(newest(a).printed) || newest(b).number - newest(a).number);
+      return { c, cards, all: ps };
+    });
   }, [list]);
-  void show; void setShow;
 
   const cards: [FilmKind | "todo" | "all", string, number, string, string][] = [
     ["todo", "To answer", n.todo, "screen prints since Oct 1", "st-issue"], ["studio", "System separations", n.studio, "from the Separations tab", ""],
     ["own", "Jose made film", n.own, "made by hand", "st-part"], ["reprint", "Reprint of old film", n.reprint, "films from an earlier job", "ok"], ["all", "All", n.all, "every screen print", ""],
   ];
+  const seg = (rs: FilmPrint[], label: string) => {
+    const one = rs.every((r) => !r.auto && r.kind && (r.kind === rs[0].kind || (r.kind === "customer" && rs[0].kind === "own") || (r.kind === "own" && rs[0].kind === "customer"))) ? rs[0].kind : null;
+    return (
+      <div className="flm-seg" role="radiogroup" aria-label={`What went on press for ${label}`}>
+        {FILM_KINDS.map((f) => { const on = one === f.k || (f.k === "own" && one === "customer"); return <button key={f.k} type="button" role="radio" aria-checked={on} className={on ? "on t-" + f.tone : ""} onClick={() => void pick(rs, f.k)}>{on ? "✓ " : ""}{f.label}</button>; })}
+      </div>
+    );
+  };
+  const extras = (rs: FilmPrint[]) => {
+    const r = rs[0], kind = rs.every((x) => x.kind === r.kind && !x.auto) ? r.kind : null;
+    return <>
+      {(kind === "own" || kind === "reprint") && <FilmPick r={r} onPick={(w) => where(rs, { where: w })} />}
+      {kind === "reprint" && rs.length === 1 && <label className="flm-ex">From job # <input className="flm-num" inputMode="numeric" defaultValue={r.from || ""} placeholder="e.g. 40102" onBlur={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ""), 10) || null; if (v !== r.from) where(rs, { from: v }); }} /><span className="faint">the job on the old film, if you know it</span></label>}
+      {kind === "reprint" && rs.length > 1 && <div className="flm-ex faint">The later jobs are marked as reprints of #{[...rs].sort((a, b) => a.printed.localeCompare(b.printed) || a.number - b.number)[0].number}&apos;s film</div>}
+    </>;
+  };
+  const inksOf = (r: FilmPrint) => <small>{r.inks.slice(0, 5).map((i, k) => <i key={k} style={{ background: i.hex }} title={i.name} />)}{r.inks.length > 5 ? ` +${r.inks.length - 5}` : ""} {r.colors} color{r.colors === 1 ? "" : "s"}</small>;
+  const picOf = (ps: FilmPrint[], name: string) => { const pp = ps.find((p) => p.pic); return <div className="flm-pic">{pp ? <button type="button" title="See the mockup big" onClick={() => setZoom({ src: pp.big || pp.pic, name })}><img src={pp.pic} alt="" loading="lazy" /></button> : <span>No picture</span>}</div>; };
+
   return (
     <>
       <div className="page-head"><div><div className="eyebrow">What went on press for every screen print, so a reprint uses the same films</div><h1>Films</h1></div></div>
@@ -70,31 +109,57 @@ export default function FilmsPage() {
         <div className="rvd-dcards flm-cards" role="tablist" aria-label="Films">
           {cards.map(([k, l, v, s, tone]) => <button key={k} type="button" role="tab" aria-selected={card === k} className={"rvd-dc " + tone + (card === k ? " on" : "")} onClick={() => setCard(k)}><b>{l}</b><span>{rows ? v : "…"}</span><small>{s}</small></button>)}
         </div>
-        <div className="flm-tools"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Customer, job #, job name…" aria-label="Search" /><span className="faint">By customer, newest job first</span></div>
+        <div className="flm-tools"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Customer, job #, job name…" aria-label="Search" /><span className="faint">By customer, newest first · the same logo on several jobs is marked once</span></div>
         {!rows ? <div className="empty">Loading the screen prints…</div> : !groups.length ? <div className="empty">{card === "todo" ? "Every print is marked. Nice." : "Nothing here."}</div> : groups.map((g) => {
-          const all = g.jobs.flat(), left = all.filter(isTodo).length;
+          const left = g.all.filter(isTodo).length, jobs = new Set(g.all.map((p) => p.orderId)).size;
           return (
             <div key={g.c} className="flm-cust">
-              <div className="flm-ch"><b data-notranslate>{g.c}</b><small>{all.length} print{all.length === 1 ? "" : "s"} · {g.jobs.length} job{g.jobs.length === 1 ? "" : "s"}</small><span>{left ? `${left} to answer` : "✓ all marked"}</span></div>
-              {g.jobs.map((ps) => {
-                const j = ps[0], pp = ps.find((p) => p.pic), pic = pp?.pic, big = pp?.big;
+              <div className="flm-ch"><b data-notranslate>{g.c}</b><small>{g.all.length} print{g.all.length === 1 ? "" : "s"} · {jobs} job{jobs === 1 ? "" : "s"}</small><span>{left ? `${left} to answer` : "✓ all marked"}</span></div>
+              {g.cards.map((cd) => {
+                const j = cd.prints[0];
+                if (cd.same) {
+                  const open = apart.has(cd.key), nJobs = new Set(cd.prints.map((p) => p.orderId)).size, marked = cd.prints.filter((p) => !isTodo(p)).length;
+                  return (
+                    <div key={cd.key} className="flm-job flm-same-card">
+                      {picOf(cd.prints, `${j.job} · ${j.location}`)}
+                      <div className="flm-main">
+                        <div className="flm-jt"><span className="flm-tag t-blue">Same logo · {nJobs} jobs</span><b data-notranslate>{j.job}</b><small>Last printed {day(j.printed)}</small></div>
+                        <div className="flm-jobs">{cd.prints.map((p) => <Link key={key(p)} href={`/shop/orders/${p.orderId}`} className="flm-jobchip"><b>#{p.number}</b> {day(p.printed)}</Link>)}</div>
+                        {!open ? <>
+                          <div className="flm-row">
+                            <div className="flm-loc"><span>{j.location}</span>{inksOf(j)}</div>
+                            {seg(cd.prints, `${j.location} on ${nJobs} jobs`)}
+                            {extras(cd.prints)}
+                          </div>
+                          <div className="flm-ex flm-sub"><span>{marked ? `${marked} of ${cd.prints.length} marked` : `One tap marks all ${cd.prints.length}`}</span><button type="button" className="linkbtn" onClick={() => setApart((s) => new Set(s).add(cd.key))}>Mark them one by one</button></div>
+                        </> : <>
+                          {cd.prints.map((r) => (
+                            <div key={key(r)} className="flm-row">
+                              <div className="flm-loc"><span><Link className="ordno" href={`/shop/orders/${r.orderId}`}>#{r.number}</Link> {r.location}</span><small>{day(r.printed)}</small></div>
+                              {seg([r], `${r.location} on #${r.number}`)}
+                              {extras([r])}
+                            </div>
+                          ))}
+                          <button type="button" className="linkbtn flm-same" onClick={() => setApart((s) => { const x = new Set(s); x.delete(cd.key); return x; })}>Mark them all at once</button>
+                        </>}
+                      </div>
+                    </div>
+                  );
+                }
                 return (
-                  <div key={j.orderId} className="flm-job">
-                    <div className="flm-pic">{pic ? <button type="button" title="See the mockup big" onClick={() => setZoom({ src: big || pic, name: `#${j.number} ${j.job}` })}><img src={pic} alt="" loading="lazy" /></button> : <span>No picture</span>}</div>
+                  <div key={cd.key} className="flm-job">
+                    {picOf(cd.prints, `#${j.number} ${j.job}`)}
                     <div className="flm-main">
                       <div className="flm-jt"><Link className="ordno" href={`/shop/orders/${j.orderId}`}>#{j.number}</Link><b data-notranslate>{j.job}</b><small>Printed {day(j.printed)}</small></div>
-                      {ps.map((r) => (
+                      {cd.prints.map((r) => (
                         <div key={r.imprintId} className="flm-row">
-                          <div className="flm-loc"><span>{r.location}</span><small>{r.inks.slice(0, 5).map((i, k) => <i key={k} style={{ background: i.hex }} title={i.name} />)}{r.inks.length > 5 ? ` +${r.inks.length - 5}` : ""} {r.colors} color{r.colors === 1 ? "" : "s"}</small></div>
-                          <div className="flm-seg" role="radiogroup" aria-label={`What went on press for ${r.location}`}>
-                            {FILM_KINDS.map((f) => <button key={f.k} type="button" role="radio" aria-checked={r.kind === f.k} className={!r.auto && (r.kind === f.k || (f.k === "own" && r.kind === "customer")) ? "on t-" + f.tone : ""} onClick={() => void pick(r, f.k)}>{r.kind === f.k && !r.auto ? "✓ " : ""}{f.label}</button>)}
-                          </div>
-                          {r.kind === "own" && <FilmPick r={r} onPick={(where) => { set(r, { where }); void filmsWhere({ orderId: r.orderId, imprintId: r.imprintId, where }); }} />}
-                          {r.kind === "reprint" && <label className="flm-ex">From job # <input className="flm-num" inputMode="numeric" defaultValue={r.from || ""} placeholder="e.g. 40102" onBlur={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ""), 10) || null; if (v !== r.from) { set(r, { from: v }); void filmsWhere({ orderId: r.orderId, imprintId: r.imprintId, from: v }); } }} /><span className="faint">the job on the old film, if you know it</span></label>}
-                          {!r.kind || r.auto ? (r.before || r.auto) && <div className="flm-ex faint">{[r.before ? `Same logo printed on #${r.before.number} (${day(r.before.date)})` : "", r.auto ? "Print Films was pressed for it" : ""].filter(Boolean).join(" · ")}</div> : null}
+                          <div className="flm-loc"><span>{r.location}</span>{inksOf(r)}</div>
+                          {seg([r], r.location)}
+                          {extras([r])}
+                          {isTodo(r) && (r.before || r.auto) && <div className="flm-ex faint">{[r.before ? `Same logo printed on #${r.before.number} (${day(r.before.date)})` : "", r.auto ? "Print Films was pressed for it" : ""].filter(Boolean).join(" · ")}</div>}
                         </div>
                       ))}
-                      {ps.length > 1 && ps[0].kind && ps.some((p) => p.kind !== ps[0].kind) && <button type="button" className="linkbtn flm-same" onClick={() => ps.forEach((p) => p.kind !== ps[0].kind && void pick(p, ps[0].kind!))}>Same for every print: {FILM_KINDS.find((f) => f.k === ps[0].kind)?.label || "Customer's films"}</button>}
+                      {cd.prints.length > 1 && cd.prints[0].kind && cd.prints.some((p) => p.kind !== cd.prints[0].kind) && <button type="button" className="linkbtn flm-same" onClick={() => void pick(cd.prints.filter((p) => p.kind !== cd.prints[0].kind), cd.prints[0].kind!)}>Same for every print: {FILM_KINDS.find((f) => f.k === cd.prints[0].kind)?.label || "Customer's films"}</button>}
                     </div>
                   </div>
                 );
@@ -123,9 +188,9 @@ function FilmPick({ r, onPick }: { r: FilmPrint; onPick: (where: string) => void
   const shown = (hits || []).filter((h) => !q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, q.trim() ? 30 : 8);
   return (
     <div className="flm-ex flm-pick">
-      <span>Where&apos;s the film? (optional)</span>
+      <span>{r.where ? "The film:" : "Where's the film? Pick the file in Dropbox"}</span>
       {r.where ? <><a href={filmHref(r.where)} target="_blank" rel="noreferrer" className="flm-file" data-notranslate>{filmName(r.where)}</a><button type="button" className="linkbtn" onClick={() => void look()}>Change</button></>
-        : <button type="button" className="linkbtn" onClick={() => void look()}>Pick it in Dropbox</button>}
+        : <button type="button" className="linkbtn" onClick={() => void look()}>Open Dropbox</button>}
       {open && <div className="flm-drop">
         {err && <div className="faint">{err}</div>}
         {!hits && !err && <div className="faint">Looking in Dropbox…</div>}

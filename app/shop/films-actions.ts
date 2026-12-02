@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readAll } from "@/lib/readAll";
 import { groupPictures } from "@/lib/mockupFresh";
 import { colorHex } from "@/lib/inkColors";
-import { inkNames, type Group } from "@/lib/pricing";
+import { inkNames, printSizeKey, type Group } from "@/lib/pricing";
 import { kindOf, type FilmKind } from "@/lib/filmsUsed";
 
 /**
@@ -21,11 +21,13 @@ const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? 
 
 export type FilmPrint = {
   orderId: string; number: number; job: string; customer: string; customerId: string | null; printed: string; imprintId: string; designId: string | null;
+  /** the same film: the same logo at the same spot and size ("" when the print has no logo on file); prints sharing it
+   *  are marked together on the Films tool (Nick, Dec 2 2026) */ same: string;
   location: string; inks: { name: string; hex: string }[]; colors: number; pic: string; /** the full-size picture, opened on a tap */ big: string;
   kind: FilmKind | null; where: string; from: number | null; auto: boolean; by: string;
   /** the same logo printed on an earlier job (a hint it may be a reprint; never marked for him) */ before: { number: number; date: string } | null;
 };
-type FilmRow = { id: string; order_id: string | null; imprint_id: string | null; design_id: string | null; made_by: string; used: boolean; dropbox: string; from_order: number | null; result: string; by: string; checked_by: string | null; created_at: string; location: string };
+type FilmRow = { id: string; order_id: string | null; imprint_id: string | null; design_id: string | null; made_by: string; used: boolean; films_at: string | null; dropbox: string; from_order: number | null; result: string; by: string; checked_by: string | null; created_at: string; location: string };
 
 /** every screen print since `since` that went to the press, with what it was marked */
 export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows: FilmPrint[] } | { ok: false; error: string }> {
@@ -33,7 +35,7 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
     const { admin } = await staff();
     const orders = await readAll<{ id: string; number: number; nickname: string | null; groups: Group[] | null; completed_at: string | null; updated_at: string; customer_id: string | null; status: string }>((a, z) =>
       admin.from("orders").select("id, number, nickname, groups, completed_at, updated_at, customer_id, status").in("status", ["production", "fulfillment", "ready", "completed"]).is("declined_at", null).gt("number", 0).gte("created_at", since).order("id").range(a, z));
-    const cust = new Map<string, string>(), tests = new Set<string>(), films = new Map<string, FilmRow>(), done = new Map<string, string>();
+    const cust = new Map<string, string>(), tests = new Set<string>(), tried = new Set<string>(), films = new Map<string, FilmRow>(), done = new Map<string, string>();
     const cids = [...new Set(orders.map((o) => o.customer_id).filter(Boolean))] as string[];
     for (let i = 0; i < cids.length; i += 300) {
       const { data } = await admin.from("customers").select("id, company, name, is_test").in("id", cids.slice(i, i + 300));
@@ -44,11 +46,16 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
     for (let i = 0; i < ids.length; i += 200) {
       const part = ids.slice(i, i + 200);
       const [{ data: fs }, { data: ss }] = await Promise.all([
-        admin.from("sep_films").select("id, order_id, imprint_id, design_id, made_by, used, dropbox, from_order, result, by, checked_by, created_at, location").in("order_id", part).order("created_at"),
+        admin.from("sep_films").select("id, order_id, imprint_id, design_id, made_by, used, films_at, dropbox, from_order, result, by, checked_by, created_at, location").in("order_id", part).order("created_at"),
         admin.from("production_slots").select("order_id, day, status").in("order_id", part).eq("status", "done"),
       ]);
-      // a print's films: the one marked used, else the newest try
-      for (const f of (fs || []) as FilmRow[]) { const k = `${f.order_id}|${f.imprint_id}`; const was = films.get(k); if (!was || f.used || !was.used) films.set(k, f); }
+      // a print's answer is only what was marked on the Films tool (films_at; Nick, Dec 2 2026: "clear all the memory and
+      // restart"); a Print Films try from the Separations tab is only the "Print Films was pressed" hint
+      for (const f of (fs || []) as FilmRow[]) {
+        const k = `${f.order_id}|${f.imprint_id}`, was = films.get(k);
+        if (f.films_at && f.used) films.set(k, f);
+        else if (f.made_by === "studio" && f.result !== "reset" && (!was || !was.films_at)) { if (!tried.has(k)) tried.add(k); }
+      }
       for (const s of (ss || []) as { order_id: string; day: string }[]) if (!done.has(s.order_id) || s.day > done.get(s.order_id)!) done.set(s.order_id, s.day);
     }
     // the picture: the group's mockup (one picture with the front and the back: Nick, Dec 2 2026, "he needs to quickly see
@@ -70,17 +77,18 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
       rows.push({
         orderId: o.id, number: o.number, job: o.nickname || g.name || "", customer: (o.customer_id && cust.get(o.customer_id)) || "—", customerId: o.customer_id,
         printed: done.get(o.id) || (o.completed_at || o.updated_at).slice(0, 10), imprintId: d.id, designId: d.design_id || null,
+        same: d.design_id ? `${d.design_id}|${(d.location || "").trim().toLowerCase()}|${printSizeKey(d)}` : "",
         location: d.location || "Print", inks: names.map((n) => ({ name: n, hex: colorHex(n) || "#999999" })), colors: d.colors || names.length || 1,
         path: groupPictures(g)[0] || (d.design_id && prev.get(d.design_id)) || (d as { shownArt?: string }).shownArt || "", pic: "", big: "",
-        kind: f && (f.used || f.result !== "bad") ? kindOf(f.made_by) : null, where: f?.dropbox || "", from: f?.from_order ?? null,
-        auto: !!f && f.made_by === "studio" && !f.checked_by, by: f?.checked_by || f?.by || "", before: null,
+        kind: f ? kindOf(f.made_by) : null, where: f?.dropbox || "", from: f?.from_order ?? null,
+        auto: !f && tried.has(`${o.id}|${d.id}`), by: f?.checked_by || f?.by || "", before: null,
       });
     }
     // the same logo on an earlier job (in this list): shown as a hint, never marked
     const seen = new Map<string, { number: number; date: string }[]>();
     for (const r of [...rows].sort((a, b) => a.printed.localeCompare(b.printed) || a.number - b.number)) {
-      if (!r.designId) continue;
-      const k = `${r.designId}|${r.location}`, xs = seen.get(k) || [];
+      if (!r.same) continue;
+      const k = r.same, xs = seen.get(k) || [];
       const prior = xs.filter((x) => x.number !== r.number).pop();
       if (prior) r.before = prior;
       if (!xs.some((x) => x.number === r.number)) xs.push({ number: r.number, date: r.printed });
@@ -105,19 +113,13 @@ export async function markFilms(p: { orderId: string; imprintId: string; kind: F
     const im = ((o?.groups || []) as Group[]).flatMap((g) => g.imprints || []).find((d) => d.id === p.imprintId);
     if (!im) throw new Error("That print isn't on the order any more.");
     const now = new Date().toISOString(), madeBy = p.kind === "own" ? "illustrator" : p.kind;
-    const { data: sep } = await admin.from("separations").select("id").eq("order_id", p.orderId).eq("imprint_id", p.imprintId).order("created_at", { ascending: false }).limit(1);
-    const sepId = ((sep || [])[0] as { id: string } | undefined)?.id || null;
-    await admin.from("sep_films").update({ used: false }).eq("order_id", p.orderId).eq("imprint_id", p.imprintId);
-    // our separations: the newest Print Films try is the one (confirmed); otherwise a record of its own
-    if (p.kind === "studio") {
-      const { data: last } = await admin.from("sep_films").select("id").eq("order_id", p.orderId).eq("imprint_id", p.imprintId).eq("made_by", "studio").order("created_at", { ascending: false }).limit(1);
-      const id = ((last || [])[0] as { id: string } | undefined)?.id;
-      if (id) { await admin.from("sep_films").update({ used: true, result: "ok", checked_at: now, checked_by: email }).eq("id", id); return { ok: true }; }
-    }
+    // the answer is a record of its own (films_at), so the Separations tab's Print Films tries stay as they were
+    await admin.from("sep_films").update({ used: false }).eq("order_id", p.orderId).eq("imprint_id", p.imprintId).not("films_at", "is", null);
     const { error } = await admin.from("sep_films").insert({
-      separation_id: sepId, order_id: p.orderId, imprint_id: p.imprintId, design_id: im.design_id || null, location: im.location || "",
+      // not tied to a separation: the Separations tab's own film checks never touch a Films-tool answer
+      separation_id: null, order_id: p.orderId, imprint_id: p.imprintId, design_id: im.design_id || null, location: im.location || "",
       made_by: madeBy, result: "ok", used: true, dropbox: (p.where || "").trim().slice(0, 500), from_order: p.from || null,
-      colors: im.colors || null, method: "screen", by: email, checked_at: now, checked_by: email,
+      colors: im.colors || null, method: "screen", by: email, checked_at: now, checked_by: email, films_at: now,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -131,7 +133,7 @@ export async function filmsWhere(p: { orderId: string; imprintId: string; where?
     const patch: Record<string, unknown> = {};
     if (p.where !== undefined) patch.dropbox = p.where.trim().slice(0, 500);
     if (p.from !== undefined) patch.from_order = p.from || null;
-    await admin.from("sep_films").update(patch).eq("order_id", p.orderId).eq("imprint_id", p.imprintId).eq("used", true);
+    await admin.from("sep_films").update(patch).eq("order_id", p.orderId).eq("imprint_id", p.imprintId).eq("used", true).not("films_at", "is", null);
     return { ok: true };
   } catch (e) { return fail(e); }
 }
@@ -144,9 +146,9 @@ export async function orderFilms(orderId: string): Promise<{ ok: true; prints: R
     const { admin } = await staff();
     const { data: o } = await admin.from("orders").select("groups, number").eq("id", orderId).maybeSingle();
     const ims = ((o?.groups || []) as Group[]).flatMap((g) => g.imprints || []).filter((d) => d.method === "screen");
-    const { data: mine } = await admin.from("sep_films").select("imprint_id, made_by, used, dropbox, from_order, checked_by, by, created_at").eq("order_id", orderId).eq("used", true);
+    const { data: mine } = await admin.from("sep_films").select("imprint_id, made_by, used, dropbox, from_order, checked_by, by, created_at").eq("order_id", orderId).eq("used", true).not("films_at", "is", null);
     const dIds = [...new Set(ims.map((d) => d.design_id).filter(Boolean))] as string[];
-    const { data: past } = dIds.length ? await admin.from("sep_films").select("order_id, design_id, location, made_by, dropbox, from_order, created_at").in("design_id", dIds).eq("used", true).neq("order_id", orderId).order("created_at", { ascending: false }).limit(200) : { data: [] };
+    const { data: past } = dIds.length ? await admin.from("sep_films").select("order_id, design_id, location, made_by, dropbox, from_order, created_at").in("design_id", dIds).eq("used", true).not("films_at", "is", null).neq("order_id", orderId).order("created_at", { ascending: false }).limit(200) : { data: [] };
     const pOrders = [...new Set(((past || []) as { order_id: string }[]).map((x) => x.order_id))];
     const { data: nums } = pOrders.length ? await admin.from("orders").select("id, number").in("id", pOrders) : { data: [] };
     const num = new Map(((nums || []) as { id: string; number: number }[]).map((x) => [x.id, x.number]));

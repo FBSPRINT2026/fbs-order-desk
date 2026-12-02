@@ -25049,6 +25049,8 @@ table.rvd-tbl td.rvd-c-cu{min-width:180px}
 .flm-hit{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:6px 8px;border-radius:6px;font-size:13px;color:var(--ink)}
 .flm-hit:hover,.flm-hit:focus-visible{background:var(--accent-soft)}.flm-hit small{color:var(--ink-3);white-space:nowrap}
 .flm-same{align-self:flex-start;font-size:12.5px}
+.flm-jobs{display:flex;flex-wrap:wrap;gap:6px}.flm-jobchip{border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;text-decoration:none}.flm-jobchip b{color:var(--accent)}.flm-jobchip:hover{border-color:var(--accent)}
+.flm-sub{grid-column:auto}
 .flm-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--ink-3)}
 .flm-tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .flm-tag.t-gray{background:var(--line-2);color:var(--ink-2)}
