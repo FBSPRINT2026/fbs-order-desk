@@ -11,12 +11,12 @@ import { siteUrl } from "@/lib/email";
  * Each kind is a starting draft written for this customer from what we know (what's past due, their last order, their
  * open quotes); staff change anything before it goes. components/tools/CustomerMessageTool.tsx is the one tool.
  */
-export const MESSAGE_KINDS = ["payment", "checkin", "holiday", "followup", "reorder", "taxform", "salestax", "blank"] as const;
+export const MESSAGE_KINDS = ["bill", "statement", "payment", "checkin", "holiday", "followup", "reorder", "taxform", "salestax", "blank"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 export type MsgFacts = {
   name: string; first: string; people: { email: string; name: string }[]; billTo: string[]; mainTo: string[];
-  owed: { id: string; number: number; nickname: string; balance: number; pay_due: string | null; late: boolean }[];
+  owed: { id: string; number: number; nickname: string; po_number: string; balance: number; pay_due: string | null; late: boolean }[];
   last: { id: string; number: number; nickname: string; at: string } | null;
   quotes: { id: string; number: number; nickname: string; at: string }[];
 };
@@ -35,7 +35,7 @@ export async function messageFacts(admin: SupabaseClient, customerId: string): P
     name: who.company || who.name, first: nm.trim().split(/\s+/)[0] || "there",
     people: who.people.map((p) => ({ email: p.email, name: p.name })), billTo: who.to,
     mainTo: who.people.filter((p) => (p as { main?: boolean }).main).map((p) => p.email).slice(0, 1).concat(main && !(main as { main?: boolean }).main ? [main.email] : []).slice(0, 1),
-    owed: inv.map((o) => ({ id: o.id, number: o.number, nickname: o.nickname, balance: o.balance, pay_due: o.pay_due, late: !!o.pay_due && o.pay_due < today })),
+    owed: inv.map((o) => ({ id: o.id, number: o.number, nickname: o.nickname, po_number: o.po_number || "", balance: o.balance, pay_due: o.pay_due, late: !!o.pay_due && o.pay_due < today })),
     last: l ? { id: l.id, number: l.number, nickname: l.nickname || "", at: l.created_at } : null,
     quotes: ((qs || []) as { id: string; number: number; nickname: string | null; created_at: string }[]).map((q) => ({ id: q.id, number: q.number, nickname: q.nickname || "", at: q.created_at })),
   };
@@ -55,8 +55,13 @@ export function payFor(f: MsgFacts) {
 /** the first draft for a kind: subject, body (the signature is added when it's sent), who it goes to */
 export function draftFor(kind: MessageKind, f: MsgFacts, pick?: { quoteId?: string }) {
   const hi = `Hi ${f.first},\n\n`;
-  const to = kind === "payment" || kind === "taxform" || kind === "salestax" ? (f.billTo.length ? f.billTo : f.mainTo) : f.mainTo.length ? f.mainTo : f.billTo.slice(0, 1);
+  const to = kind === "bill" || kind === "statement" || kind === "payment" || kind === "taxform" || kind === "salestax" ? (f.billTo.length ? f.billTo : f.mainTo) : f.mainTo.length ? f.mainTo : f.billTo.slice(0, 1);
+  const owedAll = f.owed.reduce((a, o) => a + o.balance, 0);
   switch (kind) {
+    case "bill":
+      return { to, subject: "Your bill from FBS Print", body: `${hi}Here's your bill, ready to pay. The Pay button below opens your portal with these invoices picked, by card or bank.\n\nLet me know if you have any questions.\n\nThanks,` };
+    case "statement":
+      return { to, orderIds: f.owed.map((o) => o.id), subject: `Your statement from FBS Print: ${money(owedAll)}`, body: f.owed.length ? `${hi}Here's your current statement: ${f.owed.length} open invoice${f.owed.length === 1 ? "" : "s"}, ${money(owedAll)} in all. You can see each one and pay any or all of them in your portal.\n\nLet me know if you have any questions.\n\nThanks,` : `${hi}Here's your current statement. You're all paid up with us. Thank you!\n\nThanks,` };
     case "payment": {
       const inv = payFor(f), tot = inv.reduce((a, o) => a + o.balance, 0);
       if (!inv.length) return { to, subject: "Checking in", body: `${hi}Just checking in: you're all paid up with us. Thank you!\n\nThanks,` };

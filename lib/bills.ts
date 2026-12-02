@@ -30,7 +30,7 @@ export async function billPeople(admin: SupabaseClient, customerId: string) {
   return { people: pp.people, to: to.length ? to : pp.people.filter((p) => p.main).map((p) => p.email), name: pp.name, company: pp.company };
 }
 
-function billHtml(shop: ReturnType<typeof mergeSettings>["shop"], who: { name: string; company: string }, inv: BillInvoice[], note: string, reminder: boolean, terms: string) {
+export function billHtml(shop: ReturnType<typeof mergeSettings>["shop"], who: { name: string; company: string }, inv: BillInvoice[], note: string, reminder: boolean, terms: string) {
   const total = inv.reduce((a, o) => a + o.balance, 0);
   const first = (who.name || "").trim().split(/\s+/)[0];
   const ids = inv.map((o) => o.id).join(",");
@@ -70,13 +70,20 @@ export async function sendBill(admin: SupabaseClient, b: { customerId: string; o
   const sent: string[] = [];
   for (const t of to) if (await sendEmail({ to: t, subject, html, replyTo: SHOP_NOTIFY_EMAIL || undefined })) sent.push(t);
   if (!sent.length) return { ok: false as const, error: "The email didn't go out. Check Settings → Site email." };
+  await recordBill(admin, { customerId: b.customerId, inv, total, sent, note: b.note, by: b.by, remind: b.remind });
+  return { ok: true as const, sent, total, count: inv.length };
+}
+
+/** a bill that went out (from the shop, or from someone's own mailbox: CustomerMessageTool): kept for its reminder, each
+ *  order opened to pay online now, and logged on each order */
+export async function recordBill(admin: SupabaseClient, x: { customerId: string; inv: BillInvoice[]; total: number; sent: string[]; note: string; by: string; remind: boolean }) {
+  const b = { customerId: x.customerId, note: x.note, by: x.by, remind: x.remind }, inv = x.inv, total = x.total, sent = x.sent;
   await admin.from("bills").insert({ customer_id: b.customerId, order_ids: inv.map((o) => o.id), total, sent_to: sent, note: b.note.trim(), sent_by: b.by, remind_at: b.remind ? new Date(Date.now() + REMIND_DAYS * 86400000).toISOString() : null });
   // a bill is asking to be paid: each order on it is open to pay online now, finished or not, whatever the terms (Nick, Nov 19
   // 2026, #50135: Fossil's bill went out while it was in production on due-on-receipt terms, and the link wouldn't take her
   // payment). Send a bill asks first when any isn't done yet (SendBillTool); this is the order page's Online payment → Ready.
   await admin.from("orders").update({ pay_mode: "ready" }).in("id", inv.map((o) => o.id)).or("pay_mode.is.null,pay_mode.neq.ready");
   await admin.from("order_events").insert(inv.map((o) => ({ order_id: o.id, kind: "customer_email", detail: `bill · Bill sent to ${sent.join(", ")}${inv.length > 1 ? ` (with ${inv.length - 1} other invoice${inv.length > 2 ? "s" : ""}, ${money(total)} in all)` : ""}`, actor: b.by })));
-  return { ok: true as const, sent, total, count: inv.length };
 }
 
 /** the daily reminders: a bill sent 7 days ago with anything still unpaid gets one reminder for what's left, then stops */

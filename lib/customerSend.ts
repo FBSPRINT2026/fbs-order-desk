@@ -99,7 +99,7 @@ async function recipientsFor(admin: SupabaseClient, o: Order, customer: { email?
 }
 
 /** everyone on an email: its sender, To and Cc, less our own mailbox and the shop's robot addresses (portal@) */
-async function chainOf(admin: SupabaseClient, box: Box, messageId: string) {
+export async function chainOf(admin: SupabaseClient, box: Box, messageId: string) {
   const { data: mc } = await admin.from("mail_cache").select("from_name, from_email, to_text, cc_text").eq("account_id", box.id).eq("message_id", messageId).limit(1).maybeSingle();
   const { data: ix } = mc ? { data: null } : await admin.from("mail_index").select("from_name, from_email, to_text, to_list, cc_list").eq("account_id", box.id).eq("message_id", messageId).limit(1).maybeSingle();
   const m = (mc || ix) as { from_name?: string | null; from_email?: string | null; to_text?: string | null; cc_text?: string | null; to_list?: unknown; cc_list?: unknown } | null;

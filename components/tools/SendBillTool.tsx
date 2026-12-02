@@ -33,7 +33,8 @@ export default function SendBillTool({ customerId, orderIds, start, onClose, onS
       setV(r.v); setTo(r.v.to.join(", "));
       // nothing given: start on what's ready to pay (everything owed when nothing is ready yet)
       if (start === "all") { setMode("all"); setSel(r.v.invoices.map((o) => o.id)); }
-      else if (!orderIds?.length) { const ready = r.v.invoices.filter((o) => o.ready); setMode(ready.length ? "ready" : "all"); setSel((ready.length ? ready : r.v.invoices).map((o) => o.id)); }
+      // nothing ticked to start: staff tick the invoices this bill is for (Nick, Dec 1 2026)
+      else if (!orderIds?.length) { setMode("pick"); setSel([]); }
     }, (e) => live && setErr(e instanceof Error ? e.message : String(e)));
     return () => { live = false; };
   }, [customerId]); // eslint-disable-line react-hooks/exhaustive-deps

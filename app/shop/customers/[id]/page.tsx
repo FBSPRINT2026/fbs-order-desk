@@ -262,7 +262,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
           <a className="btn" href={`/portal?as=${id}`} target="_blank" rel="noreferrer">Their portal</a>
           {/* one bill for one invoice or several, with a Pay button that opens just those (components/tools/SendBillTool.tsx) */}
           {/* Messages ▾ (Nick, Dec 1 2026, F1): a bill, a statement, a payment ask, check-ins, follow-ups, tax forms; one send panel */}
-          <MessagesMenu money={seesMoney} onPick={(k) => (k === "bill" || k === "statement" ? setBillOpen(k) : setMsgKind(k))} />
+          <MessagesMenu money={seesMoney} onPick={setMsgKind} />
           {canTake && <a className="btn" href={`/shop/receive-payment?customer=${id}`} title="Run their card, or record a check, ACH or cash, on their open invoices">Receive a payment</a>}
           {/* after a call: their portal's tutorial shows again next time anyone there signs in (Nov 3, Nick) */}
           <button className="btn" type="button" disabled={tourMsg === "…"} title="Show their portal's tutorial again the next time anyone there signs in" onClick={async () => { setTourMsg("…"); const r = await resetTour(id); setTourMsg(r.ok ? "Tutorial reset" : r.error || "Couldn't reset"); setTimeout(() => setTourMsg(""), 4000); }}>{tourMsg && tourMsg !== "…" ? tourMsg : "Reset tutorial"}</button>
@@ -401,7 +401,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
           productionPanel={<CustomerProductionFiles customerId={id} />}
           brandsPanel={<CustomerBrands customerId={id} />}
           textsPanel={textN ? <CustomerTexts customerId={id} /> : undefined} textsCount={textN}
-          statementHref={`/portal/statement?as=${id}`} onSendBill={() => setBillOpen("bill")}
+          statementHref={`/portal/statement?as=${id}`} onSendBill={() => setMsgKind("bill")}
           onRecordPayment={async (p) => { const r = await recordLumpPayment(id, p); if (r.ok && !p.preview) { reloadShop(); setReload((n) => n + 1); } return r; }}
           goodsPanel={c.price_type === "wholesale" || os.some((o) => o.price_type === "wholesale") ? <ShopGoods orderIds={os.filter(needsGoods).map((o) => o.id)} customerId={id} onCount={setGoodsOpen} /> : undefined}
           messagesPanel={<ShopMessages customerId={id} customerName={c.name || c.company || "Customer"} shopName={settings?.shop?.name || "FBS Print"}
