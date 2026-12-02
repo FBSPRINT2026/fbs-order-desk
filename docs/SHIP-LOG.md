@@ -782,3 +782,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 2 2:30pm · 1.3.1028 · Nick · Another shop's Printavo order: each line's picture is that line's mockup and decides the design that prints on it; a different design in a side mockup or screenshot is never asked about (#11946); READER_REV raised
 - Dec 2 2:37pm · 1.3.1029 · Nick · Create order: garments with the same prints (same art, spot, method, size) are one group, logo on file or not (#50280's crewnecks, tanks, tees came in as three)
 - Dec 2 3:30pm · 1.3.1030 · Nick · Shipping: an order set back to Ready after a shipment went shows on Ready to ship as the rest (#50073's embroidery was missing)
+- Dec 2 4:58pm · 1.3.1032 · Amanda · SanMar photos: a front shot on a model is swapped for the flat shot beside its back (#50253 ST350LS)

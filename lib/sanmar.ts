@@ -93,6 +93,44 @@ export async function sanmarSkus(style: string): Promise<SanMarSku[]> {
   });
 }
 
+/**
+ * The garment alone, never on a person (Amanda, Dec 2 2026, #50253: "the image should just be the shirt and not with a
+ * person wearing it, like all the other images"). SanMar's 2025 catalog sends some colors' front only as a model shot
+ * (ST350LS_black_model_front.jpg) while the flat or form shots sit in its image library beside the back it did send
+ * (…/ST350LS_BLACK_Form_Back(1).jpg → …/ST350LS_BLACK_Flat_Front.jpg). A front on a model is swapped for the first of
+ * those that is really there (SanMar answers a missing picture with a small 300×343 stand-in, so a real one is the one
+ * that isn't tiny). Every SanMar style, every color; a front with no flat or form shot stays as it was.
+ */
+/** a JPEG's width from its frame header (0 when it isn't one) */
+function jpegWidth(b: Uint8Array): number {
+  if (b[0] !== 0xff || b[1] !== 0xd8) return 0;
+  for (let i = 2; i + 9 < b.length; ) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return (b[i + 7] << 8) | b[i + 8];
+    i += 2 + len;
+  }
+  return 0;
+}
+const MODEL = /(^|[_\-/])model([_\-.]|$)/i;
+export async function flatFronts(photos: Record<string, { front?: string; back?: string }>) {
+  const seen = new Map<string, boolean>();
+  const real = async (u: string) => {
+    if (seen.has(u)) return seen.get(u)!;
+    let ok = false;
+    try { const r = await fetch(u); if (r.ok) ok = jpegWidth(new Uint8Array(await r.arrayBuffer())) > 400; } catch { /* stays as it was */ }
+    seen.set(u, ok); return ok;
+  };
+  await Promise.all(Object.values(photos).map(async (p) => {
+    if (!p?.front || !MODEL.test(p.front.split("/").pop() || "") || !p.back || !/_(flat|form)_back/i.test(p.back)) return;
+    const at = p.back.replace(/_(flat|form)_back(\(\d+\))?/i, "");
+    for (const kind of ["Flat_Front", "Form_Front"]) {
+      const u = p.back.replace(/_(flat|form)_back(\(\d+\))?(\.\w+)$/i, `_${kind}$3`);
+      if (u !== p.back && u.length > at.length && (await real(u))) { p.front = u; return; }
+    }
+  }));
+}
+
 export type SanMarGarment = { style: string; brand: string; description: string; fabric: string; fabric_at: string; colors: string[]; cost: number; sizes: string[]; size_costs: Record<string, number>; color_size_costs: Record<string, Record<string, number>>; image: string; color_images: Record<string, { front: string; back: string; side: string; hex: string }>; supplier: "sanmar"; supplier_style: string };
 
 /** Look up a SanMar style ("PC61", "K500", "NKDC1963") and shape it like a catalog garment. Cost = our price. */
@@ -116,6 +154,7 @@ export async function sanmarLookup(style: string): Promise<SanMarGarment | null>
   const base = Math.min(...Object.values(size_costs).filter((x) => x > 0), Infinity);
   const color_images: SanMarGarment["color_images"] = {};
   for (const c of colors) { const s = skus.find((x) => nameOf(x) === c && (x.front || x.image)); if (s) color_images[c] = { front: s.front || s.image, back: s.back, side: "", hex: "" }; }
+  await flatFronts(color_images);
   const first = skus[0];
   return {
     style: t, brand: first.brand || "SanMar", description: first.title || first.description.replace(/<[^>]+>/g, " ").slice(0, 200),
