@@ -62,7 +62,7 @@ import { loadInkFormulas } from "@/lib/inkFormulas";
 import { levelBack } from "@/lib/levelBack";
 import { maskBehindHood, snapToEdge } from "@/lib/hoodSnap";
 import { FULL_WHY, isFullColorWhy } from "@/lib/fullColor";
-import { PMS_HEX, STOCK_HEX, WILFLEX_HEX, addStockInks, closestInk, colorChangeWant, colorHex, deltaE, detectColors, paintPrint, recolorTrim, suggestInk, inkChoices, FORMULA_HEX } from "@/lib/inkColors";
+import { PMS_HEX, STOCK_HEX, WILFLEX_HEX, addStockInks, bestInk, colorChangeWant, colorHex, deltaE, detectColors, paintPrint, recolorTrim, suggestInk, inkChoices, FORMULA_HEX } from "@/lib/inkColors";
 import { PMS_COATED } from "@/lib/pms";
 import { closestThread, isThreadName, threadByName, threadChoices, threadLabel } from "@/lib/embroidery";
 import { needleThreads } from "@/lib/needleThreads";
@@ -1147,7 +1147,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   });
   /** Logo colors still printing "as uploaded" (no standard ink picked), per imprint. */
   const unsetColors = (im: Imprint) => { const pt = paints[im.id]; return pt && pt.design === im.design_id ? pt.sources.filter((x) => !pt.map[x.hex]).map((x) => x.hex) : []; };
-  const matchStandard = (im: Imprint) => setInks(im.id, Object.fromEntries(unsetColors(im).map((h) => [h, closestInk(h)])));
+  const matchStandard = (im: Imprint) => setInks(im.id, Object.fromEntries(unsetColors(im).map((h) => [h, bestInk(h)])));
   /** Every color in the logo to the nearest of the customer's brand colors. */
   const matchBrand = (im: Imprint, key: string) => { const pt = paints[im.id]; const g = brand.groups.find((x) => x.key === key); if (!pt || !g?.colors.length) return; setInks(im.id, Object.fromEntries(pt.sources.map((x) => { const n = nearestBrand(x.hex, g); return [x.hex, n ? { name: n.c.ink, hex: n.c.hex } : null]; }))); };
   /** Oversized by size (Nov 9, Nick: "anytime you go over 13… oversized up to 15… just a little indicator"): a screen or
@@ -5900,7 +5900,7 @@ function LogoColors({ rows, onPick, onHover, onSplit, onCombine, onMatchAll, bra
   // Combine colors: pick the colors, then how they print from one screen
   const [comb, setComb] = useState<null | { sel: string[]; how: "solid" | "tone"; ink: string; tone: number }>(null);
   const live = rows.filter((r) => r.cur?.name !== "none");
-  const inkOf = (r: { hexes: string[]; cur?: Ink }): Ink => (r.cur && r.cur.name !== "none" ? { name: r.cur.name, hex: r.cur.tone ? colorHex(r.cur.name) || r.cur.hex : r.cur.hex } : closestInk(r.hexes[0]));
+  const inkOf = (r: { hexes: string[]; cur?: Ink }): Ink => (r.cur && r.cur.name !== "none" ? { name: r.cur.name, hex: r.cur.tone ? colorHex(r.cur.name) || r.cur.hex : r.cur.hex } : bestInk(r.hexes[0]));
   const doCombine = () => {
     if (!comb || !onCombine) return;
     const sel = live.filter((r) => comb.sel.includes(key(r)));
@@ -5924,7 +5924,7 @@ function LogoColors({ rows, onPick, onHover, onSplit, onCombine, onMatchAll, bra
               <input type="checkbox" checked={on} onChange={() => setComb((c) => (c ? { ...c, sel: on ? c.sel.filter((x) => x !== k) : [...c.sel, k], ink: c.ink && (on ? c.ink !== k : true) ? c.ink : k } : c))} />
               <span className="mk-srcs">{r.hexes.map((h) => <span key={h} className="sw" style={{ background: h }} />)}</span><span className="arrow">→</span>
               <span className="sw" style={{ background: r.cur ? r.cur.hex : r.hexes[0] }} />
-              <span className="mk-cname">{r.cur ? r.cur.name : `As uploaded (${closestInk(r.hexes[0]).name}?)`}</span>
+              <span className="mk-cname">{r.cur ? r.cur.name : `As uploaded (${bestInk(r.hexes[0]).name}?)`}</span>
             </label>
           );
         })}

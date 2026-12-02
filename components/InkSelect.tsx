@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FORMULA_HEX, PMS_HEX, STOCK_HEX, WILFLEX_HEX, colorHex, customInk, inkChoices, parseCustom } from "@/lib/inkColors";
+import { FORMULA_HEX, PMS_HEX, STOCK_HEX, WILFLEX_HEX, colorHex, customInk, isFluorescent, inkChoices, parseCustom } from "@/lib/inkColors";
 import { PMS_COATED } from "@/lib/pms";
 import { findThreads, threadByName, threadLabel, type Thread } from "@/lib/embroidery";
 import type { OrderInk } from "@/lib/orderInks";
@@ -76,9 +76,13 @@ export function InkSelect({ value, onChange, adder }: { value?: { name: string; 
     // a color mixed by hand: picked off the screen or chosen, and described (CustomInk under the field)
     if (!q || "custom".startsWith(q) || q.startsWith("custom")) out.push({ label: "", opts: [{ name: "Custom color (hand-matched)…", hex: "", act: "custom" }] });
     for (const g of brand.groups) if (g.colors.length) add(g.label, g.colors.map((b) => ({ name: b.ink, hex: b.hex || colorHex(b.ink) || "#888888", sub: b.name !== b.ink ? b.name : undefined })));
-    add("Our stock inks (Wilflex RFU)", Object.keys(WILFLEX_HEX).map((k) => ({ name: k, hex: colorHex(k) })));
-    add("Our other stock inks (Ink Room)", Object.keys(STOCK_HEX).map((k) => ({ name: k, hex: colorHex(k) })));
-    add("Common PMS", Object.keys(PMS_HEX).map((k) => ({ name: k, hex: colorHex(k) })));
+    // fluorescents (Electric, neon) are their own group at the end: specialty inks picked on purpose, never the everyday
+    // red or blue (Nick, Dec 2 2026; isFluorescent)
+    const plain = (ks: string[]) => ks.filter((k) => !isFluorescent(k)), fluor = [...Object.keys(WILFLEX_HEX), ...Object.keys(STOCK_HEX), ...Object.keys(PMS_HEX)].filter(isFluorescent);
+    add("Our stock inks (Wilflex RFU)", plain(Object.keys(WILFLEX_HEX)).map((k) => ({ name: k, hex: colorHex(k) })));
+    add("Our other stock inks (Ink Room)", plain(Object.keys(STOCK_HEX)).map((k) => ({ name: k, hex: colorHex(k) })));
+    add("Common PMS", plain(Object.keys(PMS_HEX)).map((k) => ({ name: k, hex: colorHex(k) })));
+    add("Fluorescent · specialty, prints brighter than shown", fluor.map((k) => ({ name: k, hex: colorHex(k), sub: "fluorescent" })));
     if (q) {
       // the whole chart and every PMS the Ink Room has a formula for (Nov 18: 2170 C was missing): inkChoices
       const chart = inkChoices({ pms: true }).filter((k) => /^PMS /.test(k) && !seen.has(k) && has(k)).slice(0, 40).map((k) => ({ name: k, hex: PMS_COATED[k] || colorHex(k) || "#888888" }));

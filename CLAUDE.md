@@ -212,6 +212,13 @@ decide; never re-suggest what's under its "Not doing" (Nick, Nov 11 2026).**
   is a bug in the measuring (`measureGarment` in `lib/mockup.ts`), fixed there for every garment like it (Nick, Nov 16,
   #50051: a long sleeve's upper arm print went by the elbow on sweatshirts and off the shirt on the back; the upper arm is
   now read from the shoulders, a fifth of the way to the hem, for anything `isLongSleeve`).
+- **Fluorescent inks are picked on purpose** (Nick, Dec 2 2026: "the electric colors… are fluorescent colors… they do not
+  print like the visual representation… we need to not choose those by default… if it's a red, a stock red, it's usually
+  scarlet"). Wilflex's Electric line, neons, fluorescents, day-glo and the Pantone neons (801–814) are specialty inks:
+  `isFluorescent` in `lib/inkColors.ts`. Nothing matches a color to one by itself (`closestInk`, `closestPms`,
+  `suggestInk`, `bestInk`, `snapInk`, the AI's ink lists): a red in the art is a Scarlet, a pink with no stock pink is a
+  PMS. They come only from a person picking one or the paperwork naming one; the ink pickers list them in their own
+  Fluorescent group at the end.
 - **Spot color films are solid** (Nick, Nov 12, #50013's camo: "they should all be solid. No halftones and crisp lines"):
   in the Separation Studio's spot color every color prints as its nearest picked ink, solid, and no plate (underbase
   included) is halftoned; only an ink at an end of a fade picked in the art is (`spotMixer` / `tonalOf` in

@@ -123,7 +123,7 @@ export async function brandChat(admin: SupabaseClient, s: Settings, customerId: 
 
 You're helping the shop's admin set up a customer's brand standards: the exact inks for their colors, their standard print sizes, how their prints are made, which ink each logo prints in on each shirt color, and any other rules. Staff talk it through in their own words and may attach the customer's brand guide (read it closely: color pages, logo usage, sizes, clear space, don'ts).
 Turn what they say into a proposal. Staff words win over the guide; when the guide adds something staff didn't mention, include it if it matters for printing (colors, sizes, which logo on which shirt colors, don'ts) and say so in the reply.
-Inks: PMS as "PMS 289 C" (coated), "PMS Cool Gray 5 C"; stock inks: ${INK_COLORS.slice(0, 40).join(", ")}…
+Inks: PMS as "PMS 289 C" (coated), "PMS Cool Gray 5 C"; stock inks: ${INK_COLORS.filter((n) => !/electric|neon|fluor/i.test(n)).join(", ")}. The Electric inks (Electric Red, Electric Blue…) and neons are fluorescent specialty inks: use one only when the customer names it, never for a plain red, blue or green (Nick, Dec 2 2026)
 Shirt colors (use these names): ${shirts.join(", ")}. "Heather gray" / "gray" usually means Sport Grey; ask if it matters.
 Locations: ${LOCATIONS.join(", ")} ("nape" = Upper Back (Yoke)).
 Logo shapes: round = about as tall as wide; a size rule for one logo wins over its shape, its shape over "any".

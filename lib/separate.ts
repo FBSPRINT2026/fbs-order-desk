@@ -11,7 +11,7 @@
  * Plates are 0–255 ink coverage per pixel. Films come from them in lib/filmPdf.ts (solid or halftoned).
  * Everything here is plain math on RGBA arrays so it runs in the page, a worker, or a test.
  */
-import { WILFLEX_HEX, PMS_HEX, deltaE, colorHex } from "./inkColors";
+import { WILFLEX_HEX, PMS_HEX, deltaE, colorHex, isFluorescent } from "./inkColors";
 import { collapseRamps } from "./gradients";
 import { edgeRows } from "./edgeField";
 
@@ -94,7 +94,8 @@ const d2 = (a: number[], b: number[]) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
 export function snapInk(hex: string, lib: "wilflex" | "pms" = "wilflex") {
   const chart = lib === "pms" ? PMS_HEX : WILFLEX_HEX;
   let best = "", bd = Infinity;
-  for (const [name, h] of Object.entries(chart)) { const d = deltaE(hex, h); if (d < bd) { bd = d; best = name; } }
+  // never a fluorescent on its own (Electric, neon: picked by hand only; isFluorescent)
+  for (const [name, h] of Object.entries(chart)) { if (isFluorescent(name)) continue; const d = deltaE(hex, h); if (d < bd) { bd = d; best = name; } }
   return { name: best, hex: chart[best], dE: bd };
 }
 

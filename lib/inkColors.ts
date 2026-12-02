@@ -54,6 +54,16 @@ export const PMS_HEX: Record<string, string> = {
  * (addStockInks); empty until then and for customers.
  */
 export const STOCK_HEX: Record<string, string> = {};
+/**
+ * Fluorescent inks (Nick, Dec 2 2026: "the electric colors from Wilflex… are fluorescent colors… they do not print like
+ * the visual representation… treat those as fluorescents, like specialty inks. They would have to be specifically
+ * chosen"): Wilflex's Electric line, neons, fluorescents and day-glo, and the Pantone neons (801–814, 901–?? are their
+ * 2X). A color is never matched to one of these on its own: a red in the art is a Scarlet, never Electric Red. They
+ * come only from a person picking one or the paperwork naming one, and the pickers list them apart.
+ */
+export const isFluorescent = (name: string) => /\b(electric|neon|fluor|fluorescent|fluoro|day[- ]?glo)\b/i.test(name) || /^PMS\s*(80[1-9]|81[0-4])(\s*2X)?\b/i.test((name || "").trim());
+/** a chart without its fluorescent inks: what a color may be matched to by itself */
+const plainChart = (chart: Record<string, string>) => Object.fromEntries(Object.entries(chart).filter(([n]) => !isFluorescent(n)));
 /** the stock inks a color can be matched to on its own (not whites, shimmers or bases: those are picked by hand) */
 const STOCK_MATCH: Record<string, string> = {};
 export function addStockInks(rows: { name: string; hex: string; line?: string }[]) {
@@ -61,7 +71,7 @@ export function addStockInks(rows: { name: string; hex: string; line?: string }[
     const n = (r.name || "").trim();
     if (!n || WILFLEX_HEX[n] || !/^#[0-9a-f]{6}$/i.test(r.hex || "") || /additive|base|mix/i.test(r.line || "")) continue;
     STOCK_HEX[n] = r.hex.toUpperCase();
-    if (!/white|shimmer|metallic|glitter/i.test(`${n} ${r.line || ""}`)) STOCK_MATCH[n] = r.hex.toUpperCase();
+    if (!/white|shimmer|metallic|glitter/i.test(`${n} ${r.line || ""}`) && !isFluorescent(`${n} ${r.line || ""}`)) STOCK_MATCH[n] = r.hex.toUpperCase();
   }
 }
 
@@ -348,9 +358,10 @@ const nearest = (hex: string, chart: Record<string, string>) => {
   return { name: best, hex: chart[best], dE: Math.round(bd * 10) / 10 };
 };
 /** The standard stock ink (Wilflex RFU, or another one we stock) that looks closest to a color. */
-export const closestInk = (hex: string) => nearest(hex, Object.keys(STOCK_MATCH).length ? { ...WILFLEX_HEX, ...STOCK_MATCH } : WILFLEX_HEX);
+export const closestInk = (hex: string) => nearest(hex, plainChart(Object.keys(STOCK_MATCH).length ? { ...WILFLEX_HEX, ...STOCK_MATCH } : WILFLEX_HEX));
 /** The Pantone coated color that looks closest (same idea as pantoneconverter.com's HEX to Pantone). */
-export const closestPms = (hex: string) => nearest(hex, PMS_COATED);
+export const closestPms = (hex: string) => nearest(hex, PMS_PLAIN);
+const PMS_PLAIN = plainChart(PMS_COATED);
 
 /** how close a match is, in shop words (CIEDE2000) */
 export const matchWord = (dE: number) => (dE < 1 ? "exact" : dE < 3 ? "very close" : dE < 6 ? "close" : "not very close");
@@ -370,6 +381,10 @@ export function suggestInk(hex: string): { standard: InkMatch; pms: InkMatch; re
   if (pms.dE + 1 < standard.dE) return { standard, pms, rec: "pms", why: `No stock ink is very close (${standard.name} is ${matchWord(standard.dE)}). ${pms.name} is ${matchWord(pms.dE)}: mix it.` };
   return { standard, pms, rec: "standard", why: `${standard.name} is about as close as any PMS: use the stock ink.` };
 }
+
+/** the ink a color should go to on its own: a stock ink when one is close, else the PMS to mix (never a fluorescent:
+ *  a pink with no plain stock pink is a PMS pink, not Electric Pink and not the nearest gray) */
+export function bestInk(hex: string): InkMatch { const s = suggestInk(hex); return s.rec === "pms" ? s.pms : s.standard; }
 
 /**
  * Repaint a logo picture in its picked inks without its background going with it: only pixels close to one of the
