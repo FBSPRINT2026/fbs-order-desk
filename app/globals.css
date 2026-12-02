@@ -24993,3 +24993,4 @@ table.rvd-tbl td.rvd-c-cu{min-width:180px}
 .rvm .rvd-bar-n{background:var(--sec);color:#fff;font-size:11.5px;padding:0 7px;border-radius:999px;line-height:18px}
 .rvm .rvd-bar .rvd-bar-h{flex:1 1 100%;margin:0;font-size:12.5px;color:var(--ink-3);text-align:left}
 .rvm .rvd-bar-part{background:color-mix(in srgb,var(--warn) 13%,var(--surface))}
+.isc-list .toolbar input[type="search"]{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:14px var(--body)}
