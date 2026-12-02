@@ -22,11 +22,15 @@ function imageSize(f: File): Promise<{ w: number; h: number } | null> {
 const safe = (n: string) => n.replace(/[^\w.\-]+/g, "_");
 
 /** Upload customer art as a new design (original file + preview) and return the saved record. */
+/** a stamped customer mockup never becomes print art (lib/stampedMockup.ts; #50168) */
+async function refuseStamped(f: File) { const { isStampedFile, STAMPED_REFUSAL } = await import("./stampedMockup"); if (await isStampedFile(f)) throw new Error(STAMPED_REFUSAL); }
+
 export async function uploadDesign(sb: SupabaseClient, opts: { file: File; preview?: File | null; customer_id: string | null; name?: string; colors?: number; inks?: string; notes?: string; method?: string; by?: string;
   /** saved to the customer's logos (their library: Artwork → Saved logos) because someone chose to (Oct 31, Nick);
    *  else it lives in the background with the mockups and orders that use it */ saved?: boolean; /** made by the portal for an order: kept out of the customer's library until the order is sent or approved (migration 166) */ draft?: boolean;
   /** a distressed logo's clean picture (Distress: off), and what the distress is (Oct 22: Peticolas' mask, 3 layers on the film) */ clean?: File | null; distress?: { mask?: string; layers?: number; fit?: "cover" | "stretch"; note?: string };
   /** the files that came with a DST or EMB (its worksheet PDF, the EMB): picked together, or found by name (sewMates) */ with?: File[] }): Promise<Design> {
+  await refuseStamped(opts.file);
   // a DST names no colors: its worksheet (or EMB) says which thread sews each stop (Nov 20 2026, A Banner Co's westwood
   // came in seven made-up colors). The ones picked with it, else the customer's files with the same name (sewMates)
   let mates: File[] = (opts.with || []).filter((f) => f !== opts.file && /\.(pdf|emb|dst)$/i.test(f.name));
@@ -128,6 +132,7 @@ export async function uploadDesign(sb: SupabaseClient, opts: { file: File; previ
 
 /** Replace a design's preview image (keeps the original file). */
 export async function setDesignPreview(sb: SupabaseClient, d: Design, f0: File): Promise<Design> {
+  await refuseStamped(f0);
   // cropped to the art, like every other way a logo's picture is made (Nov 10, Nick on #40503: "the art isn't getting
   // clipped right… because we use the order helper": a PDF made into a logo on the server got its picture here, in the
   // Mockup Creator, as the whole page, so the art sat small in a big empty box on the shirt)
@@ -147,6 +152,7 @@ export async function setDesignPreview(sb: SupabaseClient, d: Design, f0: File):
  * colorways"): its file and picture go on the logo's specs.colorways; the logo keeps its number.
  */
 export async function addColorway(sb: SupabaseClient, d: Design, f: File, o: { name?: string; inks?: string } = {}): Promise<Design> {
+  await refuseStamped(f);
   const key = `designs/${d.id}-cw-${crypto.randomUUID().slice(0, 8)}`;
   const orig = `${key}/${safe(f.name)}`;
   const up = await sb.storage.from("proofs").upload(orig, f, { contentType: f.type || undefined });
@@ -170,6 +176,7 @@ export async function addColorway(sb: SupabaseClient, d: Design, f: File, o: { n
  * art and picture; the old ones are kept on the logo (specs.previous), its number, sew files and history stay.
  */
 export async function setLogoArt(sb: SupabaseClient, d: Design, f: File): Promise<Design> {
+  await refuseStamped(f);
   // a master logo's art is set in stone (the database refuses too)
   const { data: m } = await sb.from("designs").select("specs").eq("id", d.id).maybeSingle();
   if ((m?.specs as { master?: unknown } | null)?.master) throw new Error(`D-${d.number} is a master logo: its art can't be replaced. Unlock it on its page first (Settings → User Access says who can).`);

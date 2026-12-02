@@ -10,6 +10,7 @@ import BackLink from "@/components/BackLink";
 import { packFill, type PackItem } from "@/lib/gangPack";
 import { lineQty, orderGroups, type Order } from "@/lib/pricing";
 import { heldFiles } from "@/lib/heldFiles";
+import { isStampedFile, looksStamped, STAMPED_REFUSAL } from "@/lib/stampedMockup";
 import { rosterPieces, type RosterSpec } from "@/lib/rosterArt";
 
 /**
@@ -334,6 +335,8 @@ export default function GangSheet() {
     setErr(""); setDone("");
     for (const f of list) {
       setBusy(`Reading ${f.name}…`);
+      // a stamped customer mockup is never printed (lib/stampedMockup.ts; #50168's DTFs said CUSTOMER SUPPLIED)
+      if (await isStampedFile(f)) { setErr(`${f.name}: ${STAMPED_REFUSAL}`); continue; }
       try {
         const c = await readLogo(f);
         const src = c.toDataURL("image/png");
@@ -581,6 +584,9 @@ export default function GangSheet() {
       const designIds = [...new Set(groups.flatMap((g) => g.imprints.filter((im) => (im.method === "dtf" || im.method === "screen") && im.design_id).map((im) => im.design_id!)))];
       const { data: ds } = designIds.length ? await sb.from("designs").select("id, number, name, file_path, preview_path").in("id", designIds) : { data: [] };
       const dById = new Map((ds || []).map((d) => [d.id as string, d as { id: string; number: number; name: string; file_path: string; preview_path: string }]));
+      // a logo made from our stamped copy of the customer's mockup can't go on a sheet: its art says CUSTOMER SUPPLIED
+      const bad = [...dById.values()].filter((d) => looksStamped(d.name) || looksStamped(d.file_path));
+      if (bad.length) throw new Error(`${bad.map((d) => `D-${d.number}`).join(", ")} ${bad.length === 1 ? "was" : "were"} made from our stamped copy of the customer's mockup (it says CUSTOMER SUPPLIED MOCKUP across it). Give ${bad.length === 1 ? "it" : "them"} the customer's original art in Artwork (Replace art), then bring the order in again.`);
       const rosters: { spec: RosterSpec; where: string }[] = [];
       for (const g of groups) {
         const qty = g.lines.reduce((a, l) => a + lineQty(l), 0);

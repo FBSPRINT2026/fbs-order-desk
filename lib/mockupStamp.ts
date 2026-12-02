@@ -1,5 +1,6 @@
 "use client";
 import { makePreview, pdfPageTotal } from "./artPrep";
+import { markJpeg } from "./stampedMockup";
 
 /**
  * A customer's own mockup, kept in the job's Production files as a reference: the picture with "CUSTOMER SUPPLIED
@@ -50,7 +51,8 @@ export async function stampCustomerMockup(blob: Blob, name: string, page = 1): P
   }
   x.restore();
   const out = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.88));
-  return out ? new File([out], name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : null;
+  // the mark inside the file: never print art, wherever it's dragged or however it's renamed (lib/stampedMockup.ts)
+  return out ? new File([markJpeg(new Uint8Array(await out.arrayBuffer())) as BlobPart], name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : null;
 }
 
 type SB = import("@supabase/supabase-js").SupabaseClient;
@@ -82,6 +84,12 @@ export async function stampOrderMockups(sb: SB, orderId: string, groups: { custo
   const seenBytes = new Set<string>();
   const sig = async (b: Blob) => { try { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", await b.arrayBuffer())); return `${b.size}:${[...h.slice(0, 12)].join(".")}`; } catch { return `${b.size}`; } };
   for (const m of todo) {
+    // their original, unstamped, listed beside the stamped copy: the one to make a logo or a transfer from (Nick, Dec 2
+    // 2026, #50168: only the stamped copy was on the order, and it was printed)
+    if (!have.has(m.path)) {
+      const { error } = await sb.from("art_files").insert({ order_id: orderId, name: `Original: ${m.name || m.path.split("/").pop() || "their file"}`, file_path: m.path, file_type: /\.png$/i.test(m.path) ? "image/png" : /\.jpe?g$/i.test(m.path) ? "image/jpeg" : /\.(pdf|ai)$/i.test(m.path) ? "application/pdf" : null, category: "customer_mockup", note: "The customer's file as they sent it. Make logos and transfers from this one, never the stamped copy." });
+      if (!error) { have.add(m.path); added++; }
+    }
     const key = stampKey(m.path);
     const isPdf = /\.(pdf|ai)$/i.test(m.path);
     const done1 = [...have].some((p) => p.includes(`custmockup-${key}-l`));
