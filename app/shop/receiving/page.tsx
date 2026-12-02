@@ -17,7 +17,7 @@ import SearchInput from "@/components/SearchInput";
 import { SS_SHIP, FREE_CODE, paidShipLines } from "@/lib/goodsShip";
 import { PaidShipAsk } from "@/components/PaidShipAsk";
 import { useSticky } from "@/lib/useSticky";
-import ReceivingDash from "./ReceivingDash";
+import ReceivingDash, { TruckButton } from "./ReceivingDash";
 import ReceivingSettings from "@/components/ReceivingSettings";
 import { allRows } from "@/lib/readAll";
 import { useUrlSearch } from "@/lib/useUrlSearch";
@@ -123,6 +123,10 @@ export default function GoodsReceiving() {
   const [gSide, setGSide] = useSticky<"all" | "fbs" | "customer">("receiving.goodsSide", "all");
   const [shipTab, setShipTab] = useSticky<"today" | "goods">("receiving.ship", "today");
   const [truck, setTruck] = useState(false);
+  // the S&S truck received today: both truck buttons say so instead ("✓ Truck received · 10:42a"; Nick, Dec 1 2026)
+  const [truckAt, setTruckAt] = useState<string | null>(null);
+  const loadTruck = useCallback(() => { void fetch("/api/goods/manifest?truckToday=1", { cache: "no-store" }).then((r) => r.json()).then((j) => setTruckAt(j?.received && j.at ? j.at : null)).catch(() => {}); }, []);
+  useEffect(() => { loadTruck(); }, [loadTruck]);
   // the truck reminder (components/TruckReminder.tsx) opens the truck sign-in with ?truck=1
   useEffect(() => { try { const u = new URL(window.location.href); if (u.searchParams.get("truck")) { setTruck(true); u.searchParams.delete("truck"); window.history.replaceState(null, "", u.toString()); } } catch { /* ignore */ } }, []);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -517,7 +521,7 @@ export default function GoodsReceiving() {
         <div className="rv-head-r"><div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
           
           <button type="button" className="btn" disabled={aiBusy} onClick={(e) => askAi(e.shiftKey)} title="Runs the hourly pass now: refreshes tracking, links exact matches, and has the AI recommend a job for the rest. (Runs on its own every hour, Mon–Fri 6 a.m.–6 p.m.) Shift-click: the AI looks at every shipment again.">{aiBusy ? "Relinking…" : "↻ Attempt to Relink Orders"}</button>
-          <button type="button" className="btn" onClick={() => setTruck(true)}>Receive S&amp;S Truck</button>
+          <TruckButton at={truckAt} onClick={() => setTruck(true)} />
           <button type="button" className={"btn" + (view === "settings" ? " primary" : "")} onClick={() => setView(view === "settings" ? "dash" : "settings")} title="Goods & Receiving settings: the manifest mailbox, and importing a manifest file by hand">⚙ Settings</button>
         </div>
 </div>
@@ -573,7 +577,7 @@ export default function GoodsReceiving() {
           {!pending ? <div className="empty">Loading…</div> : <ResolveList list={pending} onDone={() => { loadPending(); load(); setRefreshKey((k) => k + 1); }} />}
         </>
       )}
-      {view === "dash" && <ReceivingDash onIssue={(id) => { setIssuePick(id); setView("issues"); }} trucks={searched.map((x) => ({ key: x.key, number: x.number, href: x.href, who: x.who, boxes: x.boxes, supplier: x.supplier, at: x.at, state: x.state, sub: x.sub, trks: x.trks.map((k) => ({ carrier: k.carrier, tracking: k.tracking, status: k.status, delivered: k.delivered })), late: x.late || (x.state !== "arrived" && !!x.at && localDay(x.at) < t0), deliveredAt: x.deliveredAt, problem: x.state === "problem" ? (x.noScan ? "Never scanned" : TRACK[x.trks.map((k) => k.status).find((st) => PROBLEM.includes(st)) || ""] || "Problem") : undefined }))} localDay={localDay} onTruck={() => setTruck(true)} />}
+      {view === "dash" && <ReceivingDash onIssue={(id) => { setIssuePick(id); setView("issues"); }} trucks={searched.map((x) => ({ key: x.key, number: x.number, href: x.href, who: x.who, boxes: x.boxes, supplier: x.supplier, at: x.at, state: x.state, sub: x.sub, trks: x.trks.map((k) => ({ carrier: k.carrier, tracking: k.tracking, status: k.status, delivered: k.delivered })), late: x.late || (x.state !== "arrived" && !!x.at && localDay(x.at) < t0), deliveredAt: x.deliveredAt, problem: x.state === "problem" ? (x.noScan ? "Never scanned" : TRACK[x.trks.map((k) => k.status).find((st) => PROBLEM.includes(st)) || ""] || "Problem") : undefined }))} localDay={localDay} onTruck={() => setTruck(true)} truckAt={truckAt} />}
       {view === "settings" && <ReceivingSettings upBusy={upBusy} onUpload={upload} />}
       {view === "goods" && (
         <section className="rv-day">
@@ -678,7 +682,7 @@ export default function GoodsReceiving() {
       {items && <ItemsModal r={items} onClose={() => setItems(null)} onLink={items.unlinked && items.link ? () => { const r = items; setItems(null); setLinking(r); } : undefined} />}
       {linking && <LinkModal r={linking} onClose={() => setLinking(null)} onDone={(m) => { setLinking(null); setNote(m); load(); loadPending(); setRefreshKey((k) => k + 1); if (q.trim().length >= 2) setQ(q + " "); }} />}
       {freight && <FreightModal r={freight} onClose={() => setFreight(null)} onDone={(m) => { setFreight(null); setNote(m); loadPending(); }} />}
-      {truck && <TruckModal onClose={() => setTruck(false)} onDone={(m) => { setTruck(false); setNote(m); load(); loadPending(); setRefreshKey((k) => k + 1); }} />}
+      {truck && <TruckModal onClose={() => setTruck(false)} onDone={(m) => { setTruck(false); setNote(m); loadTruck(); load(); loadPending(); setRefreshKey((k) => k + 1); }} />}
       {order && <OrderBlanks o={order} who={v.who(order)} onClose={() => setOrder(null)} onDone={(m) => { setOrder(null); setNote(m); setTab("ordered"); load(); }} />}
     </>
   );

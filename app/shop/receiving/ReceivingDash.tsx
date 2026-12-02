@@ -36,7 +36,7 @@ const nextWork = (day: string) => { const d = new Date(day + "T12:00:00"); do d.
 const wkd = (day: string) => new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" });
 const short = (day: string | null) => (day ? new Date(day.slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "");
 
-export default function ReceivingDash({ trucks, localDay, onTruck, onIssue }: { trucks: DashTruckRow[]; localDay: (iso: string | null | undefined) => string; onTruck: () => void; /** open the Issue Center at this issue */ onIssue?: (id: string) => void }) {
+export default function ReceivingDash({ trucks, localDay, onTruck, onIssue, truckAt = null }: { trucks: DashTruckRow[]; localDay: (iso: string | null | undefined) => string; onTruck: () => void; /** when the S&S truck was received today */ truckAt?: string | null; /** open the Issue Center at this issue */ onIssue?: (id: string) => void }) {
   const [jobs, setJobs] = useState<CheckJob[] | null>(null);
   // jobs the press has started (or finished): their goods are on the press, off this list (Nov 11, Nick)
   const [started, setStarted] = useState<Set<string>>(new Set());
@@ -156,7 +156,7 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue }: { 
           </div>
         ) : <div key={r.key} className="rvd-sup-r"><span>{r.number ? <Link className="ordno" href={r.href}>#{r.number}</Link> : null} <span data-notranslate>{r.who}</span></span><small>{r.boxes} box{r.boxes === 1 ? "" : "es"}</small></div>)}
         {!rs.length && <div className="rvd-sup-r faint">{sup === "other" ? "Nothing tracked to arrive" : "Nothing on the manifests"} {truckDay === "today" ? "today" : `for ${wkd(d1)}`}.</div>}
-        {sup === "ss" && truckDay === "today" && <div className="rvd-sup-f"><button type="button" className="btn sm" onClick={onTruck}>Receive the truck</button></div>}
+        {sup === "ss" && truckDay === "today" && <div className="rvd-sup-f"><TruckButton at={truckAt} onClick={onTruck} sm />{truckAt && <button type="button" className="linkbtn rvd-more" onClick={onTruck}>More came later? Receive more</button>}</div>}
       </div>
     );
   };
@@ -391,4 +391,11 @@ function WatchSide({ trucks, localDay }: { trucks: DashTruckRow[]; localDay: (is
       </div>
     </section>
   );
+}
+
+/** the S&S truck's button, the same wherever it shows (the page's top, the S&S box): Receive the S&S truck, or once it's
+ *  in today, ✓ Truck received · 10:42a on one line (Nick, Dec 1 2026) */
+export function TruckButton({ at, onClick, sm }: { at: string | null; onClick: () => void; sm?: boolean }) {
+  if (at) return <span className={"rvd-trk-ok" + (sm ? " sm" : "")} title="The S&S truck was received today">✓ Truck received · {new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M/, (_, a: string) => a.toLowerCase())}</span>;
+  return <button type="button" className={"btn primary" + (sm ? " sm" : "")} onClick={onClick}>🚚 Receive the S&amp;S truck</button>;
 }

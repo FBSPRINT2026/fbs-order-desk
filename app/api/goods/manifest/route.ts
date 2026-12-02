@@ -36,7 +36,7 @@ export async function GET(req: Request) {
       const last = (got || [])[0]?.delivered_at as string | undefined;
       const received = !!last && new Date(last).toLocaleDateString("en-CA", { timeZone: "America/Chicago" }) === day;
       const stops = received ? [] : await truckPending(admin);
-      return NextResponse.json({ day, received, waiting: stops.length });
+      return NextResponse.json({ day, received, at: received ? last : null, waiting: stops.length });
     } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 }); }
   }
   if (new URL(req.url).searchParams.get("truck")) {

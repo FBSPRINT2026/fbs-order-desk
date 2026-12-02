@@ -24656,3 +24656,6 @@ table.rvd-tbl.tbl-stack td.rvd-c-due{grid-column:3;grid-row:1;justify-self:end}
 table.rvd-tbl td.rvd-c-no .rvd-k{display:inline-block!important;width:auto!important;white-space:nowrap}
 table.rvd-tbl td.rvd-c-no{white-space:nowrap}
 .rvd-bar{justify-content:flex-start}.rvd-bar .rvd-bar-h{margin-left:auto;text-align:right}
+.rvd-trk-ok{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:6px;background:color-mix(in srgb,var(--ok) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--ok) 45%,var(--surface));color:color-mix(in srgb,var(--ok) 80%,#000);font-weight:700;font-size:13.5px;white-space:nowrap}
+.rvd-trk-ok.sm{height:30px;font-size:13px}
+.rvd-sup-f{display:flex;flex-direction:column;align-items:center;gap:4px}.rvd-more{font-size:12px}
