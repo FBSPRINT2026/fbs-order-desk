@@ -64,7 +64,17 @@ type SB = import("@supabase/supabase-js").SupabaseClient;
  * Also moves what was first filed under the bottom "Production files & notes" (job_files, tags "Customer mockup" /
  * "Customer files", Oct 7) into that panel.
  */
-export async function stampOrderMockups(sb: SB, orderId: string, groups: { customerMockups?: { path: string; name: string }[] }[]): Promise<number> {
+/**
+ * Which customer pictures are stamped (Nick, Dec 2 2026: "from the portal request when somebody uploads it… that should be
+ * just viewing the art. Once we create the order and we save it as a customer supply mockup, that's when it should get
+ * the text"): a picture the customer uploaded in the portal (mockups/<customer>/own-…) is their art, filed on the order
+ * as it is; it's stamped only once staff make it the group's mockup (the visual mockup). Pictures staff picked as the
+ * customer's mockup in Create order are stamped as before.
+ */
+export const portalUpload = (path: string) => /^mockups\/[^/]+\/own-/.test(path);
+const savedAsMockup = (g: { visualMockup?: { path: string } | null }, path: string) => !portalUpload(path) || g.visualMockup?.path === path;
+
+export async function stampOrderMockups(sb: SB, orderId: string, groups: { customerMockups?: { path: string; name: string }[]; visualMockup?: { path: string } | null }[]): Promise<number> {
   const { data: af } = await sb.from("art_files").select("file_path").eq("order_id", orderId);
   const have = new Set(((af || []) as { file_path: string }[]).map((x) => x.file_path));
   let added = 0;
@@ -79,7 +89,13 @@ export async function stampOrderMockups(sb: SB, orderId: string, groups: { custo
     }
     await fetch("/api/jobs/files", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: f.id, archived: true }) }).catch(() => null);
   }
-  const todo = groups.flatMap((g) => g.customerMockups || []);
+  // the customer's own uploads that aren't anyone's mockup yet: on the order's files as they are, never stamped
+  for (const g of groups) for (const m of g.customerMockups || []) {
+    if (savedAsMockup(g, m.path) || have.has(m.path)) continue;
+    const { error } = await sb.from("art_files").insert({ order_id: orderId, name: m.name || m.path.split("/").pop() || "Their file", file_path: m.path, file_type: /\.png$/i.test(m.path) ? "image/png" : /\.jpe?g$/i.test(m.path) ? "image/jpeg" : /\.(pdf|ai)$/i.test(m.path) ? "application/pdf" : null, category: "art", note: "Sent by the customer in the portal." });
+    if (!error) { have.add(m.path); added++; }
+  }
+  const todo = groups.flatMap((g) => (g.customerMockups || []).filter((m) => savedAsMockup(g, m.path)));
   // the same file sent twice (a customer who uploaded it again, Nov 16 2026, #50094) is filed once: its bytes decide
   const seenBytes = new Set<string>();
   const sig = async (b: Blob) => { try { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", await b.arrayBuffer())); return `${b.size}:${[...h.slice(0, 12)].join(".")}`; } catch { return `${b.size}`; } };
