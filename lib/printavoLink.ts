@@ -80,6 +80,6 @@ export const printavoHead = (title: string, url: string) => [
     "The line items are the order: their quantities and sizes are what to make (a size sheet among the pictures is only a reference).",
     "Their prices and fees are what they charge their own customer and were left out: price this at our own rates.",
     "Customer Shipping is where the finished order ships (their customer, a drop ship). Customer Billing is their customer, not who we bill.",
-    "Each line's pictures are saved as \"Line N picture …\": the art on that line's garments.",
+    "Each line's pictures are saved as \"Line N picture …\": the mockup of that line, so the design on it is what prints on that line's garments. When another mockup, art preview or screenshot among the files shows a different design, the line's picture wins: don't ask which one (Nick, Dec 2 2026, #11946: the line pictures said GLORY · WE WANT IT BACK, an older side mockup said LOCKED AND LOADED).",
     "",
   ].join("\n") + "\n";
