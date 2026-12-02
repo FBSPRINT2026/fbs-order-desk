@@ -56,8 +56,8 @@ export default function FilmsPage() {
   void show; void setShow;
 
   const cards: [FilmKind | "todo" | "all", string, number, string, string][] = [
-    ["todo", "To answer", n.todo, "screen prints since Oct 1", "st-issue"], ["studio", "Our separations", n.studio, "from the Separations tab", ""],
-    ["own", "Own film", n.own, "made by hand", "st-part"], ["reprint", "Reprint old film", n.reprint, "films from an earlier job", "ok"], ["all", "All", n.all, "every screen print", ""],
+    ["todo", "To answer", n.todo, "screen prints since Oct 1", "st-issue"], ["studio", "System separations", n.studio, "from the Separations tab", ""],
+    ["own", "Jose made film", n.own, "made by hand", "st-part"], ["reprint", "Reprint of old film", n.reprint, "films from an earlier job", "ok"], ["all", "All", n.all, "every screen print", ""],
   ];
   return (
     <>
@@ -84,11 +84,11 @@ export default function FilmsPage() {
                         <div key={r.imprintId} className="flm-row">
                           <div className="flm-loc"><span>{r.location}</span><small>{r.inks.slice(0, 5).map((i, k) => <i key={k} style={{ background: i.hex }} title={i.name} />)}{r.inks.length > 5 ? ` +${r.inks.length - 5}` : ""} {r.colors} color{r.colors === 1 ? "" : "s"}</small></div>
                           <div className="flm-seg" role="radiogroup" aria-label={`What went on press for ${r.location}`}>
-                            {FILM_KINDS.map((f) => <button key={f.k} type="button" role="radio" aria-checked={r.kind === f.k} className={(r.kind === f.k || (f.k === "own" && r.kind === "customer") ? "on t-" + f.tone : "") + (r.auto && f.k === "studio" ? " auto" : "")} title={r.auto && f.k === "studio" ? "Print Films was pressed for this print: tap to confirm" : undefined} onClick={() => void pick(r, f.k)}>{r.kind === f.k && !r.auto ? "✓ " : ""}{f.label}</button>)}
+                            {FILM_KINDS.map((f) => <button key={f.k} type="button" role="radio" aria-checked={r.kind === f.k} className={!r.auto && (r.kind === f.k || (f.k === "own" && r.kind === "customer")) ? "on t-" + f.tone : ""} onClick={() => void pick(r, f.k)}>{r.kind === f.k && !r.auto ? "✓ " : ""}{f.label}</button>)}
                           </div>
                           {r.kind === "own" && <FilmPick r={r} onPick={(where) => { set(r, { where }); void filmsWhere({ orderId: r.orderId, imprintId: r.imprintId, where }); }} />}
                           {r.kind === "reprint" && <label className="flm-ex">From job # <input className="flm-num" inputMode="numeric" defaultValue={r.from || ""} placeholder="e.g. 40102" onBlur={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ""), 10) || null; if (v !== r.from) { set(r, { from: v }); void filmsWhere({ orderId: r.orderId, imprintId: r.imprintId, from: v }); } }} /><span className="faint">the job on the old film, if you know it</span></label>}
-                          {r.auto && <div className="flm-ex faint">Print Films was pressed for this one: tap Our separations to confirm, or pick what really went on press.</div>}
+                          {!r.kind || r.auto ? (r.before || r.auto) && <div className="flm-ex faint">{[r.before ? `Same logo printed on #${r.before.number} (${day(r.before.date)})` : "", r.auto ? "Print Films was pressed for it" : ""].filter(Boolean).join(" · ")}</div> : null}
                         </div>
                       ))}
                       {ps.length > 1 && ps[0].kind && ps.some((p) => p.kind !== ps[0].kind) && <button type="button" className="linkbtn flm-same" onClick={() => ps.forEach((p) => p.kind !== ps[0].kind && void pick(p, ps[0].kind!))}>Same for every print: {FILM_KINDS.find((f) => f.k === ps[0].kind)?.label || "Customer's films"}</button>}
@@ -119,9 +119,9 @@ function FilmPick({ r, onPick }: { r: FilmPrint; onPick: (where: string) => void
   const shown = (hits || []).filter((h) => !q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, q.trim() ? 30 : 8);
   return (
     <div className="flm-ex flm-pick">
-      <span>Where&apos;s the film?</span>
+      <span>Where&apos;s the film? (optional)</span>
       {r.where ? <><a href={filmHref(r.where)} target="_blank" rel="noreferrer" className="flm-file" data-notranslate>{filmName(r.where)}</a><button type="button" className="linkbtn" onClick={() => void look()}>Change</button></>
-        : <button type="button" className="btn sm" onClick={() => void look()}>Pick it in Dropbox</button>}
+        : <button type="button" className="linkbtn" onClick={() => void look()}>Pick it in Dropbox</button>}
       {open && <div className="flm-drop">
         {err && <div className="faint">{err}</div>}
         {!hits && !err && <div className="faint">Looking in Dropbox…</div>}

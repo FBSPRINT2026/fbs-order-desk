@@ -23,6 +23,7 @@ export type FilmPrint = {
   orderId: string; number: number; job: string; customer: string; customerId: string | null; printed: string; imprintId: string; designId: string | null;
   location: string; inks: { name: string; hex: string }[]; colors: number; pic: string;
   kind: FilmKind | null; where: string; from: number | null; auto: boolean; by: string;
+  /** the same logo printed on an earlier job (a hint it may be a reprint; never marked for him) */ before: { number: number; date: string } | null;
 };
 type FilmRow = { id: string; order_id: string | null; imprint_id: string | null; design_id: string | null; made_by: string; used: boolean; dropbox: string; from_order: number | null; result: string; by: string; checked_by: string | null; created_at: string; location: string };
 
@@ -67,8 +68,18 @@ export async function filmPrints(since = "2026-10-01"): Promise<{ ok: true; rows
         location: d.location || "Print", inks: names.map((n) => ({ name: n, hex: colorHex(n) || "#999999" })), colors: d.colors || names.length || 1,
         path: (d as { shownArt?: string }).shownArt || (d.design_id && prev.get(d.design_id)) || groupPictures(g)[0] || "", pic: "",
         kind: f && (f.used || f.result !== "bad") ? kindOf(f.made_by) : null, where: f?.dropbox || "", from: f?.from_order ?? null,
-        auto: !!f && f.made_by === "studio" && !f.checked_by, by: f?.checked_by || f?.by || "",
+        auto: !!f && f.made_by === "studio" && !f.checked_by, by: f?.checked_by || f?.by || "", before: null,
       });
+    }
+    // the same logo on an earlier job (in this list): shown as a hint, never marked
+    const seen = new Map<string, { number: number; date: string }[]>();
+    for (const r of [...rows].sort((a, b) => a.printed.localeCompare(b.printed) || a.number - b.number)) {
+      if (!r.designId) continue;
+      const k = `${r.designId}|${r.location}`, xs = seen.get(k) || [];
+      const prior = xs.filter((x) => x.number !== r.number).pop();
+      if (prior) r.before = prior;
+      if (!xs.some((x) => x.number === r.number)) xs.push({ number: r.number, date: r.printed });
+      seen.set(k, xs);
     }
     const paths = [...new Set(rows.map((r) => r.path).filter(Boolean))];
     const url = new Map<string, string>();
