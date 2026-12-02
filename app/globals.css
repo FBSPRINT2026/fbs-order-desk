@@ -24678,3 +24678,4 @@ table.rvd-tbl td.rvd-c-no{white-space:nowrap}
 .rvd-dc[class*="st-"] b{color:var(--stc)}
 .rvd-dc[class*="st-"].on{border-color:var(--stc);background:color-mix(in srgb,var(--stc) 10%,var(--surface));box-shadow:inset 0 -4px 0 var(--stc)}.rvd-dc[class*="st-"].on span{color:var(--stc)}
 .rvd-trk-ok{cursor:pointer;font-family:inherit}
+.rvd-top{flex-wrap:nowrap}.rvd-top .rvd-q{flex:1 1 120px;min-width:120px}@container (max-width:720px){.rvd-top{flex-wrap:wrap}}@media (max-width:1180px){.rvd-top{flex-wrap:wrap}}
