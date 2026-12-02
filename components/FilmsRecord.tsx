@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { openZips } from "@/lib/sepZip";
 import { filmRecord, saveFinalFilms, type MadeBy, type SepFilm } from "@/app/shop/sep-film-actions";
+import { markFilms, sepFilmsInfo, type SepFilmsInfo } from "@/app/shop/films-actions";
+import { FILM_KINDS, filmHref, filmName, type FilmKind } from "@/lib/filmsUsed";
+import FilmPick from "@/components/FilmPick";
 
 /**
  * Films · what went on press, on every separation (Nick, Nov 23 2026: "at the end, hey, what did we use? We used my
@@ -11,10 +14,11 @@ import { filmRecord, saveFinalFilms, type MadeBy, type SepFilm } from "@/app/sho
  * one set is marked used on press, with its files kept on the job, whoever made them. The nightly coach
  * (/api/cron/sep-coach) learns from the difference.
  */
-const WHO: { k: MadeBy; label: string }[] = [
-  { k: "studio", label: "Our Studio" }, { k: "separo", label: "Separo" }, { k: "illustrator", label: "Illustrator (by hand)" }, { k: "customer", label: "Customer's films" },
-];
-export const madeByText = (k: string) => WHO.find((w) => w.k === k)?.label || "Other";
+// the same four answers as the Films tool (Nick, Dec 2 2026: "when you go into separations… at the end… it's the same
+// logic where you have to select it"); saved on the separation's record and as the print's Films answer
+const MADE: Record<FilmKind, MadeBy> = { studio: "studio", own: "illustrator", reprint: "reprint", customer: "customer" };
+const WHO_TEXT: Record<string, string> = { studio: "System separations", separo: "Jose made film (Separo)", illustrator: "Jose made film", reprint: "Reprint of old film", customer: "Customer supplied separations" };
+export const madeByText = (k: string) => WHO_TEXT[k] || "Other";
 const fmt = (v: number | null) => (v == null ? "" : (+v).toFixed(2).replace(/\.?0+$/, ""));
 const when = (d: string) => new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -28,19 +32,21 @@ export default function FilmsRecord({ sepId, origUrl, illustrator, size, pick }:
 }) {
   const sb = useMemo(() => createClient(), []);
   const [rows, setRows] = useState<SepFilm[] | null>(null);
-  const [open, setOpen] = useState(!!pick), [who, setWho] = useState<MadeBy>(pick || "separo");
+  const asKind = (m: MadeBy | null | undefined): FilmKind => (m === "studio" ? "studio" : m === "reprint" ? "reprint" : m === "customer" ? "customer" : "own");
+  const [open, setOpen] = useState(!!pick), [who, setWho] = useState<FilmKind>(pick ? asKind(pick) : "own");
   const [files, setFiles] = useState<File[]>([]), [dropbox, setDropbox] = useState(""), [note, setNote] = useState("");
+  const [info, setInfo] = useState<SepFilmsInfo | null>(null), [from, setFrom] = useState("");
+  useEffect(() => { void sepFilmsInfo(sepId).then((r) => { if (r.ok) setInfo(r.info); }); }, [sepId]);
   const [busy, setBusy] = useState(""), [err, setErr] = useState(""), [over, setOver] = useState(false);
   const load = useCallback(async () => { const r = await filmRecord(sepId); if (r.ok) setRows(r.rows); }, [sepId]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (pick) { setWho(pick); setOpen(true); } }, [pick]);
+  useEffect(() => { if (pick) { setWho(asKind(pick)); setOpen(true); } }, [pick]);
   const used = rows?.find((r) => r.used) || null;
 
   const take = async (fs: File[]) => { if (!fs.length) return; const all = await openZips(fs); setFiles((x) => [...x, ...all]); };
   const openFile = async (path: string) => { const { data } = await sb.storage.from("proofs").createSignedUrl(path, 600); if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener"); };
   async function save() {
     setErr("");
-    if (who !== "studio" && !files.length && !dropbox.trim()) { setErr("Upload the films you printed, or paste their Dropbox link."); return; }
     setBusy("Saving…");
     try {
       const up: { path: string; name: string; size: number }[] = [];
@@ -51,8 +57,10 @@ export default function FilmsRecord({ sepId, origUrl, illustrator, size, pick }:
         if (r.error) throw new Error(r.error.message);
         up.push({ path, name: f.name, size: f.size });
       }
-      const r = await saveFinalFilms(sepId, { madeBy: who, files: up, dropbox, note, width: size.w || null, height: size.h || null, colors: size.colors || null });
+      const r = await saveFinalFilms(sepId, { madeBy: MADE[who], files: up, dropbox, note, width: size.w || null, height: size.h || null, colors: size.colors || null });
       if (!r.ok) throw new Error(r.error);
+      // and the print's answer on the Films tool, the same as picking it there
+      if (info) { const m = await markFilms({ orderId: info.orderId, imprintId: info.imprintId, kind: who, where: dropbox, from: parseInt(from.replace(/\D/g, ""), 10) || null }); if (!m.ok) throw new Error(m.error); setInfo({ ...info, kind: who, where: dropbox }); }
       setFiles([]); setDropbox(""); setNote(""); setOpen(false); await load();
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     setBusy("");
@@ -67,34 +75,38 @@ export default function FilmsRecord({ sepId, origUrl, illustrator, size, pick }:
           <b>{madeByText(used.made_by)}</b><span className="faint"> · {used.width_in ? `${fmt(used.width_in)}" × ${fmt(used.height_in)}" · ` : ""}{when(used.checked_at || used.created_at)}{used.checked_by ? ` · ${used.checked_by.split("@")[0]}` : ""}</span>
           {(used.files.length > 0 || used.dropbox) && <div className="frc-files">
             {used.files.map((f) => <button key={f.path} type="button" className="frc-file" onClick={() => void openFile(f.path)} data-notranslate>{f.name}</button>)}
-            {used.dropbox && <a className="frc-file" href={used.dropbox} target="_blank" rel="noreferrer">Dropbox ↗</a>}
+            {used.dropbox && <a className="frc-file" href={filmHref(used.dropbox)} target="_blank" rel="noreferrer" data-notranslate>{/^https?:/i.test(used.dropbox) ? "Dropbox ↗" : filmName(used.dropbox)}</a>}
           </div>}
           {used.note && <small className="frc-note">{used.note}</small>}
         </div>
       ) : <p className="faint frc-none">Not recorded yet. Once the films are on press, say which ones you used.</p>}
       {!open ? <button type="button" className="btn sm" onClick={() => setOpen(true)}>{used ? "Used different films" : "Record the films we used"}</button> : (
         <div className="frc-form">
-          <span className="frc-k">Who made the films that went on press?</span>
-          <div className="frc-seg">{WHO.map((w) => <button key={w.k} type="button" className={who === w.k ? "on" : ""} onClick={() => setWho(w.k)}>{w.label}</button>)}</div>
-          {who === "studio" ? <p className="faint">Our Studio&apos;s last Print Films went on press as they were.</p> : <>
+          <span className="frc-k">What went on press?</span>
+          <div className="frc-seg">{FILM_KINDS.map((w) => <button key={w.k} type="button" className={who === w.k ? "on" : ""} onClick={() => setWho(w.k)}>{w.label}</button>)}</div>
+          {who === "studio" ? <p className="faint">Our last Print Films from here went on press as they were.</p> : who === "customer" ? <p className="faint">The customer&apos;s own separations went on press.</p> : who === "reprint" ? <>
+            {info && <FilmPick customerId={info.customerId} job={info.job} printed={info.printed} where={dropbox} onPick={setDropbox} />}
+            <label className="frc-f"><span>From job # (optional)</span><input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="the job on the old film, e.g. 40102" /></label>
+          </> : <>
             <div className="frc-step">
               <span className="frc-n">1</span>
-              <span>Get the art{who === "separo" ? ", then separate it in Separo" : who === "illustrator" ? " or our separation, then fix the films in Illustrator" : ""}</span>
+              <span>Get the art or our separation, then make the films (Separo or Illustrator)</span>
               <span className="frc-btns">
                 {origUrl && <a className="btn sm" href={origUrl} target="_blank" rel="noreferrer">Download the art</a>}
-                {who === "separo" && <a className="btn sm" href="https://separo.io" target="_blank" rel="noreferrer">Open Separo ↗</a>}
-                {who === "illustrator" && <button type="button" className="btn sm" onClick={() => { setBusy("Making the Illustrator file…"); void illustrator().catch((e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setBusy("")); }}>Download our separation (.pdf for Illustrator)</button>}
+                <a className="btn sm" href="https://separo.io" target="_blank" rel="noreferrer">Open Separo ↗</a>
+                {<button type="button" className="btn sm" onClick={() => { setBusy("Making the Illustrator file…"); void illustrator().catch((e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setBusy("")); }}>Download our separation (.pdf for Illustrator)</button>}
               </span>
             </div>
             <div className="frc-step">
               <span className="frc-n">2</span>
-              <span>Upload the films you printed{who === "separo" ? " (Separo's zip is fine)" : ""}, or link them in Dropbox</span>
+              <span>Pick the film&apos;s file in Dropbox, or upload the films you printed (a zip is fine). Both are optional.</span>
             </div>
             <label className={"tmx-drop frc-drop" + (over ? " over" : "")} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void take([...(e.dataTransfer.files || [])]); }}>
               <input type="file" multiple accept=".eps,.pdf,.ai,.psd,.tif,.tiff,.png,.jpg,.jpeg,.zip" onChange={(e) => { void take([...(e.target.files || [])]); e.target.value = ""; }} />
               <b>{files.length ? files.map((f) => f.name).join(", ") : "Drop the films here or choose them (EPS, PDF, AI, PSD, TIFF, PNG, ZIP)"}</b>
             </label>
-            <label className="frc-f"><span>Dropbox link (optional)</span><input value={dropbox} onChange={(e) => setDropbox(e.target.value)} placeholder="https://www.dropbox.com/…" /></label>
+            {info ? <FilmPick customerId={info.customerId} job={info.job} printed={info.printed} where={dropbox} onPick={setDropbox} />
+              : <label className="frc-f"><span>Dropbox link (optional)</span><input value={dropbox} onChange={(e) => setDropbox(e.target.value)} placeholder="https://www.dropbox.com/…" /></label>}
           </>}
           <label className="frc-f"><span>What you changed or why (optional: it&apos;s learned from)</span><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Merged the two reds, choked the underbase, 3 colors instead of 5…" /></label>
           <div className="frc-act">

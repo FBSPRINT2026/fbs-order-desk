@@ -1,6 +1,7 @@
 "use server";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { markFilms } from "@/app/shop/films-actions";
 
 /**
  * The films record (sep_films; Nick, Nov 23 2026: "we're not logging what we actually were able to use… at the end,
@@ -8,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * that waits for "Printed right / Something's wrong" (components/FilmCheck.tsx, bottom-right on every shop page); the
  * films that went on press, whoever made them, are saved on the separation (components/FilmsRecord.tsx).
  */
-export type MadeBy = "studio" | "separo" | "illustrator" | "customer" | "other";
+export type MadeBy = "studio" | "separo" | "illustrator" | "customer" | "reprint" | "other";
 export type SepFilm = {
   id: string; separation_id: string; order_id: string | null; made_by: MadeBy; result: "pending" | "ok" | "bad"; problems: string[]; note: string;
   files: { path: string; name: string; size?: number }[]; dropbox: string; used: boolean; width_in: number | null; height_in: number | null;
@@ -59,6 +60,8 @@ export async function checkFilms(id: string, ok: boolean, problems: string[] = [
     const { email, admin } = await staff();
     const { data: r } = await admin.from("sep_films").select("separation_id").eq("id", id).maybeSingle();
     if (!r) throw new Error("Those films aren't here.");
+    // printed right is the Films tool's answer too: System separations, for this separation's print
+    if (ok) { const { data: sp } = await admin.from("separations").select("order_id, imprint_id").eq("id", r.separation_id).maybeSingle(); if (sp?.order_id && sp.imprint_id) await markFilms({ orderId: sp.order_id as string, imprintId: sp.imprint_id as string, kind: "studio" }); }
     // printed right: these are the films on press (unless another set is already marked used)
     if (ok) await admin.from("sep_films").update({ used: false }).eq("separation_id", r.separation_id);
     const { error } = await admin.from("sep_films").update({ result: ok ? "ok" : "bad", used: ok, problems: problems.slice(0, 12), note: note.slice(0, 1000), checked_at: new Date().toISOString(), checked_by: email, snooze_until: null }).eq("id", id);

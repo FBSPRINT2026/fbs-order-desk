@@ -169,3 +169,24 @@ export async function orderFilms(orderId: string): Promise<{ ok: true; prints: R
     return { ok: true, prints: out };
   } catch (e) { return fail(e); }
 }
+
+export type SepFilmsInfo = { orderId: string; imprintId: string; customerId: string | null; job: string; printed: string; kind: FilmKind | null; where: string; from: number | null };
+/** a separation's print as the Films tool sees it: the Separations tab asks the same question at the end (Nick, Dec 2
+ *  2026: "when you go into separations… at the end when you fill it out, it's the same logic where you have to select it") */
+export async function sepFilmsInfo(sepId: string): Promise<{ ok: true; info: SepFilmsInfo | null } | { ok: false; error: string }> {
+  try {
+    const { admin } = await staff();
+    const { data: s } = await admin.from("separations").select("order_id, imprint_id").eq("id", sepId).maybeSingle();
+    if (!s?.order_id || !s.imprint_id) return { ok: true, info: null };
+    const [{ data: o }, { data: f }] = await Promise.all([
+      admin.from("orders").select("number, nickname, customer_id, completed_at, updated_at, groups").eq("id", s.order_id).maybeSingle(),
+      admin.from("sep_films").select("made_by, dropbox, from_order").eq("order_id", s.order_id).eq("imprint_id", s.imprint_id).eq("used", true).not("films_at", "is", null).order("films_at", { ascending: false }).limit(1),
+    ]);
+    if (!o) return { ok: true, info: null };
+    const g = ((o.groups || []) as Group[]).find((x) => (x.imprints || []).some((d) => d.id === s.imprint_id));
+    const d = g?.imprints?.find((x) => x.id === s.imprint_id);
+    const m = ((f || [])[0] as { made_by: string; dropbox: string; from_order: number | null } | undefined);
+    return { ok: true, info: { orderId: s.order_id as string, imprintId: s.imprint_id as string, customerId: (o.customer_id as string) || null, job: (o.nickname as string) || g?.name || "",
+      printed: String(o.completed_at || o.updated_at || "").slice(0, 10), kind: m ? kindOf(m.made_by) : d?.custSeps?.films?.length ? "customer" : null, where: m?.dropbox || "", from: m?.from_order ?? null } };
+  } catch (e) { return fail(e); }
+}

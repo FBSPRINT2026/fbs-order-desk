@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
 import { filmPrints, filmsWhere, markFilms, type FilmPrint } from "@/app/shop/films-actions";
-import { FILM_KINDS, filmHref, filmName, type FilmKind } from "@/lib/filmsUsed";
+import { FILM_KINDS, type FilmKind } from "@/lib/filmsUsed";
+import FilmPick from "@/components/FilmPick";
 
 /**
  * Films (Production → Films; Nick, Dec 2 2026: "a quick select menu that Jose can do all the jobs… did I use my film? Did
@@ -108,7 +109,7 @@ export default function FilmsPage() {
     const files = new Set(rs.map((r) => r.where)), r = rs[0];
     const first = [...rs].sort((a, b) => a.printed.localeCompare(b.printed) || a.number - b.number)[0];
     return <>
-      <FilmPick r={{ ...r, where: files.size === 1 ? r.where : "" }} label={forAll} onPick={(w) => where(rs, { where: w })} />
+      <FilmPick customerId={r.customerId} job={r.job} printed={r.printed} where={files.size === 1 ? r.where : ""} label={forAll} onPick={(w) => where(rs, { where: w })} />
       {kind === "reprint" && jobs === 1 && <label className="flm-ex">From job # <input className="flm-num" inputMode="numeric" defaultValue={r.from || ""} placeholder="e.g. 40102" onBlur={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ""), 10) || null; if (v !== r.from) where(rs, { from: v }); }} /><span className="faint">the job on the old film, if you know it</span></label>}
       {kind === "reprint" && jobs > 1 && <div className="flm-ex faint">The later jobs are reprints of #{first.number}&apos;s film</div>}
     </>;
@@ -181,34 +182,3 @@ export default function FilmsPage() {
   );
 }
 
-type Hit = { id: string; name: string; path: string; modified: string };
-/** "Where's the film?": the customer's film folder in Dropbox, the files that look like this job first; one tap picks it
- *  (Nick, Dec 2 2026: "select it in the Dropbox and just select it… it doesn't need to be some big thing") */
-function FilmPick({ r, onPick, label = "" }: { r: FilmPrint; onPick: (where: string) => void; /** "for all 5": the one file covers them */ label?: string }) {
-  const [open, setOpen] = useState(false), [hits, setHits] = useState<Hit[] | null>(null), [folder, setFolder] = useState(""), [err, setErr] = useState(""), [q, setQ] = useState("");
-  const look = async () => {
-    setOpen(true); if (hits || !r.customerId) { if (!r.customerId) setErr("No customer on this job."); return; }
-    const res = await fetch(`/api/dropbox/film?customer=${r.customerId}&q=${encodeURIComponent(r.job)}&date=${r.printed}`, { cache: "no-store" }).catch(() => null);
-    const j = res ? await res.json().catch(() => ({})) : {};
-    if (!res?.ok) { setErr(j.error || "Couldn't reach Dropbox."); return; }
-    setFolder(j.folder || ""); setHits(j.films || []); if (!j.folder) setErr("No film folder found for this customer. Link one on the customer's page (Film folder).");
-  };
-  const shown = (hits || []).filter((h) => !q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, q.trim() ? 30 : 8);
-  return (
-    <div className="flm-ex flm-pick">
-      <span>{r.where ? `The film${label ? " " + label : ""}:` : `Where's the film${label ? " " + label : ""}? Pick the file in Dropbox`}</span>
-      {r.where ? <><a href={filmHref(r.where)} target="_blank" rel="noreferrer" className="flm-file" data-notranslate>{filmName(r.where)}</a><button type="button" className="linkbtn" onClick={() => void look()}>Change</button></>
-        : <button type="button" className="linkbtn" onClick={() => void look()}>Open Dropbox</button>}
-      {open && <div className="flm-drop">
-        {err && <div className="faint">{err}</div>}
-        {!hits && !err && <div className="faint">Looking in Dropbox…</div>}
-        {hits && <>
-          <div className="flm-drop-h"><small data-notranslate>{folder}</small><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a file…" aria-label="Find a film file" /></div>
-          {shown.map((h) => <button key={h.id} type="button" className="flm-hit" onClick={() => { onPick(h.path); setOpen(false); }}><b data-notranslate>{h.name}</b><small>{h.modified ? new Date(h.modified).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""}</small></button>)}
-          {!shown.length && <div className="faint">No film files{q ? " match" : " in that folder"}.</div>}
-        </>}
-        <button type="button" className="linkbtn" onClick={() => setOpen(false)}>Close</button>
-      </div>}
-    </div>
-  );
-}
