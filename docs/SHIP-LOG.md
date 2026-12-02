@@ -739,3 +739,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 1 6:09pm · 1.3.985 · Nick · Messages: bill and statement in the one send panel (bill: tick invoices, none to start; statement: no ticks), pick people or reply to any of their emails (everyone on it), your signature and the card under it; Nick's signature is the portal one; Amanda's and Claudia's ready to copy
 - Dec 1 6:10pm · 1.3.986 · Nick · Amanda's signature without a title
 - Dec 1 6:26pm · 1.3.987 · Nick · Receiving Counting (T1a + H3a): day cards with job counts, Departments line with Days by, each line shows Boxes here and Pieces counted side by side, readable section headers, buttons stay small when narrow
+- Dec 1 6:29pm · 1.3.988 · Nick · Receiving: department tag beside the order number, section headers read left to right

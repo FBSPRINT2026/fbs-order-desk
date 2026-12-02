@@ -24653,3 +24653,6 @@ table.rvd-tbl.tbl-stack td.rvd-act .btn{height:32px;font-size:13px;flex:none;wid
 table.rvd-tbl.tbl-stack td.rvd-c-here{grid-column:1/span 2;grid-row:2}
 table.rvd-tbl.tbl-stack td.rvd-c-cnt{grid-column:3;grid-row:2}
 table.rvd-tbl.tbl-stack td.rvd-c-due{grid-column:3;grid-row:1;justify-self:end}
+table.rvd-tbl td.rvd-c-no .rvd-k{display:inline-block!important;width:auto!important;white-space:nowrap}
+table.rvd-tbl td.rvd-c-no{white-space:nowrap}
+.rvd-bar{justify-content:flex-start}.rvd-bar .rvd-bar-h{margin-left:auto;text-align:right}
