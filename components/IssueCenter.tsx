@@ -96,7 +96,7 @@ export default function IssueCenter({ onCount, start, onCounts }: { onCount?: (n
   const soon = [...open].filter((i) => i.runs).sort((a, b) => a.runs!.localeCompare(b.runs!))[0];
   const week = Date.now() - 7 * 864e5;
   const t0 = todayYmd();
-  const tabs: ["us" | "customer" | "closed", string, number | null][] = [["us", "We're on it", ours.length], ["customer", "Customer's on it", theirs.length], ["closed", "Closed", null]];
+  const tabs: ["us" | "customer" | "closed", string, number | null][] = [["us", "Ours", ours.length], ["customer", "Customer's", theirs.length], ["closed", "Closed", null]];
   return (
     <div className="isc">
       {/* the same summary card as Counting's and Shipments', so the three line up */}
@@ -109,14 +109,15 @@ export default function IssueCenter({ onCount, start, onCounts }: { onCount?: (n
       <div className={"isc-grid" + (phone && showOne && cur ? " one" : "")}>
         <section className="panel isc-list">
           <div className="toolbar">
-            <div className="chips">
-              {tabs.map(([k, l, n]) => <button key={k} type="button" className={"chip" + (tab === k ? " on" : "")} onClick={() => { setTab(k); setShowOne(false); }}>{l}{n !== null && <span className="chip-n">{n}</span>}</button>)}
+            {/* a one-line switch, short words (the cards above say it in full) */}
+            <div className="isc-seg" role="tablist" aria-label="Who's working it">
+              {tabs.map(([k, l, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setShowOne(false); }}>{l}{n !== null && <em>{n}</em>}</button>)}
             </div>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Job, customer, style" aria-label="Search issues" />
           </div>
           {!list.length && <div className="isc-none">{tab === "closed" ? "Nothing closed this week." : tab === "customer" ? "Nothing waiting on a customer." : "Nothing for us to work. Everything counted came in right."}</div>}
           {list.map((i) => { const st = standing(i), late = !!i.runs && !i.closed_at && i.runs < t0; return (
-            <button key={i.id} type="button" className={"isc-row" + (cur?.id === i.id ? " on" : "")} onClick={() => { setPick(i.id); setShowOne(true); }}>
+            <button key={i.id} type="button" className={"isc-row" + (cur?.id === i.id ? " on" : "")} onClick={() => { setPick(i.id); setShowOne(true); if (phone) window.scrollTo({ top: 0 }); }}>
               <span className="isc-r1"><b>#{i.number}</b><span className={"isc-run" + (late ? " late" : "")}>{i.runs ? (late ? `ran ${wk(i.runs)} · late` : i.runs === t0 ? "runs today" : `runs ${wk(i.runs)}`) : "not scheduled"}</span></span>
               <span className="isc-nm" data-notranslate>{i.nickname || i.title || "Goods"}</span>
               <span className="isc-cu" data-notranslate>{i.customer}</span>

@@ -24861,3 +24861,36 @@ table.rvd-tbl td.rvd-c-no{white-space:nowrap}
 /* the phone's Shipments and Issues tabs */
 .rvm-pane{padding-bottom:80px}
 .rvm-pane .isc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.isc-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.isc-seg button{all:unset;box-sizing:border-box;cursor:pointer;height:34px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap;min-width:0}
+.isc-seg button + button{border-left:1px solid var(--line)}
+.isc-seg button.on{background:var(--accent-soft);color:var(--accent)}
+.isc-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.isc-seg em{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:0 6px;background:var(--line-2);color:var(--ink-2)}
+.isc-seg button.on em{background:var(--accent);color:#fff}
+.shp-seg{display:grid;grid-template-columns:repeat(5,auto);border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.shp-seg button{all:unset;box-sizing:border-box;cursor:pointer;height:34px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap;min-width:0}
+.shp-seg button + button{border-left:1px solid var(--line)}
+.shp-seg button.on{background:var(--accent-soft);color:var(--accent)}
+.shp-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.shp-seg em{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:0 6px;background:color-mix(in srgb,var(--warn) 20%,var(--surface));color:color-mix(in srgb,var(--warn) 80%,#000)}
+.shp-r{grid-template-columns:auto minmax(0,1fr) auto}
+.shp-no{min-width:52px;white-space:nowrap}
+/* two by two when there's no room for four across (a phone, a narrow Shipments) */
+@container shp (max-width:420px){
+  .rvd-dcards.shp-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shp-seg button{padding:0 4px;font-size:12.5px}
+}
+@container shp (max-width:360px){.shp-r{grid-template-columns:auto minmax(0,1fr)}.shp-s{grid-column:2;justify-self:start}}
+.rvd-dcards.shp-cards .rvd-dc,.rvd-dcards.isc-cards .rvd-dc{border-bottom:1px solid var(--line-2)}
+@media (max-width:760px){
+  .rvd-dcards.shp-cards,.rvd-dcards.isc-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .rvd-dcards.shp-cards .rvd-dc:nth-child(2n),.rvd-dcards.isc-cards .rvd-dc:nth-child(2n){border-right:0}
+  .rvd-dcards.shp-cards .rvd-dc small,.rvd-dcards.isc-cards .rvd-dc small{display:block}
+  .rvd-dcards.shp-cards .rvd-dc,.rvd-dcards.isc-cards .rvd-dc{padding:12px 12px 10px}
+}
+@media (max-width:760px){
+  .isc-detail > .isc-dh .isc-back{order:0}
+  .isc-detail > .isc-dh > .btn:not(.isc-back){order:1;margin-left:auto}
+  .isc-detail > .isc-dh .isc-dt{order:2;flex:1 1 100%}
+}

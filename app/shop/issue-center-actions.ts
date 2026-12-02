@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mergeSettings } from "@/lib/pricing";
+import { mergeProduction } from "@/lib/production";
 import { closeIssue, listIssues, repsFor } from "@/lib/goodsIssues";
 import type { GoodsIssue } from "@/lib/goodsIssueShared";
 
@@ -67,12 +68,12 @@ export async function issueCenter(): Promise<R<CenterCtx>> {
     const { data: cs } = custIds.length ? await admin.from("customers").select("id, company, name, phone, email").in("id", custIds) : { data: [] };
     const cust = new Map(((cs || []) as { id: string; company: string; name: string; phone: string | null; email: string | null }[]).map((c) => [c.id, c]));
     const oIds = [...new Set(base.map((i) => i.order_id).filter(Boolean))] as string[];
-    const { data: slots } = oIds.length ? await admin.from("production_slots").select("order_id, day, status, machine_id").in("order_id", oIds).neq("status", "done").order("day") : { data: [] };
+    // the day each job runs and on which press (its first booking not done yet)
+    const { data: slots } = oIds.length ? await admin.from("production_slots").select("order_id, day, status, machine").in("order_id", oIds).neq("status", "done").order("day") : { data: [] };
     const run = new Map<string, { day: string; machine: string }>();
-    for (const x of (slots || []) as { order_id: string; day: string; machine_id: string | null }[]) if (!run.has(x.order_id)) run.set(x.order_id, { day: x.day, machine: x.machine_id || "" });
-    const mIds = [...new Set([...run.values()].map((r) => r.machine).filter(Boolean))];
-    const { data: ms } = mIds.length ? await admin.from("machines").select("id, name").in("id", mIds) : { data: [] };
-    const mName = new Map(((ms || []) as { id: string; name: string }[]).map((m) => [m.id, m.name]));
+    for (const x of (slots || []) as { order_id: string; day: string; machine: string | null }[]) if (!run.has(x.order_id)) run.set(x.order_id, { day: x.day, machine: x.machine || "" });
+    const mList = mergeProduction((s?.data as Record<string, unknown> | null)?.production).machines;
+    const mName = new Map(mList.map((m) => [m.id, m.name]));
     const settings = mergeSettings(s?.data);
     const issues: CenterIssue[] = base.map((i) => {
       const c = i.customer_id ? cust.get(i.customer_id) : undefined, x = ex.get(i.id), r = i.order_id ? run.get(i.order_id) : undefined;

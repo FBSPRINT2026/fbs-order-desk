@@ -76,7 +76,7 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
     ["today", "Arriving today", bucket.today.length, "trucks + UPS"], ["arrived", "Arrived", bucket.arrived.length, "today"],
     ["way", "On the way", bucket.way.length, "in transit"], ["late", "Late", bucket.late.length, "too late or a problem"],
   ];
-  const chips: [Chip, string][] = [["all", "All"], ["ss", "S&S"], ["sanmar", "SanMar"], ["ups", "UPS"], ["unlinked", "Not linked"]];
+  const chips: [Chip, string][] = [["all", "All"], ["ss", "S&S"], ["sanmar", "SanMar"], ["ups", "UPS"], ["unlinked", "Unlinked"]];
   const unlN = unlinked.length;
   return (
     <section className={"panel shp" + (phone ? " phone" : "")}>
@@ -87,7 +87,8 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
             <b>{l}</b><span>{loading ? "…" : n}</span><small>{s}</small></button>)}
         </div>
         <div className="shp-tools">
-          <div className="chips">{chips.map(([k, l]) => <button key={k} type="button" className={"chip" + (chip === k ? " on" : "")} onClick={() => setChip(k)}>{l}{k === "unlinked" && unlN ? <span className="chip-n">{unlN}</span> : null}</button>)}</div>
+          {/* a one-line switch with short words (house rule for 3+ options in a panel) */}
+          <div className="shp-seg" role="tablist" aria-label="Who's bringing it">{chips.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={chip === k} className={chip === k ? "on" : ""} onClick={() => setChip(k)} title={k === "unlinked" ? "Not linked to a job yet" : undefined}>{l}{k === "unlinked" && unlN ? <em>{unlN}</em> : null}</button>)}</div>
           <input type="search" className="shp-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: customer, PO, tracking…" aria-label="Search shipments" />
         </div>
         {loading ? <div className="empty">Loading the shipments…</div> : <div className="shp-list">
