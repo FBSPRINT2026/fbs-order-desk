@@ -531,19 +531,11 @@ export default function GoodsReceiving() {
       {/* goods issues are worked in the Issue Center; the dashboard lists them small on the right (Nov 16, Nick) */}
       {/* Dashboard on its own, the shipment views under Shipments (Nov 11, Nick) */}
       {/* three sections, one look (Nov 19, Nick, A+): Dashboard · Issue Center · Shipments, each with its soft icon tile */}
-      <div className="rvg-nav">
-        <button type="button" className={"rvg-dash rvg-d" + (view === "dash" ? " on" : "")} onClick={() => setView("dash")}>
-          <span className="rvg-ico" aria-hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg></span>
-          <span className="rvg-t"><b>Dashboard</b><small>Count in · trucks · issues</small></span>
-        </button>
-        <button type="button" className={"rvg-dash rvg-i" + (view === "issues" ? " on" : "")} onClick={() => setView("issues")}>
-          <span className="rvg-ico" aria-hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg></span>
-          <span className="rvg-t"><b>Issue Center{issueN ? <span className="aa-n">{issueN}</span> : null}</b><small>Short · damaged · wrong · tell them</small></span>
-        </button>
-        <button type="button" className={"rvg-dash rvg-s" + (view === "today" || view === "goods" ? " on" : "")} onClick={() => setView(shipTab)}>
-          <span className="rvg-ico" aria-hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 4h13v12H1zM14 8h4l4 4v4h-8" /><circle cx="5.5" cy="18.5" r="2" /><circle cx="18.5" cy="18.5" r="2" /></svg></span>
-          <span className="rvg-t"><b>Shipments</b><small>Tracking · goods · linking</small></span>
-        </button>
+      {/* three tabs (Nick, Dec 1 2026: "box fatigue… just call it counting and issue center, and then shipments as 3 tabs") */}
+      <div className="rvg-tabs" data-toolbar role="tablist">
+        <button type="button" role="tab" aria-selected={view === "dash"} className={view === "dash" ? "on" : ""} onClick={() => setView("dash")}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg><span>Counting</span></button>
+        <button type="button" role="tab" aria-selected={view === "issues"} className={view === "issues" ? "on" : ""} onClick={() => setView("issues")}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg><span>Issue Center</span>{issueN ? <em className="bad">{issueN}</em> : null}</button>
+        <button type="button" role="tab" aria-selected={view === "today" || view === "goods"} className={view === "today" || view === "goods" ? "on" : ""} onClick={() => setView(shipTab)}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 4h13v12H1zM14 8h4l4 4v4h-8" /><circle cx="5.5" cy="18.5" r="2" /><circle cx="18.5" cy="18.5" r="2" /></svg><span>Shipments</span></button>
       </div>
       {(view === "today" || view === "goods") && <>
         <div className="aa-sub rvg-sub" role="tablist">

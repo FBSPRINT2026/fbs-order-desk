@@ -1,6 +1,4 @@
 "use client";
-import { issuesFor } from "@/app/goods-issue-actions";
-import type { GoodsIssue } from "@/lib/goodsIssueShared";
 import Link from "next/link";
 import { trackingUrl } from "@/lib/goods";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
@@ -22,6 +20,9 @@ export type DashTruckRow = { key: string; number: number; href: string; who: str
   /** who's sending it (a vendor's name), and its tracking: for the Customer shipments box */ sub?: string; trks?: { carrier: string; tracking: string; status: string; delivered: boolean }[];
   /** for Watch: arrives after it's needed, or its day went by; when it was delivered; what went wrong with it */ late?: boolean; deliveredAt?: string | null; problem?: string };
 type Day = "today" | "tomorrow" | "next" | "later" | "counted";
+type StPick = "here" | "part" | "not" | "issue" | "counted";
+const ST_OF: Record<Exclude<StPick, "counted">, JobState[]> = { here: ["ready"], part: ["partial"], not: ["way", "none"], issue: ["issue"] };
+const ST_CARDS: [StPick, string, string, string][] = [["here", "All here", "every box came · count it", "here"], ["part", "Part here", "more boxes coming", "part"], ["not", "Not here", "on the way or no tracking", "unknown"], ["issue", "Issues", "short, damaged or wrong", "issue"], ["counted", "✓ Counted", "waiting for the press", "counted"]];
 
 const STATE: Record<JobState, { label: string; tone: string }> = {
   ready: { label: "All here", tone: "ok" }, partial: { label: "Partly here", tone: "warn" }, issue: { label: "Problem", tone: "bad" },
@@ -36,7 +37,7 @@ const nextWork = (day: string) => { const d = new Date(day + "T12:00:00"); do d.
 const wkd = (day: string) => new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" });
 const short = (day: string | null) => (day ? new Date(day.slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "");
 
-export default function ReceivingDash({ trucks, localDay, onTruck, onIssue, truckAt = null }: { trucks: DashTruckRow[]; localDay: (iso: string | null | undefined) => string; onTruck: () => void; /** when the S&S truck was received today */ truckAt?: string | null; /** open the Issue Center at this issue */ onIssue?: (id: string) => void }) {
+export default function ReceivingDash({ trucks, localDay, onTruck, truckAt = null }: { trucks: DashTruckRow[]; localDay: (iso: string | null | undefined) => string; onTruck: () => void; /** when the S&S truck was received today */ truckAt?: string | null; /** open the Issue Center at this issue */ onIssue?: (id: string) => void }) {
   const [jobs, setJobs] = useState<CheckJob[] | null>(null);
   // jobs the press has started (or finished): their goods are on the press, off this list (Nov 11, Nick)
   const [started, setStarted] = useState<Set<string>>(new Set());
@@ -50,7 +51,9 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue, truc
   // screen print / embroidery / heat press (Nov 11, Nick, option 1: a full-width switch over the list)
   const [kind, setKind] = useSticky<"all" | JobKind>("receiving.dashKind", "all", AWAY);
   // the days go by the press schedule or the due date (Nov 11, Nick: "we have nothing on the schedule right now")
-  const [by, setBy] = useSticky<"schedule" | "due">("receiving.dashBy", "schedule", AWAY);
+  const [by, setBy] = useSticky<"schedule" | "due" | "status">("receiving.dashBy", "schedule", AWAY);
+  // View by Status (Nick, Dec 1 2026): the cards become All here / Part here / Not here / Issues / Counted
+  const [stPick, setStPick] = useSticky<StPick>("receiving.dashSt", "here", AWAY);
   const [truckDay, setTruckDay] = useSticky<"today" | "tomorrow">("receiving.truckDay", "today", AWAY);
   const [q, setQ] = useState("");
   // click a column to sort by it, again to reverse (Nov 11, Nick)
@@ -135,9 +138,11 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue, truc
     const s = q.trim().toLowerCase().replace(/^#/, "");
     const hit = (j: CheckJob) => `${j.number} ${j.customer} ${j.nickname} ${j.po}`.toLowerCase().includes(s);
     if (s) return { shown: open.filter(hit).sort(sort), grayed: counted.filter(hit).sort(sort) };
+    if (by === "status") return stPick === "counted" ? { shown: [] as CheckJob[], grayed: counted.slice().sort((a, b) => (a.day || "").localeCompare(b.day || "") || a.number - b.number) }
+      : { shown: open.filter((j) => ST_OF[stPick].includes(j.state)).sort(sort), grayed: [] as CheckJob[] };
     if (day === "counted") return { shown: [] as CheckJob[], grayed: counted.slice().sort((a, b) => (a.day || "").localeCompare(b.day || "") || a.number - b.number) };
     return { shown: open.filter((j) => dayOf(j) === day).sort(sort), grayed: counted.filter((j) => dayOf(j) === day).sort(sort) };
-  }, [open, counted, q, day, by, sortBy, onSched]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, counted, q, day, by, stPick, sortBy, onSched]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tDay = truckDay === "today" ? today : d1;
   const truckOf = (sup: string) => trucks.filter((r) => r.supplier === sup && localDay(r.at) === tDay && (truckDay === "tomorrow" || r.state !== "arrived" || localDay(r.at) === today));
@@ -238,6 +243,10 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue, truc
     if (started.has(j.ref)) return meter("Pieces counted", 0, "red", `On the press · not counted · ${pcs} pcs`);
     return meter("Pieces counted", 0, "gray", `Not counted yet · ${pcs} pcs`);
   };
+  /** Status view: the picked state's jobs under the day each runs */
+  const daySections = (js: CheckJob[]) => ([["today", "Today", "runs today or late"], ["tomorrow", `Tomorrow · ${short(d1)}`, ""], ["next", short(d2), ""], ["later", "Later", "after that, or not on the schedule yet"]] as [Day, string, string][])
+    .map(([k, l, h]) => ({ key: "day", label: l, hint: h, jobs: js.filter((j) => dayOf(j) === k) })).filter((x) => x.jobs.length);
+  const stN = (k: StPick) => (k === "counted" ? counted.length : open.filter((j) => ST_OF[k].includes(j.state)).length);
   const DAYS: [Day, string][] = [["today", "Today"], ["tomorrow", "Tomorrow"], ["next", "Next day"], ["later", "Later"]];
   const KINDS: ["all" | JobKind, string][] = [["all", "All"], ["sp", "SP"], ["emb", "EMB"], ["hp", "HP"]];
   return (
@@ -248,18 +257,21 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue, truc
         <section className="panel">
           {/* the days as big cards, each with how many jobs (Nick, Dec 1 2026, T1a: "they get stuck on one tab"), then
               Departments, the search and Days by on one labeled line */}
-          <div className="rvd-dcards" role="tablist" aria-label="Day">
+          {by === "status" ? <div className="rvd-dcards" role="tablist" aria-label="Status">
+            {ST_CARDS.map(([k, l, sub, tone]) => <button key={k} type="button" role="tab" aria-selected={!q.trim() && stPick === k} className={"rvd-dc st-" + tone + (!q.trim() && stPick === k ? " on" : "")} onClick={() => { setStPick(k); setQ(""); }}>
+              <b>{l}</b><span>{jobs ? stN(k) : "…"} job{jobs && stN(k) === 1 ? "" : "s"}</span><small>{sub}</small></button>)}
+          </div> : <div className="rvd-dcards" role="tablist" aria-label="Day">
             {DAYS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={!q.trim() && day === k} className={"rvd-dc" + (!q.trim() && day === k ? " on" : "")} onClick={() => { setDay(k); setQ(""); }}>
               <b>{l}</b><span>{jobs ? n(k) : "…"} job{jobs && n(k) === 1 ? "" : "s"}</span><small>{k === "today" ? "runs today or late" : k === "tomorrow" ? short(d1) : k === "next" ? short(d2) : `after ${short(d2).split(",")[0]}`}</small></button>)}
             <button type="button" role="tab" aria-selected={!q.trim() && day === "counted"} className={"rvd-dc ok" + (!q.trim() && day === "counted" ? " on" : "")} onClick={() => { setDay("counted"); setQ(""); }}>
               <b>✓ Counted</b><span>{jobs ? n("counted") : "…"} job{jobs && n("counted") === 1 ? "" : "s"}</span><small>waiting for the press</small></button>
-          </div>
+          </div>}
           <div className="rvd-top">
             <span className="rvd-lbl">Departments</span>
             <div className="rvd-kind" role="tablist">{KINDS.map(([k, l]) => <button key={k} type="button" title={k === "sp" ? "Screen print" : k === "emb" ? "Embroidery" : k === "hp" ? "Heat press" : "Everything"} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l}<span className="rvd-n">{jobs ? kindN(k) : "…"}</span></button>)}</div>
             <input className="rvd-q" placeholder="Find an order or filter: All My Sons, 40478…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <span className="rvd-lbl">Days by</span>
-            <div className="rvd-by" role="group" aria-label="Days by">{([["schedule", "Press day"], ["due", "Due date"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div>
+            <span className="rvd-lbl">View by</span>
+            <div className="rvd-by" role="group" aria-label="View by">{([["schedule", "Press day"], ["due", "Due date"], ["status", "Status"]] as const).map(([k, l]) => <button key={k} type="button" className={by === k ? "on" : ""} onClick={() => setBy(k)}>{l}</button>)}</div>
           </div>
           {msg && <div className="banner" style={{ margin: "8px 12px 0" }}>{msg}</div>}
           {err ? <div className="empty">{err}</div> : !jobs ? <div className="empty">Loading…</div> : !shown.length && !grayed.length ? <div className="empty">{q.trim() ? "No order matches." : day === "counted" ? "Nothing counted is waiting for the press." : day === "today" ? "Nothing to count in today." : "Nothing to count in that day."}</div> : (
@@ -267,7 +279,7 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue, truc
               <thead><tr>{([["number", "Order #"], ["customer", "Customer"], ["due", "Due date"], ["status", "Boxes here"], ["pcs", "Pieces counted"]] as const).map(([k, l]) => (
                 <th key={k} className={"rvd-th" + (sortBy?.k === k ? " on" : "")} onClick={() => setSortBy((x) => (x?.k === k ? (x.dir === 1 ? { k, dir: -1 } : null) : { k, dir: 1 }))} title="Sort by this">{l}<span className="rvd-ar" aria-hidden>{sortBy?.k === k ? (sortBy.dir === 1 ? "▲" : "▼") : "↕"}</span></th>
               ))}<th /></tr></thead>
-              <tbody>{(sortBy ? [{ key: "all", label: "", hint: "", jobs: shown }] : countSections<CheckJob>(shown)).map((sec) => <Fragment key={sec.key}>{sec.label && <tr className="rvd-secrow"><td colSpan={6}><SecBar k={sec.key} label={sec.label} n={sec.jobs.length} hint={sec.hint} /></td></tr>}{sec.jobs.map((j) => {
+              <tbody>{(sortBy ? [{ key: "all", label: "", hint: "", jobs: shown }] : by === "status" ? daySections(shown) : countSections<CheckJob>(shown)).map((sec) => <Fragment key={sec.key}>{sec.label && <tr className="rvd-secrow"><td colSpan={6}><SecBar k={sec.key} label={sec.label} n={sec.jobs.length} hint={sec.hint} /></td></tr>}{sec.jobs.map((j) => {
                 return (
                   <tr key={j.ref} className={day === "today" && !q.trim() && j.state !== "way" && j.state !== "none" ? "rvd-urg" : ""}>
                     <td className="nw rvd-c-no" data-label=""><Link className="ordno" href={j.ref.startsWith("pv:") ? `/shop/archive/${j.ref.slice(3)}` : `/shop/orders/${j.ref}`}>#{j.number}</Link>{j.kind !== "other" && <span className={"rvd-k " + j.kind}>{j.kind.toUpperCase()}</span>}</td>
@@ -304,8 +316,6 @@ export default function ReceivingDash({ trucks, localDay, onTruck, onIssue, truc
         {truck("ss", "S&S", "ss")}
         {truck("sanmar", "SanMar", "sm")}
         {truck("other", "Customer shipments", "cs")}
-        <WatchSide trucks={trucks} localDay={localDay} />
-        <IssuesSide onIssue={onIssue} />
         </div>
       </aside>
       {modals}
@@ -324,72 +334,13 @@ const SEC_WHY: Record<string, string> = {
   issue: "Short, damaged or wrong. Worked in the Issue Center.", unknown: "No tracking to go by. It may be on the shelf.",
   way: "Not delivered yet.", counted: "Counted. It drops off when the press starts it.",
 };
-const SEC_IC: Record<string, string> = { here: "📦", part: "◐", issue: "⚠", unknown: "?", way: "🚚", counted: "✓" };
 function SecBar({ k, label, n, hint }: { k: string; label: string; n: number; hint?: string }) {
   return (
     <div className={"rvd-bar rvd-bar-" + k}>
-      <span className="rvd-bar-i" aria-hidden>{SEC_IC[k] || "↓"}</span>
-      <b>{label}</b><span className="rvd-bar-n">{n} job{n === 1 ? "" : "s"}</span>
+      <span className="rvd-bar-d" aria-hidden />
+      <b>{label}</b><span className="rvd-bar-n">{n}</span>
       <span className="rvd-bar-h">{SEC_WHY[k] || hint}</span>
     </div>
-  );
-}
-
-/**
- * The open goods issues in a few lines on the right (Nick, Nov 16 2026: "instead of… this big long issues list… a small
- * right panel that just says issues and list them out quickly"); each opens the Issue Center at that issue, where
- * they're worked.
- */
-function IssuesSide({ onIssue }: { onIssue?: (id: string) => void }) {
-  const [list, setList] = useState<GoodsIssue[] | null>(null);
-  useEffect(() => { void issuesFor({}).then((r) => setList(r.ok ? r.issues.filter((i) => !i.closed_at) : [])); }, []);
-  return (
-    <section className="panel rvd-isd">
-      <div className="panel-h"><h2>Issues</h2><span className="faint">{list ? (list.length ? `${list.length} open` : "none open") : "…"}</span></div>
-      <div className="rvd-isd-b">
-        {list && !list.length && <div className="faint rvd-isd-none">All good · no issues</div>}
-        {(list || []).map((i) => (
-          <button key={i.id} type="button" className="rvd-isd-r" onClick={() => onIssue?.(i.id)}>
-            <span className="rvd-isd-1"><b>#{i.number}</b><span>{i.title}</span><span className={"rvd-isd-t" + (i.status === "open" ? " us" : "")}>{i.status === "open" ? "Needs us" : i.status === "replacing" ? "Fix coming" : "Told them"}</span></span>
-            <span className="rvd-isd-2">{i.nickname || i.detail}</span>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/**
- * Watch (Nick, Nov 19 2026, "yes to all"): what needs a look on the shipments, beside the trucks. Late: on the way and
- * arriving after it's needed, or its delivery day went by. Here today: delivered today. Problems: a carrier exception or
- * a label never scanned. Each row opens its job; Shipments has the full lists.
- */
-function WatchSide({ trucks, localDay }: { trucks: DashTruckRow[]; localDay: (iso: string | null | undefined) => string }) {
-  const [tab, setTab] = useSticky<"late" | "here" | "prob">("receiving.watch", "late");
-  const t0 = localDay(new Date().toISOString());
-  const lists = {
-    late: trucks.filter((r) => r.state !== "arrived" && r.late),
-    here: trucks.filter((r) => r.state === "arrived" && localDay(r.deliveredAt) === t0),
-    prob: trucks.filter((r) => r.state === "problem"),
-  };
-  const TABS: ["late" | "here" | "prob", string][] = [["late", "Late"], ["here", "Here today"], ["prob", "Problems"]];
-  const day = (iso: string | null) => (iso ? new Date(iso.slice(0, 10) + "T12:00").toLocaleDateString([], { weekday: "short", month: "numeric", day: "numeric" }) : "");
-  const rows = lists[tab];
-  return (
-    <section className="panel rvw">
-      <div className="panel-h"><h2>Watch</h2></div>
-      <div className="rvw-seg" role="tablist">{TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={(tab === k ? "on " : "") + k} onClick={() => setTab(k)}>{l}<em>{lists[k].length}</em></button>)}</div>
-      <div className="rvw-b">
-        {!rows.length && <div className="faint rvw-none">{tab === "late" ? "Nothing running late." : tab === "here" ? "Nothing delivered yet today." : "No delivery problems."}</div>}
-        {rows.slice(0, 12).map((r) => (
-          <div key={r.key} className="rvw-r">
-            <span className="rvw-1">{r.number ? <Link className="ordno" href={r.href}>#{r.number}</Link> : <span className="rvw-nl">not linked</span>} <span data-notranslate>{r.who}</span></span>
-            <span className="rvw-2"><span data-notranslate>{r.sub || "—"}{r.boxes ? ` · ${r.boxes} box${r.boxes === 1 ? "" : "es"}` : ""}</span><em className={tab === "here" ? "ok" : "bad"}>{tab === "here" ? (r.deliveredAt && r.deliveredAt.length > 10 ? new Date(r.deliveredAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Here") : tab === "late" ? (r.at ? `arrives ${day(r.at)}` : "no date") : r.problem || "Problem"}</em></span>
-          </div>
-        ))}
-        {rows.length > 12 && <div className="faint rvw-none">+{rows.length - 12} more under Shipments</div>}
-      </div>
-    </section>
   );
 }
 
