@@ -91,7 +91,7 @@ export default function ShippingCenter({ embedded = false, shipReq = null, filte
 
   const load = useCallback(async () => {
     const [n, p, st, pt] = await Promise.all([
-      sb.from("orders").select("id, number, nickname, qty, due_date, customer_id, ship_to, ship_method, po_number, third_party, flags, groups").is("discarded_at", null).eq("status", "ready").eq("delivery_method", "ship").order("due_date", { ascending: true, nullsFirst: false }),
+      sb.from("orders").select("id, number, nickname, qty, due_date, customer_id, ship_to, ship_method, po_number, third_party, flags, groups, status").is("discarded_at", null).eq("status", "ready").eq("delivery_method", "ship").order("due_date", { ascending: true, nullsFirst: false }),
       sb.from("archived_orders").select("id, visual_id, nickname, qty, due_date, customer_id, po_number, status_name, ship:data->shippingAddress, delivery:data->deliveryMethod, contact:data->contact").is("removed_at", null).ilike("status_name", "%ready to ship%").gte("due_date", oldLiveSince()).order("due_date", { ascending: true, nullsFirst: false }).limit(300),
       sb.from("settings").select("data").eq("id", 1).maybeSingle(),
       // still in production with a part printed: Partly printed · can ship part (Nick, Nov 19 2026)
@@ -119,8 +119,12 @@ export default function ShippingCenter({ embedded = false, shipReq = null, filte
     const list: Item[] = [
       ...news.map((o): Item => {
         const c = cust[o.customer_id || ""];
+        // an order that's Ready to ship with a shipment already gone was sent back to Ready for the rest (Dec 2, #50073: the
+        // tees went by tracking added by hand, the order was set back to Ready for the embroidery and dropped off the list):
+        // what shipped is a part, the rest ships as its own
+        const sh = shipOf("order_id", o.id), gone = sh?.status === "shipped" && (o as { status?: string }).status === "ready";
         return { kind: "order", printavo: false, id: o.id, number: String(o.number), job: o.nickname, customerId: o.customer_id, customer: custLabel(c) || "—", pieces: o.qty || 0, due: o.due_date,
-          to: addressFromText(o.ship_to || c?.ship_address || c?.address || "", c?.name || "", c?.company || ""), service: o.ship_method || "", ...billOf(c, o.third_party), shipOn: c?.ship_on || "", shipment: shipOf("order_id", o.id), rest: restOf(o as { flags?: unknown }), kinds: kindsOf((o as { groups?: Group[] }).groups), po: o.po_number || "" };
+          to: addressFromText(o.ship_to || c?.ship_address || c?.address || "", c?.name || "", c?.company || ""), service: o.ship_method || "", ...billOf(c, o.third_party), shipOn: c?.ship_on || "", shipment: gone ? null : sh, rest: gone || restOf(o as { flags?: unknown }), kinds: kindsOf((o as { groups?: Group[] }).groups), po: o.po_number || "" };
       }),
       ...pvs.map((o): Item => {
         const c = cust[o.customer_id];
