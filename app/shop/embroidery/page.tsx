@@ -90,10 +90,8 @@ export default function EmbroideryHub() {
         {/* Digitizing: the shop's summary card, and the Digitizing center itself as a pop-up over the Hub (Nick, Dec 2 2026:
             "open the digitizing center… a pop-up with everything in the normal digitizing center… take pictures, send a customer") */}
         <h2 className="emc-h"><i className="emc-dot sew" />Digitizing</h2>
-        <div className="emh-dgzc">
-          <div className="stats">{DGZ.map(([k, l, c]) => <button key={k} type="button" className="stat" onClick={() => openDgz(k)}><div className="k" style={{ color: c }}>{l}</div><div className="v">{sews ? sews.counts[k] : "…"}</div></button>)}</div>
-          <button type="button" className="emh-dgzgo" onClick={() => openDgz()}>Open the Digitizing center</button>
-        </div>
+        <div className="stats emh-dgzs">{DGZ.map(([k, l]) => <button key={k} type="button" className="stat" onClick={() => openDgz(k)}><div className="k">{l}</div><div className="v">{sews ? sews.counts[k] : "…"}</div></button>)}</div>
+        <button type="button" className="emh-dgzgo" onClick={() => openDgz()}>Open the Digitizing center</button>
         <h2 className="emc-h" ref={nextRef}><i className="emc-dot next" />Next <span className="faint">{f.next.length}</span>
           {pickFor && <span className="emh-for">Pick a job for the {mName(pickFor)} <button type="button" className="btn sm ghost" onClick={() => setPickFor("")}>Cancel</button></span>}</h2>
         <input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -126,10 +124,10 @@ function Sheet({ title, sub, onClose, children }: { title: string; sub?: string;
     <button type="button" className="emc-big ghost" onClick={onClose}>Cancel</button></div></div>;
 }
 
-function JobRow({ j, today, onPick, extra, tag }: { j: EmbJob; today: string; onPick?: () => void; extra?: React.ReactNode; /** say its kind (the All list) */ tag?: boolean }) {
+function JobRow({ j, today, onPick, extra, tag, n }: { /** its place in the list shown */ n?: number; j: EmbJob; today: string; onPick?: () => void; extra?: React.ReactNode; /** say its kind (the All list) */ tag?: boolean }) {
   const nb = needWords(j.needBy, today);
   return <div className={"emc-job" + (onPick ? " tap" : "")} role={onPick ? "button" : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick} onKeyDown={(e) => { if (onPick && e.key === "Enter") onPick(); }}>
-    <span className="emc-rank">{j.rank ?? "·"}</span>
+    <span className="emc-rank">{n ?? j.rank ?? "·"}</span>
     <div className="emc-jm">{tag && <span className={"emh-kt " + j.kind}>{KIND_WORD[j.kind]}</span>}<b>#{j.number} {j.job}</b>{j.firm && <span className="emc-tag firm">Firm</span>}{j.rush && <span className="emc-tag rush">Rush</span>}{j.priority && <span className="emc-tag pri">Priority</span>}
       <small>{j.customer} · {j.pcs} pcs{j.stitches ? ` · ${Math.round(j.stitches / 100) / 10}k` : ""} · <span className={"emc-g " + j.goods}>{j.goods === "counted" ? "✓ Counted" : j.goods === "issue" ? "Goods issue" : j.goods === "partial" ? "Partly counted" : "Not counted"}</span></small>
       {nb && <span className="emc-need">{nb}</span>}{j.needBy?.note && <small className="emc-nn">{j.needBy.note}</small>}</div>
@@ -140,7 +138,7 @@ function JobList({ f, kind, q, sort = "rank", onPick, onStart }: { f: EmbFloor; 
   const t = q.trim().toLowerCase();
   const list = sorted(f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : kind === "all" || j.kind === kind)), sort);
   if (!list.length) return <p className="faint emc-none">{t ? "No job matches." : "Nothing waiting here."}</p>;
-  return <div className="emc-list emh-list">{list.map((j) => <JobRow key={j.orderId} j={j} today={f.today} tag={kind === "all" || !!t} extra={<span className="emh-vs"><button type="button" className="emh-view" onClick={() => onPick(j)}>View</button>{onStart && <button type="button" className="emh-go" onClick={() => onStart(j)}>▶ Start</button>}</span>} />)}</div>;
+  return <div className="emc-list emh-list">{list.map((j, i) => <JobRow key={j.orderId} n={i + 1} j={j} today={f.today} tag={kind === "all" || !!t} extra={<span className="emh-vs"><button type="button" className="emh-view" onClick={() => onPick(j)}>View</button>{onStart && <button type="button" className="emh-go" onClick={() => onStart(j)}>▶ Start</button>}</span>} />)}</div>;
 }
 
 function StartSheet({ f, job, machine, onClose, onDone }: { f: EmbFloor; job: EmbJob; machine?: string; onClose: () => void; onDone: (m: string) => void }) {
@@ -211,7 +209,7 @@ function LineUp({ f, kind, setKind, reload, say }: { f: EmbFloor; kind: Kind; se
     {groups.map((g) => <div key={g.key || "all"} className="emc-grp">
       {kind !== "bulk" && <div className="emc-gh">{g.jobs.length > 1 ? `Same logo · ${g.jobs.length} jobs` : "Its own logo"}</div>}
       {g.jobs.map((j) => { const i = list.indexOf(j); return <div key={j.orderId}>
-        <JobRow j={j} today={f.today} extra={<span className="emc-ops">
+        <JobRow j={j} n={i + 1} today={f.today} extra={<span className="emc-ops">
           <button type="button" className="btn sm" aria-label="Move up" disabled={i === 0} onClick={() => void save(move(j, i - 1), `#${j.number} moved up.`)}>▲</button>
           <button type="button" className="btn sm" aria-label="Move down" disabled={i === list.length - 1} onClick={() => void save(move(j, i + 1), `#${j.number} moved down.`)}>▼</button>
           <button type="button" className="btn sm primary" onClick={() => void runNext(j)}>Run next</button>
