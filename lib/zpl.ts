@@ -42,7 +42,7 @@ class Z {
     const w = o.w || 812 - x, lines = o.lines || 1, al = o.align === "C" ? "center" : o.align === "R" ? "right" : "left";
     // the Zebra's font is narrow (about half its height per letter): draw Arial squeezed to match, wrapping at the same width
     const sq = 0.74;
-    this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${h * lines * 1.05}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w / sq}px;font:700 ${h}px/${h * 1.02}px Arial,'Helvetica Neue',sans-serif;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${h * lines * 1.05}px;transform:scaleX(${sq});transform-origin:${al === "center" ? "center" : al} top;margin-left:${al === "center" ? (w - w / sq) / 2 : al === "right" ? w - w / sq : 0}px">${esc(plain(s))}</div></foreignObject>`);
+    this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${h * lines * 1.05}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w / sq}px;font:800 ${h}px/${h * 1.02}px Arial,'Helvetica Neue',sans-serif;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${h * lines * 1.05}px;transform:scaleX(${sq});transform-origin:${al === "center" ? "center" : al} top;margin-left:${al === "center" ? (w - w / sq) / 2 : al === "right" ? w - w / sq : 0}px">${esc(plain(s))}</div></foreignObject>`);
   }
   box(x: number, y: number, w: number, h: number, t = 2, fill = false) {
     const { n } = this; this.out.push(`^FO${n(x)},${n(y)}^GB${n(w)},${n(h)},${fill ? n(Math.min(w, h)) : Math.max(1, n(t))}^FS`);
@@ -84,12 +84,14 @@ function drawBoxLabel(z: Z, j: JobCard, box: number, of: number): Z {
   z.text(L, 24, 92, `#${j.number}`, { w: 340 });
   // delivery tag, and RUSH under it
   const tag = j.delivery === "ship" ? "SHIP" : j.delivery === "deliver" ? "DELIVERY" : "PICKUP";
-  z.box(372, 20, 196, 46, 0, true); z.text(372, 28, 34, tag, { w: 196, align: "C", reverse: true });
-  if (j.rush) { z.box(372, 74, 196, 46, 0, true); z.text(372, 82, 34, "RUSH", { w: 196, align: "C", reverse: true }); }
+  // outlined, never a black bar: a thermal printer prints solid black blotchy and the words in it break up (Nick, Dec 3
+  // 2026, option A: "anytime we have like a black box filling in, it's not a good thing")
+  z.box(372, 20, 196, 50, 5); z.text(372, 28, 36, tag, { w: 196, align: "C" });
+  if (j.rush) { z.box(372, 76, 196, 50, 5); z.text(372, 84, 36, "RUSH", { w: 196, align: "C" }); }
   z.text(590, 18, 34, "BOX", { w: W - 568, align: "R" });
   if (of) z.text(590, 52, 64, `${box} OF ${of}`, { w: W - 568, align: "R" });
-  else { z.line(596, 104, 64, 4); z.text(664, 64, 40, "OF", { w: 60, align: "C" }); z.line(W + L - 64, 104, 64, 4); } // box count not known yet: written in
-  z.line(L, 132, W, 4);
+  else { z.line(596, 104, 64, 5); z.text(664, 64, 40, "OF", { w: 60, align: "C" }); z.line(W + L - 64, 104, 64, 5); } // box count not known yet: written in
+  z.line(L, 132, W, 6);
 
   // job name + PO on the left, the QR (phone menu) on the right, the barcode under the name
   // the customer, the whole job name and the PO (Nick, Nov 13: the QR scanner reads the square code, so no barcode,
@@ -109,48 +111,53 @@ function drawBoxLabel(z: Z, j: JobCard, box: number, of: number): Z {
   const sizes = [...new Set(rows.flatMap((r) => r.sizes.map((s) => s.label)))].sort((a, b) => bySize(a.toUpperCase(), b.toUpperCase()));
   const gy = Math.max(y, qrEnd) + 18, foot = 1218 - 92;
   // rows grow to fill the label (room to write what's in the box); at least 54 dots each
-  const maxRows = Math.max(1, Math.min(rows.length, Math.floor((foot - gy - 80) / 54)));
-  const rh = Math.min(320, Math.floor((foot - gy - 80) / Math.max(1, maxRows)));
+  // room under the grid's header (42) for the note line (60), so the rows never run into it
+  const room = foot - gy - 42 - 60;
+  const maxRows = Math.max(1, Math.min(rows.length, Math.floor(room / 72)));
+  const rh = Math.min(320, Math.floor(room / Math.max(1, maxRows)));
   const itemW = sizes.length > 8 ? 190 : 230, cols = sizes.length + 1, cw = Math.floor((W - itemW) / Math.max(1, cols));
-  z.box(L, gy, W, 38, 0, true);
-  z.text(L + 8, gy + 8, 24, "ITEM", { reverse: true });
-  sizes.forEach((s, i) => z.text(L + itemW + i * cw, gy + 8, 24, s, { w: cw, align: "C", reverse: true }));
-  z.text(L + itemW + sizes.length * cw, gy + 8, 24, "TOTAL", { w: cw, align: "C", reverse: true });
+  // the header row outlined with black words, not a black bar (thin lines and fills print badly on the Zebra)
+  z.box(L, gy, W, 42, 5);
+  z.text(L + 10, gy + 8, 28, "ITEM");
+  sizes.forEach((s, i) => { z.line(L + itemW + i * cw, gy, 4, 42); z.text(L + itemW + i * cw, gy + 8, 28, s, { w: cw, align: "C" }); });
+  z.line(L + itemW + sizes.length * cw, gy, 4, 42);
+  z.text(L + itemW + sizes.length * cw, gy + 8, 28, "TOTAL", { w: cw, align: "C" });
   rows.slice(0, maxRows).forEach((r, ri) => {
-    const y = gy + 38 + ri * rh;
-    z.box(L, y, W, rh, 2);
-    z.text(L + 6, y + 6, 24, r.style || r.desc || "Item", { w: itemW - 10 });
-    z.text(L + 6, y + 32, 20, r.color, { w: itemW - 10 });
+    const y = gy + 42 + ri * rh - 5;
+    z.box(L, y, W, rh + 5, 5);
+    z.text(L + 10, y + 10, 30, r.style || r.desc || "Item", { w: itemW - 16 });
+    z.text(L + 10, y + 44, 24, r.color, { w: itemW - 16, lines: 2 });
     sizes.forEach((s, i) => {
       const x = L + itemW + i * cw, q = r.sizes.find((v) => v.label === s)?.qty || 0;
-      z.line(x, y, 2, rh);
+      z.line(x, y, 4, rh + 5);
       // what's in this box (Nick, Nov 16 2026, option 1): a small box in the middle with ALL under it, ticked when every
       // one of that size is in it; a line at the bottom to write how many when it's only some
       if (q) {
-        z.text(x + 5, y + 4, 22, String(q));
-        const ck = 24, ly = y + rh - 10;
-        if (rh >= 84) {
-          const cy = y + 30 + Math.max(0, Math.floor((rh - 30 - 24 - 16 - 30) / 3));
-          z.box(x + Math.floor((cw - ck) / 2), cy, ck, ck, 3);
-          z.text(x, cy + ck + 4, 14, "ALL", { w: cw, align: "C" });
-        } else z.box(x + cw - ck - 6, y + 6, ck, ck, 3);
-        z.line(x + cw * 0.14, ly, cw * 0.72, 3);
-      } else z.line(x + cw * 0.3, y + rh / 2, cw * 0.4, 3);
+        // the ordered number big in the middle, then the ALL box, then the line to write how many
+        const ck = 36, ly = y + rh - 16;
+        if (rh >= 140) z.text(x, y + 10, 40, String(q), { w: cw, align: "C" }); else z.text(x + 8, y + 10, 32, String(q), { w: cw - ck - 16 });
+        if (rh >= 140) {
+          const cy = y + 62 + Math.max(0, Math.floor((rh - 62 - ck - 24 - 40) / 3));
+          z.box(x + Math.floor((cw - ck) / 2), cy, ck, ck, 5);
+          z.text(x, cy + ck + 6, 20, "ALL", { w: cw, align: "C" });
+        } else z.box(x + cw - ck - 8, y + 10, ck, ck, 5);
+        z.line(x + cw * 0.14, ly, cw * 0.72, 5);
+      } else z.line(x + cw * 0.3, y + rh / 2, cw * 0.4, 5);
     });
     const tx = L + itemW + sizes.length * cw;
-    z.line(tx, y, 2, rh); z.text(tx + 5, y + 4, 22, String(r.total));
+    z.line(tx, y, 4, rh + 5); z.text(tx, y + 10, 40, String(r.total), { w: cw, align: "C" });
   });
-  const after = gy + 38 + Math.min(rows.length, maxRows) * rh + 8;
+  const after = gy + 42 + Math.min(rows.length, maxRows) * rh + 8;
   if (rows.length > maxRows) z.text(L, after, 22, `+ ${rows.length - maxRows} more item${rows.length - maxRows === 1 ? "" : "s"} (see the work order)`);
   else if (!rows.length) z.text(L, after, 24, "No garments on this order yet.");
-  z.text(L, foot - 40, 20, "Small # = ordered. Tick ALL, or write how many on the line.", { w: 590 });
-  z.text(L + 590, foot - 40, 24, `Order: ${j.qty} pcs`, { w: W - 590, align: "R" });
+  z.text(L, foot - 44, 24, "Tick ALL, or write how many on the line.", { w: 520 });
+  z.text(L + 520, foot - 46, 30, `Order: ${j.qty} pcs`, { w: W - 520, align: "R" });
 
   // footer
-  z.box(L, foot, W, 70, 3);
-  z.text(L + 10, foot + 10, 22, "PACKED BY");
-  z.line(L + 470, foot, 3, 70);
-  z.text(L + 470, foot + 20, 34, "THANK YOU!", { w: W - 470, align: "C" });
+  z.box(L, foot, W, 74, 5);
+  z.text(L + 12, foot + 12, 28, "PACKED BY");
+  z.line(L + 470, foot, 5, 74);
+  z.text(L + 470, foot + 20, 38, "THANK YOU!", { w: W - 470, align: "C" });
   return z;
 }
 
