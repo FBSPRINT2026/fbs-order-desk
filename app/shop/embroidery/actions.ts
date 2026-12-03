@@ -152,6 +152,35 @@ export async function embStart(p: { orderId: string; machine: string; heads: num
   } catch (e) { return fail(e); }
 }
 
+/**
+ * Change the heads a job on a machine is sewing on (Amanda, Dec 3 2026: "when a job is already assigned to a machine…
+ * adjust the heads… sometimes that changes"). What's sewn so far stays; the rest is figured at the new heads, so its
+ * finish and the jobs after it move with it. Fewer than the machine has says why, like Start job.
+ */
+export async function embHeads(slotId: string, heads: number, why?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { admin, by } = await staff();
+    const ps = await prodSettings(admin);
+    const { data: s } = await admin.from("production_slots").select("id, order_id, machine, status, started_at, minutes, note").eq("id", slotId).maybeSingle();
+    if (!s || !["running", "paused"].includes(String(s.status))) throw new Error("That job isn't on a machine.");
+    const m = embMachines(ps).find((x) => x.id === s.machine);
+    if (!m) throw new Error("That machine isn't an embroidery machine.");
+    const h = Math.max(1, Math.min(m.heads || 1, Math.round(heads)));
+    const { data: o } = await admin.from("orders").select("id, groups, lines").eq("id", s.order_id).maybeSingle();
+    const need = o ? needsForOrder(ps, o as unknown as Order).find((n) => n.type === "embroidery") : null;
+    const used = s.started_at ? Math.max(0, Math.round((Date.now() - +new Date(s.started_at)) / 60000)) : 0;
+    const left = s.minutes ? Math.max(0, 1 - used / s.minutes) : 1;
+    const full = need ? estimate(ps, need, { ...m, heads: h } as Machine).minutes : s.minutes;
+    const minutes = Math.max(used + 1, Math.round(used + left * full));
+    const was = String(s.note || "").match(/(\d+) of \d+ heads/)?.[1];
+    const note = `${h} of ${m.heads} heads${h < (m.heads || 1) && why ? ` · ${why}` : ""}`;
+    const now = new Date().toISOString();
+    await admin.from("production_slots").update({ minutes, note, updated_at: now }).eq("id", slotId);
+    await admin.from("production_slot_log").insert({ slot_id: slotId, order_id: s.order_id, machine: s.machine, action: "heads", note: `Embroidery Hub · heads ${was || m.heads} → ${note}`, by });
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
 /** Pause / Resume / Move to cleaning up / Complete on a job that's on a machine */
 export async function embAct(slotId: string, action: "pause" | "resume" | "cleaning" | "complete", why?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {

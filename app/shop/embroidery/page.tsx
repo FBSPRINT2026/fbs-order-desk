@@ -6,7 +6,7 @@ import { JobPeek } from "@/components/StationShell";
 import DstPreview from "@/components/DstPreview";
 import { readDst, type DstInfo } from "@/lib/dst";
 import Digitizing from "@/app/shop/digitizing/page";
-import { embSewouts, embWorkOrder, type EmbDgzCounts, type EmbWo, loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type NeedBy } from "./actions";
+import { embSewouts, embWorkOrder, type EmbDgzCounts, type EmbWo, loadEmbFloor, embEstimate, embStart, embAct, embHeads, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type NeedBy } from "./actions";
 
 /**
  * Embroidery Hub (Nick, Dec 2 2026): the embroidery room's iPad, signed in as embroidery@fbsprint.com (it opens here: app/page.tsx,
@@ -75,6 +75,7 @@ export default function EmbroideryHub() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [runSheet, setRunSheet] = useState<EmbRun | null>(null);
+  const [headsFor, setHeadsFor] = useState<EmbRun | null>(null);
   const [start, setStart] = useState<EmbJob | null>(null);
   // a free machine's "Start a job here": the next job picked opens on that machine
   // a job tapped anywhere on the Hub: its simplified work order (the shop computers' job view), with Start job on it
@@ -100,7 +101,8 @@ export default function EmbroideryHub() {
           const used = x.startedAt ? Math.max(0, Math.round((Date.now() - +new Date(x.startedAt)) / 60000)) : 0;
           const pct = x.minutes ? Math.min(100, Math.round((used / x.minutes) * 100)) : 0;
           return <div key={m.id} className={"emh-m " + (x.status === "paused" ? "paused" : "run")}>
-            <div className="emh-mn">{m.name}{x.status === "paused" ? " · PAUSED" : ""}{x.heads && x.heads < m.heads ? ` · ${x.heads} of ${m.heads} heads` : ""}<span>{ago(x.startedAt)}{runs.length > 1 ? ` · +${runs.length - 1} more` : ""}</span></div>
+            <div className="emh-mn">{m.name}{x.status === "paused" ? " · PAUSED" : ""}<span>{ago(x.startedAt)}{runs.length > 1 ? ` · +${runs.length - 1} more` : ""}</span></div>
+            <button type="button" className="emh-hd" onClick={() => setHeadsFor(x)} title="Change the heads sewing it">{x.heads || m.heads} of {m.heads} heads · Change</button>
             <button type="button" className="emh-open" onClick={() => setPeek({ id: x.orderId })}><b>#{x.number} {x.job}</b><small>{x.customer} · {x.pcs} pcs{x.status === "paused" && x.note ? ` · ${x.note}` : ""}</small></button>
             <div className="emh-bar" title={x.minutes ? `About ${x.minutes} min planned` : ""}>{x.status !== "paused" && <i style={{ width: pct + "%" }} />}</div>
             <div className="emh-btns">
@@ -130,6 +132,8 @@ export default function EmbroideryHub() {
         <JobList f={f} kind={q ? null : hubKind} q={q} sort={sort} onPick={(j) => setPeek({ id: j.orderId, job: j })} onStart={setStart} />
       </div> : <LineUp f={f} kind={kind} setKind={setKind} reload={load} say={say} />}
 
+      {headsFor && <HeadsSheet run={headsFor} max={f.machines.find((m) => m.id === headsFor.machine)?.heads || 1} name={mName(headsFor.machine)} busy={busy} onClose={() => setHeadsFor(null)}
+        onSave={(h, why) => act(() => embHeads(headsFor.slotId, h, why), `#${headsFor.number} now on ${h} head${h === 1 ? "" : "s"}.`).then(() => setHeadsFor(null))} />}
       {runSheet && <Sheet title={`#${runSheet.number} ${runSheet.job}`} sub={`${mName(runSheet.machine)} · ${runSheet.pcs} pcs`} onClose={() => setRunSheet(null)}>
         <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "complete"), `#${runSheet.number} complete.`)}>✓ Complete · sewn and cleaned up</button>
         <button type="button" className="emc-big clean" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "cleaning"), `#${runSheet.number} moved to cleaning up. ${mName(runSheet.machine)} is free.`)}>✂ Sewn · still cleaning it up</button>
@@ -146,6 +150,19 @@ export default function EmbroideryHub() {
 function Kinds<K extends string>({ kind, setKind, f, withAll }: { kind: string; setKind: (k: K) => void; f: EmbFloor; withAll?: boolean }) {
   const ks = [...(withAll ? [["all", "All"]] : []), ...KINDS] as [K, string][];
   return <div className={"emc-kinds" + (withAll ? " emh-k4" : "")} data-toolbar>{ks.map(([k, l]) => <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <span>{k === "all" ? f.next.length : f.next.filter((j) => j.kind === k).length}</span></button>)}</div>;
+}
+
+/** The heads a job on a machine sews on, changed after it started (Amanda, Dec 3 2026) */
+function HeadsSheet({ run, max, name, busy, onClose, onSave }: { run: EmbRun; max: number; name: string; busy: boolean; onClose: () => void; onSave: (heads: number, why?: string) => void }) {
+  const [heads, setHeads] = useState(run.heads || max), [why, setWhy] = useState("");
+  const fewer = heads < max, same = heads === (run.heads || max);
+  return <Sheet title={`#${run.number} ${run.job}`} sub={`${name} · now on ${run.heads || max} of ${max} heads`} onClose={onClose}>
+    <b className="emc-lbl">Heads running it</b>
+    <div className="emc-heads"><button type="button" aria-label="Fewer heads" onClick={() => setHeads((h) => Math.max(1, h - 1))}>−</button><b>{heads} <small>of {max}</small></b><button type="button" aria-label="More heads" onClick={() => setHeads((h) => Math.min(max, h + 1))}>+</button></div>
+    {fewer && <><b className="emc-lbl">Why {heads} of {max}?</b><div className="emc-chips">{WHY.map((w) => <button key={w} type="button" className={why === w ? "on" : ""} onClick={() => setWhy(w)}>{w}</button>)}</div></>}
+    <small className="faint">What&apos;s sewn so far stays; the rest is timed at {heads} head{heads === 1 ? "" : "s"}.</small>
+    <button type="button" className="emc-big go" disabled={busy || same || (fewer && !why)} onClick={() => onSave(heads, fewer ? why : undefined)}>Save heads</button>
+  </Sheet>;
 }
 
 function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
