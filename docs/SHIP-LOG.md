@@ -842,3 +842,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 3:57pm · 1.3.1094 · Nick · Shop Tools: Box Label is called Labels in the menu
 - Dec 3 4:01pm · 1.3.1095 · Nick · Outbound's New box label pop-up opens over the whole page, below nothing (it went behind the shop computer's search bar)
 - Dec 3 4:02pm · 1.3.1096 · Nick · Labels: every word on a custom label prints in capitals, only the sizes differ
+- Dec 3 4:02pm · 1.3.1098 · Amanda · Customer portal order page: garment table numbers never wrap a digit per line; when a group's panel is too narrow for the size grid it shows the phone's garment list, by the panel's own width

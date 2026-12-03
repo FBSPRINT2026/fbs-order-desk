@@ -19407,18 +19407,27 @@ button.jc-msgn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .pod-pl-a b{font-size:14px;color:var(--ink)}
   .pod-pl-a span{font-size:12.5px;color:var(--ink-3)}
   .pod-pl-b{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--ink)}
-  .pod-gl{border-top:1px solid var(--line)}
-  .pod-gl li{padding:12px 16px;border-top:1px solid var(--line-2)}
-  .pod-gl li:first-child{border-top:0}
-  .pod-gl-n{font-size:14px;color:var(--ink);line-height:1.35}
-  .pod-gl-n small{display:block;font-size:12.5px;color:var(--ink-3)}
-  .pod-gl-sz{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin-top:8px}
-  .pod-gl-sz span{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;background:var(--surface-2)}
-  .pod-gl-sz small{font-size:11px;font-weight:700;color:var(--ink-3);text-transform:uppercase}
-  .pod-gl-sz b{font-size:14px;color:var(--ink)}
-  .pod-gl-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:8px;font-size:13px;color:var(--ink-3);white-space:nowrap}
-  .pod-gl-t b{font-size:15px;color:var(--ink)}
 }
+/* the order's garments (Amanda, Dec 3 2026: a group panel narrower than its size grid wrapped "$5.90" and "190" a
+   digit per line): the table's numbers never wrap, and when the group's own panel is too narrow for the size grid
+   (a phone, a side panel, a narrow window) its garments show as the short list a phone gets, by the panel's width */
+.pod-grp{container:podgrp / inline-size}
+.pod-lines td.num,.pod-lines th.r{white-space:nowrap}
+@container podgrp (max-width:700px){
+  .pod .pod-lines{display:none}
+  .pod .pod-gl{display:block;list-style:none;margin:0;padding:0}
+}
+.pod-gl{border-top:1px solid var(--line)}
+.pod-gl li{padding:12px 16px;border-top:1px solid var(--line-2)}
+.pod-gl li:first-child{border-top:0}
+.pod-gl-n{font-size:14px;color:var(--ink);line-height:1.35}
+.pod-gl-n small{display:block;font-size:12.5px;color:var(--ink-3)}
+.pod-gl-sz{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin-top:8px}
+.pod-gl-sz span{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;background:var(--surface-2)}
+.pod-gl-sz small{font-size:11px;font-weight:700;color:var(--ink-3);text-transform:uppercase}
+.pod-gl-sz b{font-size:14px;color:var(--ink)}
+.pod-gl-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:8px;font-size:13px;color:var(--ink-3);white-space:nowrap}
+.pod-gl-t b{font-size:15px;color:var(--ink)}
 /* (Nov 2, Nick's phone: the pay screen "crashes… you can't move around in it… tight to the top") three causes, fixed for
    every use: */
 /* 1. something marked hidden is always hidden, even when a class gives it display:flex (ACH showed the card fields) */
