@@ -10,9 +10,9 @@
   --dp-bg: #f4f2ee; --dp-card: #ffffff; --dp-sunk: #f0ede8; --dp-line: #e4dfd7; --dp-text: #1b1916; --dp-mute: #6f685e;
   --dp-acc: #c9690a; --dp-acc-ink: #ffffff; --dp-red: #c8391d; --dp-grn: #2f7d3a; --dp-beer: #e58500;
   --dp-shadow: 0 1px 2px rgba(27,25,22,.05), 0 6px 24px rgba(27,25,22,.06);
-  --dp-font: "Inter", system-ui, -apple-system, sans-serif; --dp-head: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --dp-font: "Figtree", system-ui, -apple-system, sans-serif; --dp-head: "Figtree", system-ui, sans-serif;
   color-scheme: light; min-height: 100vh; background: var(--dp-bg); color: var(--dp-text);
-  font: 15px/1.5 var(--dp-font); font-feature-settings: "tnum" 1; -webkit-font-smoothing: antialiased;
+  font: 16px/1.5 var(--dp-font); font-feature-settings: "tnum" 1; -webkit-font-smoothing: antialiased;
 }
 .dp-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 @media (prefers-color-scheme: dark) {
@@ -25,7 +25,7 @@
 .dp-app[data-theme="lab"] {
   --dp-bg: #f5f7fa; --dp-card: #ffffff; --dp-sunk: #eef2f6; --dp-line: #dbe2ea; --dp-text: #0f1b2d; --dp-mute: #5b6b80;
   --dp-acc: #0e7c86; --dp-red: #c2410c; --dp-grn: #15803d;
-  --dp-font: "IBM Plex Sans", system-ui, sans-serif; --dp-head: "IBM Plex Sans", system-ui, sans-serif; --dp-shadow: 0 1px 2px rgba(15,27,45,.06);
+  --dp-font: "Figtree", system-ui, sans-serif; --dp-head: "Figtree", system-ui, sans-serif; --dp-shadow: 0 1px 2px rgba(15,27,45,.06);
 }
 @media (prefers-color-scheme: dark) {
   .dp-app[data-theme="lab"] { --dp-bg: #0b1220; --dp-card: #111a2b; --dp-sunk: #172338; --dp-line: #24324a; --dp-text: #e6edf6; --dp-mute: #93a3b8;
@@ -39,7 +39,7 @@
 .dp-app[data-theme="hop"] {
   --dp-bg: #0d1a13; --dp-card: #13251b; --dp-sunk: #1a3124; --dp-line: #24412f; --dp-text: #eef6e8; --dp-mute: #9db8a3;
   --dp-acc: #c4ef5a; --dp-red: #ff8a6b; --dp-grn: #c4ef5a; color-scheme: dark;
-  --dp-font: "DM Sans", system-ui, sans-serif; --dp-head: "Archivo", system-ui, sans-serif; --dp-shadow: 0 10px 30px rgba(0,0,0,.25);
+  --dp-font: "Figtree", system-ui, sans-serif; --dp-head: "Archivo", system-ui, sans-serif; --dp-shadow: 0 10px 30px rgba(0,0,0,.25);
 }
 .dp-app[data-theme="hop"] .dp-h1, .dp-app[data-theme="hop"] .dp-title, .dp-app[data-theme="hop"] .dp-big, .dp-app[data-theme="hop"] .dp-brand { font-stretch: 125%; font-weight: 900 !important; text-transform: uppercase; letter-spacing: -.02em !important; }
 .dp-app[data-theme="hop"] .dp-nav.on, .dp-app[data-theme="hop"] .dp-btn.dp-go { background: var(--dp-acc); border-color: var(--dp-acc); color: #0d1a13; }
@@ -424,3 +424,17 @@
 .dp-scaleog label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
 .dp-scaleog-done { flex-basis: 100%; }
 .dp-size { padding: 8px 0; border-top: 1px solid var(--dp-line); }
+/* side menu sections (Dec 3 2026) */
+.dp-navg { display: grid; gap: 2px; margin-bottom: 14px; }
+.dp-navg-t { font: 700 11.5px/1 var(--dp-font); letter-spacing: .08em; text-transform: uppercase; color: var(--dp-mute); padding: 4px 12px 6px; }
+.dp-side-new { margin: 2px 4px 12px; justify-content: center; }
+.dp-nav-x { margin-left: auto; font-size: 12.5px; color: var(--dp-mute); font-weight: 500; white-space: nowrap; }
+.dp-nav-pill { margin-left: auto; font: 700 11.5px/1 var(--dp-font); background: var(--dp-acc); color: var(--dp-acc-ink); border-radius: 99px; padding: 4px 9px; }
+.dp-nav-sub { font-size: 12.5px; color: var(--dp-mute); padding: 0 12px 6px 44px; margin-top: -2px; line-height: 1.3; }
+.dp-side .dp-me { flex-direction: row; align-items: center; gap: 10px; position: relative; }
+.dp-me-av { width: 30px; height: 30px; border-radius: 50%; background: var(--dp-acc); color: var(--dp-acc-ink); font: 700 12px/30px var(--dp-font); text-align: center; flex: none; }
+.dp-me-b { width: 30px; height: 30px; display: grid; place-items: center; border: 0; background: none; color: var(--dp-mute); border-radius: 8px; cursor: pointer; padding: 0; }
+.dp-me-b:hover { background: var(--dp-sunk); color: var(--dp-text); }
+.dp-me-b svg { width: 19px; height: 19px; }
+.dp-me-v { margin-left: auto; font-size: 12.5px; color: var(--dp-mute); }
+.dp-me-pop { position: absolute; bottom: calc(100% + 6px); left: 8px; right: 8px; background: var(--dp-card); border: 1px solid var(--dp-line); border-radius: 12px; box-shadow: var(--dp-shadow); padding: 12px; display: grid; gap: 8px; z-index: 20; }

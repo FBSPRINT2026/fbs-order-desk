@@ -3,6 +3,7 @@ import { requireBrewer } from "@/lib/draftpunk/server";
 import { createClient } from "@/lib/supabase/server";
 import Shell from "@/components/draftpunk/Shell";
 import { fmtDate } from "@/lib/draftpunk/defaults";
+import { isFermenting } from "@/lib/draftpunk/fermenting";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function Brews() {
   // planned brews (Brew it, for another day) first, soonest on top
   const plans = all.filter((b) => b.status === "planned").sort((a, b) => a.brewed_on.localeCompare(b.brewed_on));
   const rows = all.filter((b) => b.status !== "planned");
-  const live = rows.filter((b) => b.measured?.autopilot?.on || (!b.measured?.fg && Date.now() - new Date(b.brewed_on).getTime() < 30 * 86400000));
+  const live = rows.filter((b) => isFermenting(b));
   const done = rows.filter((b) => !live.includes(b));
   const card = (b: Row) => {
     const step = b.measured?.autopilot?.on ? b.ferment?.[b.measured.autopilot.stage]?.name : undefined;
@@ -41,10 +42,10 @@ export default async function Brews() {
   };
   return (
     <Shell name={brewer.name}>
-      <h1 className="dp-h1">Brew log</h1>
+      <h1 className="dp-h1">Brew days</h1>
       {!!plans.length && <><h2 className="dp-h2">Planned</h2><div className="dp-cards" style={{ marginBottom: 22 }}>{plans.map(card)}</div></>}
       {!rows.length && !plans.length && <section className="dp-card dp-empty"><h2 className="dp-card-t">No brews logged yet</h2><p className="dp-dim" style={{ margin: 0 }}>Open a recipe and press Brew it.</p></section>}
-      {!!live.length && <><h2 className="dp-h2">Fermenting now</h2><div className="dp-cards" style={{ marginBottom: 22 }}>{live.map(card)}</div></>}
+      {!!live.length && <><h2 className="dp-h2" id="fermenting">Fermenting now</h2><div className="dp-cards" style={{ marginBottom: 22 }}>{live.map(card)}</div></>}
       {!!done.length && <><h2 className="dp-h2">Earlier</h2><div className="dp-cards">{done.map(card)}</div></>}
     </Shell>
   );

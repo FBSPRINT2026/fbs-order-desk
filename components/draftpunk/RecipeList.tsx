@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -54,6 +55,9 @@ export default function RecipeList({ userId }: { userId: string }) {
   // DraftPunk's own recipes, or the BeerSmith recipes as they were
   const [src, setSrc] = useState<"mine" | "beersmith">("mine");
   const [bsCount, setBsCount] = useState(0);
+  // the side menu's My recipes / From BeerSmith pick the tab (?tab=), on this page too
+  const tabParam = useSearchParams().get("tab");
+  useEffect(() => { if (tabParam === "beersmith" || tabParam === "mine") { setSrc(tabParam); try { localStorage.setItem("dp:recipes-src", tabParam); } catch { /* fine */ } } }, [tabParam]);
   useEffect(() => {
     try { const s = new URLSearchParams(window.location.search).get("tab") || localStorage.getItem("dp:recipes-src"); if (s === "beersmith" || s === "mine") setSrc(s); } catch { /* fine */ }
     createClient().from("dp_archive").select("id", { count: "exact", head: true }).eq("owner_id", userId).then(({ count }) => setBsCount(count || 0));

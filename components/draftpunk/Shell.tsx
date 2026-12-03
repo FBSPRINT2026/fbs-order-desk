@@ -5,23 +5,84 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Icon from "./icons";
 import Emblem from "./Emblem";
+import { APP_VERSION } from "@/lib/version";
+import { isFermenting, type FermBrew } from "@/lib/draftpunk/fermenting";
 
 /**
  * DraftPunk's frame, laid out like BeerSmith: the "folders" down the left (a bottom tab bar on a phone), the work on the
  * right. Ctrl/Cmd+S (or F2) saves whatever screen is open; the screen listens for "dp-save".
  */
-const NAV = [
-  { href: "/draftpunk", label: "Recipes", icon: "recipes" },
-  { href: "/draftpunk/assistant", label: "Assistant", icon: "spark" },
-  { href: "/draftpunk/best", label: "Best ever", icon: "star" },
-  { href: "/draftpunk/brewery", label: "Brewery", icon: "brewery" },
-  { href: "/draftpunk/brews", label: "Brew log", icon: "brews" },
-  { href: "/draftpunk/equipment", label: "Equipment", icon: "equip" },
-  { href: "/draftpunk/inventory", label: "Ingredients", icon: "stock" },
-  { href: "/draftpunk/competitions", label: "Competitions", icon: "medal" },
-  { href: "/draftpunk/tools", label: "Tools", icon: "tools" },
-  { href: "/draftpunk/club", label: "Club", icon: "club" },
+// the side menu in sections (Nick, Dec 3 2026: "recipes would be recipes, assistant, best ever… brewery and equipment
+// and ingredients as one… organized by topic and has some more to it"): each item can carry a count or a live line
+type Item = { href: string; label: string; icon: string; key?: string };
+const GROUPS: { title: string; items: Item[] }[] = [
+  { title: "Recipes", items: [
+    { href: "/draftpunk?tab=mine", label: "My recipes", icon: "recipes", key: "recipes" },
+    { href: "/draftpunk/assistant", label: "Assistant", icon: "spark" },
+    { href: "/draftpunk/best", label: "Best ever", icon: "star" },
+    { href: "/draftpunk?tab=beersmith", label: "From BeerSmith", icon: "archive", key: "archive" },
+  ] },
+  { title: "Brewing", items: [
+    { href: "/draftpunk/brews", label: "Brew days", icon: "calendar", key: "next" },
+    { href: "/draftpunk/brews#fermenting", label: "Fermenting", icon: "flask", key: "ferm" },
+    { href: "/draftpunk/competitions", label: "Competitions", icon: "medal" },
+  ] },
+  { title: "Brewery", items: [
+    { href: "/draftpunk/equipment", label: "Equipment", icon: "equip" },
+    { href: "/draftpunk/inventory", label: "Ingredients", icon: "stock", key: "low" },
+    { href: "/draftpunk/brewery", label: "Chambers & sensors", icon: "thermo", key: "chamber" },
+  ] },
+  { title: "More", items: [
+    { href: "/draftpunk/tools", label: "Tools", icon: "tools" },
+    { href: "/draftpunk/club", label: "Club", icon: "club" },
+  ] },
 ];
+const NAV = GROUPS.flatMap((g) => g.items);
+type Status = Record<string, { x?: string; pill?: string; sub?: string }>;
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayName = (s: string) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" });
+
+/** the menu's live lines: recipe counts, the next brew day, what's fermenting, what's out, the chambers (kept 5 minutes) */
+function useSideStatus() {
+  const [st, setSt] = useState<Status>({});
+  useEffect(() => {
+    try { const c = JSON.parse(sessionStorage.getItem("dp:side") || "null"); if (c && Date.now() - c.at < 300000) { setSt(c.st); return; } } catch { /* fine */ }
+    (async () => {
+      const sb = createClient();
+      const { data: u } = await sb.auth.getUser();
+      const me = u.user?.id;
+      if (!me) return;
+      const today = iso(new Date()), back = iso(new Date(Date.now() - 70 * 86400000));
+      const [rc, ac, nx, fb, out, cr] = await Promise.all([
+        sb.from("dp_recipes").select("id", { count: "exact", head: true }).eq("owner_id", me),
+        sb.from("dp_archive").select("id", { count: "exact", head: true }).eq("owner_id", me),
+        sb.from("dp_brews").select("brewed_on, plan, recipe_snapshot->name").eq("owner_id", me).eq("status", "planned").gte("brewed_on", today).order("brewed_on").limit(1),
+        sb.from("dp_brews").select("id, brewed_on, status, measured, recipe_snapshot->name, recipe_snapshot->ferment").eq("owner_id", me).eq("status", "brewed").gte("brewed_on", back).order("brewed_on", { ascending: false }),
+        sb.from("dp_ingredients").select("id", { count: "exact", head: true }).eq("owner_id", me).not("in_stock", "is", null).lte("in_stock", 0),
+        sb.from("dp_readings").select("temp_f, read_at").eq("owner_id", me).not("chamber_id", "is", null).order("read_at", { ascending: false }).limit(1),
+      ]);
+      const s: Status = {};
+      if (rc.count) s.recipes = { x: String(rc.count) };
+      if (ac.count) s.archive = { x: String(ac.count) };
+      const n = (nx.data || [])[0] as { brewed_on: string; plan: { label?: string }; name: string } | undefined;
+      if (n) s.next = { pill: n.brewed_on === today ? "Today" : dayName(n.brewed_on), sub: `Next: ${n.name}${n.plan?.label ? ` ${n.plan.label}` : ""}` };
+      // still in the fermenter: brewed within its own fermentation schedule
+      const ferm = ((fb.data || []) as (FermBrew & { id: string; name: string; ferment: { days?: number; tempF?: number }[] | null })[]).filter((b) => isFermenting(b));
+      if (ferm.length) {
+        const f = ferm[0], day = Math.max(1, Math.floor((Date.now() - new Date(f.brewed_on + "T12:00:00").getTime()) / 86400000) + 1);
+        const { data: rd } = await sb.from("dp_readings").select("temp_f").eq("brew_id", f.id).order("read_at", { ascending: false }).limit(1);
+        const t = (rd || [])[0]?.temp_f ?? f.ferment?.[0]?.tempF;
+        s.ferm = { x: String(ferm.length), sub: `${f.name}${t ? ` · ${Math.round(Number(t))}°F` : ""} · day ${day}` };
+      }
+      if (out.count) s.low = { x: `${out.count} out` };
+      const c = (cr.data || [])[0];
+      if (c?.temp_f != null && Date.now() - new Date(c.read_at).getTime() < 6 * 3600000) s.chamber = { x: `${Math.round(Number(c.temp_f))}°F` };
+      setSt(s);
+      try { sessionStorage.setItem("dp:side", JSON.stringify({ at: Date.now(), st: s })); } catch { /* fine */ }
+    })();
+  }, []);
+  return st;
+}
 
 export default function Shell({ name, children }: { name: string; children: React.ReactNode }) {
   const path = usePathname();
@@ -34,8 +95,9 @@ export default function Shell({ name, children }: { name: string; children: Reac
     return () => window.removeEventListener("keydown", on);
   }, []);
   // the look: Brew Lab unless this brewer picked another on this device
-  const [theme, setTheme] = useState("lab");
-  useEffect(() => { try { const t = localStorage.getItem("dp:theme"); if (t) setTheme(t); } catch { /* default */ } }, []);
+  // Taproom with Figtree is the look now (Nick, Dec 3 2026); a device still on the old Brew Lab default moves to it once
+  const [theme, setTheme] = useState("taproom");
+  useEffect(() => { try { const t = localStorage.getItem("dp:theme"); const moved = localStorage.getItem("dp:theme-v2"); if (t && (moved || t !== "lab")) setTheme(t); localStorage.setItem("dp:theme-v2", "1"); } catch { /* default */ } }, []);
   useEffect(() => { const el = document.querySelector<HTMLElement>(".dp-app"); if (el) el.dataset.theme = theme; try { localStorage.setItem("dp:theme", theme); } catch { /* fine */ } }, [theme]);
   // the club's top award (its picture as the club was given it, from the trophy case) under the name on every page
   const [award, setAward] = useState<{ title: string; year: number | null; image: string } | null>(null);
@@ -47,32 +109,62 @@ export default function Shell({ name, children }: { name: string; children: Reac
       setAward(v); try { sessionStorage.setItem("dp:award", JSON.stringify(v)); } catch { /* fine */ }
     });
   }, []);
+  const side = useSideStatus();
+  const [open, setOpen] = useState(false);
   const signOut = async () => { await createClient().auth.signOut({ scope: "local" }); router.push("/draftpunk"); router.refresh(); };
-  const on = (href: string) => (href === "/draftpunk" ? path === "/draftpunk" || path.startsWith("/draftpunk/r/") || path.startsWith("/draftpunk/import") : path.startsWith(href));
+  // which recipe tab is showing (My recipes / From BeerSmith), read after load so the server and browser draw the same menu
+  const [tab, setTab] = useState<string | null>(null);
+  useEffect(() => { try { setTab(new URLSearchParams(window.location.search).get("tab") || localStorage.getItem("dp:recipes-src")); } catch { /* fine */ } }, [path]);
+  const on = (href: string) => {
+    const [p, q] = href.split(/[?#]/);
+    if (p === "/draftpunk") return (path === "/draftpunk" && (q ? q === `tab=${tab || "mine"}` : true)) || (q === "tab=mine" && (path.startsWith("/draftpunk/r/") || path.startsWith("/draftpunk/import")));
+    if (href.includes("#")) return false;
+    return path.startsWith(p);
+  };
   return (
     <div className="dp-shell">
       <nav className="dp-side dp-noprint" aria-label="DraftPunk">
         <Link href="/draftpunk" className="dp-brand">{award ? <span className="dp-brand-award" role="img" aria-label={`${award.year ? `${award.year} ` : ""}${award.title} winners`} title={`${award.year ? `${award.year} ` : ""}${award.title} winners`} style={{ WebkitMaskImage: `url(${award.image})`, maskImage: `url(${award.image})` }} /> : <Emblem size={34} />}<span>Draft Punk<small>Homebrew Club</small></span></Link>
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className={`dp-nav ${on(n.href) ? "on" : ""}`}><Icon name={n.icon} />{n.label}</Link>
+        <Link href="/draftpunk/r/new" className="dp-btn dp-go dp-side-new"><Icon name="plus" />New recipe</Link>
+        {GROUPS.map((g) => (
+          <div key={g.title} className="dp-navg">
+            <div className="dp-navg-t">{g.title}</div>
+            {g.items.map((n) => {
+              const s = n.key ? side[n.key] : undefined;
+              return (
+                <div key={n.href}>
+                  <Link href={n.href} onClick={() => { const q = n.href.match(/tab=(\w+)/); if (q) setTab(q[1]); }} className={`dp-nav ${on(n.href) ? "on" : ""}`}><Icon name={n.icon} />{n.label}{s?.pill ? <span className="dp-nav-pill">{s.pill}</span> : s?.x ? <span className="dp-nav-x">{s.x}</span> : null}</Link>
+                  {s?.sub && <div className="dp-nav-sub">{s.sub}</div>}
+                </div>
+              );
+            })}
+          </div>
         ))}
+        {/* like the rest of the FBS site (Nick, Dec 3 2026): initials, settings (the look), sign out and the version */}
         <div className="dp-me">
-          <b>{name}</b>
-          <label className="dp-dim" style={{ fontSize: 12, display: "grid", gap: 4 }}>Look
-            <select value={theme} onChange={(e) => setTheme(e.target.value)}>
-              <option value="lab">Brew Lab</option><option value="taproom">Taproom</option><option value="hop">Hop Yard</option>
-            </select>
-          </label>
-          <button type="button" className="dp-linkbtn" onClick={signOut}>Sign out</button>
+          <span className="dp-me-av" title={name}>{name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?"}</span>
+          <button type="button" className="dp-me-b" aria-label="Settings" title="Settings" onClick={() => setOpen((v) => !v)}><Icon name="gear" /></button>
+          <button type="button" className="dp-me-b" aria-label="Sign out" title="Sign out" onClick={signOut}><Icon name="logout" /></button>
+          <span className="dp-me-v" title="Version: it goes up with every update">v{APP_VERSION}</span>
+          {open && (
+            <div className="dp-me-pop" role="dialog" aria-label="Settings">
+              <b>{name}</b>
+              <label className="dp-dim" style={{ fontSize: 12, display: "grid", gap: 4 }}>Look
+                <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+                  <option value="taproom">Taproom</option><option value="lab">Brew Lab</option><option value="hop">Hop Yard</option>
+                </select>
+              </label>
+            </div>
+          )}
         </div>
       </nav>
       <main className="dp-main">{children}</main>
       <nav className="dp-bottom dp-noprint" aria-label="DraftPunk">
         {/* a phone's bottom bar: the four used most, and More for the rest */}
-        {NAV.filter((n) => ["Recipes", "Brewery", "Brew log", "Tools"].includes(n.label)).map((n) => (
-          <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}><Icon name={n.icon} />{n.label === "Ingredients" ? "Stock" : n.label}</Link>
+        {NAV.filter((n) => ["My recipes", "Brew days", "Equipment", "Tools"].includes(n.label)).map((n) => (
+          <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}><Icon name={n.icon} />{n.label === "My recipes" ? "Recipes" : n.label}</Link>
         ))}
-        <Link href="/draftpunk/more" className={path.startsWith("/draftpunk/more") || ["/draftpunk/equipment", "/draftpunk/competitions", "/draftpunk/club", "/draftpunk/inventory", "/draftpunk/assistant", "/draftpunk/best"].some((h) => path.startsWith(h)) ? "on" : ""}><Icon name="more" />More</Link>
+        <Link href="/draftpunk/more" className={path.startsWith("/draftpunk/more") || ["/draftpunk/brewery", "/draftpunk/competitions", "/draftpunk/club", "/draftpunk/inventory", "/draftpunk/assistant", "/draftpunk/best"].some((h) => path.startsWith(h)) ? "on" : ""}><Icon name="more" />More</Link>
       </nav>
     </div>
   );
