@@ -27,10 +27,6 @@
     {
       "path": "/api/cron/label-replies?fast=1",
       "schedule": "*/2 21-23 * * *"
-    },
-    {
-      "path": "/api/cron/stitch-catalog",
-      "schedule": "*/10 * * * *"
     }
   ]
 }

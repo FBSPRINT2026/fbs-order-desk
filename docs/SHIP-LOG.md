@@ -808,3 +808,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 9:23am · 1.3.1056 · Nick · DST Finder catalog round logs when it starts, finishes or fails, to see why the catalog is still empty
 - Dec 3 9:37am · 1.3.1057 · Nick · DST Finder: Build the catalog now (rounds by hand while the page is open, since the schedule is refused without CRON_SECRET); a short round always lists at least one Dropbox page
 - Dec 3 9:43am · 1.3.1059 · Amanda · Embroidery Hub: change the heads a job on a machine sews on (X of Y heads · Change on its card); sewn so far stays, the rest timed at the new heads, fewer asks why
+- Dec 3 10:04am · 1.3.1060 · Nick · DST Finder catalog is a one-time look back: off the 10-minute schedule, built from the page's Build the catalog now

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * The DST Finder's catalog, a round at a time (lib/stitchCatalog.ts): Vercel Cron every 10 minutes (CRON_SECRET), the sync
+ * The DST Finder's catalog, a round at a time (lib/stitchCatalog.ts): a one-time look back (Nick, Dec 3 2026: "once you catalog them once, that's all we really need"; new jobs keep their DST on the job), run from the DST Finder page's Build the catalog now; also the sync
  * token by hand, or anyone on the staff from the DST Finder page (Scan again). Each round lists what's new in the FBS
  * Embroidery Folder, the Printavo, portal and email files once a day, then reads files until its time is up.
  */
