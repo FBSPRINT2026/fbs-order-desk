@@ -3,7 +3,7 @@ import { goodsGroups } from "@/lib/samples";
 import { whoWorks } from "@/lib/goodsIssueShared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "@/lib/readAll";
-import { orderGroups, type Order } from "@/lib/pricing";
+import { isCommitted, orderGroups, type Order } from "@/lib/pricing";
 import { sizeKey, PV, mixedBoxes, type MixedBox } from "@/lib/manifest";
 import { goodsFromPrintavo, type PvSnap } from "@/lib/printavoOld";
 
@@ -154,6 +154,9 @@ export async function checkinJobs(admin: SupabaseClient, from: string, to: strin
       +(a.data?.totalQuantity || a.qty || 0), itemsFromPrintavo(a.data), lines.filter((l) => l.archived_order_id === a.id), cks.filter((c) => c.archived_order_id === a.id)));
   }
   for (const o of oJobs) {
+    // a job not approved yet (Art & Proofs, a quote) isn't counted in: only when goods have really been sent or counted
+    // for it (customer supplied, ordered early) or it was asked for by itself (Dec 2, Nick: quotes sat in counting)
+    if (!only && !isCommitted(o) && !lines.some((l) => l.order_id === o.id) && !cks.some((c) => c.order_id === o.id) && !openO.has(o.id)) continue;
     const start = ymd(o.production_date), due = ymd(o.due_date);
     jobs.push(build(o.id, { number: o.number, nickname: o.nickname || "", customer: o.customers?.company || o.customers?.name || "", po: o.po_number || "", status: o.status, start, due, day: start || due || "", href: `/shop/orders/${o.id}`, _kind: kindOf("", orderGroups(o as unknown as Order).flatMap((g) => [...(g.imprints || []).map((im) => im.method || ""), ...g.lines.flatMap((l) => ((l as { decorations?: { method: string }[] }).decorations || []).map((d) => d.method))])) } as never,
       +(o.qty || 0), itemsFromOrder(o as unknown as Order), lines.filter((l) => l.order_id === o.id), cks.filter((c) => c.order_id === o.id)));

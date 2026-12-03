@@ -100,6 +100,15 @@ export const readyLabel = (delivery?: string | null) => (delivery === "ship" ? "
 export const statusText = (status: string, delivery?: string | null, portal = false) => (status === "ready" ? readyLabel(delivery) : (ST[status] || ST.quote)[portal ? "portal" : "label"]);
 /** the statuses an order is being worked on in the shop (approved through ready): one list for every "open work" filter */
 export const IN_WORK_STATUSES = ["approved", "art", "blanks", "production", "fulfillment", "ready"];
+/**
+ * A job the customer has said yes to (Nick, Dec 2 2026: "quotes that are just sitting out there… waiting to see if we
+ * were gonna get the job… you're already putting it into needs digitizing… and sometimes into counting"). The shop's
+ * work queues (Digitizing, Goods & Receiving's counting) take a job only from Approved on: a request, a quote, a quote
+ * sent, a revision or Art & Proofs waits, and joins the queue by itself the moment it's approved, so nothing is
+ * forgotten. Goods that actually arrive for a quote still get counted (lib/checkin.ts).
+ */
+export const COMMITTED_STATUSES = ["approved", "blanks", "production", "fulfillment", "ready"];
+export const isCommitted = (o: { status?: string | null } | null | undefined) => !!o && COMMITTED_STATUSES.includes(String(o.status || ""));
 
 export const METHODS: Record<string, string> = { screen: "Screen print", embroidery: "Embroidery", dtf: "Heat press (DTF)" };
 /** what a print's way of decorating is called: a patch pressed on is "Heat press patch" (Oct 31, Nick: "instead of
