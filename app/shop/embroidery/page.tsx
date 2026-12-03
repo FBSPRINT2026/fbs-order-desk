@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
 import { useRouter } from "next/navigation";
 import { JobPeek } from "@/components/StationShell";
-import { embSewouts, embWorkOrder, type EmbSew, type EmbWo, loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type NeedBy } from "./actions";
+import Digitizing from "@/app/shop/digitizing/page";
+import { embSewouts, embWorkOrder, type EmbDgzCounts, type EmbWo, loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type NeedBy } from "./actions";
 
 /**
  * Embroidery Hub (Nick, Dec 2 2026): the embroidery room's iPad, signed in as embroidery@fbsprint.com (it opens here: app/page.tsx,
@@ -19,6 +20,7 @@ type Kind = "bulk" | "cart" | "ams";
 // the carts are Cedar Promo's (Nick, Dec 2 2026: "1 bulk, 2 Cedar Promo carts, 3 All My Sons")
 const KINDS: [Kind, string][] = [["bulk", "Bulk"], ["cart", "Cedar Promo"], ["ams", "All My Sons"]];
 const KIND_WORD: Record<Kind, string> = { bulk: "Bulk", cart: "Cedar Promo", ams: "All My Sons" };
+const DGZ: [keyof EmbDgzCounts, string, string][] = [["need", "Needs digitizing", "var(--danger)"], ["asked", "Requested", "var(--warn)"], ["done", "Needs sew-out", "var(--fbs-blue)"], ["sent", "Waiting on approval", "var(--warn)"]];
 type Sort = "rank" | "due" | "pcs" | "counted";
 const SORTS: [Sort, string][] = [["rank", "Amanda's order"], ["due", "Due date"], ["pcs", "Pieces"], ["counted", "Counted first"]];
 const dueOf = (j: EmbJob) => j.needBy?.day || j.due || "9999";
@@ -37,7 +39,9 @@ export default function EmbroideryHub() {
   const [kind, setKind] = useSticky<Kind>("emb.kind", "bulk");
   // the Hub's Next: All or one kind, and how it's sorted (Nick, Dec 2 2026)
   const [hubKind, setHubKind] = useSticky<Kind | "all">("emb.hubKind", "all"), [sort, setSort] = useSticky<Sort>("emb.sort", "rank");
-  const [sews, setSews] = useState<{ ready: EmbSew[]; waiting: EmbSew[]; changes: EmbSew[] } | null>(null);
+  const [sews, setSews] = useState<{ counts: EmbDgzCounts } | null>(null), [dgz, setDgz] = useState(false);
+  // the Digitizing center opens on the stage tapped (its own remembered tab, digitizing.filter)
+  const openDgz = (stage?: keyof EmbDgzCounts) => { if (stage) { try { localStorage.setItem("fbs:digitizing.filter", JSON.stringify({ v: stage, t: Date.now() })); } catch { /* private window */ } } setDgz(true); };
   const [f, setF] = useState<EmbFloor | null>(null), [err, setErr] = useState(""), [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,18 +82,18 @@ export default function EmbroideryHub() {
               <button type="button" className="emh-b go" disabled={busy} onClick={() => setRunSheet(x)}>✓ Done</button>
             </div></div>;
         })}</div>
-        {/* Cleaning up and Sew-outs share one row, half each (Nick, Dec 2 2026) */}
-        <div className="emh-half"><div>
         <h2 className="emc-h"><i className="emc-dot clean" />Cleaning up <span className="faint">{f.cleaning.length}</span></h2>
-        {f.cleaning.length ? <div className="emh-clean1">{f.cleaning.map((c) => <div key={c.orderId} className="emh-c">
+        {f.cleaning.length ? <div className="emh-clean">{f.cleaning.map((c) => <div key={c.orderId} className="emh-c">
           <button type="button" className="emh-open" onClick={() => setPeek({ id: c.orderId })}><b>#{c.number} {c.job}</b><small>{c.pcs} pcs · {readyWord(c.delivery).toLowerCase()} · {ago(c.since)}</small></button>
           <button type="button" className="emh-b go" disabled={busy} onClick={() => act(() => embReady(c.orderId), `#${c.number} ready: ${readyWord(c.delivery)}.`)}>✓ Ready</button></div>)}</div>
           : <p className="faint emc-none">Nothing being cleaned up.</p>}
-        </div><div>
-        <h2 className="emc-h"><i className="emc-dot sew" />Sew-outs <span className="faint">{sews ? sews.ready.length + sews.waiting.length + sews.changes.length : "…"}</span>
-          <a className="emh-dgz" href="/shop/digitizing">Digitizing ›</a></h2>
-        {sews && <SewList sews={sews} />}
-        </div></div>
+        {/* Digitizing: the shop's summary card, and the Digitizing center itself as a pop-up over the Hub (Nick, Dec 2 2026:
+            "open the digitizing center… a pop-up with everything in the normal digitizing center… take pictures, send a customer") */}
+        <h2 className="emc-h"><i className="emc-dot sew" />Digitizing</h2>
+        <div className="emh-dgzc">
+          <div className="stats">{DGZ.map(([k, l, c]) => <button key={k} type="button" className="stat" onClick={() => openDgz(k)}><div className="k" style={{ color: c }}>{l}</div><div className="v">{sews ? sews.counts[k] : "…"}</div></button>)}</div>
+          <button type="button" className="emh-dgzgo" onClick={() => openDgz()}>Open the Digitizing center</button>
+        </div>
         <h2 className="emc-h" ref={nextRef}><i className="emc-dot next" />Next <span className="faint">{f.next.length}</span>
           {pickFor && <span className="emh-for">Pick a job for the {mName(pickFor)} <button type="button" className="btn sm ghost" onClick={() => setPickFor("")}>Cancel</button></span>}</h2>
         <input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -102,6 +106,8 @@ export default function EmbroideryHub() {
         <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "complete"), `#${runSheet.number} complete.`)}>✓ Complete · sewn and cleaned up</button>
         <button type="button" className="emc-big clean" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "cleaning"), `#${runSheet.number} moved to cleaning up. ${mName(runSheet.machine)} is free.`)}>✂ Sewn · still cleaning it up</button>
       </Sheet>}
+      {dgz && <div className="emh-dgzbg" onClick={() => { setDgz(false); void load(); }}><div className="emh-dgzbox" role="dialog" aria-label="Digitizing center" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="emh-dgzx" onClick={() => { setDgz(false); void load(); }}>✕ Close</button><Digitizing /></div></div>}
       {peek && <JobPeek ref0={{ kind: "o", id: peek.id }} body={<EmbWorkOrder orderId={peek.id} />} onClose={() => setPeek(null)} onFull={(href) => { setPeek(null); router.push(href); }}
         extra={peek.job ? <button type="button" className="stn-big emh-startbig" onClick={() => { const j = peek.job!; setPeek(null); setStart(j); }}>▶ Start job</button> : null} />}
       {start && <StartSheet f={f} job={start} machine={pickFor} onClose={() => setStart(null)} onDone={(m) => { setStart(null); setPickFor(""); say(m); void load(); }} />}
@@ -112,23 +118,6 @@ export default function EmbroideryHub() {
 function Kinds<K extends string>({ kind, setKind, f, withAll }: { kind: string; setKind: (k: K) => void; f: EmbFloor; withAll?: boolean }) {
   const ks = [...(withAll ? [["all", "All"]] : []), ...KINDS] as [K, string][];
   return <div className={"emc-kinds" + (withAll ? " emh-k4" : "")} data-toolbar>{ks.map(([k, l]) => <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <span>{k === "all" ? f.next.length : f.next.filter((j) => j.kind === k).length}</span></button>)}</div>;
-}
-
-/** the sew-outs: ready to sew out, waiting on the customer, changes asked. Each opens on Digitizing (the one sew-out tool:
- *  the iPad's camera, the crop, What we sewed, Send to customer) */
-function SewList({ sews }: { sews: { ready: EmbSew[]; waiting: EmbSew[]; changes: EmbSew[] } }) {
-  const [more, setMore] = useState(false);
-  const row = (x: EmbSew, cls: string, btn: string, what: string) => <a key={x.key} className={"emh-sw " + cls} href={`/shop/digitizing?open=${encodeURIComponent(x.key)}`}>
-    <div><b>#{x.number} {x.job}{x.location ? ` · ${x.location}` : ""}</b><small>{what}{x.since && cls !== "ready" ? ` · ${new Date(x.since).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</small></div>
-    <span className={"emh-swb" + (cls === "ready" ? " go" : "")}>{btn}</span></a>;
-  if (!sews.ready.length && !sews.waiting.length && !sews.changes.length) return <p className="faint emc-none">No sew-outs to do.</p>;
-  // half the screen: the first few (ready, then changes, then waiting); the rest behind "more"
-  const all = [...sews.ready.map((x) => [x, "ready", "🧵 Sew it out", "Ready to sew out"] as const), ...sews.changes.map((x) => [x, "chg", "🧵 Sew again", "Changes asked · sew again"] as const), ...sews.waiting.map((x) => [x, "wait", "View", "Waiting on the customer"] as const)];
-  const shown = more ? all : all.slice(0, 3);
-  return <div className="emh-sews">
-    {shown.map(([x, cls, btn, what]) => row(x, cls, btn, what))}
-    {all.length > 3 && <button type="button" className="emh-more" onClick={() => setMore(!more)}>{more ? "Show fewer" : `+ ${all.length - 3} more`}</button>}
-  </div>;
 }
 
 function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {

@@ -266,7 +266,8 @@ export async function embWorkOrder(orderId: string): Promise<{ ok: true; wo: Emb
    straight from this iPad, send it for approval"): where each embroidered print on an open order is in digitizing
    (digitizeState, the same answer as the Digitizing page); each opens on Digitizing, which does the sew-out itself. */
 export type EmbSew = { key: string; orderId: string; number: number; job: string; location: string; logo: string; state: "done" | "sent"; changes: boolean; since: string | null };
-export async function embSewouts(): Promise<{ ok: true; ready: EmbSew[]; waiting: EmbSew[]; changes: EmbSew[] } | { ok: false; error: string }> {
+export type EmbDgzCounts = { need: number; asked: number; done: number; sent: number };
+export async function embSewouts(): Promise<{ ok: true; ready: EmbSew[]; waiting: EmbSew[]; changes: EmbSew[]; counts: EmbDgzCounts } | { ok: false; error: string }> {
   try {
     const { admin } = await staff();
     const { data: os } = await admin.from("orders").select("id, number, nickname, groups, lines, customers(is_test)").is("discarded_at", null).in("status", COMMITTED_STATUSES as unknown as string[]).limit(1000);
@@ -279,14 +280,17 @@ export async function embSewouts(): Promise<{ ok: true; ready: EmbSew[]; waiting
     const sws: (DgzSewout & { created_at?: string })[] = [];
     for (let i = 0; i < oIds.length; i += 200) { const { data } = await admin.from("sewouts").select("order_id, imprint_id, status, archived_at, sent_at, created_at, version").in("order_id", oIds.slice(i, i + 200)).order("version", { ascending: false }); sws.push(...((data || []) as DgzSewout[])); }
     const out: EmbSew[] = [];
+    // the Digitizing card's numbers: each embroidered print on an open order by where it is (the Digitizing page's stages)
+    const counts: EmbDgzCounts = { need: 0, asked: 0, done: 0, sent: 0 };
     for (const o of orders) for (const g of embGroups(o)) for (const im of g.imprints.filter((x) => x.method === "embroidery")) {
       const d = im.design_id ? dById.get(im.design_id) || null : null;
       const live = liveSewout(sws, o.id, im.id);
       const st = digitizeState(im, d, live);
+      if (st.state in counts) counts[st.state as keyof EmbDgzCounts]++;
       if (st.state !== "done" && st.state !== "sent") continue;
       out.push({ key: `${o.id}:${im.id}`, orderId: o.id, number: o.number, job: o.nickname || "", location: im.location || "", logo: (d as { name?: string } | null)?.name || "", state: st.state, changes: st.changes || live?.status === "changes", since: live?.sent_at || live?.created_at || null });
     }
     out.sort((a, b) => a.number - b.number);
-    return { ok: true, ready: out.filter((x) => x.state === "done" && !x.changes), waiting: out.filter((x) => x.state === "sent"), changes: out.filter((x) => x.state === "done" && x.changes) };
+    return { ok: true, counts, ready: out.filter((x) => x.state === "done" && !x.changes), waiting: out.filter((x) => x.state === "sent"), changes: out.filter((x) => x.state === "done" && x.changes) };
   } catch (e) { return fail(e); }
 }
