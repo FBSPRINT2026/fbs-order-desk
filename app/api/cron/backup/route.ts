@@ -10,7 +10,7 @@ export const maxDuration = 300;
  * The weekly backup (Nick, Nov 9 2026: "a physical copy of the database as a redundancy… just use Dropbox").
  * Vercel Cron calls this several times early Sunday (vercel.json); each call does one ~4-minute round of whatever is
  * next: carry on a backup that's being built, copy a finished one to Dropbox, or start this week's if the last one is
- * 6+ days old. Nothing to do: it says so. Needs CRON_SECRET (as the daily Assistant), or the sync token to run a round by hand. lib/backupFull.ts does the work.
+ * 6+ days old (CRON_SECRET set again Dec 3 2026; it had gone missing after Nov 10 and three Sundays were skipped). Nothing to do: it says so. Needs CRON_SECRET (as the daily Assistant), or the sync token to run a round by hand. lib/backupFull.ts does the work.
  */
 export async function GET(req: Request) {
   const admin = createAdminClient();
