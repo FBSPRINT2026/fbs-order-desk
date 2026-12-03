@@ -822,3 +822,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 11:33am · 1.3.1072 · Nick · DST Finder: Build the catalog now starts it on the server, which keeps going round after round by itself until every file is read and every logo described, then stops; no page to keep open
 - Dec 3 11:52am · 1.3.1073 · Nick · Labels print like any other program: box labels, bought shipping labels, reprints and customers' own labels open this computer's print window as 4x6 pages, where the installed Zebra is picked. The print relay is gone (no Prints on picker, no Send to Zebra, settings now say how to set the Zebra driver)
 - Dec 3 12:03pm · 1.3.1074 · Nick · Shop computers' search bar: Print box label and Print work order go straight to the print window, no tab opened first
+- Dec 3 12:04pm · 1.3.1075 · Nick · Job cards and box labels count their pieces from their own size rows (#50277's label said 48 over a 46-piece grid from a stale saved count)
