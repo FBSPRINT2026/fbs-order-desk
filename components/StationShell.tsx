@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { printBoxLabels, printPage } from "@/lib/labelPrint";
 import { usePathname, useRouter } from "next/navigation";
 import Translate from "@/components/Translate";
 import TruckReminder from "@/components/TruckReminder";
@@ -77,11 +78,13 @@ export default function StationShell({ station, page }: { station: Station; page
   );
 }
 
+// straight to this computer's print window, no tab first (Nick, Dec 3 2026: "it has to open up 2 windows"): the work order
+// loaded out of sight and printed; the box label (one, BOX ___ OF ___ to write in) drawn and printed (lib/labelPrint.ts)
 function printWo(h: { kind: "o" | "a"; id: string }) {
-  if (h.kind === "o") window.open(`/print/${h.id}?work=1`, "_blank");
+  if (h.kind === "o") void printPage(`/print/${h.id}?work=1`).catch(() => window.open(`/print/${h.id}?work=1`, "_blank"));
 }
 function printLabel(h: { kind: "o" | "a"; id: string }) {
-  window.open(`/print/${h.id}/labels${h.kind === "a" ? "?a=1" : ""}`, "_blank");
+  void printBoxLabels({ job: { kind: h.kind, id: h.id }, boxes: 1, known: false }).catch(() => window.open(`/print/${h.id}/labels${h.kind === "a" ? "?a=1" : ""}`, "_blank"));
 }
 
 /** the one search: type a #, a customer, a PO or a name and press Enter (or tap a job in the list); the job it found stays

@@ -65,3 +65,30 @@ export async function printBoxLabels(body: { job: unknown; boxes: number; known?
   await printLabelPages(pages, title);
   return pages.length;
 }
+
+/** one of our print pages (a work order: /print/<id>?work=1) straight to the print window, with no tab opened first
+ *  (Nick, Dec 3 2026: "it has to open up 2 windows… just make it pop up the window"): loaded out of sight, its pictures
+ *  given a moment to arrive, then printed */
+export function printPage(url: string): Promise<void> {
+  return new Promise((done, fail) => {
+    const f = document.createElement("iframe");
+    f.setAttribute("aria-hidden", "true");
+    // laid out at a page's width so it prints the same as the page itself
+    f.style.cssText = "position:fixed;left:-10000px;top:0;width:1100px;height:1400px;border:0";
+    f.src = url;
+    f.onload = () => {
+      const w = f.contentWindow, d = f.contentDocument;
+      if (!w || !d) { f.remove(); return fail(new Error("Couldn't open it to print.")); }
+      const imgs = [...d.images].filter((i) => !i.complete);
+      Promise.race([Promise.all(imgs.map((i) => new Promise<void>((r) => { i.onload = () => r(); i.onerror = () => r(); }))), new Promise((r) => setTimeout(r, 8000))])
+        .then(() => new Promise((r) => setTimeout(r, 400)))
+        .then(() => {
+          w.addEventListener("afterprint", () => setTimeout(() => f.remove(), 1000), { once: true });
+          setTimeout(() => f.remove(), 5 * 60_000);
+          w.focus(); w.print(); done();
+        });
+    };
+    f.onerror = () => { f.remove(); fail(new Error("Couldn't open it to print.")); };
+    document.body.appendChild(f);
+  });
+}
