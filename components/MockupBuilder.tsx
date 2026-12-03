@@ -2059,6 +2059,13 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     return Math.max(w0, Math.min(w, maxWidthFor(loc, r, b)));
   };
   const sideMaxWidth = (loc: string, r: number, b: Body = body, im?: Imprint | null) => overCap(loc, sideMaxWidth0(loc, r, fitBody(b, im)));
+  // the widest a print can be SIZED to here (Amanda, Dec 3 2026: The Bar's full front typed as 15" stopped at 13"): the
+  // spot's max, or for a screen or DTF print the oversized max (overFit), on every way of sizing it: typing, the phone's
+  // size list, a print drawn in. Going past the normal max is what marks it oversized (settle / overFit)
+  const sizeCap = (im: Imprint | null | undefined, loc: string, r: number) => {
+    const normal = sideMaxWidth0(loc, r, fitBody(body, im || undefined));
+    return Math.max(sideMaxWidth(loc, r, body, im), im ? overFit(im, normal, Infinity).cap : normal);
+  };
   const autoSpot = (cur: string, v: View, dx: number, top: number, w: number, h: number) => autoSpot0(cur, v, dx, top, w, h, body);
   const basePlacement = (loc: string, wIn: number, r: number, drop: number | null, sc: number, view?: View, fit?: Fit | null, b: Body = body) => basePlacement0(loc, wIn, r, drop, sc, view, fit, b);
   // the art's own proportions: cropped to what's left after the background came out (this session, or saved on the design)
@@ -2338,7 +2345,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     let t = v.replace(/[^\d.]/g, "");
     // cap at the biggest print this side of the shirt takes (sleeves: 3.5" x 3.5"); the location follows when you leave the box
     const r = ratioIm(im) || 0;
-    const capW = sideMaxWidth(im.location, r, body, im), cap = dim === "wide" ? capW : capW * (r || 1);
+    const capW = sizeCap(im, im.location, r), cap = dim === "wide" ? capW : capW * (r || 1);
     if (t && !t.endsWith(".") && +t > cap) t = String(Math.round(cap * 100) / 100);
     guardSize(im.id, () => setImprints((xs) => xs.map((x) => (x.id === im.id ? { ...x, size: t ? `${t}" ${dim}` : "", sizeFrom: "staff" as const } : x))));
   };
@@ -4007,13 +4014,15 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     }
     // bigger than the print area allows: shrunk around its middle, so it stays centered where it was drawn
     const drawn = wIn;
-    wIn = Math.max(0.5, Math.min(sideMaxWidth(z, rr, body, imprints.find((x) => x.id === imId)), wIn));
+    const imAt = imprints.find((x) => x.id === imId);
+    wIn = Math.max(0.5, Math.min(imAt ? sizeCap(imAt, z, rr) : sideMaxWidth(z, rr, body), wIn));
+    const overDrawn = !!imAt && overFit(imAt, sideMaxWidth0(z, rr, fitBody(body, imAt)), wIn).over;
     if (wIn < drawn) { const d0 = (drawn - wIn) * ppiPhoto; tl.x += d0 / 2; tl.y += (d0 * rr) / 2; }
     const nb = basePlacement(z, wIn, rr, null, sc, v, fit, bdy);
     const target = imprints.find((x) => x.id === imId) || imprints.find((x) => sideOf(x.location) === side && !x.design_id && !qt[x.id]);
     const id = target?.id || uid();
     setImprints((xs) => target
-      ? xs.map((x) => (x.id === id ? { ...x, design_id: nd.id, location: z, size: `${wIn}" wide`, drop: "", keepLocation: false } : x))
+      ? xs.map((x) => (x.id === id ? { ...x, design_id: nd.id, location: z, size: `${wIn}" wide`, drop: "", keepLocation: false, oversize: overDrawn || undefined } : x))
       : [...xs, { ...newImprint(z), id, design_id: nd.id, size: `${wIn}" wide` }]);
     setOffsets((o) => ({ ...o, [id]: { dx: (tl.x - nb.x) / (nb.k || 1), dy: (tl.y - nb.y) / (nb.k || 1) } }));
     setTab(side);
@@ -4756,7 +4765,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
             const im = imprints.find((x) => x.id === sizer.ids[sizer.i]);
             if (!im) return null;
             const d = designOf(im), p = place(im), r = ratioIm(im) || 0;
-            const cap = Math.max(1, Math.floor(sideMaxWidth(im.location, r, body, im) * 4) / 4);
+            const cap = Math.max(1, Math.floor(sizeCap(im, im.location, r) * 4) / 4);
             const cur = Math.round(p.wIn * 4) / 4;
             const steps = Array.from({ length: Math.round((cap - 0.5) / 0.25) + 1 }, (_, k) => 0.5 + k * 0.25);
             const next = () => { if (sizer.i + 1 < sizer.ids.length) setSizer({ ...sizer, i: sizer.i + 1, pick: null }); else { setSizer(null); setMsg("Drag the design to place it. Pinch or the corner handle to fine-tune."); } };
