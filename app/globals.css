@@ -25158,3 +25158,36 @@ table.rvd-tbl td.rvd-c-cu{min-width:180px}
 .emh-go{grid-column:1/-1;border:0;border-radius:10px;background:var(--fbs-blue,#0E9BD8);color:#fff;font:800 14px var(--body);padding:9px;cursor:pointer;min-height:40px}
 .stn-big.emh-startbig{background:#2E9D5B;color:#fff;border-color:#2E9D5B}
 @media (max-width:600px){.emc-list.emh-list,.emh-clean,.emh-st{grid-template-columns:minmax(0,1fr)}.emh-machines{grid-template-columns:minmax(0,1fr)}}
+.emc-dot.sew{background:#0E9BD8}
+.emc-kinds.emh-k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.emh-sort{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}.emh-sort>span{font:700 13px var(--body);color:var(--ink-3);margin-right:2px}
+.emh-sort button{border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:7px 13px;font:700 14px var(--body);color:var(--ink-2,#4a5566);cursor:pointer;white-space:nowrap}
+.emh-sort button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.emh-kt{display:inline-block;font:800 11.5px var(--body);border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:2px;background:#E3F3FB;color:#0E7DB0}
+.emh-kt.cart{background:#FDEBD3;color:#A85F00}.emh-kt.ams{background:#E8E3FA;color:#5B3FB5}
+.emh-dgz{margin-left:auto;font:700 14px var(--body);color:var(--accent)}
+.emh-sub{font:800 13.5px var(--body);color:var(--ink-3);margin:10px 2px 6px}
+.emh-sw{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-left:9px solid #0E9BD8;border-radius:14px;padding:10px 12px;margin-bottom:8px;color:var(--ink);text-decoration:none}
+.emh-sw>div{flex:1;min-width:0}.emh-sw b{display:block;font-size:16px}.emh-sw small{color:var(--ink-3);font-size:13px}
+.emh-sw.chg{border-left-color:#D8433B}.emh-sw.wait{border-left-color:#E0A020}
+.emh-swb{flex:none;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font:800 14px var(--body);color:var(--ink-2,#4a5566);background:var(--surface);white-space:nowrap}
+.emh-swb.go{background:#0E9BD8;border-color:#0E9BD8;color:#fff}
+/* the embroidery work order in the Hub's job view (E1, by logo) */
+.ewo{display:flex;flex-direction:column;gap:12px}
+.ewo-logo{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ewo-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#1b2230;color:#fff;padding:9px 12px}
+.ewo-h b{font:800 16px var(--display)}.ewo-h>span{font-size:13px;color:#cfd6e0}
+.ewo-dst{font:800 12px var(--body);font-style:normal;background:#2E9D5B;color:#fff;border-radius:6px;padding:2px 8px;margin-left:8px;vertical-align:2px}.ewo-dst.no{background:#E0A020}
+.ewo-b{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:12px;padding:12px}
+.ewo-pic{min-height:140px;border-radius:10px;background:var(--surface-2,#f1f3f6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px}
+.ewo-pic img{max-width:100%;max-height:170px;object-fit:contain}.ewo-pic small{font-size:11.5px;color:var(--ink-3);word-break:break-all;text-align:center}
+.ewo-nd{display:flex;flex-direction:column;gap:5px}
+.ewo-n{display:grid;grid-template-columns:28px 24px minmax(0,1fr);gap:8px;align-items:center;font-size:14.5px;border-bottom:1px solid var(--line-2,#f0f2f5);padding-bottom:4px}
+.ewo-no{width:26px;height:26px;border-radius:7px;background:var(--ink);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.ewo-n i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.18)}
+.ewo-seq,.ewo-det{font-size:13.5px;color:var(--ink-3);margin-top:7px}.ewo-seq b{color:var(--ink)}
+.ewo-g{width:100%;border-collapse:collapse;font-size:14px}.ewo-g th{text-align:left;font:700 11px var(--body);color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em;padding:6px 12px;border-top:1px solid var(--line)}
+.ewo-g td{padding:7px 12px;border-top:1px solid var(--line-2,#f0f2f5);vertical-align:top}.ewo-g td.num{white-space:nowrap;text-align:right}
+.ewo-chip{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin:1px 3px 1px 0;font-size:12.5px;white-space:nowrap}
+.ewo-note{background:#FFF7E6;border:1px solid #F3D9A4;border-radius:10px;padding:8px 12px;font-size:14px;margin:0}
+@media (max-width:600px){.ewo-b{grid-template-columns:minmax(0,1fr)}}

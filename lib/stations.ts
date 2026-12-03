@@ -13,7 +13,7 @@ export const STATIONS: Station[] = [
   // the embroidery room's iPad (Nick, Dec 2 2026: "an extra iPad… it can stay in the embroidery room… everyone can see")
   // signed in as embroidery@fbsprint.com it opens the same way (Nick, Dec 2 2026: "the login will be embroidery@fbsprint.com…
   // when you log in to the iPad it shows this embroidery hub"): the search bar, print work order and box label on top
-  { key: "emb", name: "FBS-EMB", label: "Embroidery Hub", role: "production", home: "/shop/embroidery", pages: ["/j/"], login: "embroidery@fbsprint.com", note: "Embroidery Hub: what's sewing, cleaning up and next; start a job on a machine" },
+  { key: "emb", name: "FBS-EMB", label: "Embroidery Hub", role: "production", home: "/shop/embroidery", pages: ["/j/", "/shop/digitizing"], login: "embroidery@fbsprint.com", note: "Embroidery Hub: what's sewing, cleaning up and next; start a job on a machine" },
   { key: "po", name: "FBS-PO", label: "Work orders", role: "production", home: "/shop/work-orders", note: "The color printer: print today's work orders" },
 ];
 export const STATION_DOMAIN = "station.fbsprint.com";

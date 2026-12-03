@@ -2,7 +2,13 @@
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { estimate, mergeProduction, needsForOrder, type Machine } from "@/lib/production";
-import { orderGroups, type Order } from "@/lib/pricing";
+import { orderGroups, COMMITTED_STATUSES, type Order, type Design } from "@/lib/pricing";
+import { currentSewFile, digitizeState, liveSewout, type DgzSewout } from "@/lib/digitizeStatus";
+import { needleThreads } from "@/lib/needleThreads";
+import { sewFilesOf } from "@/lib/brands";
+import { bySize } from "@/lib/checkinShared";
+import type { DigitizedSet } from "@/lib/digitizedFiles";
+import type { Worksheet } from "@/lib/worksheet";
 import { moveOnIfPrinted } from "@/lib/partsPrinted";
 import { openOnMachine, closeOpenOnMachine } from "@/lib/machineHandoff";
 import { allRows } from "@/lib/readAll";
@@ -190,5 +196,97 @@ export async function embNeedBy(orderId: string, need: NeedBy | null): Promise<{
     await admin.from("orders").update({ need_by: clean }).eq("id", orderId);
     await admin.from("order_events").insert({ order_id: orderId, kind: "note", detail: clean ? `Really needed: ${[clean.day, clean.how, clean.time, clean.note].filter(Boolean).join(" · ")}` : "Really needed: cleared", actor: by });
     return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
+/* ── The embroidery work order (Nick, Dec 2 2026, option E1: "the main thing that she needs to be able to see are the
+   threads, how it would sew on each piece, garment"): each logo once, with its picture, size, stitches, the thread on
+   each needle (lib/needleThreads.ts, the same as the printed work order) and the sew order, then every garment it sews on. */
+export type EmbNeedle = { needle: number; label: string; hex: string };
+export type EmbWoLogo = {
+  key: string; location: string; name: string; pic: string; size: string; stitches: number; colors: number; stops: number;
+  file: string; dst: "ok" | "emb" | "none"; needles: EmbNeedle[]; seq: number[]; details: string[];
+  garments: { name: string; sizes: [string, number][]; total: number }[];
+};
+export type EmbWo = { logos: EmbWoLogo[]; note: string };
+
+export async function embWorkOrder(orderId: string): Promise<{ ok: true; wo: EmbWo } | { ok: false; error: string }> {
+  try {
+    const { admin } = await staff();
+    const { data: o } = await admin.from("orders").select("id, groups, lines, notes").eq("id", orderId).maybeSingle();
+    if (!o) return { ok: false, error: "That job isn't here." };
+    const gs = embGroups(o as unknown as Order);
+    const dIds = [...new Set(gs.flatMap((g) => g.imprints.filter((im) => im.method === "embroidery").map((im) => im.design_id).filter(Boolean) as string[]))];
+    const { data: ds } = dIds.length ? await admin.from("designs").select("id, name, specs, preview_path").in("id", dIds) : { data: [] };
+    const dById = new Map(((ds || []) as unknown as (Design & { name: string })[]).map((d) => [d.id, d]));
+    const { data: inn } = await admin.from("order_internal").select("production_notes").eq("order_id", orderId).maybeSingle();
+    const byKey = new Map<string, EmbWoLogo>();
+    const picPaths: Record<string, string> = {};
+    for (const g of gs) for (const im of g.imprints.filter((x) => x.method === "embroidery")) {
+      const d = im.design_id ? dById.get(im.design_id) || null : null;
+      const f = currentSewFile(im, d ? (sewFilesOf(d) as unknown as DigitizedSet[]) : undefined) || (im.emb?.file as DigitizedSet | undefined);
+      const ws = f?.ws as Worksheet | undefined;
+      const key = `${im.design_id || im.id}|${im.location}|${im.size}`;
+      let L = byKey.get(key);
+      if (!L) {
+        const seq: number[] = [];
+        for (const s of ws?.sequence || []) if (seq[seq.length - 1] !== s.needle) seq.push(s.needle);
+        const emb = im.emb || {};
+        L = {
+          key, location: im.location || "Embroidery", name: d?.name || "Logo",
+          pic: "", size: f?.wIn ? `${f.wIn.toFixed(2)}" × ${(f.hIn || 0).toFixed(2)}"` : im.size || "",
+          stitches: f?.stitches || ws?.stitches || +((im as unknown as { stitches?: number }).stitches || 0) || emb.estStitches || 0,
+          colors: f?.colors || ws?.colors || needleThreads(ws, im.inks || "").filter((t) => !t.skip).length,
+          stops: ws?.stops || 0, file: f?.name || "", dst: f ? (f.embOnly ? "emb" : "ok") : "none",
+          needles: needleThreads(ws, im.inks || "").filter((t) => !t.skip).map((t) => ({ needle: t.needle, label: t.label, hex: t.hex })),
+          seq, details: [emb.backing ? `Backing: ${emb.backing}` : "", emb.topping && emb.topping !== "None" ? `Topping: ${emb.topping}` : "", emb.puff ? (emb.puffNote || "3D puff") : "", emb.metallic ? "Metallic thread" : "", im.notes || ""].filter(Boolean),
+          garments: [],
+        };
+        const pic = f?.pic?.path || d?.preview_path || "";
+        if (pic) picPaths[key] = pic;
+        byKey.set(key, L);
+      }
+      for (const l of g.lines || []) {
+        const sizes = Object.entries(l.sizes || {}).map(([k, v]) => [k, +(v || 0)] as [string, number]).filter(([, v]) => v > 0).sort((a, b) => bySize(a[0], b[0]));
+        const total = sizes.reduce((a, [, v]) => a + v, 0);
+        if (!total) continue;
+        L.garments.push({ name: [l.style, l.color, l.garment && !l.style ? l.garment : ""].filter(Boolean).join(" ") || l.garment || "Garment", sizes, total });
+      }
+    }
+    const keys = Object.keys(picPaths);
+    if (keys.length) {
+      const { data: su } = await admin.storage.from("proofs").createSignedUrls(keys.map((k) => picPaths[k]), 3600);
+      (su || []).forEach((r, i) => { const L = byKey.get(keys[i]); if (L && r?.signedUrl) L.pic = r.signedUrl; });
+    }
+    return { ok: true, wo: { logos: [...byKey.values()], note: ((inn?.production_notes as string) || (o as { notes?: string }).notes || "").trim() } };
+  } catch (e) { return fail(e); }
+}
+
+/* ── Sew-outs on the Hub (Nick, Dec 2 2026: "a sew out section… jobs to sew out, ready to sew out… take that picture
+   straight from this iPad, send it for approval"): where each embroidered print on an open order is in digitizing
+   (digitizeState, the same answer as the Digitizing page); each opens on Digitizing, which does the sew-out itself. */
+export type EmbSew = { key: string; orderId: string; number: number; job: string; location: string; logo: string; state: "done" | "sent"; changes: boolean; since: string | null };
+export async function embSewouts(): Promise<{ ok: true; ready: EmbSew[]; waiting: EmbSew[]; changes: EmbSew[] } | { ok: false; error: string }> {
+  try {
+    const { admin } = await staff();
+    const { data: os } = await admin.from("orders").select("id, number, nickname, groups, lines, customers(is_test)").is("discarded_at", null).in("status", COMMITTED_STATUSES as unknown as string[]).limit(1000);
+    const orders = ((os || []) as unknown as (Order & { id: string; number: number; nickname: string | null; customers: { is_test?: boolean } | null })[]).filter((o) => !o.customers?.is_test && embGroups(o).length);
+    const dIds = [...new Set(orders.flatMap((o) => embGroups(o).flatMap((g) => g.imprints.map((im) => im.design_id).filter(Boolean) as string[])))];
+    const ds: Design[] = [];
+    for (let i = 0; i < dIds.length; i += 200) { const { data } = await admin.from("designs").select("id, name, specs").in("id", dIds.slice(i, i + 200)); ds.push(...((data || []) as unknown as Design[])); }
+    const dById = new Map(ds.map((d) => [d.id, d]));
+    const oIds = orders.map((o) => o.id);
+    const sws: (DgzSewout & { created_at?: string })[] = [];
+    for (let i = 0; i < oIds.length; i += 200) { const { data } = await admin.from("sewouts").select("order_id, imprint_id, status, archived_at, sent_at, created_at, version").in("order_id", oIds.slice(i, i + 200)).order("version", { ascending: false }); sws.push(...((data || []) as DgzSewout[])); }
+    const out: EmbSew[] = [];
+    for (const o of orders) for (const g of embGroups(o)) for (const im of g.imprints.filter((x) => x.method === "embroidery")) {
+      const d = im.design_id ? dById.get(im.design_id) || null : null;
+      const live = liveSewout(sws, o.id, im.id);
+      const st = digitizeState(im, d, live);
+      if (st.state !== "done" && st.state !== "sent") continue;
+      out.push({ key: `${o.id}:${im.id}`, orderId: o.id, number: o.number, job: o.nickname || "", location: im.location || "", logo: (d as { name?: string } | null)?.name || "", state: st.state, changes: st.changes || live?.status === "changes", since: live?.sent_at || live?.created_at || null });
+    }
+    out.sort((a, b) => a.number - b.number);
+    return { ok: true, ready: out.filter((x) => x.state === "done" && !x.changes), waiting: out.filter((x) => x.state === "sent"), changes: out.filter((x) => x.state === "done" && x.changes) };
   } catch (e) { return fail(e); }
 }

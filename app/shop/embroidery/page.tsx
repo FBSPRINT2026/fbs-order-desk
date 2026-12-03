@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
 import { useRouter } from "next/navigation";
 import { JobPeek } from "@/components/StationShell";
-import { loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type NeedBy } from "./actions";
+import { embSewouts, embWorkOrder, type EmbSew, type EmbWo, loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type NeedBy } from "./actions";
 
 /**
  * Embroidery Hub (Nick, Dec 2 2026): the embroidery room's iPad, signed in as embroidery@fbsprint.com (it opens here: app/page.tsx,
@@ -15,7 +15,17 @@ import { loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeed
  */
 const WHY = ["A head is down", "Machine issue", "Faster this way · slow to hoop", "Other"];
 const HOW: [NonNullable<NeedBy["how"]>, string][] = [["pickup", "Pickup"], ["ship", "Ships"], ["deliver", "Delivery"]];
-const KINDS: ["bulk" | "cart" | "ams", string][] = [["bulk", "Bulk"], ["cart", "Carts"], ["ams", "All My Sons"]];
+type Kind = "bulk" | "cart" | "ams";
+// the carts are Cedar Promo's (Nick, Dec 2 2026: "1 bulk, 2 Cedar Promo carts, 3 All My Sons")
+const KINDS: [Kind, string][] = [["bulk", "Bulk"], ["cart", "Cedar Promo"], ["ams", "All My Sons"]];
+const KIND_WORD: Record<Kind, string> = { bulk: "Bulk", cart: "Cedar Promo", ams: "All My Sons" };
+type Sort = "rank" | "due" | "pcs" | "counted";
+const SORTS: [Sort, string][] = [["rank", "Amanda's order"], ["due", "Due date"], ["pcs", "Pieces"], ["counted", "Counted first"]];
+const dueOf = (j: EmbJob) => j.needBy?.day || j.due || "9999";
+const sorted = (list: EmbJob[], by: Sort) => by === "rank" ? list : [...list].sort((a, b) =>
+  by === "due" ? dueOf(a).localeCompare(dueOf(b)) || a.number - b.number
+  : by === "pcs" ? b.pcs - a.pcs || a.number - b.number
+  : (a.goods === "counted" ? 0 : 1) - (b.goods === "counted" ? 0 : 1) || dueOf(a).localeCompare(dueOf(b)));
 const ago = (iso: string | null) => { if (!iso) return ""; const m = Math.max(0, Math.round((Date.now() - +new Date(iso)) / 60000)); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
 const dayWord = (d: string | null | undefined, today: string) => { if (!d) return ""; if (d === today) return "Today"; const t = new Date(today + "T12:00"); t.setDate(t.getDate() + 1); if (d === t.toISOString().slice(0, 10)) return "Tomorrow"; return new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); };
 const needWords = (n: NeedBy | null, today: string) => n ? [n.how === "ship" ? "Ships" : n.how === "deliver" ? "Delivery" : n.how === "pickup" ? "Pickup" : "", dayWord(n.day, today).toLowerCase().replace(/^\w/, (c) => c.toUpperCase()), n.time].filter(Boolean).join(" · ") : "";
@@ -24,7 +34,10 @@ const late = (d: string | null, today: string) => !!d && d < today;
 
 export default function EmbroideryHub() {
   const [tab, setTab] = useSticky<"floor" | "lineup">("emb.tab", "floor");
-  const [kind, setKind] = useSticky<"bulk" | "cart" | "ams">("emb.kind", "bulk");
+  const [kind, setKind] = useSticky<Kind>("emb.kind", "bulk");
+  // the Hub's Next: All or one kind, and how it's sorted (Nick, Dec 2 2026)
+  const [hubKind, setHubKind] = useSticky<Kind | "all">("emb.hubKind", "all"), [sort, setSort] = useSticky<Sort>("emb.sort", "rank");
+  const [sews, setSews] = useState<{ ready: EmbSew[]; waiting: EmbSew[]; changes: EmbSew[] } | null>(null);
   const [f, setF] = useState<EmbFloor | null>(null), [err, setErr] = useState(""), [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,7 +47,7 @@ export default function EmbroideryHub() {
   // a job tapped anywhere on the Hub: its simplified work order (the shop computers' job view), with Start job on it
   const [peek, setPeek] = useState<{ id: string; job?: EmbJob } | null>(null), router = useRouter();
   const [pickFor, setPickFor] = useState(""), nextRef = useRef<HTMLHeadingElement>(null);
-  const load = useCallback(async () => { const r = await loadEmbFloor(); if (r.ok) { setF(r.floor); setErr(""); } else setErr(r.error); }, []);
+  const load = useCallback(async () => { const [r, sw] = await Promise.all([loadEmbFloor(), embSewouts()]); if (r.ok) { setF(r.floor); setErr(""); } else setErr(r.error); if (sw.ok) setSews(sw); }, []);
   useEffect(() => { void load(); const i = setInterval(() => void load(), 20000); return () => clearInterval(i); }, [load]);
   const say = (m: string) => { setMsg(m); setTimeout(() => setMsg(""), 5000); };
   const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => { setBusy(true); const r = await fn(); setBusy(false); if (!r.ok) return say(r.error || "Couldn't save."); say(done); setRunSheet(null); void load(); };
@@ -72,23 +85,43 @@ export default function EmbroideryHub() {
           : <p className="faint emc-none">Nothing being cleaned up.</p>}
         <h2 className="emc-h" ref={nextRef}><i className="emc-dot next" />Next <span className="faint">{f.next.length}</span>
           {pickFor && <span className="emh-for">Pick a job for the {mName(pickFor)} <button type="button" className="btn sm ghost" onClick={() => setPickFor("")}>Cancel</button></span>}</h2>
-        <div className="emh-st"><input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} /><Kinds kind={kind} setKind={setKind} f={f} /></div>
-        <JobList f={f} kind={q ? null : kind} q={q} onPick={(j) => setPeek({ id: j.orderId, job: j })} onStart={setStart} />
+        <input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Kinds kind={hubKind} setKind={setHubKind} f={f} withAll />
+        <div className="emh-sort" data-toolbar><span>Sort</span>{SORTS.map(([k, l]) => <button key={k} type="button" className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{l}</button>)}</div>
+        <JobList f={f} kind={q ? null : hubKind} q={q} sort={sort} onPick={(j) => setPeek({ id: j.orderId, job: j })} onStart={setStart} />
+        <h2 className="emc-h"><i className="emc-dot sew" />Sew-outs <span className="faint">{sews ? sews.ready.length + sews.waiting.length + sews.changes.length : "…"}</span>
+          <a className="emh-dgz" href="/shop/digitizing">Open Digitizing ›</a></h2>
+        {sews && <SewList sews={sews} />}
       </div> : <LineUp f={f} kind={kind} setKind={setKind} reload={load} say={say} />}
 
       {runSheet && <Sheet title={`#${runSheet.number} ${runSheet.job}`} sub={`${mName(runSheet.machine)} · ${runSheet.pcs} pcs`} onClose={() => setRunSheet(null)}>
         <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "complete"), `#${runSheet.number} complete.`)}>✓ Complete · sewn and cleaned up</button>
         <button type="button" className="emc-big clean" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "cleaning"), `#${runSheet.number} moved to cleaning up. ${mName(runSheet.machine)} is free.`)}>✂ Sewn · still cleaning it up</button>
       </Sheet>}
-      {peek && <JobPeek ref0={{ kind: "o", id: peek.id }} onClose={() => setPeek(null)} onFull={(href) => { setPeek(null); router.push(href); }}
+      {peek && <JobPeek ref0={{ kind: "o", id: peek.id }} body={<EmbWorkOrder orderId={peek.id} />} onClose={() => setPeek(null)} onFull={(href) => { setPeek(null); router.push(href); }}
         extra={peek.job ? <button type="button" className="stn-big emh-startbig" onClick={() => { const j = peek.job!; setPeek(null); setStart(j); }}>▶ Start job</button> : null} />}
       {start && <StartSheet f={f} job={start} machine={pickFor} onClose={() => setStart(null)} onDone={(m) => { setStart(null); setPickFor(""); say(m); void load(); }} />}
     </div>
   );
 }
 
-function Kinds({ kind, setKind, f }: { kind: string; setKind: (k: "bulk" | "cart" | "ams") => void; f: EmbFloor }) {
-  return <div className="emc-kinds" data-toolbar>{KINDS.map(([k, l]) => <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <span>{f.next.filter((j) => j.kind === k).length}</span></button>)}</div>;
+function Kinds<K extends string>({ kind, setKind, f, withAll }: { kind: string; setKind: (k: K) => void; f: EmbFloor; withAll?: boolean }) {
+  const ks = [...(withAll ? [["all", "All"]] : []), ...KINDS] as [K, string][];
+  return <div className={"emc-kinds" + (withAll ? " emh-k4" : "")} data-toolbar>{ks.map(([k, l]) => <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <span>{k === "all" ? f.next.length : f.next.filter((j) => j.kind === k).length}</span></button>)}</div>;
+}
+
+/** the sew-outs: ready to sew out, waiting on the customer, changes asked. Each opens on Digitizing (the one sew-out tool:
+ *  the iPad's camera, the crop, What we sewed, Send to customer) */
+function SewList({ sews }: { sews: { ready: EmbSew[]; waiting: EmbSew[]; changes: EmbSew[] } }) {
+  const row = (x: EmbSew, cls: string, btn: string) => <a key={x.key} className={"emh-sw " + cls} href={`/shop/digitizing?open=${encodeURIComponent(x.key)}`}>
+    <div><b>#{x.number} {x.job}</b><small>{[x.location, x.logo].filter(Boolean).join(" · ")}{x.since && cls !== "ready" ? ` · ${new Date(x.since).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</small></div>
+    <span className={"emh-swb" + (cls === "ready" ? " go" : "")}>{btn}</span></a>;
+  if (!sews.ready.length && !sews.waiting.length && !sews.changes.length) return <p className="faint emc-none">No sew-outs to do.</p>;
+  return <div className="emh-sews">
+    {sews.ready.length > 0 && <><div className="emh-sub">Ready to sew out · {sews.ready.length}</div>{sews.ready.map((x) => row(x, "ready", "🧵 Sew it out"))}</>}
+    {sews.changes.length > 0 && <><div className="emh-sub">Changes asked · sew again · {sews.changes.length}</div>{sews.changes.map((x) => row(x, "chg", "🧵 Sew again"))}</>}
+    {sews.waiting.length > 0 && <><div className="emh-sub">Waiting on the customer · {sews.waiting.length}</div>{sews.waiting.map((x) => row(x, "wait", "View"))}</>}
+  </div>;
 }
 
 function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
@@ -97,21 +130,21 @@ function Sheet({ title, sub, onClose, children }: { title: string; sub?: string;
     <button type="button" className="emc-big ghost" onClick={onClose}>Cancel</button></div></div>;
 }
 
-function JobRow({ j, today, onPick, extra }: { j: EmbJob; today: string; onPick?: () => void; extra?: React.ReactNode }) {
+function JobRow({ j, today, onPick, extra, tag }: { j: EmbJob; today: string; onPick?: () => void; extra?: React.ReactNode; /** say its kind (the All list) */ tag?: boolean }) {
   const nb = needWords(j.needBy, today);
   return <div className={"emc-job" + (onPick ? " tap" : "")} role={onPick ? "button" : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick} onKeyDown={(e) => { if (onPick && e.key === "Enter") onPick(); }}>
     <span className="emc-rank">{j.rank ?? "·"}</span>
-    <div className="emc-jm"><b>#{j.number} {j.job}</b>{j.firm && <span className="emc-tag firm">Firm</span>}{j.rush && <span className="emc-tag rush">Rush</span>}{j.priority && <span className="emc-tag pri">Priority</span>}
+    <div className="emc-jm">{tag && <span className={"emh-kt " + j.kind}>{KIND_WORD[j.kind]}</span>}<b>#{j.number} {j.job}</b>{j.firm && <span className="emc-tag firm">Firm</span>}{j.rush && <span className="emc-tag rush">Rush</span>}{j.priority && <span className="emc-tag pri">Priority</span>}
       <small>{j.customer} · {j.pcs} pcs{j.stitches ? ` · ${Math.round(j.stitches / 100) / 10}k` : ""} · <span className={"emc-g " + j.goods}>{j.goods === "counted" ? "✓ Counted" : j.goods === "issue" ? "Goods issue" : j.goods === "partial" ? "Partly counted" : "Not counted"}</span></small>
       {nb && <span className="emc-need">{nb}</span>}{j.needBy?.note && <small className="emc-nn">{j.needBy.note}</small>}</div>
     <span className={"emc-due" + (late(j.due, today) ? " late" : "")}>{j.due ? (late(j.due, today) ? "Late · " : "") + dayWord(j.due, today) : "No date"}</span>{extra}</div>;
 }
 
-function JobList({ f, kind, q, onPick, onStart }: { f: EmbFloor; kind: string | null; q: string; onPick: (j: EmbJob) => void; onStart?: (j: EmbJob) => void }) {
+function JobList({ f, kind, q, sort = "rank", onPick, onStart }: { f: EmbFloor; kind: string | null; q: string; sort?: Sort; onPick: (j: EmbJob) => void; onStart?: (j: EmbJob) => void }) {
   const t = q.trim().toLowerCase();
-  const list = f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : j.kind === kind));
+  const list = sorted(f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : kind === "all" || j.kind === kind)), sort);
   if (!list.length) return <p className="faint emc-none">{t ? "No job matches." : "Nothing waiting here."}</p>;
-  return <div className="emc-list emh-list">{list.map((j) => <JobRow key={j.orderId} j={j} today={f.today} onPick={() => onPick(j)} extra={onStart ? <button type="button" className="emh-go" onClick={(e) => { e.stopPropagation(); onStart(j); }}>▶ Start</button> : undefined} />)}</div>;
+  return <div className="emc-list emh-list">{list.map((j) => <JobRow key={j.orderId} j={j} today={f.today} tag={kind === "all" || !!t} onPick={() => onPick(j)} extra={onStart ? <button type="button" className="emh-go" onClick={(e) => { e.stopPropagation(); onStart(j); }}>▶ Start</button> : undefined} />)}</div>;
 }
 
 function StartSheet({ f, job, machine, onClose, onDone }: { f: EmbFloor; job: EmbJob; machine?: string; onClose: () => void; onDone: (m: string) => void }) {
@@ -160,7 +193,7 @@ function StartSheet({ f, job, machine, onClose, onDone }: { f: EmbFloor; job: Em
   </Sheet>;
 }
 
-function LineUp({ f, kind, setKind, reload, say }: { f: EmbFloor; kind: "bulk" | "cart" | "ams"; setKind: (k: "bulk" | "cart" | "ams") => void; reload: () => Promise<void>; say: (m: string) => void }) {
+function LineUp({ f, kind, setKind, reload, say }: { f: EmbFloor; kind: Kind; setKind: (k: Kind) => void; reload: () => Promise<void>; say: (m: string) => void }) {
   const list = useMemo(() => f.next.filter((j) => j.kind === kind), [f, kind]);
   const [edit, setEdit] = useState<string | null>(null), [sug, setSug] = useState<{ after: EmbJob; also: EmbJob[] } | null>(null);
   const save = async (ids: string[], m: string) => { const r = await embRank(ids); if (!r.ok) return say(r.error); say(m); await reload(); };
@@ -176,7 +209,7 @@ function LineUp({ f, kind, setKind, reload, say }: { f: EmbFloor; kind: "bulk" |
   const groups = kind === "bulk" ? [{ key: "", jobs: list }] : [...list.reduce((m, j) => m.set(j.logoKey || j.orderId, [...(m.get(j.logoKey || j.orderId) || []), j]), new Map<string, EmbJob[]>()).entries()].map(([key, jobs]) => ({ key, jobs }));
   return <div className="emc-lu">
     <div className="toolbar"><Kinds kind={kind} setKind={setKind} f={f} /><span className="faint">Maria&apos;s list shows this order · ▲▼ to move, Run next to put it first</span></div>
-    {sug && <div className="emc-sug"><b>Running #{sug.after.number} next? The same logo is on {sug.also.length} more {kind === "ams" ? "All My Sons job" : "cart"}{sug.also.length === 1 ? "" : "s"} that {sug.also.length === 1 ? "is" : "are"} counted: {sug.also.map((a) => `#${a.number} (${a.pcs})`).join(", ")}.</b>
+    {sug && <div className="emc-sug"><b>Running #{sug.after.number} next? The same logo is on {sug.also.length} more {kind === "ams" ? "All My Sons job" : "Cedar Promo cart"}{sug.also.length === 1 ? "" : "s"} that {sug.also.length === 1 ? "is" : "are"} counted: {sug.also.map((a) => `#${a.number} (${a.pcs})`).join(", ")}.</b>
       <span className="faint">Running them right after it means no thread change.</span>
       <div className="emc-row"><button type="button" className="btn primary" onClick={() => void addAfter(sug.after, sug.also)}>Add {sug.also.length === 1 ? "it" : `all ${sug.also.length}`} right after it</button><button type="button" className="btn ghost" onClick={() => setSug(null)}>No thanks</button></div></div>}
     {groups.map((g) => <div key={g.key || "all"} className="emc-grp">
@@ -205,5 +238,32 @@ function NeedEdit({ j, today, onDone }: { j: EmbJob; today: string; onDone: (m: 
     <div className="emc-chips">{HOW.map(([k, l]) => <button key={k} type="button" className={n.how === k ? "on" : ""} onClick={() => setN({ ...n, how: k })}>{l}</button>)}<input type="text" placeholder="Time · 2:00 PM" value={n.time || ""} onChange={(e) => setN({ ...n, time: e.target.value })} aria-label="Time" /></div>
     <input type="text" className="emc-note" placeholder="Note (customer picking up at 2, call when bagged…)" value={n.note || ""} onChange={(e) => setN({ ...n, note: e.target.value })} aria-label="Note" />
     <div className="emc-row"><button type="button" className="btn primary" disabled={busy} onClick={() => void save(n)}>Save</button>{j.needBy && <button type="button" className="btn ghost" disabled={busy} onClick={() => void save(null)}>Clear</button>}</div>
+  </div>;
+}
+
+/** the embroidery work order, by logo (Nick, Dec 2 2026, E1): each logo with its picture, size, stitches, the thread on
+ *  each needle and the sew order, then the garments it sews on with their sizes */
+function EmbWorkOrder({ orderId }: { orderId: string }) {
+  const [wo, setWo] = useState<EmbWo | null>(null), [err, setErr] = useState("");
+  useEffect(() => { let on = true; void embWorkOrder(orderId).then((r) => { if (!on) return; if (r.ok) setWo(r.wo); else setErr(r.error); }); return () => { on = false; }; }, [orderId]);
+  if (!wo) return <p className="faint emc-none">{err || "Opening the work order…"}</p>;
+  if (!wo.logos.length) return <p className="faint emc-none">No embroidery on this job.</p>;
+  return <div className="ewo">
+    {wo.logos.map((L) => <section key={L.key} className="ewo-logo">
+      <div className="ewo-h"><b>{L.location} · <span data-notranslate>{L.name}</span>{L.dst === "ok" ? <i className="ewo-dst">DST ✓</i> : L.dst === "emb" ? <i className="ewo-dst no">DST needed</i> : <i className="ewo-dst no">No stitch file yet</i>}</b>
+        <span data-notranslate>{[L.size, L.stitches ? `${L.stitches.toLocaleString()} stitches` : "", L.colors ? `${L.colors} color${L.colors === 1 ? "" : "s"}` : "", L.stops ? `${L.stops} stops` : ""].filter(Boolean).join(" · ")}</span></div>
+      <div className="ewo-b">
+        <div className="ewo-pic">{L.pic ? <img src={L.pic} alt={L.name} /> : <span className="faint">No picture</span>}{L.file && <small data-notranslate>{L.file}</small>}</div>
+        <div>
+          {L.needles.length ? <div className="ewo-nd">{L.needles.map((n) => <div key={n.needle + n.label} className="ewo-n"><span className="ewo-no">{n.needle}</span><i style={{ background: n.hex || "#ccc" }} /><b data-notranslate>{n.label}</b></div>)}</div> : <p className="faint">No threads on the order yet.</p>}
+          {L.seq.length > 1 && <div className="ewo-seq">Sew order: <b data-notranslate>{L.seq.join(" → ")}</b></div>}
+          {L.details.length > 0 && <div className="ewo-det">{L.details.join(" · ")}</div>}
+        </div>
+      </div>
+      <table className="ewo-g" data-nofit><thead><tr><th>Garment</th><th>Sizes</th><th>Pieces</th></tr></thead><tbody>
+        {L.garments.map((g, i) => <tr key={i}><td><b data-notranslate>{g.name}</b></td><td>{g.sizes.map(([k, v]) => <span key={k} className="ewo-chip" data-notranslate>{k} {v}</span>)}</td><td className="num"><b>{g.total}</b></td></tr>)}
+      </tbody></table>
+    </section>)}
+    {wo.note && <p className="ewo-note"><b>Note:</b> {wo.note}</p>}
   </div>;
 }
