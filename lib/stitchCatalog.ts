@@ -140,42 +140,53 @@ export async function scanEmail(admin: SupabaseClient) {
 }
 
 /** read files not read yet: their bytes (the same bytes found before = a copy, listed on the first), and what they sew */
-export async function readRound(admin: SupabaseClient, deadline: number, limit = 60) {
+export async function readRound(admin: SupabaseClient, deadline: number, limit = 120) {
   const { data } = await admin.from("stitch_files").select("id, source, ref, path, name, ext, size").eq("status", "new").order("ext").limit(limit);
   let read = 0, copies = 0, errors = 0;
-  for (const f of (data || []) as { id: string; source: string; ref: string; path: string; name: string; ext: StitchExt; size: number | null }[]) {
+  type F = { id: string; source: string; ref: string; path: string; name: string; ext: StitchExt; size: number | null };
+  const list = (data || []) as F[];
+  const fetchOne = async (f: F): Promise<ArrayBuffer> => f.source === "dropbox" ? (await download(admin, f.ref)).buf
+    : await (async () => { const { data: b, error } = await admin.storage.from("proofs").download(f.ref); if (error || !b) throw new Error(error?.message || "Not in storage"); return b.arrayBuffer(); })();
+  const fail = async (f: F, e: unknown) => { errors++; await admin.from("stitch_files").update({ status: "error", error: (e instanceof Error ? e.message : String(e)).slice(0, 300), updated_at: new Date().toISOString() }).eq("id", f.id); };
+  // 8 downloads at a time (one at a time read ~11 files a round, Dec 3 2026); what's done with each is one after another,
+  // so two copies of the same file in one batch are still found as copies
+  for (let i = 0; i < list.length; i += 8) {
     if (Date.now() > deadline) break;
-    try {
-      if ((f.size || 0) > 40_000_000) { await admin.from("stitch_files").update({ status: "error", error: "Too big to read", updated_at: new Date().toISOString() }).eq("id", f.id); continue; }
-      const buf = f.source === "dropbox" ? (await download(admin, f.ref)).buf
-        : await (async () => { const { data: b, error } = await admin.storage.from("proofs").download(f.ref); if (error || !b) throw new Error(error?.message || "Not in storage"); return b.arrayBuffer(); })();
-      const hash = createHash("sha256").update(Buffer.from(buf)).digest("hex");
-      const { data: first } = await admin.from("stitch_files").select("id, places").eq("hash", hash).is("dupe_of", null).neq("id", f.id).limit(1).maybeSingle();
-      const now = new Date().toISOString();
-      if (first) {
-        const places = [...((first.places as unknown[]) || []), { source: f.source, path: f.path, ref: f.ref }];
-        await admin.from("stitch_files").update({ places, updated_at: now }).eq("id", first.id);
-        await admin.from("stitch_files").update({ hash, dupe_of: first.id, status: "read", size: buf.byteLength, updated_at: now }).eq("id", f.id);
-        copies++; continue;
-      }
-      let info: Record<string, unknown> | null = null, pic_path: string | null = null, pic_from: string | null = null;
-      if (f.ext === "dst") {
-        const d = readDst(buf);
-        info = { stitches: d.stitches, colors: d.colors, stops: d.changes, wIn: Math.round(d.wIn * 100) / 100, hIn: Math.round(d.hIn * 100) / 100, title: (d.header?.LA || d.name || "").trim() };
-      } else if (f.ext === "emb") {
-        const e = await readEmb(buf);
-        info = { stitches: e.stitches, colors: e.colors, stops: e.stops, wIn: Math.round(e.wIn * 100) / 100, hIn: Math.round(e.hIn * 100) / 100, title: e.title, threads: (e.ws?.threads || []).map((t) => ({ n: t.needle, name: t.name, code: t.code, chart: t.chart })) };
-        if (e.preview?.length) {
-          const p = `stitch/${f.id}.jpg`;
-          const up = await admin.storage.from("proofs").upload(p, e.preview, { contentType: "image/jpeg", upsert: true });
-          if (!up.error) { pic_path = p; pic_from = "emb"; }
+    const batch = list.slice(i, i + 8);
+    const got = await Promise.all(batch.map(async (f) => {
+      if ((f.size || 0) > 40_000_000) return { f, err: new Error("Too big to read") };
+      try { return { f, buf: await fetchOne(f) }; } catch (e) { return { f, err: e }; }
+    }));
+    for (const g of got) {
+      const f = g.f;
+      if (!("buf" in g) || !g.buf) { await fail(f, (g as { err: unknown }).err); continue; }
+      const buf = g.buf;
+      try {
+        const hash = createHash("sha256").update(Buffer.from(buf)).digest("hex");
+        const { data: first } = await admin.from("stitch_files").select("id, places").eq("hash", hash).is("dupe_of", null).neq("id", f.id).limit(1).maybeSingle();
+        const now = new Date().toISOString();
+        if (first) {
+          const places = [...((first.places as unknown[]) || []), { source: f.source, path: f.path, ref: f.ref }];
+          await admin.from("stitch_files").update({ places, updated_at: now }).eq("id", first.id);
+          await admin.from("stitch_files").update({ hash, dupe_of: first.id, status: "read", size: buf.byteLength, updated_at: now }).eq("id", f.id);
+          copies++; continue;
         }
-      }
-      await admin.from("stitch_files").update({ hash, info, pic_path, pic_from, size: buf.byteLength, status: "read", error: null, updated_at: now }).eq("id", f.id);
-      read++;
-    } catch (e) {
-      errors++;
-      await admin.from("stitch_files").update({ status: "error", error: (e instanceof Error ? e.message : String(e)).slice(0, 300), updated_at: new Date().toISOString() }).eq("id", f.id);
+        let info: Record<string, unknown> | null = null, pic_path: string | null = null, pic_from: string | null = null;
+        if (f.ext === "dst") {
+          const d = readDst(buf);
+          info = { stitches: d.stitches, colors: d.colors, stops: d.changes, wIn: Math.round(d.wIn * 100) / 100, hIn: Math.round(d.hIn * 100) / 100, title: (d.header?.LA || d.name || "").trim() };
+        } else if (f.ext === "emb") {
+          const e = await readEmb(buf);
+          info = { stitches: e.stitches, colors: e.colors, stops: e.stops, wIn: Math.round(e.wIn * 100) / 100, hIn: Math.round(e.hIn * 100) / 100, title: e.title, threads: (e.ws?.threads || []).map((t) => ({ n: t.needle, name: t.name, code: t.code, chart: t.chart })) };
+          if (e.preview?.length) {
+            const p = `stitch/${f.id}.jpg`;
+            const up = await admin.storage.from("proofs").upload(p, e.preview, { contentType: "image/jpeg", upsert: true });
+            if (!up.error) { pic_path = p; pic_from = "emb"; }
+          }
+        }
+        await admin.from("stitch_files").update({ hash, info, pic_path, pic_from, size: buf.byteLength, status: "read", error: null, updated_at: now }).eq("id", f.id);
+        read++;
+      } catch (e) { await fail(f, e); }
     }
   }
   return { read, copies, errors };
@@ -193,8 +204,9 @@ export async function catalogRound(admin: SupabaseClient, ms = 240_000) {
   if (s2.emailAt !== day) { out.email = await scanEmail(admin); s2.emailAt = day; }
   await saveState(admin, { state: s2 });
   const reads = { read: 0, copies: 0, errors: 0 };
-  while (Date.now() < deadline - 20_000) {
-    const r = await readRound(admin, deadline - 20_000);
+  const stopAt = deadline - Math.min(20_000, ms * 0.1);
+  while (Date.now() < stopAt) {
+    const r = await readRound(admin, stopAt);
     reads.read += r.read; reads.copies += r.copies; reads.errors += r.errors;
     if (!r.read && !r.copies && !r.errors) break;
   }

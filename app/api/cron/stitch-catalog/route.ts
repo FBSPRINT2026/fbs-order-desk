@@ -24,8 +24,8 @@ export async function GET(req: Request) {
   if (!ok) { console.warn("[stitch-catalog] refused", { cron: !!secret, auth: !!req.headers.get("authorization") }); return NextResponse.json({ error: "Not allowed" }, { status: 401 }); }
   console.log("[stitch-catalog] round starts", cron ? "cron" : "by hand");
   try {
-    const t0 = Date.now(), budget = cron ? 270_000 : 55_000;
-    const out = await catalogRound(admin, budget * 0.6);
+    const t0 = Date.now(), budget = 240_000; // by hand too: a round from the page reads for ~3 minutes (55 seconds read ~11 files)
+    const out = await catalogRound(admin, budget * 0.8);
     const grouped = await groupLogos(admin);
     const described = await describeRound(admin, t0 + budget - 10_000);
     console.log("[stitch-catalog] round done", JSON.stringify({ ...out, grouped, described }).slice(0, 800));

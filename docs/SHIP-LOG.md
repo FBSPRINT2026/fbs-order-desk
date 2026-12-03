@@ -816,3 +816,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 10:13am · 1.3.1065 · Nick · Storage cleanup (owner only, /shop/storage-cleanup): clears the old mockup copies the redraw loop left (~146,000 files, 142 GB); keeps every picture an order, a live, proof or starred mockup, or a proof names
 - Dec 3 10:17am · 1.3.1066 · Nick · Redeploy so the scheduled jobs pick up CRON_SECRET (weekly backup, bill reminders, assistant, DraftPunk…)
 - Dec 3 10:23am · 1.3.1067 · Nick · Embroidery Hub machine cards, option A: same height, progress bar with minutes left and the projected finish, Paused tag, dashed Free card; the pencil changes heads and run speed (stitches a minute), re-timing the rest of the run. DST Finder's Build the catalog now keeps going after the first round lists the files
+- Dec 3 10:35am · 1.3.1068 · Nick · DST Finder catalog reads 8 files at a time and a round from the page reads for ~3 minutes (it read ~11 files a minute)
