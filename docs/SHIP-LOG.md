@@ -819,3 +819,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 10:35am · 1.3.1068 · Nick · DST Finder catalog reads 8 files at a time and a round from the page reads for ~3 minutes (it read ~11 files a minute)
 - Dec 3 10:50am · 1.3.1069 · Nick · DST Finder: a round from the page is under 2 minutes (a 4½-minute one stopped the page's loop)
 - Dec 3 11:01am · 1.3.1071 · Amanda · Work order: in a group with a location change, every garment says where it's decorated ('Decorated at: Left Chest'; the moved one '(location change)')
+- Dec 3 11:33am · 1.3.1072 · Nick · DST Finder: Build the catalog now starts it on the server, which keeps going round after round by itself until every file is read and every logo described, then stops; no page to keep open
