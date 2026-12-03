@@ -136,8 +136,10 @@ function StationSearch({ job, onPick, onClear }: { job: StationHit | null; onPic
   );
 }
 
-/** a job, to look at: over the station's page, with its two print buttons; nothing to change */
-function JobPeek({ ref0, onClose, onFull }: { ref0: { kind: "o" | "a"; id: string }; onClose: () => void; onFull: (href: string) => void }) {
+/** a job, to look at: over the station's page, with its two print buttons; nothing to change. The Embroidery Hub opens its
+ * jobs in it too, with Start job as `extra` (Nick, Dec 2 2026: "a simplified work order, kind of like we have on the other
+ * computers") */
+export function JobPeek({ ref0, onClose, onFull, extra }: { ref0: { kind: "o" | "a"; id: string }; onClose: () => void; onFull: (href: string) => void; extra?: ReactNode }) {
   const [job, setJob] = useState<JobCard | null>(null), [err, setErr] = useState(""), [mocks, setMocks] = useState<StationMock[]>([]), [mi, setMi] = useState(0), [big, setBig] = useState(false);
   const load = useCallback(async () => { const r = await stationJob(ref0.kind, ref0.id); if (r.ok) { setJob(r.job); setMocks(r.mockups); } else setErr(r.error); }, [ref0.kind, ref0.id]);
   useEffect(() => { void load(); }, [load]);
@@ -193,6 +195,7 @@ function JobPeek({ ref0, onClose, onFull }: { ref0: { kind: "o" | "a"; id: strin
             {(job.productionNote || job.customerNote) && <p className="stn-note">{job.productionNote || job.customerNote}</p>}
           </div>
           <div className="stn-peek-f">
+            {extra}
             {ref0.kind === "o" && <button type="button" className="stn-big" onClick={() => printWo(ref0)}>Print work order</button>}
             <button type="button" className="stn-big" onClick={() => printLabel(ref0)}>Print box label</button>
             <button type="button" className="stn-big stn-full" onClick={() => onFull(job.href || (ref0.kind === "o" ? `/shop/orders/${ref0.id}` : `/shop/archive/${ref0.id}`))}>View full order</button>

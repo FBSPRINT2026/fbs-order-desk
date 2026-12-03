@@ -25132,3 +25132,29 @@ table.rvd-tbl td.rvd-c-cu{min-width:180px}
 .emc-row{display:flex;gap:8px;flex-wrap:wrap}
 .emc-ne{background:var(--surface-2,#f6f8fb);border:1px solid var(--line);border-radius:12px;padding:12px;margin:-4px 0 10px 44px;display:grid;gap:8px}
 .emc-note{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:14px var(--body)}
+
+/* Embroidery Hub, layout V1 (Nick, Dec 2 2026): four machine cards of one height, Cleaning up two across, Next in two columns */
+.emh-machines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.emh-m{height:172px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-left:10px solid #2E9D5B;border-radius:16px;padding:12px 14px;min-width:0}
+.emh-m.paused{border-left-color:#E0A020}.emh-m.free{border-left-color:var(--line);background:var(--surface-2,#fafbfd)}
+.emh-mn{display:flex;justify-content:space-between;gap:8px;font:800 13px var(--body);letter-spacing:.04em;text-transform:uppercase;color:#2E9D5B;white-space:nowrap}
+.emh-mn span{color:var(--ink-3);font-weight:700;text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}
+.emh-m.paused .emh-mn{color:#B07A00}.emh-m.free .emh-mn{color:var(--ink-3)}
+.emh-m small{font-size:14px;color:var(--ink-3);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emh-open{all:unset;cursor:pointer;display:block;min-width:0;margin-top:3px}.emh-open b{display:block;font-size:18px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emh-bar{height:7px;background:var(--line-2,#e7ebf1);border-radius:5px;margin-top:7px;overflow:hidden}.emh-bar i{display:block;height:100%;background:#2E9D5B}
+.emh-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:auto}
+.emh-b{border:0;border-radius:11px;padding:11px 4px;font:800 14.5px var(--body);color:#fff;cursor:pointer;white-space:nowrap;min-height:44px}
+.emh-b:disabled{opacity:.55}.emh-b.go{background:#2E9D5B}.emh-b.pause{background:#E0A020}.emh-b.clean{background:#A152C9}
+.emh-free{margin-top:auto;border:2px dashed var(--line);border-radius:11px;padding:12px;background:var(--surface);font:800 15px var(--body);color:var(--accent);cursor:pointer;min-height:48px}
+.emh-clean{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.emh-c{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-left:9px solid #A152C9;border-radius:14px;padding:10px 12px;min-width:0}
+.emh-c .emh-open{flex:1;margin:0}.emh-c .emh-open b{font-size:16px}.emh-c .emh-b{padding:10px 14px;flex:none}
+.emh-st{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;margin-bottom:10px}
+.emh-st .emc-search,.emh-st .emc-kinds{margin:0}
+.emh-for{margin-left:auto;display:flex;align-items:center;gap:8px;font:700 14px var(--body);color:var(--accent);background:var(--accent-soft,#E3F3FB);border-radius:9px;padding:4px 6px 4px 12px}
+.emc-list.emh-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+.emh-list .emc-job{grid-template-columns:30px minmax(0,1fr) auto;row-gap:6px}
+.emh-go{grid-column:1/-1;border:0;border-radius:10px;background:var(--fbs-blue,#0E9BD8);color:#fff;font:800 14px var(--body);padding:9px;cursor:pointer;min-height:40px}
+.stn-big.emh-startbig{background:#2E9D5B;color:#fff;border-color:#2E9D5B}
+@media (max-width:600px){.emc-list.emh-list,.emh-clean,.emh-st{grid-template-columns:minmax(0,1fr)}.emh-machines{grid-template-columns:minmax(0,1fr)}}

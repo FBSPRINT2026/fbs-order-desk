@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { isStationEmail, stationOf } from "@/lib/stations";
+import { isStationEmail, stationOf, shellOf } from "@/lib/stations";
 import { shopNetwork } from "@/lib/shopNetwork";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cookies } from "next/headers";
@@ -72,7 +72,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   // Translate to Spanish: for the crew, not Nick and Amanda (Oct 15, Nick); "View as" a crew member shows it
   const showSpanish = !["nicholas@fbsprint.com", "amanda@fbsprint.com"].includes((viewAs.includes("@") ? viewAs : email).toLowerCase());
   // a shop computer signed in, or the owner viewing as one
-  const station = stationOf(email) || (viewAs ? stationOf(viewAs) : null);
+  const station = shellOf(email) || (viewAs ? shellOf(viewAs) : null);
   const people = (team || []).map((t) => ({ email: (t.email as string).toLowerCase(), name: (t.name as string) || "", role: (t.role as string) || "" }));
   return (
     <RoleProvider value={{ role, realRole, viewAs, viewName, perms, email, staffName: (me?.name as string) || "", sanebox: (me as { sanebox?: boolean } | null)?.sanebox !== false }}>

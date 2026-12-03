@@ -1,10 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
-import { loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type EmbClean, type NeedBy } from "./actions";
+import { useRouter } from "next/navigation";
+import { JobPeek } from "@/components/StationShell";
+import { loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type NeedBy } from "./actions";
 
 /**
- * Embroidery Control (Nick, Dec 2 2026): the embroidery room's iPad (FBS-EMB), Maria and Amanda. Floor: sewing now,
+ * Embroidery Hub (Nick, Dec 2 2026): the embroidery room's iPad, signed in as embroidery@fbsprint.com (it opens here: app/page.tsx,
+ * the dashboard), Maria and Amanda. Layout V1, standing up: four machine cards of one height (a free one: "Start a job
+ * here"), Cleaning up two across, Next in two columns. Floor: sewing now,
  * cleaning up, and what's next in Amanda's order; Start job puts a job on a machine from now. Line up: Amanda's order,
  * Run next, and when each job is really needed. Big words and big buttons; "Translate to Spanish" at the top right.
  * The server side is ./actions.ts.
@@ -18,73 +22,74 @@ const needWords = (n: NeedBy | null, today: string) => n ? [n.how === "ship" ? "
 const readyWord = (d: string | null) => (d === "ship" ? "Shipping" : d === "deliver" ? "Delivery" : d === "pickup" ? "Pickup shelf" : "Ready");
 const late = (d: string | null, today: string) => !!d && d < today;
 
-export default function EmbroideryControl() {
+export default function EmbroideryHub() {
   const [tab, setTab] = useSticky<"floor" | "lineup">("emb.tab", "floor");
   const [kind, setKind] = useSticky<"bulk" | "cart" | "ams">("emb.kind", "bulk");
   const [f, setF] = useState<EmbFloor | null>(null), [err, setErr] = useState(""), [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const [runSheet, setRunSheet] = useState<EmbRun | null>(null), [cleanSheet, setCleanSheet] = useState<EmbClean | null>(null);
+  const [runSheet, setRunSheet] = useState<EmbRun | null>(null);
   const [start, setStart] = useState<EmbJob | null>(null);
+  // a free machine's "Start a job here": the next job picked opens on that machine
+  // a job tapped anywhere on the Hub: its simplified work order (the shop computers' job view), with Start job on it
+  const [peek, setPeek] = useState<{ id: string; job?: EmbJob } | null>(null), router = useRouter();
+  const [pickFor, setPickFor] = useState(""), nextRef = useRef<HTMLHeadingElement>(null);
   const load = useCallback(async () => { const r = await loadEmbFloor(); if (r.ok) { setF(r.floor); setErr(""); } else setErr(r.error); }, []);
   useEffect(() => { void load(); const i = setInterval(() => void load(), 20000); return () => clearInterval(i); }, [load]);
   const say = (m: string) => { setMsg(m); setTimeout(() => setMsg(""), 5000); };
-  const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => { setBusy(true); const r = await fn(); setBusy(false); if (!r.ok) return say(r.error || "Couldn't save."); say(done); setRunSheet(null); setCleanSheet(null); void load(); };
+  const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => { setBusy(true); const r = await fn(); setBusy(false); if (!r.ok) return say(r.error || "Couldn't save."); say(done); setRunSheet(null); void load(); };
 
-  if (!f) return <div className="emc"><div className="page-head"><div><h1>Embroidery Control</h1><div className="eyebrow">{err || "Loading…"}</div></div></div></div>;
+  if (!f) return <div className="emc"><div className="page-head"><div><h1>Embroidery Hub</h1><div className="eyebrow">{err || "Loading…"}</div></div></div></div>;
   const mName = (id: string) => f.machines.find((m) => m.id === id)?.name || id;
   return (
     <div className="emc">
-      <div className="page-head"><div><h1>Embroidery Control</h1><div className="eyebrow">What&apos;s on the machines, and what runs next</div></div>
-        <div className="emc-tabs" role="tablist">{([["floor", "Floor"], ["lineup", "Line up"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div></div>
+      <div className="page-head"><div><h1>Embroidery Hub</h1><div className="eyebrow">What&apos;s on the machines, and what runs next</div></div>
+        <div className="emc-tabs" role="tablist">{([["floor", "Hub"], ["lineup", "Line up"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div></div>
       {msg && <div className="emc-msg" role="status">{msg}</div>}
-      {tab === "floor" ? <div className="emc-floor">
-        <section>
-          <h2 className="emc-h"><i className="emc-dot run" />Sewing now</h2>
-          <div className="emc-machines">{f.machines.map((m) => {
-            const r = f.running.filter((x) => x.machine === m.id);
-            return r.length ? r.map((x) => <Swipe key={x.slotId} onOpen={() => setRunSheet(x)}><div className={"emc-card " + (x.status === "paused" ? "paused" : "run")}>
-              <div className="emc-mach">{m.name}{x.status === "paused" ? " · PAUSED" : ""}{x.heads ? ` · ${x.heads} heads` : ""}</div>
-              <b>#{x.number} {x.job}</b><small>{x.customer} · {x.pcs} pcs · {ago(x.startedAt)}{x.note && x.status === "paused" ? ` · ${x.note}` : ""}</small></div></Swipe>)
-              : <div key={m.id} className="emc-card free"><div className="emc-mach">{m.name}</div><small>Free</small></div>;
-          })}</div>
-          <h2 className="emc-h"><i className="emc-dot clean" />Cleaning up <span className="faint">{f.cleaning.length}</span></h2>
-          {f.cleaning.length ? f.cleaning.map((c) => <Swipe key={c.orderId} onOpen={() => setCleanSheet(c)}><div className="emc-card clean"><div className="emc-mach">CLEANING UP · {ago(c.since)}</div><b>#{c.number} {c.job}</b><small>{c.customer} · {c.pcs} pcs · goes to {readyWord(c.delivery)}</small></div></Swipe>)
-            : <p className="faint emc-none">Nothing being cleaned up.</p>}
-        </section>
-        <section>
-          <h2 className="emc-h"><i className="emc-dot next" />Next</h2>
-          <input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Kinds kind={kind} setKind={setKind} f={f} />
-          <JobList f={f} kind={q ? null : kind} q={q} onPick={setStart} />
-        </section>
+      {tab === "floor" ? <div className="emh">
+        <h2 className="emc-h"><i className="emc-dot run" />Machines</h2>
+        <div className="emh-machines">{f.machines.map((m) => {
+          const runs = f.running.filter((x) => x.machine === m.id), x = runs[0];
+          if (!x) return <div key={m.id} className="emh-m free"><div className="emh-mn">{m.name}<span>free</span></div><small>Nothing on it</small>
+            <button type="button" className="emh-free" onClick={() => { setPickFor(m.id); setQ(""); nextRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>＋ Start a job here</button></div>;
+          const used = x.startedAt ? Math.max(0, Math.round((Date.now() - +new Date(x.startedAt)) / 60000)) : 0;
+          const pct = x.minutes ? Math.min(100, Math.round((used / x.minutes) * 100)) : 0;
+          return <div key={m.id} className={"emh-m " + (x.status === "paused" ? "paused" : "run")}>
+            <div className="emh-mn">{m.name}{x.status === "paused" ? " · PAUSED" : ""}{x.heads && x.heads < m.heads ? ` · ${x.heads} of ${m.heads} heads` : ""}<span>{ago(x.startedAt)}{runs.length > 1 ? ` · +${runs.length - 1} more` : ""}</span></div>
+            <button type="button" className="emh-open" onClick={() => setPeek({ id: x.orderId })}><b>#{x.number} {x.job}</b><small>{x.customer} · {x.pcs} pcs{x.status === "paused" && x.note ? ` · ${x.note}` : ""}</small></button>
+            <div className="emh-bar" title={x.minutes ? `About ${x.minutes} min planned` : ""}>{x.status !== "paused" && <i style={{ width: pct + "%" }} />}</div>
+            <div className="emh-btns">
+              {x.status === "paused"
+                ? <button type="button" className="emh-b go" disabled={busy} onClick={() => act(() => embAct(x.slotId, "resume"), `#${x.number} sewing again.`)}>▶ Resume</button>
+                : <button type="button" className="emh-b pause" disabled={busy} onClick={() => act(() => embAct(x.slotId, "pause"), `#${x.number} paused.`)}>⏸ Pause</button>}
+              <button type="button" className="emh-b clean" disabled={busy} onClick={() => act(() => embAct(x.slotId, "cleaning"), `#${x.number} moved to cleaning up. ${m.name} is free.`)}>✂ Clean up</button>
+              <button type="button" className="emh-b go" disabled={busy} onClick={() => setRunSheet(x)}>✓ Done</button>
+            </div></div>;
+        })}</div>
+        <h2 className="emc-h"><i className="emc-dot clean" />Cleaning up <span className="faint">{f.cleaning.length}</span></h2>
+        {f.cleaning.length ? <div className="emh-clean">{f.cleaning.map((c) => <div key={c.orderId} className="emh-c">
+          <button type="button" className="emh-open" onClick={() => setPeek({ id: c.orderId })}><b>#{c.number} {c.job}</b><small>{c.pcs} pcs · {readyWord(c.delivery).toLowerCase()} · {ago(c.since)}</small></button>
+          <button type="button" className="emh-b go" disabled={busy} onClick={() => act(() => embReady(c.orderId), `#${c.number} ready: ${readyWord(c.delivery)}.`)}>✓ Ready</button></div>)}</div>
+          : <p className="faint emc-none">Nothing being cleaned up.</p>}
+        <h2 className="emc-h" ref={nextRef}><i className="emc-dot next" />Next <span className="faint">{f.next.length}</span>
+          {pickFor && <span className="emh-for">Pick a job for the {mName(pickFor)} <button type="button" className="btn sm ghost" onClick={() => setPickFor("")}>Cancel</button></span>}</h2>
+        <div className="emh-st"><input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} /><Kinds kind={kind} setKind={setKind} f={f} /></div>
+        <JobList f={f} kind={q ? null : kind} q={q} onPick={(j) => setPeek({ id: j.orderId, job: j })} onStart={setStart} />
       </div> : <LineUp f={f} kind={kind} setKind={setKind} reload={load} say={say} />}
 
       {runSheet && <Sheet title={`#${runSheet.number} ${runSheet.job}`} sub={`${mName(runSheet.machine)} · ${runSheet.pcs} pcs`} onClose={() => setRunSheet(null)}>
-        {runSheet.status === "paused"
-          ? <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "resume"), `#${runSheet.number} sewing again.`)}>▶ Resume</button>
-          : <button type="button" className="emc-big pause" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "pause"), `#${runSheet.number} paused.`)}>⏸ Pause</button>}
-        <button type="button" className="emc-big clean" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "cleaning"), `#${runSheet.number} moved to cleaning up. ${mName(runSheet.machine)} is free.`)}>✂ Move to cleaning up</button>
         <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "complete"), `#${runSheet.number} complete.`)}>✓ Complete · sewn and cleaned up</button>
+        <button type="button" className="emc-big clean" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "cleaning"), `#${runSheet.number} moved to cleaning up. ${mName(runSheet.machine)} is free.`)}>✂ Sewn · still cleaning it up</button>
       </Sheet>}
-      {cleanSheet && <Sheet title={`#${cleanSheet.number} ${cleanSheet.job}`} sub={`${cleanSheet.pcs} pcs · cleaning up`} onClose={() => setCleanSheet(null)}>
-        <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embReady(cleanSheet.orderId), `#${cleanSheet.number} ready: ${readyWord(cleanSheet.delivery)}.`)}>✓ Mark ready · {readyWord(cleanSheet.delivery)}</button>
-      </Sheet>}
-      {start && <StartSheet f={f} job={start} onClose={() => setStart(null)} onDone={(m) => { setStart(null); say(m); void load(); }} />}
+      {peek && <JobPeek ref0={{ kind: "o", id: peek.id }} onClose={() => setPeek(null)} onFull={(href) => { setPeek(null); router.push(href); }}
+        extra={peek.job ? <button type="button" className="stn-big emh-startbig" onClick={() => { const j = peek.job!; setPeek(null); setStart(j); }}>▶ Start job</button> : null} />}
+      {start && <StartSheet f={f} job={start} machine={pickFor} onClose={() => setStart(null)} onDone={(m) => { setStart(null); setPickFor(""); say(m); void load(); }} />}
     </div>
   );
 }
 
 function Kinds({ kind, setKind, f }: { kind: string; setKind: (k: "bulk" | "cart" | "ams") => void; f: EmbFloor }) {
   return <div className="emc-kinds" data-toolbar>{KINDS.map(([k, l]) => <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <span>{f.next.filter((j) => j.kind === k).length}</span></button>)}</div>;
-}
-
-/** a card that opens its actions on a tap or a swipe to the left */
-function Swipe({ children, onOpen }: { children: React.ReactNode; onOpen: () => void }) {
-  const x0 = useRef<number | null>(null), [dx, setDx] = useState(0);
-  return <div className="emc-swipe" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }}
-    onTouchStart={(e) => { x0.current = e.touches[0].clientX; }} onTouchMove={(e) => { if (x0.current != null) setDx(Math.min(0, e.touches[0].clientX - x0.current)); }}
-    onTouchEnd={() => { if (dx < -60) onOpen(); x0.current = null; setDx(0); }} style={{ transform: dx ? `translateX(${Math.max(-120, dx)}px)` : undefined }}>{children}<span className="emc-chev" aria-hidden>‹</span></div>;
 }
 
 function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
@@ -103,18 +108,18 @@ function JobRow({ j, today, onPick, extra }: { j: EmbJob; today: string; onPick?
     <span className={"emc-due" + (late(j.due, today) ? " late" : "")}>{j.due ? (late(j.due, today) ? "Late · " : "") + dayWord(j.due, today) : "No date"}</span>{extra}</div>;
 }
 
-function JobList({ f, kind, q, onPick }: { f: EmbFloor; kind: string | null; q: string; onPick: (j: EmbJob) => void }) {
+function JobList({ f, kind, q, onPick, onStart }: { f: EmbFloor; kind: string | null; q: string; onPick: (j: EmbJob) => void; onStart?: (j: EmbJob) => void }) {
   const t = q.trim().toLowerCase();
   const list = f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : j.kind === kind));
   if (!list.length) return <p className="faint emc-none">{t ? "No job matches." : "Nothing waiting here."}</p>;
-  return <div className="emc-list">{list.map((j) => <JobRow key={j.orderId} j={j} today={f.today} onPick={() => onPick(j)} />)}</div>;
+  return <div className="emc-list emh-list">{list.map((j) => <JobRow key={j.orderId} j={j} today={f.today} onPick={() => onPick(j)} extra={onStart ? <button type="button" className="emh-go" onClick={(e) => { e.stopPropagation(); onStart(j); }}>▶ Start</button> : undefined} />)}</div>;
 }
 
-function StartSheet({ f, job, onClose, onDone }: { f: EmbFloor; job: EmbJob; onClose: () => void; onDone: (m: string) => void }) {
+function StartSheet({ f, job, machine, onClose, onDone }: { f: EmbFloor; job: EmbJob; machine?: string; onClose: () => void; onDone: (m: string) => void }) {
   const [step, setStep] = useState<"goods" | "pick" | "ask">(job.goods === "counted" ? "pick" : "goods");
   const busyOn = (id: string) => f.running.find((r) => r.machine === id);
   const firstFree = f.machines.find((m) => !busyOn(m.id)) || f.machines[0];
-  const [mach, setMach] = useState(firstFree?.id || ""), m = f.machines.find((x) => x.id === mach);
+  const [mach, setMach] = useState(machine || firstFree?.id || ""), m = f.machines.find((x) => x.id === mach);
   const [heads, setHeads] = useState(m?.heads || 1), [why, setWhy] = useState(""), [mins, setMins] = useState<number | null>(null);
   const [ask, setAsk] = useState<{ number: number; job: string }[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   useEffect(() => { if (m) setHeads(m.heads); }, [mach]); // eslint-disable-line react-hooks/exhaustive-deps
