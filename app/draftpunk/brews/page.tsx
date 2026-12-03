@@ -7,7 +7,7 @@ import { isFermenting } from "@/lib/draftpunk/fermenting";
 
 export const dynamic = "force-dynamic";
 
-type Row = { id: string; brewed_on: string; name: string; status?: string; label?: string; size?: string; color?: string; ferment?: { name: string }[];
+type Row = { id: string; brewed_on: string; name: string; status?: string; label?: string; size?: string; color?: string; ferment?: { name: string; days?: number }[];
   measured: { og?: number; fg?: number; autopilot?: { on: boolean; stage: number }; alarms?: { text: string }[] }; tasting: { rating?: number } };
 
 /** every brew session, newest first: what's fermenting now (with its step and any alarm) on top */
