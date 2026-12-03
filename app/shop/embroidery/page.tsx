@@ -41,7 +41,10 @@ export default function EmbroideryHub() {
   const [hubKind, setHubKind] = useSticky<Kind | "all">("emb.hubKind", "all"), [sort, setSort] = useSticky<Sort>("emb.sort", "rank");
   const [sews, setSews] = useState<{ counts: EmbDgzCounts } | null>(null), [dgz, setDgz] = useState(false);
   // the Digitizing center opens on the stage tapped (its own remembered tab, digitizing.filter)
-  const openDgz = (stage?: keyof EmbDgzCounts) => { if (stage) { try { localStorage.setItem("fbs:digitizing.filter", JSON.stringify({ v: stage, t: Date.now() })); } catch { /* private window */ } } setDgz(true); };
+  const openDgz = (pick?: keyof EmbDgzCounts) => {
+    // Open the Digitizing center: on the first stage with work in it (sew-outs first), never a long list of approved ones
+    const stage = pick || (["done", "need", "asked", "sent"] as const).find((k) => (sews?.counts[k] || 0) > 0);
+    if (stage) { try { localStorage.setItem("fbs:digitizing.filter", JSON.stringify({ v: stage, t: Date.now() })); } catch { /* private window */ } } setDgz(true); };
   const [f, setF] = useState<EmbFloor | null>(null), [err, setErr] = useState(""), [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
