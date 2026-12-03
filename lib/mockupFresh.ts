@@ -32,19 +32,32 @@ export function mockupArtKey(g: Pick<Group, "imprints"> & { mockupBg?: string; m
     + (g.mockupKind === "logo" && g.mockupBg ? `:${g.mockupBg.toLowerCase()}` : "");
 }
 
+/** the same, with each ink by its name only (k2). The ink's screen color is worked out from its name, and the server and the
+ *  browser can work it out a shade apart (PMS 230 C: #F4A6D7 on the server, #F4A7E1 in the browser), so a stamp with the
+ *  colors in it never matched on the other side: #50227's 21 groups were "out of date" forever and every open shop tab
+ *  drew them again every 10 minutes, all night (Dec 3 2026: 63 GB of pictures, the storage over its limit) */
+export function mockupArtKey2(g: Pick<Group, "imprints"> & { mockupBg?: string; mockupKind?: string }): string {
+  const names = (m?: Record<string, { name?: string }> | null) => (m ? Object.fromEntries(Object.entries(m).map(([c, v]) => [c.toUpperCase(), (v?.name || "").trim()])) : null);
+  return hash((g.imprints || []).map((im) => stable([im.id, im.design_id || "", im.method || "", (im.location || "").trim(), (im.size || "").trim(), String(im.drop ?? "").trim(), (im.inks || "").trim(), names(im.inkMap?.map as Record<string, { name?: string }> | undefined), im.inkBy || null, im.emb?.file?.path || "", ...(im.colorway ? [im.colorway] : []), ...(im.colorwayBy && Object.keys(im.colorwayBy).length ? [im.colorwayBy] : [])])).join("|"))
+    + (g.mockupKind === "logo" && g.mockupBg ? `:${g.mockupBg.toLowerCase()}` : "");
+}
+
+/** what a redraw is tried for, once: the prints by name and the garments */
+export const mockupTryKey = (g: Pick<Group, "imprints" | "lines"> & { mockupBg?: string; mockupKind?: string }) => `${mockupArtKey2(g)}|${mockupGarmentKey(g)}`;
+
 /** the garments a group's pictures are drawn on and named for: each style and color (Oct 30, Nick on #40284: the helper
  *  mockup still said "STC15 Knit Beanie" after the beanies moved to their own group) */
 export function mockupGarmentKey(g: Pick<Group, "lines">): string {
   return hash([...new Set((g.lines || []).map((l) => `${(l.style || "").trim().toLowerCase()}|${(l.color || "").trim().toLowerCase()}`))].join(","));
 }
 
-export type MockupArt = { k: string; /** the garments drawn (mockupGarmentKey) */ gk?: string; /** each logo's picture (designs.preview_path) when it was drawn */ d: Record<string, string>;
+export type MockupArt = { k: string; /** the prints with inks by name (mockupArtKey2); stamps that have it are checked by it */ k2?: string; /** the garments drawn (mockupGarmentKey) */ gk?: string; /** each logo's picture (designs.preview_path) when it was drawn */ d: Record<string, string>;
   /** saved since the garment's color as drawn is kept on its lines (GLine.shade, Oct 29): one made before is drawn again once */ s?: 1;
   /** the garments drawn, "style|color" as the lines name them (Nov 12): one taken off the group is asked about (mockupGone) */ gn?: string[] };
 
 export function mockupArtStamp(g: Pick<Group, "imprints" | "lines" | "mockupBg" | "mockupKind">, designs: { id: string; preview_path?: string | null; file_path?: string | null }[]): MockupArt {
   const ids = [...new Set((g.imprints || []).map((im) => im.design_id).filter(Boolean))] as string[];
-  return { k: mockupArtKey(g), gk: mockupGarmentKey(g), gn: garmentNames(g), d: Object.fromEntries(ids.map((id) => { const x = designs.find((y) => y.id === id); return [id, String(x?.preview_path || x?.file_path || "")]; }).filter(([, p]) => p)), s: 1 };
+  return { k: mockupArtKey(g), k2: mockupArtKey2(g), gk: mockupGarmentKey(g), gn: garmentNames(g), d: Object.fromEntries(ids.map((id) => { const x = designs.find((y) => y.id === id); return [id, String(x?.preview_path || x?.file_path || "")]; }).filter(([, p]) => p)), s: 1 };
 }
 
 const garmentNames = (g: Pick<Group, "lines">) => [...new Set((g.lines || []).filter((l) => (l.style || l.color || "").trim()).map((l) => `${(l.style || "").trim()}|${(l.color || "").trim()}`))];
@@ -62,7 +75,7 @@ export function mockupStale(g: Group, designs: { id: string; preview_path?: stri
   if (!(g.mockupThumbs || []).some(Boolean) || !g.mockupAt || g.mockupSkipped) return false;
   const st = g.mockupArt;
   if (st) {
-    if (st.k !== mockupArtKey(g)) return true;
+    if (st.k2 ? st.k2 !== mockupArtKey2(g) : st.k !== mockupArtKey(g)) return true;
     // the garments changed (a style taken off, another added): drawn and named again on what the group has now
     if (st.gk !== mockupGarmentKey(g)) return true;
     // drawn before its garment's color was kept with it: once more, so the order's little pictures get that color

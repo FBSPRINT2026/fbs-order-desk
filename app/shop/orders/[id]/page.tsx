@@ -101,7 +101,7 @@ import { resetToRequest, unlinkPrintavo } from "@/app/shop/orders/delete-actions
 import QbLogo from "@/components/QbLogo";
 import { clickUpJobOfOrder, reopenClickUpJob } from "@/app/shop/clickup/actions";
 import OrderOrigin from "@/components/OrderOrigin";
-import { mockupArtKey, mockupGarmentKey, mockupGone, mockupHref, mockupStale, remakeMockup } from "@/lib/mockupFresh";
+import { mockupGone, mockupTryKey, mockupHref, mockupStale, remakeMockup } from "@/lib/mockupFresh";
 import type { DgzSewout } from "@/lib/digitizeStatus";
 import { garmentFor, sameBrand } from "@/lib/garmentMatch";
 import SampleRunTool, { SampleBar, SampleHead } from "@/components/tools/SampleRunTool";
@@ -410,7 +410,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
     if (!o || !designs.length || redrawBusy.current || ["request", "completed"].includes(o.status)) return;
     // once per change, ever (not per visit): a group still stale after being drawn again for the same prints and garments
     // isn't drawn again for them (#50227 redrew its 21 groups every time anyone opened it: 15,000 pictures, a frozen page)
-    const tryKey = (g: Group) => `${mockupArtKey(g)}|${mockupGarmentKey(g)}`;
+    const tryKey = (g: Group) => mockupTryKey(g);
     const due = o.groups.filter((g) => mockupStale(g, designs) && g.mockupTry !== tryKey(g));
     if (!due.length) return;
     redrawBusy.current = true;

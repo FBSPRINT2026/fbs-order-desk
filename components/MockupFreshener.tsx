@@ -23,8 +23,10 @@ export default function MockupFreshener() {
         const r = await staleMockupGroups();
         for (const g of r.groups || []) {
           if (stop) break;
-          const k = `fbs:redrawn:${g.groupId}:${g.mockupAt}`;
-          try { if (sessionStorage.getItem(k)) continue; sessionStorage.setItem(k, "1"); } catch { /* */ }
+          // once per browser for the same prints and garments, not per picture: a redraw changes mockupAt, and keying on
+          // it let a group that stayed "stale" be drawn again every 10 minutes in a tab left open (#50227, Dec 3 2026)
+          const k = `fbs:redrawn:${g.groupId}:${g.tryKey}`;
+          try { if (localStorage.getItem(k)) continue; localStorage.setItem(k, "1"); } catch { /* */ }
           await remakeMockup(g.orderId, { id: g.groupId, mockupKind: g.mockupKind });
         }
       } finally {

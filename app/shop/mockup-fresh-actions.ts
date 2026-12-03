@@ -1,7 +1,7 @@
 "use server";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { mockupStale } from "@/lib/mockupFresh";
+import { mockupStale, mockupTryKey } from "@/lib/mockupFresh";
 import { orderGroups, type Order } from "@/lib/pricing";
 
 /**
@@ -21,8 +21,9 @@ export async function staleMockupGroups(limit = 6) {
     const ids = [...new Set(withPics.flatMap((x) => x.gs.flatMap((g) => (g.imprints || []).map((im) => im.design_id).filter(Boolean) as string[])))];
     const designs: { id: string; preview_path: string | null; file_path: string | null }[] = [];
     for (let i = 0; i < ids.length; i += 200) { const { data } = await admin.from("designs").select("id, preview_path, file_path").in("id", ids.slice(i, i + 200)); designs.push(...((data || []) as typeof designs)); }
-    const out: { orderId: string; groupId: string; mockupKind?: "logo"; mockupAt: string }[] = [];
-    for (const { o, gs } of withPics) for (const g of gs) if (mockupStale(g, designs)) out.push({ orderId: o.id, groupId: g.id, mockupKind: g.mockupKind, mockupAt: g.mockupAt || "" });
+    const out: { orderId: string; groupId: string; mockupKind?: "logo"; mockupAt: string; tryKey: string }[] = [];
+    // like the order page: a group already drawn again for these prints and garments isn't drawn again for them (mockupTry)
+    for (const { o, gs } of withPics) for (const g of gs) if (mockupStale(g, designs) && g.mockupTry !== mockupTryKey(g)) out.push({ orderId: o.id, groupId: g.id, mockupKind: g.mockupKind, mockupAt: g.mockupAt || "", tryKey: mockupTryKey(g) });
     return { ok: true as const, groups: out.slice(0, limit), more: Math.max(0, out.length - limit) };
   } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : "Something went wrong.", groups: [] }; }
 }

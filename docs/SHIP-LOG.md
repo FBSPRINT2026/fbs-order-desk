@@ -811,3 +811,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 10:04am · 1.3.1060 · Nick · DST Finder catalog is a one-time look back: off the 10-minute schedule, built from the page's Build the catalog now
 - Dec 3 10:04am · 1.3.1061 · Nick · DST Finder shows in the menu under Production's EMB side only, not SP or HP
 - Dec 3 10:05am · 1.3.1062 · Nick · DST Finder: Printavo's stitch files read in pages (stopped at 1,000 of 2,022)
+- Dec 3 10:08am · 1.3.1063 · Nick · Mockup pictures stop redrawing forever: the stamp goes by ink names, not the ink's screen color (the server and browser worked PMS 230 C out a shade apart, so #50227's 21 groups were always 'out of date' and every open tab redrew them every 10 minutes: 63 GB); the quiet redraw tries a group once per set of prints, like the order page
