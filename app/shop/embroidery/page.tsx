@@ -50,8 +50,7 @@ export default function EmbroideryHub() {
         <h2 className="emc-h"><i className="emc-dot run" />Machines</h2>
         <div className="emh-machines">{f.machines.map((m) => {
           const runs = f.running.filter((x) => x.machine === m.id), x = runs[0];
-          if (!x) return <div key={m.id} className="emh-m free"><div className="emh-mn">{m.name}<span>free</span></div><small>Nothing on it</small>
-            <button type="button" className="emh-free" onClick={() => { setPickFor(m.id); setQ(""); nextRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>＋ Start a job here</button></div>;
+          if (!x) return <div key={m.id} className="emh-m free"><div className="emh-mn">{m.name}<span>free</span></div><small>Nothing on it</small><span className="emh-free">Start a job below ↓</span></div>;
           const used = x.startedAt ? Math.max(0, Math.round((Date.now() - +new Date(x.startedAt)) / 60000)) : 0;
           const pct = x.minutes ? Math.min(100, Math.round((used / x.minutes) * 100)) : 0;
           return <div key={m.id} className={"emh-m " + (x.status === "paused" ? "paused" : "run")}>
