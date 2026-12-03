@@ -800,3 +800,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 12:06am · 1.3.1048 · Nick · Embroidery Hub: job cards three across on the iPad standing up, name and customer on top, due/pieces/stitches/goods/digitizing as navy line icons with only the words colored, View and Start along the bottom
 - Dec 3 12:21am · 1.3.1049 · Nick · Embroidery Hub: the tab says Cedar Carts (and the card tag Cedar Cart) so the tabs fit
 - Dec 3 12:27am · 1.3.1050 · Nick · Embroidery work order on the Hub: a logo with no picture draws its stitch file (the DST, thread by thread) instead of 'No picture' (#50155), and each logo shows its group's mockup (ours, the visual mockup or the customer's, groupPictures)
+- Dec 3 12:28am · 1.3.1051 · Nick · Order page in a narrow box (the iPad standing up): the job name on its own full line, the status and buttons in one row under it from the left

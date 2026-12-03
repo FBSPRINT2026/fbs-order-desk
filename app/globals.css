@@ -25266,3 +25266,12 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .ewo-mocks{display:flex;gap:8px;padding:0 12px 10px;overflow:hidden;flex-wrap:wrap}
 .ewo-mocks img{height:110px;width:auto;max-width:180px;object-fit:contain;border-radius:10px;background:var(--surface-2,#f1f3f6);border:1px solid var(--line)}
 .ewo-pic canvas,.ewo-pic svg{max-width:100%;height:auto}
+/* ── Order page on an iPad standing up or any narrow box (Nick, Dec 3 2026: "full orders look bad on the iPad"): the job
+   name gets its own full line, whole; the status and buttons go under it on one wrapping row from the left ── */
+@container (max-width: 900px){
+  html body main.main .ord .ed-head{flex-wrap:wrap}
+  html body main.main .ord .ed-head .ed-title{flex:1 1 100%}
+  html body main.main .ord .ed-head .ed-title h1{white-space:normal;overflow:visible;text-overflow:clip;font-size:24px;line-height:1.15}
+  html body main.main .ord .ed-head .ed-actions{flex:1 1 100%;max-width:none;justify-content:flex-start;margin-left:0}
+  html body main.main .ord .ed-head .ed-actions > .ed-br{display:none}
+}
