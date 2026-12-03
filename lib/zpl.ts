@@ -196,22 +196,26 @@ export type CustomLabel = {
   sizes?: string[]; rows?: { item: string; detail?: string; qty: Record<string, number | ""> }[]; cell?: "check" | "number" | "blank";
   /** list: one thing per line */ lines?: string[]; checks?: boolean;
   /** simple: the big words */ big?: string; small?: string;
+  /** text size: 0.8 small, 1 normal, 1.25 large, 1.5 extra large (Nick, Dec 3 2026: "make things bigger or smaller");
+   *  the frame (tag, box count, footer) stays the same so every label still looks alike */
+  scale?: number;
 };
 const FBS_LOGO = `<g fill="#000"><path d="M24.37,36.09h17.51v9.04h-17.51v61.94h-11.23v-61.94H4.64v-9.04h8.51v-10.28c0-11.24,5.72-16.17,18.45-16.17,3.76,0,7.51.55,10.29,1.51v8.79c-2.29-.82-4.570-1.23-8-1.23-5.88,0-9.51,1.9-9.51,8.62v8.77Z"/><path d="M56,11.15v32.75c2.33-5.34,7.26-9.320,13.98-9.32,8.5,0,14.8,4.38,14.8,19.18v35.63c0,14.8-6.3,19.19-14.8,19.19-7.26,0-12.47-4.66-14.53-10.55l-2.19,9.04h-7.67V11.15h10.41ZM56,87.61c0,6.44,4.39,11.92,10.14,11.92,5.34,0,8.22-2.33,8.22-10.69v-34.53c0-8.36-2.88-10.69-8.22-10.69-5.76,0-10.14,5.48-10.14,11.92v32.070Z"/><path d="M117.18,88.57c0-15.21-28.71-9.87-28.71-34.530v-.27c0-13.15,7.25-19.18,20.01-19.18s19.870,6.17,19.87,20.42v3.43h-10.3v-4.39c0-6.99-2.32-10.96-9.28-10.96s-9.28,3.7-9.28,10.28v.68c0,15.21,28.71,10.42,28.71,34.81v.27c0,13.43-7.25,19.46-19.87,19.46s-19.86-6.17-19.86-20.42v-4.52h10.15v5.48c0,6.99,2.47,10.96,9.28,10.96s9.28-3.7,9.28-10.28v-1.23Z"/><rect x="2.01" y="113.01" width="39.88" height="9.13"/><rect x="45.24" y="113.01" width="39.88" height="9.13"/><rect x="88.47" y="113.01" width="39.88" height="9.13"/></g>`;
 
 export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
   const z = new Z(1), L = 22, W = 812 - 2 * L, foot = 1218 - 96;
+  const S = Math.max(0.6, Math.min(1.8, c.scale || 1)), px = (n: number) => Math.round(n * S);
   const lines = (s: string, h: number, w: number) => Math.max(1, Math.ceil((plain(s).length * 0.42 * h) / w));
   // the top: the name (up to two lines), the second line, our logo at the right
   const TW = c.logo ? 600 : W;
   let y = 22;
   const title = (c.title || "").trim() || " ";
-  const tn = Math.min(2, lines(title.toUpperCase(), 72, TW));
-  z.text(L, y, 72, title.toUpperCase(), { w: TW, lines: tn });
+  const TH = px(72), tn = Math.min(2, lines(title.toUpperCase(), TH, TW));
+  z.text(L, y, TH, title.toUpperCase(), { w: TW, lines: tn });
   // write-in: a line beside the top words to write a name on ("BOX FOR ______")
-  if (c.kind === "writein" && tn === 1) { const tw = Math.min(TW - 120, Math.round(plain(title.toUpperCase()).length * 0.5 * 72) + 24); z.line(L + tw, y + 66, TW - tw - 10, 5); }
-  y += tn * 72 + 8;
-  if ((c.sub || "").trim()) { z.text(L, y, 36, c.sub!.trim(), { w: TW, lines: 1 }); y += 42; }
+  if (c.kind === "writein" && tn === 1) { const tw = Math.min(TW - 120, Math.round(plain(title.toUpperCase()).length * 0.5 * TH) + 24); z.line(L + tw, y + TH - 6, TW - tw - 10, 5); }
+  y += tn * TH + 8;
+  if ((c.sub || "").trim()) { z.text(L, y, px(36), c.sub!.trim(), { w: TW, lines: 1 }); y += px(36) + 6; }
   if (c.logo) z.raw(`<svg x="${812 - L - 150}" y="16" width="150" height="150" viewBox="0 0 132 132">${FBS_LOGO}</svg>`);
   y = Math.max(y, c.logo ? 170 : 0) + 6;
   z.line(L, y, W, 6); y += 18;
@@ -225,14 +229,15 @@ export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
   if (c.kind === "sizes") {
     const sizes = (c.sizes || []).filter(Boolean), rows = (c.rows || []).filter((r) => r.item.trim() || Object.values(r.qty).some((v) => v !== "" && v != null));
     const itemW = sizes.length > 8 ? 170 : 210, cw = Math.floor((W - itemW) / Math.max(1, sizes.length));
-    z.box(L, y, W, 46, 5); z.text(L + 10, y + 9, 28, "ITEM");
-    sizes.forEach((s, i) => { z.line(L + itemW + i * cw, y, 4, 46); z.text(L + itemW + i * cw, y + 9, 28, s, { w: cw, align: "C" }); });
-    const gy = y + 41, n = Math.max(1, rows.length), rh = Math.max(90, Math.min(300, Math.floor((bottom - gy) / n)));
+    const HH = Math.max(46, px(46)), HT = px(28);
+    z.box(L, y, W, HH, 5); z.text(L + 10, y + Math.floor((HH - HT) / 2), HT, "ITEM");
+    sizes.forEach((s, i) => { z.line(L + itemW + i * cw, y, 4, HH); z.text(L + itemW + i * cw, y + Math.floor((HH - HT) / 2), HT, s, { w: cw, align: "C" }); });
+    const gy = y + HH - 5, n = Math.max(1, rows.length), rh = Math.max(90, Math.min(300, Math.floor((bottom - gy) / n)));
     (rows.length ? rows : [{ item: "", qty: {} }]).forEach((r, ri) => {
       const ry = gy + ri * rh; if (ry + rh > bottom + 4) return;
       z.box(L, ry, W, rh + 5, 5);
-      z.text(L + 10, ry + 10, 30, r.item || "", { w: itemW - 16, lines: 2 });
-      if (r.detail) z.text(L + 10, ry + 78, 24, r.detail, { w: itemW - 16, lines: 2 });
+      z.text(L + 10, ry + 10, px(30), r.item || "", { w: itemW - 16, lines: 2 });
+      if (r.detail) z.text(L + 10, ry + 14 + px(60), px(24), r.detail, { w: itemW - 16, lines: 2 });
       sizes.forEach((s, i) => {
         const x = L + itemW + i * cw, q = r.qty[s];
         z.line(x, ry, 4, rh + 5);
@@ -240,37 +245,37 @@ export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
         // blank: every size a line to write the count on; otherwise an empty size is a dash
         if (c.cell === "blank") { z.line(x + cw * 0.14, ry + rh - 18, cw * 0.72, 5); return; }
         if (!has) { z.line(x + cw * 0.3, ry + rh / 2, cw * 0.4, 5); return; }
-        z.text(x, ry + 10, 40, String(q), { w: cw, align: "C" });
+        z.text(x, ry + 10, px(40), String(q), { w: cw, align: "C" });
         if (c.cell === "check" && rh >= 140) {
-          const ck = 36, cy = ry + 64;
-          z.box(x + Math.floor((cw - ck) / 2), cy, ck, ck, 5); z.text(x, cy + ck + 6, 20, "ALL", { w: cw, align: "C" });
+          const ck = px(36), cy = ry + 24 + px(40);
+          z.box(x + Math.floor((cw - ck) / 2), cy, ck, ck, 5); z.text(x, cy + ck + 6, px(20), "ALL", { w: cw, align: "C" });
           z.line(x + cw * 0.14, ry + rh - 18, cw * 0.72, 5);
         }
       });
     });
   } else if (c.kind === "list") {
     const items = (c.lines || []).map((s) => s.trim()).filter(Boolean);
-    const lh = Math.max(64, Math.min(110, Math.floor((bottom - y) / Math.max(1, items.length))));
+    const TL = px(40), lh = Math.max(TL + 24, Math.min(TL + 70, Math.floor((bottom - y) / Math.max(1, items.length))));
     items.forEach((s, i) => {
       const ly = y + i * lh; if (ly + lh > bottom + 4) return;
-      const tx = c.checks ? L + 64 : L + 6;
-      if (c.checks) z.box(L + 6, ly + Math.floor((lh - 44) / 2), 44, 44, 5);
-      z.text(tx, ly + Math.floor((lh - 40) / 2), 40, s, { w: W - (tx - L) - 6, lines: 1 });
+      const cb = px(44), tx = c.checks ? L + cb + 20 : L + 6;
+      if (c.checks) z.box(L + 6, ly + Math.floor((lh - cb) / 2), cb, cb, 5);
+      z.text(tx, ly + Math.floor((lh - TL) / 2), TL, s, { w: W - (tx - L) - 6, lines: 1 });
       z.line(L, ly + lh - 5, W, 5);
     });
   } else if (c.kind === "writein") {
     z.text(L, y, 30, "WHAT'S IN IT");
-    const gap = 84; for (let ly = y + 40 + gap; ly <= bottom; ly += gap) z.line(L, ly, W, 5);
+    const gap = px(84); for (let ly = y + 40 + gap; ly <= bottom; ly += gap) z.line(L, ly, W, 5);
   } else {
     // simple: the big words, as big as they fit, centered in the middle, the small line under them
     const big = (c.big || "").trim().toUpperCase(), small = (c.small || "").trim();
-    const room = bottom - y - (small ? 70 : 0);
-    let h = 200; while (h > 60 && Math.min(3, lines(big, h, W)) * h * 1.05 > room) h -= 10;
+    const room = bottom - y - (small ? px(44) + 26 : 0);
+    let h = px(200); while (h > 60 && Math.min(3, lines(big, h, W)) * h * 1.05 > room) h -= 10;
     const bn = Math.min(3, lines(big, h, W)), bh = bn * h * 1.05, top = y + Math.max(0, Math.floor((room - bh) / 2));
     if (big) z.text(L, top, h, big, { w: W, lines: bn, align: "C" });
-    if (small) z.text(L, top + bh + 16, 44, small, { w: W, lines: 1, align: "C" });
+    if (small) z.text(L, top + bh + 16, px(44), small, { w: W, lines: 1, align: "C" });
   }
-  if ((c.note || "").trim()) { z.box(L, foot - 84, W, 74, 5); z.text(L + 12, foot - 68, 30, c.note!.trim(), { w: W - 24, lines: 1 }); }
+  if ((c.note || "").trim()) { z.box(L, foot - 84, W, 74, 5); z.text(L + 12, foot - 68, Math.min(44, px(30)), c.note!.trim(), { w: W - 24, lines: 1 }); }
   // the footer, the same as every box label
   z.box(L, foot, W, 74, 5);
   z.text(L + 12, foot + 12, 28, "PACKED BY");

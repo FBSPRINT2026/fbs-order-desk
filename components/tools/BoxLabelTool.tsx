@@ -42,6 +42,8 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
   const [list, setList] = useState(""), [checks, setChecks] = useState(true);
   const [big, setBig] = useState(""), [small, setSmall] = useState("");
   const [count, setCount] = useState(1), [numbered, setNumbered] = useState(false);
+  // text size, bigger or smaller (Nick, Dec 3 2026); the frame stays the same
+  const [scale, setScale] = useState(1);
   const [tpls, setTpls] = useState<LabelTemplate[]>([]), [tplName, setTplName] = useState(""), [cur, setCur] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null), [busy, setBusy] = useState(false);
 
@@ -52,8 +54,8 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
   const spec: CustomLabel = useMemo(() => ({
     kind, title, sub, note, logo, tag,
     sizes, cell, rows: rows.map((r) => ({ item: r.item, detail: r.detail, qty: Object.fromEntries(sizes.map((s) => [s, r.qty[s] === undefined || r.qty[s] === "" ? "" : +r.qty[s] || 0])) })),
-    lines: list.split("\n"), checks, big, small,
-  }), [kind, title, sub, note, logo, tag, sizes, cell, rows, list, checks, big, small]);
+    lines: list.split("\n"), checks, big, small, scale,
+  }), [kind, title, sub, note, logo, tag, sizes, cell, rows, list, checks, big, small, scale]);
   const n = Math.max(1, Math.min(50, count || 1));
   const preview = useMemo(() => customLabelSvg(spec, numbered ? 1 : 0, numbered ? n : 0), [spec, numbered, n]);
 
@@ -66,7 +68,7 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
     setSets(on); setExtra(ss.filter((x) => !SETS.some(([k, , s]) => on.includes(k) && s.includes(x))));
     setCell(c.cell || "check");
     setRows((c.rows || []).length ? c.rows!.map((r) => ({ item: r.item || "", detail: r.detail || "", qty: Object.fromEntries(Object.entries(r.qty || {}).map(([k, v]) => [k, v === "" || v == null ? "" : String(v)])) })) : [blankRow()]);
-    setList((c.lines || []).join("\n")); setChecks(c.checks !== false); setBig(c.big || ""); setSmall(c.small || "");
+    setList((c.lines || []).join("\n")); setChecks(c.checks !== false); setBig(c.big || ""); setSmall(c.small || ""); setScale(c.scale || 1);
     setMsg({ ok: true, t: `Loaded "${t.name}".` });
   }
   async function save() {
@@ -94,7 +96,7 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
   }
   function clearAll() {
     setCur(""); setTplName(""); setTitle(""); setSub(""); setNote(""); setLogo(true); setTag(""); setSets(["adult"]); setExtra([]);
-    setCell("check"); setRows([blankRow()]); setList(""); setChecks(true); setBig(""); setSmall(""); setCount(1); setNumbered(false); setMsg(null);
+    setCell("check"); setRows([blankRow()]); setList(""); setChecks(true); setBig(""); setSmall(""); setCount(1); setNumbered(false); setScale(1); setMsg(null);
   }
   const setQty = (ri: number, s: string, v: string) => setRows((rs) => rs.map((r, i) => (i === ri ? { ...r, qty: { ...r.qty, [s]: v.replace(/[^0-9]/g, "").slice(0, 4) } } : r)));
 
@@ -152,6 +154,7 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
             <div className="field">Our logo<div className="blb-seg">{([[true, "FBS logo"], [false, "No logo (blind)"]] as const).map(([v, l]) => <button key={l} type="button" className={logo === v ? "on" : ""} onClick={() => setLogo(v)}>{l}</button>)}</div></div>
             <div className="field">Tag<div className="blb-seg">{TAGS.map(([v, l]) => <button key={l} type="button" className={tag === v ? "on" : ""} onClick={() => setTag(v)}>{l}</button>)}</div></div>
           </div>
+          <div className="field">Text size<div className="blb-seg" role="radiogroup" aria-label="Text size">{([[0.8, "Small"], [1, "Normal"], [1.25, "Large"], [1.5, "Extra large"]] as const).map(([v, l]) => <button key={l} type="button" className={scale === v ? "on" : ""} onClick={() => setScale(v)}>{l}</button>)}</div></div>
           <div className="blb-row">
             <label className="field">How many labels<input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, +e.target.value || 1)))} /></label>
             <div className="field">Box count<div className="blb-seg">{([[false, "BOX __ OF __ to write in"], [true, `Number them 1 of ${n}…`]] as const).map(([v, l]) => <button key={String(v)} type="button" className={numbered === v ? "on" : ""} onClick={() => setNumbered(v)}>{l}</button>)}</div></div>
