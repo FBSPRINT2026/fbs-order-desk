@@ -25392,3 +25392,12 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .obl-pop{display:flex;align-items:flex-start;justify-content:center;padding:3vh 2vw}
 .obl-popb{background:var(--bg,#F3F5F9);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:min(1400px,96vw);max-height:94vh;overflow:auto;padding:16px 20px}
 .blb-pop .page-head{margin-bottom:12px}.blb-ph{margin:0;font:800 22px var(--display)}
+
+/* Box Label's examples along the bottom: tap one to start from it */
+.blb-ex{margin-top:18px}
+.blb-exs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+.blb-exb{border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font:700 13px var(--body);color:var(--ink);text-align:center}
+.blb-exb small{font:600 12px var(--body);color:var(--accent)}
+.blb-exl{width:100%;aspect-ratio:4/6;background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 1px 4px rgba(20,29,43,.08)}
+.blb-exl svg{width:100%;height:100%;display:block}
+.blb-exb:hover .blb-exl{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}

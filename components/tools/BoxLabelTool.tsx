@@ -29,6 +29,16 @@ const SETS: [string, string, string[]][] = [
 const TAGS: [CustomLabel["tag"], string][] = [["", "None"], ["PICKUP", "Pickup"], ["SHIP", "Ship"], ["DELIVERY", "Deliver"]];
 const CELLS: [NonNullable<CustomLabel["cell"]>, string][] = [["check", "Number + check box"], ["number", "Just the number"], ["blank", "Blank to write in"]];
 type Row = { item: string; detail: string; qty: Record<string, string> };
+/** examples at the bottom (Nick, Dec 3 2026: "show some sample labels and then click it… it fills it in automatically"):
+ *  fixed starting points, separate from the shop's saved templates */
+const EXAMPLES: [string, CustomLabel][] = [
+  ["Samples for a customer", { kind: "simple", title: "Gateway Church", logo: true, tag: "DELIVERY", big: "Samples", small: "Attn Perri", scale: 0.8 }],
+  ["Team order by size", { kind: "sizes", title: "Lake Highlands Volleyball", sub: "Varsity · warmups", logo: true, tag: "PICKUP", sizes: ["YM", "YL", "S", "M", "L", "XL"], cell: "check", rows: [{ item: "G5000", detail: "Royal", qty: { YM: 4, YL: 6, S: 8, M: 10, L: 6, XL: 2 } }] }],
+  ["Blind ship for a reseller", { kind: "sizes", title: "Nine18 Printing", sub: "AMS Hartford · PO 7731", logo: false, tag: "SHIP", sizes: ["S", "M", "L", "XL", "2XL"], cell: "number", rows: [{ item: "PC54", detail: "Navy", qty: { S: 12, M: 24, L: 24, XL: 12, "2XL": 6 } }] }],
+  ["Event kit", { kind: "list", title: "Cedar Promos", sub: "Trade show · Booth 212", logo: true, tag: "SHIP", lines: ["Staff polos (mixed sizes)", "Table cover", "Banner + stand", "Order forms"], checks: true }],
+  ["One person's box", { kind: "simple", title: "The Bar", logo: true, tag: "PICKUP", big: "Karen Smith", small: "Front office · 3 polos" }],
+  ["Misprints / returns", { kind: "list", title: "Misprints", sub: "Do not ship", logo: false, tag: "", lines: ["Reprint #50277 · 4 pcs", "Back to vendor: 2 damaged"], checks: true, note: "Hold for Jose" }],
+];
 const blankRow = (): Row => ({ item: "", detail: "", qty: {} });
 
 export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { popup?: boolean; onClose?: () => void; onPrinted?: () => void } = {}) {
@@ -58,11 +68,12 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
     lines: list.split("\n"), checks, big, small, scale,
   }), [kind, title, sub, note, logo, tag, sizes, cell, rows, list, checks, big, small, scale]);
   const n = Math.max(1, Math.min(50, count || 1));
+  const exSvgs = useMemo(() => EXAMPLES.map(([, c]) => customLabelSvg(c, 0, 0)), []);
   const preview = useMemo(() => customLabelSvg(spec, numbered ? 1 : 0, numbered ? n : 0), [spec, numbered, n]);
 
   /** a template saves everything on the label (not how many to print) */
-  function apply(t: LabelTemplate) {
-    const c = t.spec; setCur(t.id); setTplName(t.name);
+  function apply(t: LabelTemplate, example = false) {
+    const c = t.spec; setCur(example ? "" : t.id); setTplName(example ? "" : t.name);
     setKind(c.kind); setTitle(c.title || ""); setSub(c.sub || ""); setNote(c.note || ""); setLogo(c.logo !== false); setTag(c.tag || "");
     const ss = c.sizes || [];
     const on = SETS.filter(([, , s]) => s.some((x) => ss.includes(x))).map(([k]) => k);
@@ -70,7 +81,8 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
     setCell(c.cell || "check");
     setRows((c.rows || []).length ? c.rows!.map((r) => ({ item: r.item || "", detail: r.detail || "", qty: Object.fromEntries(Object.entries(r.qty || {}).map(([k, v]) => [k, v === "" || v == null ? "" : String(v)])) })) : [blankRow()]);
     setList((c.lines || []).join("\n")); setChecks(c.checks !== false); setBig(c.big || ""); setSmall(c.small || ""); setScale(c.scale || 1);
-    setMsg({ ok: true, t: `Loaded "${t.name}".` });
+    setMsg({ ok: true, t: example ? `Started from the "${t.name}" example: change the words and print.` : `Loaded "${t.name}".` });
+    if (example) window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function save() {
     const name = tplName.trim() || title.trim();
@@ -167,6 +179,13 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
 
         <div className="blb-prev"><div className="blb-lab" dangerouslySetInnerHTML={{ __html: preview }} /><span className="faint">Prints 4×6 in the print window (Scale 100%)</span></div>
       </div>
+
+      <section className="panel blb-ex"><div className="panel-h"><h2>Examples</h2><span className="faint">Tap one to start from it, then change the words</span></div>
+        <div className="panel-b blb-exs">{EXAMPLES.map(([name, spec], i) => (
+          <button key={name} type="button" className="blb-exb" onClick={() => apply({ id: `ex${i}`, name, spec, updated_at: "", created_by: "" }, true)}>
+            <span className="blb-exl" dangerouslySetInnerHTML={{ __html: exSvgs[i] }} /><b>{name}</b><small>Tap to use</small>
+          </button>))}</div>
+      </section>
     </div>
   );
 }
