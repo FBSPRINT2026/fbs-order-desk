@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/supabase/server";
 import { catalogRound } from "@/lib/stitchCatalog";
+import { describeRound, groupLogos } from "@/lib/stitchFinder";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +23,11 @@ export async function GET(req: Request) {
   if (!ok) { const v = await getViewer().catch(() => null); ok = !!(v?.user && v.isStaff); }
   if (!ok) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   try {
-    return NextResponse.json({ ok: true, ...(await catalogRound(admin, cron ? 250_000 : 50_000)) });
+    const t0 = Date.now(), budget = cron ? 270_000 : 55_000;
+    const out = await catalogRound(admin, budget * 0.6);
+    const grouped = await groupLogos(admin);
+    const described = await describeRound(admin, t0 + budget - 10_000);
+    return NextResponse.json({ ok: true, ...out, grouped, described });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
