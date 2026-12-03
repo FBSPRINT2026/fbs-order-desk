@@ -145,3 +145,8 @@ export async function dropboxLinks(admin: SupabaseClient, ids: string[]): Promis
   }));
   return out;
 }
+
+/** one page of a folder's files, everything under it (the DST Finder's scan of the FBS Embroidery Folder) */
+export async function dropboxFolderPage(admin: SupabaseClient, path: string, cursor?: string | null): Promise<{ entries: DbxListed[]; cursor: string; has_more: boolean }> {
+  return cursor ? api(admin, "files/list_folder/continue", { cursor }) : api(admin, "files/list_folder", { path, recursive: true, include_deleted: false, limit: 2000 });
+}
