@@ -30,6 +30,7 @@ import ScheduleStartPoint from "@/components/ScheduleStartPoint";
 import { useCan, useRole } from "@/components/RoleContext";
 import { allRows } from "@/lib/readAll";
 import { MixStrip, useMixParts } from "@/components/MixStrip";
+import { handoffAction } from "@/app/shop/handoff-actions";
 
 /**
  * The production calendar, on the shop's real hours.
@@ -487,6 +488,9 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [pvLane, setPvLane] = useState<{ job: Job; machine: Machine; day: string; startMin: number | null; minutes: number | null; carried?: string }[]>([]);
   const [slots, setSlots] = useState<Slot[]>([]);
+  /** Mark started on an embroidery machine that still has a job on it: asked whether that one is done or being finished */
+  const [handoff, setHandoff] = useState<null | { sl: Slot; open: Slot[]; progress?: number; reload: boolean; atIso?: string | null; note?: string }>(null);
+  const handoffSkip = useRef(false);
   const [drag, setDrag] = useState<Drag | null>(null);
   // Shift + drag (Nov 11 2026, Nick: "if I drag a job and I want it to start at a very specific time… gray out everything
   // else… it would just put it 3 p.m. on Thursday… and lock it into that time"): where it would be pinned, by the quarter hour
@@ -1297,6 +1301,12 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   }
   /** Start / pause / resume / progress / done on a booked job: updates it and writes the job log. */
   async function logAction(sl: Slot, action: "start" | "pause" | "resume" | "progress" | "done" | "not_started" | "reopen", progress?: number, reload = true, atIso?: string | null, note?: string) {
+    // starting a job on an embroidery machine with another job still on it: sewn and done, or still being cleaned up? Either
+    // way it comes off the machine (lib/machineHandoff.ts; Nick, Dec 2 2026): the question first, then the start
+    if (action === "start" && !handoffSkip.current && sl.order_id && s?.machines.find((m) => m.id === sl.machine)?.type === "embroidery") {
+      const open = slots.filter((x) => x.machine === sl.machine && x.id !== sl.id && x.order_id && x.order_id !== sl.order_id && (x.status === "running" || x.status === "paused"));
+      if (open.length) { setHandoff({ sl, open, progress, reload, atIso, note }); return; }
+    }
     // atIso: the time the update is for (Update Progress "at a time…"), else now
     const nowIso = atIso || new Date().toISOString(), p = progress ?? +(sl.progress || 0);
     const patch: Partial<Slot> & { updated_at: string } = { updated_at: nowIso, ends_at: null };
@@ -3374,8 +3384,28 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
         {comingUp()}
       </div>
   );
+  const handoffGo = async (how: "finishing" | "done") => {
+    const h = handoff; if (!h) return;
+    setHandoff(null);
+    const r = await handoffAction(h.sl.machine, h.sl.order_id || "", how);
+    if (!r.ok) { setMsg(r.error); return; }
+    // the job on the machine is off it now; start the new one (the reload shows both)
+    handoffSkip.current = true;
+    try { await logAction(h.sl, "start", h.progress, h.reload, h.atIso, h.note); } finally { handoffSkip.current = false; }
+  };
   return (
     <div className="ms ms-calm">
+      {handoff && <div className="dla-bg" role="dialog" aria-modal="true" aria-label="The job on the machine" onClick={() => setHandoff(null)}>
+        <div className="dla mso-dlg" onClick={(e) => e.stopPropagation()}>
+          <h3>{handoff.open.map((x) => { const j = byKey.get(slotKey(x)); return j ? `#${j.number}` : x.label || "A job"; }).join(", ")} is still on this machine</h3>
+          <p className="dla-sub">Before starting the next job: is it done, or still being cleaned up? Either way it comes off the machine now, so cleanup never holds the machine.</p>
+          <div className="mso-opts">
+            <button type="button" className="btn" onClick={() => void handoffGo("finishing")}>Still finishing · cleaning it up<small className="faint"> (goes to Fulfillment)</small></button>
+            <button type="button" className="btn primary" onClick={() => void handoffGo("done")}>Done · mark it complete<small className="faint"> (goes to Ready)</small></button>
+          </div>
+          <button type="button" className="btn ghost sm" onClick={() => setHandoff(null)}>Cancel</button>
+        </div>
+      </div>}
       {/* the calendar's own controls on one line: what's shown on the left, how it's shown on the right */}
       {/* one line that never wraps: when it gets tight each control turns into a compact dropdown of the same choices */}
       {/* the top (Nick, Nov 19 2026): the title on the left; on the right, Everyone / My accounts and SP / EMB / HP as small

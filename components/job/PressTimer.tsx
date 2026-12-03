@@ -59,6 +59,8 @@ export default function PressTimer({ card, presses, myPress = "", mockups = [], 
   const [why, setWhy] = useState("");
   const [pausing, setPausing] = useState(false), [finishing, setFinishing] = useState<number | null>(null), [now, setNow] = useState(Date.now());
   const [awake, setAwake] = useState(false);
+  /** starting here with another job still on this embroidery machine: is it done, or still being finished? (lib/machineHandoff.ts) */
+  const [handoff, setHandoff] = useState<null | { open: { number: number; job: string }[]; action: string; extra: Record<string, unknown> }>(null);
   const lock = useRef<{ release: () => Promise<void> } | null>(null);
 
   const load = useCallback(async () => {
@@ -86,6 +88,8 @@ export default function PressTimer({ card, presses, myPress = "", mockups = [], 
     const j = r ? await r.json().catch(() => ({})) : { error: "Offline. Try again." };
     setBusy(""); setPausing(false); setFinishing(null);
     if (!r?.ok) return setErr(t(j.error || "Couldn't save."));
+    if (j.ask?.open?.length) { setHandoff({ open: j.ask.open, action, extra }); return; }
+    setHandoff(null);
     setSt(j);
   }
 
@@ -119,6 +123,13 @@ export default function PressTimer({ card, presses, myPress = "", mockups = [], 
 
   return (
     <>
+      {handoff && <div className="jm-card jm-tm-hand" role="dialog" aria-label={t("The job on the machine")}>
+        <b>{handoff.open.map((o) => `#${o.number}${o.job ? ` ${o.job}` : ""}`).join(", ")}</b>
+        <p>{t("is still on this machine. Is it done, or still being cleaned up?")}</p>
+        <button type="button" className="jm-go" disabled={!!busy} onClick={() => act(handoff.action, { ...handoff.extra, prior: "finishing" })}>{t("Still finishing · cleaning it up")}</button>
+        <button type="button" className="jm-go ok" disabled={!!busy} onClick={() => act(handoff.action, { ...handoff.extra, prior: "done" })}>✓ {t("Done · mark it complete")}</button>
+        <button type="button" className="jm-link" onClick={() => setHandoff(null)}>{t("Cancel")}</button>
+      </div>}
       {run && !onThis && <div className="jm-warn">{t("You're on {0} ({1}) for {2}. Starting here stops that.", run.job_label, taskT(run.task), hm(now - +new Date(run.started_at)))}</div>}
 
       {onThis ? (

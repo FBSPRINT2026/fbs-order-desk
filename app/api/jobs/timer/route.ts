@@ -109,6 +109,16 @@ export async function POST(req: Request) {
     await admin.from("production_slots").update({ sides_done: done, updated_at: new Date().toISOString() }).eq("id", pick.id);
   }
 
+  // starting a job on an embroidery machine that still has another one running: sewn or still being cleaned up? Either
+  // way it comes off the machine now (lib/machineHandoff.ts; Nick, Dec 2 2026)
+  if ((b.action === "setup" || b.action === "run") && job.kind === "o" && !here) {
+    const { openOnMachine, closeOpenOnMachine } = await import("@/lib/machineHandoff");
+    let mach = pressM?.id || "";
+    if (!mach) { const { data: own } = await admin.from("production_slots").select("machine").eq("order_id", job.id).neq("status", "done").order("day").limit(1); mach = ((own || []) as { machine: string }[])[0]?.machine || ""; }
+    const prior = (b as { prior?: string }).prior;
+    if (prior === "finishing" || prior === "done") await closeOpenOnMachine(admin, mach, job.id, prior, who.name);
+    else { const open = await openOnMachine(admin, mach, job.id); if (open.length) return NextResponse.json({ ask: { open } }); }
+  }
   if (b.action === "setup") { err = await start(`Setup · ${loc}`, press); if (!err) await slotMove("start"); }
   else if (b.action === "run") { err = await start(`Run · ${loc}`, press); if (!err) await slotMove("start"); }
   // some sides now, the rest another day (Nick, Nov 16 2026: "we'll just run the front… come back next day and run the

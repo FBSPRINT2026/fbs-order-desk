@@ -657,3 +657,4 @@
 .cr-runl b{color:#fff}
 .cr-runl small{color:#9fb3c8}
 .cr-runl span.done{opacity:.5;text-decoration:line-through}
+.jm-tm-hand{display:grid;gap:10px;border:2px solid #E0A020}.jm-tm-hand p{margin:0;font-size:15px}

@@ -786,3 +786,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 2 5:02pm · 1.3.1033 · Nick · Separations follow the order's print size: a changed size (wide or tall, youth too) wins over the width a separation was made with (#50227's backs stayed 12"/10")
 - Dec 2 5:58pm · 1.3.1035 · Amanda · Send proof: a visual mockup's prints that are filled in (spot, inks, size) count as confirmed; only what's missing stops the send, by name
 - Dec 2 9:51pm · 1.3.1036 · Nick · Quotes stay out of Digitizing and Goods counting until approved (COMMITTED_STATUSES); goods that really arrive for a quote are still counted
+- Dec 2 9:55pm · 1.3.1037 · Nick · Embroidery: starting the next job on a machine asks whether the one on it is done or still being cleaned up; either way it comes off the machine (phone press timer + schedule's Mark started)
