@@ -206,18 +206,21 @@ export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
   const z = new Z(1), L = 22, W = 812 - 2 * L, foot = 1218 - 96;
   const S = Math.max(0.6, Math.min(1.8, c.scale || 1)), px = (n: number) => Math.round(n * S);
   const lines = (s: string, h: number, w: number) => Math.max(1, Math.ceil((plain(s).length * 0.42 * h) / w));
-  // the top: the name (up to two lines), the second line, our logo at the right
-  const TW = c.logo ? 600 : W;
+  // the top: the name (up to two lines), the second line, our logo at the right, only as tall as the name and second
+  // line together (Nick, Dec 3 2026: "make the logo smaller so that it fits… when the two lines are typed")
+  const title = (c.title || "").trim() || " ", hasSub = !!(c.sub || "").trim();
+  const TH = px(72), SH = px(36);
+  const block = (tn: number) => tn * TH + (hasSub ? 8 + SH : 0);
+  let LS = c.logo ? 110 : 0, TW = c.logo ? W - LS - 16 : W, tn = Math.min(2, lines(title.toUpperCase(), TH, TW));
+  if (c.logo) { LS = Math.max(64, Math.min(130, block(tn))); TW = W - LS - 16; tn = Math.min(2, lines(title.toUpperCase(), TH, TW)); }
   let y = 22;
-  const title = (c.title || "").trim() || " ";
-  const TH = px(72), tn = Math.min(2, lines(title.toUpperCase(), TH, TW));
   z.text(L, y, TH, title.toUpperCase(), { w: TW, lines: tn });
   // write-in: a line beside the top words to write a name on ("BOX FOR ______")
   if (c.kind === "writein" && tn === 1) { const tw = Math.min(TW - 120, Math.round(plain(title.toUpperCase()).length * 0.5 * TH) + 24); z.line(L + tw, y + TH - 6, TW - tw - 10, 5); }
   y += tn * TH + 8;
-  if ((c.sub || "").trim()) { z.text(L, y, px(36), c.sub!.trim(), { w: TW, lines: 1 }); y += px(36) + 6; }
-  if (c.logo) z.raw(`<svg x="${812 - L - 150}" y="16" width="150" height="150" viewBox="0 0 132 132">${FBS_LOGO}</svg>`);
-  y = Math.max(y, c.logo ? 170 : 0) + 6;
+  if (hasSub) { z.text(L, y, SH, c.sub!.trim(), { w: TW, lines: 1 }); y += SH + 6; }
+  if (c.logo) z.raw(`<svg x="${812 - L - LS}" y="${22 + Math.max(0, Math.floor((y - 22 - LS) / 2))}" width="${LS}" height="${LS}" viewBox="0 0 132 132">${FBS_LOGO}</svg>`);
+  y = Math.max(y, c.logo ? 22 + LS + 4 : 0) + 6;
   z.line(L, y, W, 6); y += 18;
   // the tag and the box count, the same row as the job box label
   if (c.tag) { z.box(L, y, 230, 56, 5); z.text(L, y + 10, 38, c.tag, { w: 230, align: "C" }); }
