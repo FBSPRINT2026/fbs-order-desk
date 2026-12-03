@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
 import { customLabelSvg, type CustomLabel } from "@/lib/zpl";
 import { printLabelPages } from "@/lib/labelPrint";
-import { deleteLabelTemplate, labelTemplates, recordLabelPrint, saveLabelTemplate, type LabelTemplate } from "@/app/shop/box-label/actions";
+import { createPortal } from "react-dom";
+import { deleteLabelTemplate, duplicateLabelTemplate, favoriteLabelTemplate, labelTemplates, recordLabelPrint, renameLabelTemplate, saveLabelTemplate, usedLabelTemplate, type LabelTemplate } from "@/app/shop/box-label/actions";
 
 /**
  * THE Box Label tool, one tool in two places: Shop Tools → Box Label (the page) and Outbound's "+ New box label" (a
@@ -72,7 +73,11 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
   const preview = useMemo(() => customLabelSvg(spec, numbered ? 1 : 0, numbered ? n : 0), [spec, numbered, n]);
 
   /** a template saves everything on the label (not how many to print) */
+  const [managing, setManaging] = useState(false);
+  // favorites first, then the most recently used, then by name (the dropdown and Manage templates)
+  const sorted = useMemo(() => [...tpls].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (b.last_used || "").localeCompare(a.last_used || "") || a.name.localeCompare(b.name)), [tpls]);
   function apply(t: LabelTemplate, example = false) {
+    if (!example) void usedLabelTemplate(t.id);
     const c = t.spec; setCur(example ? "" : t.id); setTplName(example ? "" : t.name);
     setKind(c.kind); setTitle(c.title || ""); setSub(c.sub || ""); setNote(c.note || ""); setLogo(c.logo !== false); setTag(c.tag || "");
     const ss = c.sizes || [];
@@ -118,11 +123,17 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
       <div className="page-head">{popup ? <h2 className="blb-ph">New box label</h2> : <div><h1>Box Label</h1><div className="eyebrow">Any 4×6 box label, the same layout every time: pick the kind, type what it says, print</div></div>}
         <div className="row" style={{ gap: 8 }}><button type="button" className="btn" onClick={clearAll}>Start over</button><button type="button" className="btn primary" disabled={busy} onClick={() => void print()}>Print {n} label{n === 1 ? "" : "s"}</button>{onClose && <button type="button" className="btn" onClick={onClose}>✕ Close</button>}</div></div>
 
-      {tpls.length > 0 && <div className="toolbar blb-tpls" data-toolbar><span className="blb-k">Templates</span>
-        <div className="chips">{tpls.map((t) => <span key={t.id} className="blb-tpl"><button type="button" className={"chip" + (cur === t.id ? " on" : "")} onClick={() => apply(t)}>{t.name}</button><button type="button" className="blb-x" title={`Delete "${t.name}"`} aria-label={`Delete ${t.name}`} onClick={() => void remove(t)}>✕</button></span>)}</div></div>}
 
       <div className="blb-wrap">
         <section className="panel"><div className="panel-h"><h2>What&apos;s on the label</h2></div><div className="panel-b blb-form">
+          {/* one template dropdown, favorites first, and Manage templates beside it (Nick, Dec 3 2026) */}
+          <div className="field">Start from a template<div className="blb-tplrow">
+            <select value={cur} onChange={(e) => { const t = tpls.find((x) => x.id === e.target.value); if (t) apply(t); }} aria-label="Template" disabled={!tpls.length}>
+              <option value="">{tpls.length ? "Pick a template…" : "No templates saved yet"}</option>
+              {sorted.some((t) => t.favorite) && <optgroup label="★ Favorites">{sorted.filter((t) => t.favorite).map((t) => <option key={t.id} value={t.id}>★ {t.name} · {KINDS.find(([k]) => k === t.spec.kind)?.[1] || "Label"}</option>)}</optgroup>}
+              <optgroup label={sorted.some((t) => t.favorite) ? "All templates" : "Templates"}>{sorted.filter((t) => !t.favorite).map((t) => <option key={t.id} value={t.id}>{t.name} · {KINDS.find(([k]) => k === t.spec.kind)?.[1] || "Label"}</option>)}</optgroup>
+            </select>
+            <button type="button" className="btn" onClick={() => setManaging(true)}>Manage templates</button></div></div>
           <div className="blb-seg blb-kinds" role="radiogroup" aria-label="Kind of label">{KINDS.map(([k, l, d]) => <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => setKind(k)} title={d}>{l}</button>)}</div>
 
           <div className="blb-row">
@@ -180,6 +191,8 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
         <div className="blb-prev"><div className="blb-lab" dangerouslySetInnerHTML={{ __html: preview }} /><span className="faint">Prints 4×6 in the print window (Scale 100%)</span></div>
       </div>
 
+      {managing && createPortal(<TemplateManager list={sorted} onClose={() => setManaging(false)} onChanged={load} onUse={(t) => { apply(t); setManaging(false); }} onDelete={(t) => { if (cur === t.id) { setCur(""); setTplName(""); } }} />, document.body)}
+
       <section className="panel blb-ex"><div className="panel-h"><h2>Examples</h2><span className="faint">Tap one to start from it, then change the words</span></div>
         <div className="panel-b blb-exs">{EXAMPLES.map(([name, spec], i) => (
           <button key={name} type="button" className="blb-exb" onClick={() => apply({ id: `ex${i}`, name, spec, updated_at: "", created_by: "" }, true)}>
@@ -187,5 +200,41 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
           </button>))}</div>
       </section>
     </div>
+  );
+}
+
+
+/** Manage templates (Nick, Dec 3 2026): find, favorite (★, the shop's, first in the dropdown), use, rename, duplicate,
+ *  delete; each with a small picture of the label */
+function TemplateManager({ list, onClose, onChanged, onUse, onDelete }: { list: LabelTemplate[]; onClose: () => void; onChanged: () => void; onUse: (t: LabelTemplate) => void; onDelete: (t: LabelTemplate) => void }) {
+  const [q, setQ] = useState(""), [edit, setEdit] = useState(""), [name, setName] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState("");
+  const shown = list.filter((t) => !q.trim() || t.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const pics = useMemo(() => Object.fromEntries(list.map((t) => [t.id, customLabelSvg(t.spec, 0, 0)])), [list]);
+  const run = async (id: string, f: () => Promise<{ ok: boolean; error?: string }>) => { setBusy(id); setErr(""); const r = await f(); setBusy(""); if (!r.ok) setErr(r.error || "Couldn't save."); onChanged(); return r.ok; };
+  const when = (iso?: string | null) => iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "never";
+  return (
+    <div className="dla-bg" onClick={onClose}><div className="blb-mgr" role="dialog" aria-label="Manage templates" onClick={(e) => e.stopPropagation()}>
+      <div className="panel-h"><h2>Manage templates</h2><span className="faint">Favorites show first in the dropdown, for everyone</span><span className="spacer" /><button type="button" className="btn" onClick={onClose}>✕ Close</button></div>
+      <div className="blb-mgrb">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a template…" aria-label="Find a template" className="blb-mgrq" />
+        {err && <div className="pv-err">{err}</div>}
+        {!list.length ? <div className="faint">No templates yet. Make a label and press Save as a template.</div> : (
+          <table className="tbl" data-nofit><thead><tr><th>★</th><th /><th>Template</th><th>Last used</th><th /></tr></thead><tbody>{shown.map((t) => (
+            <tr key={t.id}>
+              <td><button type="button" className={"blb-star" + (t.favorite ? " on" : "")} aria-label={t.favorite ? `Unfavorite ${t.name}` : `Favorite ${t.name}`} title={t.favorite ? "Favorite (tap to take off)" : "Make it a favorite"} disabled={busy === t.id} onClick={() => void run(t.id, () => favoriteLabelTemplate(t.id, !t.favorite))}>{t.favorite ? "★" : "☆"}</button></td>
+              <td><span className="blb-mini" dangerouslySetInnerHTML={{ __html: pics[t.id] }} /></td>
+              <td>{edit === t.id
+                ? <form className="blb-ren" onSubmit={(e) => { e.preventDefault(); void run(t.id, () => renameLabelTemplate(t.id, name)).then((ok) => { if (ok) setEdit(""); }); }}><input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="New name" /><button type="submit" className="btn primary">Save</button><button type="button" className="btn" onClick={() => setEdit("")}>Cancel</button></form>
+                : <><b>{t.name}</b><div className="sub">{KINDS.find(([k]) => k === t.spec.kind)?.[1] || "Label"} · {t.spec.logo === false ? "no logo" : "FBS logo"}{t.spec.tag ? ` · ${t.spec.tag.toLowerCase()}` : ""}{t.created_by ? ` · made by ${t.created_by.split("@")[0]}` : ""}</div></>}</td>
+              <td>{when(t.last_used)}</td>
+              <td><div className="blb-acts">
+                <button type="button" className="btn primary" onClick={() => onUse(t)}>Use</button>
+                <button type="button" className="btn" onClick={() => { setEdit(t.id); setName(t.name); }}>Rename</button>
+                <button type="button" className="btn" disabled={busy === t.id} onClick={() => void run(t.id, () => duplicateLabelTemplate(t.id))}>Duplicate</button>
+                <button type="button" className="btn danger" disabled={busy === t.id} onClick={() => { if (confirm(`Delete the "${t.name}" template?`)) { onDelete(t); void run(t.id, () => deleteLabelTemplate(t.id)); } }}>Delete</button>
+              </div></td>
+            </tr>))}</tbody></table>)}
+      </div>
+    </div></div>
   );
 }

@@ -843,3 +843,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 4:01pm · 1.3.1095 · Nick · Outbound's New box label pop-up opens over the whole page, below nothing (it went behind the shop computer's search bar)
 - Dec 3 4:02pm · 1.3.1096 · Nick · Labels: every word on a custom label prints in capitals, only the sizes differ
 - Dec 3 4:02pm · 1.3.1098 · Amanda · Customer portal order page: garment table numbers never wrap a digit per line; when a group's panel is too narrow for the size grid it shows the phone's garment list, by the panel's own width
+- Dec 3 4:07pm · 1.3.1099 · Nick · Labels: one template dropdown (favorites first, then most recently used) with Manage templates beside it: find, favorite for the shop, use, rename, duplicate, delete, each with a small picture of the label (migration 360)

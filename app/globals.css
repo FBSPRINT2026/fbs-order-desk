@@ -25410,3 +25410,14 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .blb-exl{width:100%;aspect-ratio:4/6;background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 1px 4px rgba(20,29,43,.08)}
 .blb-exl svg{width:100%;height:100%;display:block}
 .blb-exb:hover .blb-exl{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+
+/* Labels: the template dropdown and Manage templates */
+.blb-tplrow{display:flex;gap:8px}.blb-tplrow select{flex:1;min-width:0;height:36px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font:14px var(--body);color:var(--ink);background:var(--surface)}
+.blb-mgr{background:var(--surface);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:min(1000px,96vw);max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.blb-mgr .panel-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}.blb-mgr .panel-h h2{margin:0}
+.blb-mgrb{padding:14px 18px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.blb-mgrq{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:14px var(--body)}
+.blb-star{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--ink-4,#C2C8D2);padding:2px 4px}.blb-star.on{color:#E0A020}
+.blb-mini{display:block;width:44px;height:66px;border:1px solid var(--line);background:#fff;overflow:hidden}.blb-mini svg{width:100%;height:100%;display:block}
+.blb-acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.blb-acts .btn{height:32px;padding:0 10px;font-size:13px}
+.blb-ren{display:flex;gap:6px;flex-wrap:wrap}.blb-ren input{flex:1;min-width:140px;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font:14px var(--body)}
