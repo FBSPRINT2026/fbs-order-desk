@@ -827,3 +827,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 12:36pm · 1.3.1077 · Nick · Email signature for shipping@fbsprint.com (public/brand/email/signature-shipping.html), the same look as the staff ones
 - Dec 3 12:54pm · 1.3.1078 · Nick · FBS desktop background (1920x1080) at /brand/wallpaper/FBS-Desktop-1920x1080.png to download on any shop computer
 - Dec 3 1:02pm · 1.3.1079 · Nick · DST Finder catalog rounds fit well inside the server's 5-minute limit (one was cut off and the chain stopped)
+- Dec 3 1:04pm · 1.3.1080 · Nick · DST Finder catalog: a database timer restarts it every 5 minutes if it stalls and removes itself when the catalog is done (migration 357)
