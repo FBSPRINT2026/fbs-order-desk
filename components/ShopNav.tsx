@@ -40,6 +40,7 @@ const ICONS: Record<string, React.ReactNode> = {
   qb: <QbLogo />,
   // a bank check: the Payroll Center (Oct 30, Nick: "a little dollar sign or a check symbol")
   // payday: a calendar page with a dollar sign (Oct 30, Nick picked it; the bill icon looked like the Artwork Builder's)
+  boxlabel: <svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z" /><path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9" /><path d="M14.5 14l3.5-1.7" /></svg>,
   takepay: <svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2" /><path d="M2.5 9.5h19M6 14.5h4" /></svg>,
   contacts: <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="3" /><path d="M7.5 17.5c.8-2 2.5-3 4.5-3s3.7 1 4.5 3M2 7h2M2 12h2M2 17h2" /></svg>,
   moveport: <svg viewBox="0 0 24 24"><path d="M4 12h11M11 7l5 5-5 5" /><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4" /></svg>,
@@ -298,7 +299,7 @@ export default function ShopNav({ email, firstName, fullName = "", brand, shortc
   const GROUPS: { title: string; items: [string, string, string][] }[] = [
     { title: "Sales", items: [["/shop/customers", "customers", "Customers"], ["/shop/jobs", "proof", "Job Center"], ["/shop/stores", "stores", "Merch Stores"], ["/shop/orders", "orders", "Orders"], ["/shop/projects", "projects", "Projects"]] },
     { title: "Production", items: [["/shop/artwork", "artwork", "Artwork"], ["/shop/employees", "team", "Employees"], ["/shop/board", "board", "Schedule"], ["/shop/work-orders", "print", "Work Orders"], ["/shop/inks", "ink", "Ink Room"], ["/shop/details", "details", "Reorder Details"], ["/shop/separations", "seps", "Separations"], ["/shop/threads", "spool", "Thread Wall"], ["/shop/embroidery", "needle", "Embroidery Hub"], ["/shop/digitizing", "needle", "Digitizing"], ["/shop/dst-finder", "search", "DST Finder"], ["/shop/gang-sheet", "gang", "Gang Sheets"]] },
-    { title: "Shop Tools", items: [["/shop/ai", "ai", "AI Workbench"], ["/shop/films", "film", "Films"], ["/shop/order-goods", "cart", "Order Goods"], ["/shop/time", "clock", "Time Clock"], ["/shop/gang-sheet/builder", "gang", "Gang Sheet Builder"], ["/shop/art-builder", "artbuild", "Customer Artwork Builder"], ["/shop/receive-payment", "takepay", "Receive a Payment"], ["/shop/customers/contacts", "contacts", "Portal customers"]] },
+    { title: "Shop Tools", items: [["/shop/ai", "ai", "AI Workbench"], ["/shop/films", "film", "Films"], ["/shop/order-goods", "cart", "Order Goods"], ["/shop/time", "clock", "Time Clock"], ["/shop/gang-sheet/builder", "gang", "Gang Sheet Builder"], ["/shop/art-builder", "artbuild", "Customer Artwork Builder"], ["/shop/receive-payment", "takepay", "Receive a Payment"], ["/shop/box-label", "boxlabel", "Box Label"], ["/shop/customers/contacts", "contacts", "Portal customers"]] },
   ].map((g) => ({ ...g, items: [...g.items].sort((a, b) => a[2].localeCompare(b[2])) as [string, string, string][] }));
   const active = (href: string) => (href === "/shop" ? path === "/shop" : href === "/shop/board" ? path.startsWith("/shop/board") || path.startsWith("/shop/calendar") : href === "/shop/settings" ? path.startsWith("/shop/settings") || path.startsWith("/shop/catalog") : path.startsWith(href));
 

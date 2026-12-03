@@ -65,6 +65,8 @@ class Z {
     code128Modules(data).forEach((w, i) => { if (i % 2 === 0) bars.push(`<rect x="${bx}" y="${y}" width="${w * module}" height="${h}"/>`); bx += w * module; });
     this.pic.push(`<g fill="#000">${bars.join("")}</g>`);
   }
+  /** a picture only the SVG draws (the logo on a custom label, which prints through the print window) */
+  raw(svg: string) { this.pic.push(svg); }
   zpl() { return `^XA^CI28^PW${this.n(812)}^LL${this.n(1218)}^LH0,0\n${this.out.join("\n")}\n^XZ`; }
   svg() { return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 812 1218" shape-rendering="crispEdges"><rect width="812" height="1218" fill="#fff"/>${this.pic.join("")}</svg>`; }
 }
@@ -173,4 +175,106 @@ export function testLabelZpl(dpi = 203, by = ""): string {
   z.text(30, 340, 26, `${dpi} dpi · 4 x 6`, { w: 500 });
   z.text(30, 380, 22, "Scan the square code with a phone: it opens the Shipping Center.", { w: 500, lines: 2 });
   return z.zpl();
+}
+
+
+/**
+ * The Box Label builder's labels (Shop Tools → Box Label; Nick, Dec 3 2026: "an all-around good box label builder, but I
+ * want it to be uniform like every time I give someone a label they're always different"). One frame for every kind,
+ * the same as the job box label: the name across the top (our logo at its right, or none), the delivery tag and box count
+ * under it, PACKED BY / THANK YOU! along the bottom; only the middle changes with the kind:
+ *   sizes:   a size grid, each size its number with a check box, just the number, or a blank to write in
+ *   list:    what's in the box, one thing per line, with or without a check box
+ *   writein: blank lines to fill in by hand
+ *   simple:  big words in the middle (SAMPLES, a person's name) and a small line under them
+ * Drawn as the picture that prints (lib/labelPrint.ts); no black fills, thick lines (the Zebra prints those cleanly).
+ */
+export type CustomLabel = {
+  kind: "sizes" | "list" | "writein" | "simple";
+  title: string; sub?: string; logo: boolean; tag: "" | "PICKUP" | "SHIP" | "DELIVERY"; note?: string;
+  /** sizes: the size columns and each line's numbers (blank = not in it) */
+  sizes?: string[]; rows?: { item: string; detail?: string; qty: Record<string, number | ""> }[]; cell?: "check" | "number" | "blank";
+  /** list: one thing per line */ lines?: string[]; checks?: boolean;
+  /** simple: the big words */ big?: string; small?: string;
+};
+const FBS_LOGO = `<g fill="#000"><path d="M24.37,36.09h17.51v9.04h-17.51v61.94h-11.23v-61.94H4.64v-9.04h8.51v-10.28c0-11.24,5.72-16.17,18.45-16.17,3.76,0,7.51.55,10.29,1.51v8.79c-2.29-.82-4.570-1.23-8-1.23-5.88,0-9.51,1.9-9.51,8.62v8.77Z"/><path d="M56,11.15v32.75c2.33-5.34,7.26-9.320,13.98-9.32,8.5,0,14.8,4.38,14.8,19.18v35.63c0,14.8-6.3,19.19-14.8,19.19-7.26,0-12.47-4.66-14.53-10.55l-2.19,9.04h-7.67V11.15h10.41ZM56,87.61c0,6.44,4.39,11.92,10.14,11.92,5.34,0,8.22-2.33,8.22-10.69v-34.53c0-8.36-2.88-10.69-8.22-10.69-5.76,0-10.14,5.48-10.14,11.92v32.070Z"/><path d="M117.18,88.57c0-15.21-28.71-9.87-28.71-34.530v-.27c0-13.15,7.25-19.18,20.01-19.18s19.870,6.17,19.87,20.42v3.43h-10.3v-4.39c0-6.99-2.32-10.96-9.28-10.96s-9.28,3.7-9.28,10.28v.68c0,15.21,28.71,10.42,28.71,34.81v.27c0,13.43-7.25,19.46-19.87,19.46s-19.86-6.17-19.86-20.42v-4.52h10.15v5.48c0,6.99,2.47,10.96,9.28,10.96s9.28-3.7,9.28-10.28v-1.23Z"/><rect x="2.01" y="113.01" width="39.88" height="9.13"/><rect x="45.24" y="113.01" width="39.88" height="9.13"/><rect x="88.47" y="113.01" width="39.88" height="9.13"/></g>`;
+
+export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
+  const z = new Z(1), L = 22, W = 812 - 2 * L, foot = 1218 - 96;
+  const lines = (s: string, h: number, w: number) => Math.max(1, Math.ceil((plain(s).length * 0.42 * h) / w));
+  // the top: the name (up to two lines), the second line, our logo at the right
+  const TW = c.logo ? 600 : W;
+  let y = 22;
+  const title = (c.title || "").trim() || " ";
+  const tn = Math.min(2, lines(title.toUpperCase(), 72, TW));
+  z.text(L, y, 72, title.toUpperCase(), { w: TW, lines: tn });
+  // write-in: a line beside the top words to write a name on ("BOX FOR ______")
+  if (c.kind === "writein" && tn === 1) { const tw = Math.min(TW - 120, Math.round(plain(title.toUpperCase()).length * 0.5 * 72) + 24); z.line(L + tw, y + 66, TW - tw - 10, 5); }
+  y += tn * 72 + 8;
+  if ((c.sub || "").trim()) { z.text(L, y, 36, c.sub!.trim(), { w: TW, lines: 1 }); y += 42; }
+  if (c.logo) z.raw(`<svg x="${812 - L - 150}" y="16" width="150" height="150" viewBox="0 0 132 132">${FBS_LOGO}</svg>`);
+  y = Math.max(y, c.logo ? 170 : 0) + 6;
+  z.line(L, y, W, 6); y += 18;
+  // the tag and the box count, the same row as the job box label
+  if (c.tag) { z.box(L, y, 230, 56, 5); z.text(L, y + 10, 38, c.tag, { w: 230, align: "C" }); }
+  if (of) z.text(L + 260, y + 4, 52, `BOX ${box} OF ${of}`, { w: W - 260, align: "R" });
+  else { z.text(L + 380, y + 12, 40, "BOX", { w: 90, align: "R" }); z.line(L + 480, y + 50, 90, 5); z.text(L + 574, y + 12, 40, "OF", { w: 60, align: "C" }); z.line(L + W - 90, y + 50, 90, 5); }
+  y += 76;
+  const bottom = foot - ((c.note || "").trim() ? 92 : 14);
+
+  if (c.kind === "sizes") {
+    const sizes = (c.sizes || []).filter(Boolean), rows = (c.rows || []).filter((r) => r.item.trim() || Object.values(r.qty).some((v) => v !== "" && v != null));
+    const itemW = sizes.length > 8 ? 170 : 210, cw = Math.floor((W - itemW) / Math.max(1, sizes.length));
+    z.box(L, y, W, 46, 5); z.text(L + 10, y + 9, 28, "ITEM");
+    sizes.forEach((s, i) => { z.line(L + itemW + i * cw, y, 4, 46); z.text(L + itemW + i * cw, y + 9, 28, s, { w: cw, align: "C" }); });
+    const gy = y + 41, n = Math.max(1, rows.length), rh = Math.max(90, Math.min(300, Math.floor((bottom - gy) / n)));
+    (rows.length ? rows : [{ item: "", qty: {} }]).forEach((r, ri) => {
+      const ry = gy + ri * rh; if (ry + rh > bottom + 4) return;
+      z.box(L, ry, W, rh + 5, 5);
+      z.text(L + 10, ry + 10, 30, r.item || "", { w: itemW - 16, lines: 2 });
+      if (r.detail) z.text(L + 10, ry + 78, 24, r.detail, { w: itemW - 16, lines: 2 });
+      sizes.forEach((s, i) => {
+        const x = L + itemW + i * cw, q = r.qty[s];
+        z.line(x, ry, 4, rh + 5);
+        const has = q !== "" && q != null;
+        // blank: every size a line to write the count on; otherwise an empty size is a dash
+        if (c.cell === "blank") { z.line(x + cw * 0.14, ry + rh - 18, cw * 0.72, 5); return; }
+        if (!has) { z.line(x + cw * 0.3, ry + rh / 2, cw * 0.4, 5); return; }
+        z.text(x, ry + 10, 40, String(q), { w: cw, align: "C" });
+        if (c.cell === "check" && rh >= 140) {
+          const ck = 36, cy = ry + 64;
+          z.box(x + Math.floor((cw - ck) / 2), cy, ck, ck, 5); z.text(x, cy + ck + 6, 20, "ALL", { w: cw, align: "C" });
+          z.line(x + cw * 0.14, ry + rh - 18, cw * 0.72, 5);
+        }
+      });
+    });
+  } else if (c.kind === "list") {
+    const items = (c.lines || []).map((s) => s.trim()).filter(Boolean);
+    const lh = Math.max(64, Math.min(110, Math.floor((bottom - y) / Math.max(1, items.length))));
+    items.forEach((s, i) => {
+      const ly = y + i * lh; if (ly + lh > bottom + 4) return;
+      const tx = c.checks ? L + 64 : L + 6;
+      if (c.checks) z.box(L + 6, ly + Math.floor((lh - 44) / 2), 44, 44, 5);
+      z.text(tx, ly + Math.floor((lh - 40) / 2), 40, s, { w: W - (tx - L) - 6, lines: 1 });
+      z.line(L, ly + lh - 5, W, 5);
+    });
+  } else if (c.kind === "writein") {
+    z.text(L, y, 30, "WHAT'S IN IT");
+    const gap = 84; for (let ly = y + 40 + gap; ly <= bottom; ly += gap) z.line(L, ly, W, 5);
+  } else {
+    // simple: the big words, as big as they fit, centered in the middle, the small line under them
+    const big = (c.big || "").trim().toUpperCase(), small = (c.small || "").trim();
+    const room = bottom - y - (small ? 70 : 0);
+    let h = 200; while (h > 60 && Math.min(3, lines(big, h, W)) * h * 1.05 > room) h -= 10;
+    const bn = Math.min(3, lines(big, h, W)), bh = bn * h * 1.05, top = y + Math.max(0, Math.floor((room - bh) / 2));
+    if (big) z.text(L, top, h, big, { w: W, lines: bn, align: "C" });
+    if (small) z.text(L, top + bh + 16, 44, small, { w: W, lines: 1, align: "C" });
+  }
+  if ((c.note || "").trim()) { z.box(L, foot - 84, W, 74, 5); z.text(L + 12, foot - 68, 30, c.note!.trim(), { w: W - 24, lines: 1 }); }
+  // the footer, the same as every box label
+  z.box(L, foot, W, 74, 5);
+  z.text(L + 12, foot + 12, 28, "PACKED BY");
+  z.line(L + 470, foot, 5, 74);
+  z.text(L + 470, foot + 20, 38, "THANK YOU!", { w: W - 470, align: "C" });
+  return z.svg();
 }
