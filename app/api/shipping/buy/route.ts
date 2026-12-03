@@ -5,7 +5,6 @@ import { buyOrder, easypostConfigured, rateShipment } from "@/lib/easypost";
 import { shipAccounts } from "@/lib/shipAccounts";
 import { mergeSettings } from "@/lib/pricing";
 import { addressReady, boxReady, shippingPrice, type BillTo, type Box } from "@/lib/shipping";
-import { printSettings, queueLabels } from "@/lib/printQueue";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -74,15 +73,8 @@ export async function POST(req: Request) {
       await admin.from("order_events").insert({ order_id: sh.order_id, kind: "note", detail: `Labels bought · ${carrier} ${service} · ${nums.join(", ")}${note ? ` · ${note}` : ""}`, actor: by });
     }
     // to this computer's Zebra (the PDFs stay on the shipment to print another way)
-    let printed = "";
-    const zpls = got.boxes.map((x, i) => ({ title: `${ref} ${carrier} label ${i + 1} of ${got.boxes.length}`, zpl: x.zpl, kind: "ship", order_id: sh.order_id, archived_order_id: sh.archived_order_id })).filter((x) => x.zpl);
-    if (zpls.length) {
-      await printSettings(admin);
-      const r = await queueLabels(admin, zpls, by, typeof b.printer === "string" ? b.printer : null);
-      printed = r.message;
-    }
-    // say so when they didn't go to the Zebra (#50026 printed nothing and said nothing)
-    const noPrint = zpls.length < got.boxes.length ? `The label${got.boxes.length === 1 ? "" : "s"} didn't print${got.zplError ? ` (${got.zplError})` : ""}: open each box's Label on the order to print it, or press Reprint labels.` : "";
+    // printed on the page that bought them, through the browser's own print window (lib/labelPrint.ts; Dec 3 2026: no relay)
+    const printed = "", noPrint = "";
     return NextResponse.json({ ok: true, tracking: nums, labels: nb.map((x) => x.label_url).filter(Boolean), printed, saved: !up.error, warn: up.error ? `The labels are bought (${nums.join(", ")}) but saving them failed: ${up.error.message}` : noPrint ? `Labels bought (${nums.join(", ")}). ${noPrint}` : "" });
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);

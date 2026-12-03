@@ -10,8 +10,8 @@ import { mergeSettings, type Customer, type Group, type Settings, type ShipAddre
 import { addressFromText, addressReady, splitSuite, carrierOf, emptyAddress, estimateBoxes, oneLine, trackingLink, BILL_LABEL, type BillTo, type Shipment } from "@/lib/shipping";
 import { addTracking } from "@/app/shop/tracking-actions";
 import { requestLabels, labelsPrinted, suppliedShipped } from "@/app/shop/supplied-label-actions";
-import { labelFileZpl } from "@/lib/labelRaster";
-import { myPrinter } from "@/lib/labelPrinter";
+import { labelFilePics } from "@/lib/labelRaster";
+import { printLabelPages } from "@/lib/labelPrint";
 import ReprintLabel from "@/components/shipping/ReprintLabel";
 import { shipPart } from "@/app/shop/parts-actions";
 import { kindsOf, mixParts, MIX_ABBR, MIX_WORD, type MixPart, type MixSlot } from "@/lib/mixParts";
@@ -319,18 +319,16 @@ function ShipLine({ x, perBox, presets = [], defaultBox = "", missing, showCust,
     setBusy("print"); setErr("");
     try {
       const sb = createClient();
-      const dpi = (await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "dpi" }) }).then((r) => r.json()).catch(() => ({ dpi: 203 }))).dpi || 203;
-      const zpls: { title: string; zpl: string }[] = [];
-      for (const [i, l] of sup.labels.entries()) {
+      // their labels to this computer's print window, each cut to the label and fitted to 4×6 (lib/labelPrint.ts; Dec 3 2026: no relay)
+      const pics: string[] = [];
+      for (const l of sup.labels) {
         const { data } = await sb.storage.from("proofs").createSignedUrl(l.path, 600);
         if (!data?.signedUrl) throw new Error(`Couldn't open ${l.name}.`);
-        const zs = await labelFileZpl(data.signedUrl, /\.pdf$/i.test(l.name) || /\.pdf$/i.test(l.path), dpi, l.page);
-        for (const z of zs) zpls.push({ title: `#${x.number} their label ${i + 1} of ${nl}${l.tracking ? ` · ${l.tracking}` : ""}`, zpl: z });
+        pics.push(...(await labelFilePics(data.signedUrl, /\.pdf$/i.test(l.name) || /\.pdf$/i.test(l.path), l.page)));
       }
-      const r = await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "zpl", labels: zpls, order_id: x.id, printer: myPrinter() }) }).then((r) => r.json()).catch(() => null) as { ok?: boolean; message?: string; error?: string } | null;
-      if (!r || r.error) throw new Error(r?.error || "The label printer didn't answer.");
+      await printLabelPages(pics.map((src) => ({ src })), `#${x.number} their labels`);
       await labelsPrinted(x.id);
-      onTracked(`#${x.number}: ${zpls.length} label${zpls.length === 1 ? "" : "s"} sent to the Zebra${r.message ? ` · ${r.message}` : ""}`);
+      onTracked(`#${x.number}: ${pics.length} label${pics.length === 1 ? "" : "s"} in the print window`);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     setBusy("");
   }

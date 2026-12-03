@@ -11,8 +11,8 @@ type Doc = { numPages: number; getPage: (n: number) => Promise<Page> };
 
 const W_IN = 4, H_IN = 6;
 
-/** a drawn label → ZPL for the 4×6 at `dpi` */
-function canvasZpl(src: HTMLCanvasElement, dpi: number): string {
+/** a drawn label cut to what's printed on it, stood upright and fitted to a 4×6 at `dpi` */
+function fitLabel(src: HTMLCanvasElement, dpi: number): HTMLCanvasElement {
   const x = src.getContext("2d", { willReadFrequently: true })!;
   const { width: w, height: h } = src, d = x.getImageData(0, 0, w, h).data;
   // what's printed: the box around every dark pixel
@@ -29,6 +29,12 @@ function canvasZpl(src: HTMLCanvasElement, dpi: number): string {
   const bw = rot ? ch : cw, bh = rot ? cw : ch, k = Math.min(LW / bw, LH / bh);
   o.save(); o.translate(LW / 2, LH / 2); if (rot) o.rotate(Math.PI / 2);
   o.imageSmoothingEnabled = true; o.drawImage(src, x0, y0, cw, ch, (-cw * k) / 2, (-ch * k) / 2, cw * k, ch * k); o.restore();
+  return out;
+}
+
+/** a drawn label → ZPL for the 4×6 at `dpi` */
+function canvasZpl(src: HTMLCanvasElement, dpi: number): string {
+  const out = fitLabel(src, dpi), LW = out.width, LH = out.height, o = out.getContext("2d", { willReadFrequently: true })!;
   const p = o.getImageData(0, 0, LW, LH).data, row = Math.ceil(LW / 8), hex: string[] = [];
   for (let y = 0; y < LH; y++) {
     let line = "";
@@ -43,30 +49,41 @@ function canvasZpl(src: HTMLCanvasElement, dpi: number): string {
   return `^XA^PW${LW}^LL${LH}^FO0,0^GFA,${total},${total},${row},${hex.join("").toUpperCase()}^FS^XZ`;
 }
 
-/** every label in a file (each page of a PDF, or the picture), or just `page` (from 1), as ZPL */
-export async function labelFileZpl(url: string, isPdf: boolean, dpi: number, page?: number): Promise<string[]> {
+/** every page of a file (each page of a PDF, or the picture), or just `page` (from 1), drawn */
+async function fileCanvases(url: string, isPdf: boolean, dpi: number, page?: number): Promise<HTMLCanvasElement[]> {
   const buf = await fetch(url).then((r) => { if (!r.ok) throw new Error("Couldn't open the label."); return r.arrayBuffer(); });
   if (!isPdf) {
     const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Couldn't read the label picture.")); i.src = URL.createObjectURL(new Blob([buf])); });
     const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
-    return [canvasZpl(c, dpi)];
+    return [c];
   }
   const pdfjs = (await import(/* webpackIgnore: true */ PDFJS)) as { GlobalWorkerOptions: { workerSrc: string }; getDocument: (o: { data: ArrayBuffer }) => { promise: Promise<Doc> } };
   pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
   const doc = await pdfjs.getDocument({ data: buf }).promise;
   const pages = page ? [Math.min(page, doc.numPages)] : Array.from({ length: doc.numPages }, (_, i) => i + 1);
-  const out: string[] = [];
+  const out: HTMLCanvasElement[] = [];
   for (const n of pages) {
     const pg = await doc.getPage(n);
     const v1 = pg.getViewport({ scale: 1 });
-    // drawn sharp enough that the label itself, cut out of a letter page, is still at the Zebra's dpi
+    // drawn sharp enough that the label itself, cut out of a letter page, is still at the printer's dpi
     const scale = Math.min(8, Math.max(2, (dpi * Math.max(v1.width, v1.height)) / 72 / Math.max(v1.width, v1.height) * 1.2));
     const vp = pg.getViewport({ scale });
     const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
     const x = c.getContext("2d", { willReadFrequently: true })!; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
     await pg.render({ canvasContext: x, viewport: vp }).promise;
-    out.push(canvasZpl(c, dpi));
+    out.push(c);
   }
   return out;
+}
+
+/** every label in a file as ZPL */
+export async function labelFileZpl(url: string, isPdf: boolean, dpi: number, page?: number): Promise<string[]> {
+  return (await fileCanvases(url, isPdf, dpi, page)).map((c) => canvasZpl(c, dpi));
+}
+
+/** every label in a file as a 4×6 picture (a PNG data: URL) for the browser's print window (lib/labelPrint.ts): a letter
+ *  page with the label in its corner comes down to the label, stood upright */
+export async function labelFilePics(url: string, isPdf: boolean, page?: number): Promise<string[]> {
+  return (await fileCanvases(url, isPdf, 300, page)).map((c) => fitLabel(c, 300).toDataURL("image/png"));
 }

@@ -1,8 +1,6 @@
 "use client";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { labelFileZpl } from "@/lib/labelRaster";
-import { myPrinter } from "@/lib/labelPrinter";
+import { boxLabelPages, labelPdfPages, printLabelPages } from "@/lib/labelPrint";
 import type { Shipment } from "@/lib/shipping";
 
 /**
@@ -12,7 +10,6 @@ import type { Shipment } from "@/lib/shipping";
  * customer's own label from its file (lib/labelRaster.ts), our box label from the job (/api/print "box").
  */
 type Kind = "ship" | "box" | "both" | "wo";
-const post = (u: string, b: Record<string, unknown>) => fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()).catch(() => ({ error: "Offline. Try again." }));
 
 export default function ReprintLabel({ s, label, onClose, onDone }: { s: Shipment; label: string; onClose: () => void; onDone: (msg: string) => void }) {
   const boxes = s.boxes || [], n = boxes.length;
@@ -29,29 +26,17 @@ export default function ReprintLabel({ s, label, onClose, onDone }: { s: Shipmen
     if (!pick.length) return setErr("Pick a box.");
     setBusy(true); setErr("");
     try {
-      let sent = 0;
-      if (kind === "ship" || kind === "both") {
-        const theirs = pick.filter((i) => boxes[i - 1]?.file), ours = pick.filter((i) => !boxes[i - 1]?.file);
-        for (const i of ours) { const r = await post("/api/shipping/reprint", { shipmentId: s.id, box: i, printer: myPrinter() }); if (r.error) throw new Error(`Box ${i}: ${r.error}`); sent++; }
-        if (theirs.length) {
-          const sb = createClient();
-          const dpi = (await post("/api/print", { action: "dpi" })).dpi || 203;
-          const zpls: { title: string; zpl: string }[] = [];
-          for (const i of theirs) {
-            const f = boxes[i - 1].file!;
-            const { data } = await sb.storage.from("proofs").createSignedUrl(f.path, 600);
-            if (!data?.signedUrl) throw new Error(`Couldn't open ${f.name}.`);
-            for (const z of await labelFileZpl(data.signedUrl, /\.pdf$/i.test(f.name) || /\.pdf$/i.test(f.path), dpi, f.page)) zpls.push({ title: `${label} their label ${i} of ${n} (reprint)`, zpl: z });
-          }
-          const r = await post("/api/print", { action: "zpl", labels: zpls, order_id: orderId, printer: myPrinter() });
-          if (!r || r.error) throw new Error(r?.error || "The label printer didn't answer.");
-          sent += theirs.length;
-        }
+      // every label to this computer's print window (lib/labelPrint.ts; Dec 3 2026: no relay): a shipment's labels, ours
+      // or the customer's own file, come as 4×6 pages from app/api/shipping/label; box labels are drawn for the job
+      // all of them in one print window
+      const pages: ({ src: string } | { svg: string })[] = [];
+      for (const i of pick) {
+        if (kind === "ship" || kind === "both") pages.push(...(await labelPdfPages(`/api/shipping/label?s=${s.id}&b=${i}`)));
+        if ((kind === "box" || kind === "both") && orderId) pages.push(...(await boxLabelPages({ job: { kind: "o", id: orderId }, boxes: n, known: true, only: i })));
       }
-      if ((kind === "box" || kind === "both") && orderId) {
-        for (const i of pick) { const r = await post("/api/print", { action: "box", job: { kind: "o", id: orderId }, boxes: n, known: true, only: i, printer: myPrinter() }); if (r.error) throw new Error(r.error); sent++; }
-      }
-      onDone(`${label}: ${sent} label${sent === 1 ? "" : "s"} sent to the Zebra again`);
+      await printLabelPages(pages, `${label} labels`);
+      const sent = pages.length;
+      onDone(`${label}: ${sent} label${sent === 1 ? "" : "s"} in the print window`);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
   }

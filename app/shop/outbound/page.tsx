@@ -1,7 +1,5 @@
 "use client";
 import { oldLiveSince } from "@/lib/printavoOld";
-import LabelPrinterPick from "@/components/LabelPrinterPick";
-import { myPrinter } from "@/lib/labelPrinter";
 import { jobCode, onScan } from "@/lib/scan";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -334,7 +332,7 @@ function LabelPanel({ pick, perBox }: { pick: { n: string; at: number } | null; 
   // most days the box count isn't known until packing is done: labels print "BOX ___ OF ___" unless this is ticked
   const [known, setKnown] = useState(false);
   const boxRef = useRef<HTMLInputElement>(null);
-  const post = (body: Record<string, unknown>) => fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, printer: myPrinter() }) }).then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => ({})) })).catch(() => ({ ok: false, j: { error: "Offline. Try again." } as Record<string, string> }));
+  const post = (body: Record<string, unknown>) => fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => ({})) })).catch(() => ({ ok: false, j: { error: "Offline. Try again." } as Record<string, string> }));
   // the jobs to pick from: everything open, newest first (approved through ready, and old Printavo jobs that are ready)
   useEffect(() => {
     void (async () => {
@@ -396,12 +394,7 @@ function LabelPanel({ pick, perBox }: { pick: { n: string; at: number } | null; 
     document.body.appendChild(fr);
     setMsg({ ok: true, text: `${+only && known ? "1 label" : `${boxes} label${boxes === 1 ? "" : "s"}`} in the print window: leave Copies at 1.` });
   }
-  async function sendZebra() {
-    if (!card || busy) return;
-    setBusy(true); setMsg(null);
-    const r = await post({ action: "box", job: { kind: card.kind, id: card.id }, boxes, known, only: known ? +only || undefined : undefined });
-    setBusy(false); setMsg({ ok: r.ok && r.j.ok !== false, text: r.j.message || r.j.error || "Sent." });
-  }
+
   const n = Math.min(show, boxes);
   const label = known && +only ? `Print box ${+only} of ${boxes}` : `Print ${boxes} label${boxes === 1 ? "" : "s"}`;
   return (
@@ -426,7 +419,6 @@ function LabelPanel({ pick, perBox }: { pick: { n: string; at: number } | null; 
           {svg ? <div className="obl-label" dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="obl-label obl-empty">{looking ? "Finding the job…" : "The label shows here"}</div>}
           {card && known && boxes > 1 && <div className="obl-flip"><button type="button" className="btn sm" disabled={n <= 1} onClick={() => setShow(n - 1)}>‹</button><span>Box {n} of {boxes}</span><button type="button" className="btn sm" disabled={n >= boxes} onClick={() => setShow(n + 1)}>›</button></div>}
         </div>
-        <LabelPrinterPick />
         <div className="obl-k">How many labels?</div>
         <div className="obl-n">
           <button type="button" className="ob-step" aria-label="One fewer label" disabled={!card} onClick={() => setBoxes(Math.max(1, boxes - 1))}>−</button>
@@ -442,7 +434,6 @@ function LabelPanel({ pick, perBox }: { pick: { n: string; at: number } | null; 
         {known && <label className="ob-f"><span>Only one box (reprint)</span><input type="number" min={1} max={99} value={only} disabled={!card} onChange={(e) => setOnly(e.target.value)} placeholder="All" /></label>}
         <button type="button" className="btn primary obl-go" disabled={!card || busy} onClick={print}>{busy ? "Opening…" : label}</button>
         {msg && <div className={"ob-msg" + (msg.ok ? " ok" : "")}>{msg.text}</div>}
-        <button type="button" className="linkbtn obl-sheet" disabled={!card || busy} onClick={() => void sendZebra()} title="Straight to the Zebra through this computer's print relay, no print window">Send straight to the Zebra instead</button>
         </>}
       </div>
     </section>

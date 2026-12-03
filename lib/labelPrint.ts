@@ -1,0 +1,67 @@
+/**
+ * Labels print like any other program's (Nick, Dec 3 2026: "get rid of this printer relay thing… whenever you click print
+ * on any computer… it opens up with a print to the printers that are installed on that computer"). Every label (box
+ * labels, carrier labels, a customer's own labels) goes to the browser's own print window as 4×6 pages, where the
+ * computer's Zebra (or any printer) is picked; the browser remembers the last one picked. No relay, nothing to set up.
+ */
+
+/** print 4×6 pages: each an SVG's markup, or a picture's address (a data: URL or our own /api address) */
+export function printLabelPages(pages: ({ svg: string } | { src: string })[], title = "Labels"): Promise<void> {
+  return new Promise((done, fail) => {
+    if (!pages.length) return fail(new Error("Nothing to print."));
+    const f = document.createElement("iframe");
+    f.setAttribute("aria-hidden", "true");
+    f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    document.body.appendChild(f);
+    const d = f.contentDocument!;
+    const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    d.open();
+    d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      @page{size:4in 6in;margin:0}
+      html,body{margin:0;padding:0;background:#fff}
+      .pg{width:4in;height:6in;display:flex;align-items:center;justify-content:center;overflow:hidden;page-break-after:always;break-after:page}
+      .pg:last-child{page-break-after:auto;break-after:auto}
+      .pg svg,.pg img{width:4in;height:6in;object-fit:contain;display:block}
+    </style></head><body>${pages.map((p) => `<div class="pg">${"svg" in p ? p.svg : `<img src="${esc(p.src)}" alt="">`}</div>`).join("")}</body></html>`);
+    d.close();
+    const imgs = [...d.images];
+    Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : new Promise<void>((r) => { i.onload = () => r(); i.onerror = () => r(); }))))
+      .then(() => {
+        const w = f.contentWindow!;
+        // the print window closes before afterprint on some browsers: the frame is removed a while after either way
+        const clean = () => setTimeout(() => f.remove(), 1000);
+        w.addEventListener("afterprint", clean, { once: true });
+        setTimeout(() => f.remove(), 5 * 60_000);
+        w.focus(); w.print();
+        done();
+      })
+      .catch((e) => { f.remove(); fail(e); });
+  });
+}
+
+/** a 4×6 PDF of ours (/api/shipping/label) as pages to print */
+export async function labelPdfPages(url: string): Promise<{ src: string }[]> {
+  const { labelFilePics } = await import("@/lib/labelRaster");
+  return (await labelFilePics(url, true)).map((src) => ({ src }));
+}
+/** a 4×6 PDF of ours (/api/shipping/label): its pages drawn as pictures, then printed like the rest */
+export async function printLabelPdf(url: string, title = "Labels"): Promise<number> {
+  const pages = await labelPdfPages(url);
+  await printLabelPages(pages, title);
+  return pages.length;
+}
+
+/** box labels for a job as pages to print (lib/zpl.ts boxLabelSvg, drawn on the server) */
+export async function boxLabelPages(body: { job: unknown; boxes: number; known?: boolean; only?: number }): Promise<{ svg: string }[]> {
+  const r = await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, action: "boxsvgs" }) });
+  const j = await r.json().catch(() => ({})) as { svgs?: string[]; error?: string };
+  if (!r.ok || !j.svgs?.length) throw new Error(j.error || "Couldn't make the labels.");
+  return j.svgs.map((svg) => ({ svg }));
+}
+
+/** box labels for a job, printed */
+export async function printBoxLabels(body: { job: unknown; boxes: number; known?: boolean; only?: number }, title = "Box labels"): Promise<number> {
+  const pages = await boxLabelPages(body);
+  await printLabelPages(pages, title);
+  return pages.length;
+}

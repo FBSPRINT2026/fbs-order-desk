@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { trackingLink, type Shipment } from "@/lib/shipping";
-import { myPrinter } from "@/lib/labelPrinter";
+import { printLabelPdf } from "@/lib/labelPrint";
 
 /**
  * How the order left, under its Delivery method (Nick, Nov 19 2026: "once it's marked completed… the tracking should just go
@@ -25,9 +25,9 @@ export default function OrderShipments({ orderId, method, status }: { orderId: s
   }, [orderId, method, status]);
   const [msg, setMsg] = useState<Record<string, string>>({});
   async function reprint(id: string) {
-    setMsg((m) => ({ ...m, [id]: "Sending to the Zebra…" }));
-    const r = await fetch("/api/shipping/reprint", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shipmentId: id, printer: myPrinter() }) }).then((x) => x.json()).catch(() => ({ error: "Offline. Try again." }));
-    setMsg((m) => ({ ...m, [id]: r.error || r.message || "Sent." }));
+    setMsg((m) => ({ ...m, [id]: "Opening the print window…" }));
+    try { const k = await printLabelPdf(`/api/shipping/label?s=${id}&b=0`, "Shipping labels"); setMsg((m) => ({ ...m, [id]: `${k} label${k === 1 ? "" : "s"} in the print window.` })); }
+    catch (e) { setMsg((m) => ({ ...m, [id]: e instanceof Error ? e.message : "Couldn't print." })); }
   }
   const list = (ships || []).filter((s) => s.boxes?.some((b) => (b.tracking || "").trim()) || s.status === "shipped");
   if (!list.length && !went) return null;

@@ -1,7 +1,6 @@
 "use client";
 import CrewSignOut from "@/components/job/CrewSignOut";
-import LabelPrinterPick from "@/components/LabelPrinterPick";
-import { myPrinter } from "@/lib/labelPrinter";
+import { printBoxLabels } from "@/lib/labelPrint";
 import { ViewAsBar } from "@/components/crew/ViewAs";
 import PinchView from "@/components/job/PinchView";
 import PhotoEdit, { type PhotoEditApi } from "@/components/job/PhotoEdit";
@@ -178,7 +177,7 @@ function Home({ p, job, go }: { p: Parameters<typeof JobMobile>[0]; job: { kind:
             case "inks": return p.inks && p.inks.inks.length > 0 ? tile("inks", t("Inks"), I.ink, p.inks.inks.length === 1 ? t("1 ink · how much") : t("{0} inks · how much", p.inks.inks.length)) : null;
             case "notes": return tile("notes", t("Notes"), I.notes, items ? (nNotes === 1 ? t("1 shop note") : t("{0} shop notes", nNotes)) : "");
             case "photos": return tile("photos", t("Photos"), I.photo, items ? ((n) => (n === 1 ? t("1 saved") : t("{0} saved", n)))((items || []).filter((x) => x.kind !== "note").length) : "");
-            case "labels": return tile("labels", t("Box labels"), I.label, p.printer?.ready ? t("Print to the Zebra") : t("Printer not set up"));
+            case "labels": return tile("labels", t("Box labels"), I.label, t("Print box labels"));
             case "ship": return p.ship ? tile("ship", t("Ship"), I.ship, t("Boxes, weights, rates")) : null;
             case "checkin": return p.checkin ? tile("checkin", t("Check in goods"), I.checkin, p.checkin.state === "checked" ? t("Counted") : p.checkin.state === "issue" ? t("Problem open") : t("{0} pcs expected", p.checkin.ordered), p.checkin.state === "ready" || p.who.view === "receiving") : null;
             case "open": return p.who.can.open ? tile("open", t("Full job"), I.open, t("Open in the shop")) : null;
@@ -433,14 +432,13 @@ function Labels({ card, box, printer, perBox, staff }: { card: JobCard; box: num
   const [known, setKnown] = useState(!!box);
   async function print(only?: number) {
     setBusy(true); setMsg(null);
-    const r = await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "box", job: { kind: card.kind, id: card.id }, boxes: n, known, only: known ? only : undefined, printer: myPrinter() }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : { message: "Offline. Try again." };
-    setBusy(false); setMsg({ ok: !!r?.ok && j.ok !== false, text: t(j.message || j.error || "Done.") });
+    // the device's own print window, where its printer is picked (lib/labelPrint.ts; Dec 3 2026: no relay)
+    try { const k = await printBoxLabels({ job: { kind: card.kind, id: card.id }, boxes: n, known, only: known ? only : undefined }, `#${card.number} box labels`); setMsg({ ok: true, text: t(`${k} label${k === 1 ? "" : "s"} in the print window.`) }); }
+    catch (e) { setMsg({ ok: false, text: t(e instanceof Error ? e.message : "Couldn't print.") }); }
+    setBusy(false);
   }
   return (
     <div className="jm-card">
-      <LabelPrinterPick />
-      {!printer?.ready && <div className="jm-warn">{t("The label printer isn't set up yet (Shipping Center → Settings → Label printer).")}</div>}
       <div className="jm-label">{t("How many labels?")}</div>
       <div className="jm-count">
         <button type="button" aria-label={t("One fewer box")} onClick={() => setN(Math.max(1, n - 1))}>−</button>

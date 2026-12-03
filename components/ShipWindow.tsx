@@ -1,6 +1,6 @@
 "use client";
 import { orderShipped } from "@/app/shop/tracking-actions";
-import { myPrinter } from "@/lib/labelPrinter";
+import { printLabelPdf } from "@/lib/labelPrint";
 import { useRole } from "@/components/RoleContext";
 import { shipmentShipped } from "@/app/shop/customer-email-actions";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -304,7 +304,7 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
     if (typeof sid !== "string") { if (sid) setErr("Couldn't save the shipment first."); return; }
     setBusy("buy"); setErr("");
     try {
-      const r = await fetch("/api/shipping/buy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shipmentId: sid, carrier: chosen.carrier, service: chosen.service, why, printer: myPrinter() }) });
+      const r = await fetch("/api/shipping/buy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shipmentId: sid, carrier: chosen.carrier, service: chosen.service, why }) });
       const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
       if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
       if (t.kind === "order") {
@@ -314,7 +314,10 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
       }
       setBusy("");
       // the labels pop-up (Nick, Nov 19 2026: "a little pop-up in the middle screen… here's the labels… print")
-      setDone({ sid, tracking: j.tracking || [], printed: j.printed || "", warn: j.warn || "", what: `${chosen.carrier} ${niceService(chosen.service)}`, when: chosen.deliveryDate || "" });
+      // the labels straight to this computer's print window (lib/labelPrint.ts; Dec 3 2026: no relay)
+      let printed = "";
+      try { const k = await printLabelPdf(`/api/shipping/label?s=${sid}&b=0`, `#${t.number} shipping labels`); printed = `${k} label${k === 1 ? "" : "s"} in the print window.`; } catch { printed = ""; }
+      setDone({ sid, tracking: j.tracking || [], printed, warn: j.warn || (printed ? "" : "The labels are bought; press Print all to print them."), what: `${chosen.carrier} ${niceService(chosen.service)}`, when: chosen.deliveryDate || "" });
     } catch (e) { setBusy(""); setErr(e instanceof Error ? e.message : String(e)); }
   }
 
@@ -642,13 +645,13 @@ export default function ShipWindow({ t, existing, settings, focusBox, onClose, o
  * the Zebra, Print this one / Print again (app/api/shipping/reprint), the 4×6 PDF (app/api/shipping/label), and Done.
  */
 function LabelsReady({ n, who, d, onClose }: { n: string; who: string; d: { sid: string; tracking: string[]; printed: string; warn: string; what: string; when: string }; onClose: () => void }) {
-  const [msg, setMsg] = useState<{ ok: boolean; t: string }>(d.warn ? { ok: false, t: d.warn } : { ok: true, t: d.printed || "Sent to the Zebra." });
+  const [msg, setMsg] = useState<{ ok: boolean; t: string }>(d.warn ? { ok: false, t: d.warn } : { ok: true, t: d.printed || "In the print window." });
   const [busy, setBusy] = useState(0);
   const print = async (box: number) => {
     setBusy(box || -1);
-    const r = await fetch("/api/shipping/reprint", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shipmentId: d.sid, box, printer: myPrinter() }) }).then((x) => x.json()).catch(() => ({ error: "Offline. Try again." }));
+    try { const k = await printLabelPdf(`/api/shipping/label?s=${d.sid}&b=${box}`, `#${n} shipping labels`); setMsg({ ok: true, t: `${k} label${k === 1 ? "" : "s"} in the print window.` }); }
+    catch (e) { setMsg({ ok: false, t: e instanceof Error ? e.message : "Couldn't print." }); }
     setBusy(0);
-    setMsg(r.error ? { ok: false, t: r.error } : { ok: true, t: r.message || "Sent to the Zebra." });
   };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   return (

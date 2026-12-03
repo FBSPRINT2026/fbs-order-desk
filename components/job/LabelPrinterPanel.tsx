@@ -178,75 +178,17 @@ export default function LabelPrinterPanel() {
   const ips = st.network.ips, names = st.network.names || {};
   return (
     <section className="panel sc-set">
-      <div className="panel-h"><h2>Label printer (Zebra) &amp; shop network</h2></div>
+      <div className="panel-h"><h2>Label printer &amp; shop network</h2></div>
       <div className="panel-b stack" style={{ gap: 16 }}>
         <div className="sc-grid">
-          <div className="stack" style={{ gap: 10 }}>
-            <div className="sw-h">Printer</div>
-            <label className="field">Send labels through
-              <select value={v.mode} onChange={(e) => setV({ ...v, mode: e.target.value as "relay" | "printnode" })}>
-                <option value="relay">Our print relay on a shop computer (free)</option>
-                <option value="printnode">PrintNode{st.printnode ? "" : " (add PRINTNODE_API_KEY in Vercel first)"}</option>
-              </select>
-            </label>
-            {v.mode === "relay" && (
-              <label className="field">The printer is plugged in by
-                <select value={v.link || "network"} onChange={(e) => setV({ ...v, link: e.target.value === "usb" ? "usb" : "network" })}>
-                  <option value="usb">USB cable into a shop computer</option>
-                  <option value="network">Network (it has its own IP address)</option>
-                </select>
-              </label>
-            )}
-            {v.mode === "relay" && v.link === "usb" ? (
-              <>
-                <span className="faint">Each computer finds the Zebra plugged into it by itself. Set up the relay on every computer with a Zebra (below), on that computer.</span>
-                <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>Set up the print computer below on the computer the printer&apos;s USB cable goes into. Its Zebra driver has to be installed (Windows usually does this when it&apos;s plugged in).</p>
-              </>
-            ) : v.mode === "relay" ? (
-              <div className="row" style={{ gap: 8 }}>
-                <label className="field" style={{ flex: 2 }}>Printer IP address<input type="text" value={v.host} placeholder="192.168.1.50" onChange={(e) => setV({ ...v, host: e.target.value.trim() })} /></label>
-                <label className="field" style={{ flex: 1 }}>Port<input type="number" value={v.port} onChange={(e) => setV({ ...v, port: +e.target.value || 9100 })} /></label>
-              </div>
-            ) : (
-              <label className="field">PrintNode printer ID<input type="text" value={v.printnodeId} placeholder="e.g. 71234567" onChange={(e) => setV({ ...v, printnodeId: e.target.value.trim() })} /></label>
-            )}
-            <label className="field">Printer resolution
-              <select value={v.dpi} onChange={(e) => setV({ ...v, dpi: +e.target.value === 300 ? 300 : 203 })}><option value={203}>203 dpi (most ZT231s)</option><option value={300}>300 dpi</option></select>
-            </label>
-            <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>The ZT231 prints its IP address on a configuration label: hold the Feed button while it&apos;s idle, or check its menu under Connection. Give it a fixed IP on the router so it doesn&apos;t change.</p>
-            <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn primary" disabled={!!busy} onClick={() => saveData({ printing: v }, "Printer saved.")}>{busy === "save" ? "Saving…" : "Save printer"}</button>
-              <button type="button" className="btn" disabled={!!busy} onClick={test}>{busy === "test" ? "Sending…" : "Print a test label"}</button>
-            </div>
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="sw-h">Label printer</div>
+            {/* the print relay is gone (Nick, Dec 3 2026: "it just doesn't work… treat it like any other program"): labels open
+                this computer's print window (lib/labelPrint.ts) and print on whichever printer is picked there */}
+            <p style={{ fontSize: 13.5, margin: 0 }}>Labels print like any other program: pressing Print opens this computer&apos;s print window with the printers installed on it. Pick the Zebra there once; the browser remembers it.</p>
+            <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>On each computer with a Zebra: install Zebra&apos;s Windows driver (ZDesigner), and in the driver&apos;s Printing Preferences set the paper to 4 × 6 in. In the print window, set Margins to None and Scale to Fit or 100%.</p>
           </div>
-
           <div className="stack" style={{ gap: 10 }}>
-            {v.mode === "relay" && <>
-              <div className="sw-h">Print computers {live ? <span style={{ color: "#1E7A4C" }}>● connected</span> : <span style={{ color: "#B8392A" }}>● not connected</span>}</div>
-              {st.relays.map((r) => (
-                <div key={r.id} className="row" style={{ gap: 8, fontSize: 13.5 }}>
-                  <b>{r.name}</b><span className="faint">{ago(r.last_seen_at)}</span>{mine === r.id ? <span className="tmx-tag ok">This computer</span> : <button type="button" className="linkbtn" onClick={() => { setMyPrinter(r.id); setMine(r.id); }} title="This computer prints its labels on this one">Use on this computer</button>}<span className="spacer" />
-                  <button type="button" className="linkbtn" onClick={async () => { await fetch(`/api/print/relays?id=${r.id}`, { method: "DELETE" }); load(); }}>Remove</button>
-                </div>
-              ))}
-              {!token ? (
-                <div className="row" style={{ gap: 8 }}>
-                  <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="Computer name" placeholder="This computer's name: Press, Receiving…" style={{ flex: 1 }} />
-                  <button type="button" className="btn" disabled={!!busy || !newName.trim()} onClick={addRelay} title="Do this on the computer the Zebra plugs into: it becomes this computer's label printer">{st.relays.length ? "+ This computer's printer" : "+ Set up a print computer"}</button>
-                </div>
-              ) : (
-                <div className="banner" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  <b>Install it on a Windows computer at the shop (the WorldShip computer works):</b>
-                  <ol style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
-                    <li>On that computer, open this page and click <b>Download the relay</b>.</li>
-                    <li>In Downloads, right-click <b>fbs-print-relay.ps1</b> → <b>Run with PowerShell</b> (or in PowerShell: <code>powershell -ExecutionPolicy Bypass -File &quot;$HOME\Downloads\fbs-print-relay.ps1&quot;</code>).</li>
-                    <li>It installs itself and runs in the background: no window to keep open, and it starts again after every restart. This page shows <b>connected</b> within a few seconds.</li>
-                  </ol>
-                  <div className="row" style={{ gap: 8 }}><button type="button" className="btn primary" onClick={download}>Download the relay</button><button type="button" className="btn" onClick={() => setToken("")}>Done</button></div>
-                  <span className="faint" style={{ fontSize: 12 }}>The download has this computer&apos;s key in it; it isn&apos;t shown again. Lost it? Remove the computer and set it up again.</span>
-                </div>
-              )}
-            </>}
 
             <div className="sw-h" style={{ marginTop: 6 }}>Shop network</div>
             <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>Crew who sign in with their employee PIN only get the job tools (press setup, notes, photos, labels) on the shop&apos;s Wi-Fi. Anyone else who scans a label, like a customer at home, gets their own order in the customer portal.</p>
@@ -263,15 +205,6 @@ export default function LabelPrinterPanel() {
           </div>
         </div>
         {(msg || err) && <div className={err ? "pv-err" : "banner"}>{err || msg}</div>}
-        {st.jobs.length > 0 && (
-          <div>
-            <div className="sw-h">Recent labels</div>
-            <table className="aa-tbl" style={{ fontSize: 13 }}><tbody>{st.jobs.map((j) => (
-              <tr key={j.id}><td>{j.title}</td><td>{j.created_by}</td><td>{new Date(j.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td>
-                <td style={{ color: j.status === "printed" ? "#1E7A4C" : j.status === "error" || j.status === "expired" ? "#B8392A" : undefined, fontWeight: 600 }}>{j.status === "queued" ? "waiting" : j.status}{j.error ? `: ${j.error}` : ""}</td></tr>
-            ))}</tbody></table>
-          </div>
-        )}
       </div>
     </section>
   );

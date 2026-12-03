@@ -33,6 +33,17 @@ export async function POST(req: Request) {
     const box = of ? Math.max(1, Math.min(of, Math.round(+b.box || 1))) : 0;
     return NextResponse.json({ svg: boxLabelSvg(card, box, of), job: { kind: card.kind, id: card.id, number: card.number, name: card.name, customer: card.customer, qty: card.qty } });
   }
+  // box labels as pictures, for the browser's own print window (lib/labelPrint.ts; Nick, Dec 3 2026: no relay)
+  if (b.action === "boxsvgs") {
+    const ref = typeof b.job === "object" && b.job && (b.job.kind === "o" || b.job.kind === "a") ? { kind: b.job.kind as "o" | "a", id: String(b.job.id) } : parseJobCode(String(b.job || ""));
+    if (!ref) return NextResponse.json({ error: "Which job?" }, { status: 400 });
+    const card = await loadJobCard(admin, ref);
+    if (!card) return NextResponse.json({ error: "No job with that number." }, { status: 404 });
+    const count = Math.max(1, Math.min(99, Math.round(+b.boxes || 0))), of = b.known === false ? 0 : count;
+    const only = of ? Math.round(+b.only || 0) : 0;
+    const list = only ? [only] : Array.from({ length: count }, (_, i) => i + 1);
+    return NextResponse.json({ ok: true, svgs: list.map((n) => boxLabelSvg(card, of ? n : 0, of)) });
+  }
   if (b.action === "box") {
     const ref = typeof b.job === "object" && b.job && (b.job.kind === "o" || b.job.kind === "a") ? { kind: b.job.kind as "o" | "a", id: String(b.job.id) } : parseJobCode(String(b.job || ""));
     if (!ref) return NextResponse.json({ error: "Which job?" }, { status: 400 });

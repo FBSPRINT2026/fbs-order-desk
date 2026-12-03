@@ -2,8 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { JobCard } from "@/lib/jobCard";
 import { bySize, type CheckJob } from "@/lib/checkinShared";
-import { myPrinter } from "@/lib/labelPrinter";
-import LabelPrinterPick from "@/components/LabelPrinterPick";
+import { printBoxLabels } from "@/lib/labelPrint";
 import { useT } from "./lang";
 
 /**
@@ -84,9 +83,8 @@ export default function PostCount({ card, checkin, job }: { card: JobCard; check
     if (!r?.ok) { setBusy(false); return setErr(t(j.error || "Couldn't save.")); }
     let printed = "";
     if (print) {
-      const p = await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "box", job, boxes, known: true, printer: myPrinter() }) }).catch(() => null);
-      const pj = p ? await p.json().catch(() => ({})) : { message: "The labels didn't print. Try again from Box labels." };
-      printed = t(pj.message || pj.error || (p?.ok ? "Labels sent to the printer." : "The labels didn't print."));
+      try { const k = await printBoxLabels({ job, boxes, known: true }, "Box labels"); printed = t(`${k} label${k === 1 ? "" : "s"} in the print window.`); }
+      catch { printed = t("The labels didn't print. Try again from Box labels."); }
     }
     setBusy(false); setSaved({ done: j.done || [], printed }); scrollTo(0, 0);
   }
@@ -153,7 +151,6 @@ export default function PostCount({ card, checkin, job }: { card: JobCard; check
           <input inputMode="numeric" value={boxes} onChange={(e) => setBoxes(Math.max(1, Math.min(99, +e.target.value.replace(/\D/g, "") || 1)))} aria-label={t("Boxes")} />
           <button type="button" aria-label={t("One more box")} onClick={() => setBoxes(Math.min(99, boxes + 1))}>+</button>
         </div>
-        <LabelPrinterPick />
         <details className="jm-fc-more"><summary>{t("Note")} · {where}</summary>
           <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Anything the office should know")} />
           {card.kind === "o" && <label className="jm-pc-ready"><input type="checkbox" checked={ready} onChange={(e) => setReady(e.target.checked)} /> {t("It's boxed: move the order to Ready")}</label>}
