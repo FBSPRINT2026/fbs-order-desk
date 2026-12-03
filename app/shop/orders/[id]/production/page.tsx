@@ -836,7 +836,7 @@ function FilmFinder({ v, p, busy, post, orderId }: { v: ProductionView; p: PvPri
     setLooking("");
     if (j.error) { setNote(j.error); setHits([]); return; }
     setHits((j.films || []).slice(0, 30));
-    if (!j.folder) setNote("No film folder found for this customer: link it on the customer page.");
+    if (!j.folder) setNote(j.films?.length ? "No film folder for this customer, so these are from all of FBS Film Folder (link their folder on the customer page)." : "No film folder for this customer, and nothing in FBS Film Folder matches the job's name: link their folder on the customer page.");
   }, [v.order.customerId, v.order.nickname]);
   useEffect(() => { void search(); }, [search]);
 

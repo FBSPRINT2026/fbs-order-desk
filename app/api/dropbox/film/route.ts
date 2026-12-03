@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { cacheFilm, filmFolders, findFilms, guessFolder } from "@/lib/dropboxFilms";
+import { cacheFilm, filmFolders, findFilms, guessFolder, searchFilmFolder } from "@/lib/dropboxFilms";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,6 +12,11 @@ export async function GET(req: Request) {
   if (!v.user || !v.isStaff) return NextResponse.json({ error: "Staff only." }, { status: 403 });
   const sp = new URL(req.url).searchParams;
   const admin = createAdminClient();
+  // ?find=: "Find a file…" searches the whole FBS Film Folder, not just the customer's folder (Dec 3 2026)
+  if (sp.get("find")) {
+    try { return NextResponse.json({ films: await searchFilmFolder(admin, [sp.get("find") || ""], 40) }); }
+    catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 }); }
+  }
   const { data: c } = await v.supabase.from("customers").select("*").eq("id", sp.get("customer") || "").maybeSingle();
   if (!c) return NextResponse.json({ error: "Customer not found." }, { status: 404 });
   const { data: pc } = await admin.from("printavo_customers").select("data").eq("customer_id", c.id).limit(3);

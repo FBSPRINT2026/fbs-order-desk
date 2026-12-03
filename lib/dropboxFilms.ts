@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { download, listFolder, type DbxEntry } from "@/lib/dropbox";
+import { download, listFolder, searchFiles, type DbxEntry } from "@/lib/dropbox";
 
 /**
  * The film folder: "FBS Film Folder/<customer>/<job>.ai" in Dropbox. Finds the customer's folder by name and their
@@ -28,7 +28,10 @@ async function customerFolder(admin: SupabaseClient, names: string[]) {
       if (!fs) continue;
       // a shared word only counts when it's the customer's own name, not a word lots of companies have (Oct 26, Nick: JJB
       // Brands was shown Incentive Brands' film folder because both say "Brands")
-      const score = fs === n.s ? 10 : n.s.startsWith(fs) || fs.startsWith(n.s) ? 6 : fw.filter((w) => n.w.includes(w) && w.length > 2 && !GENERIC.has(w)).length * 3;
+      // one name inside the other counts too, when it's long enough to mean something ("theMcKennagroup" is the
+      // McKennagroup folder; Dec 3 2026)
+      const inside = Math.min(fs.length, n.s.length) >= 6 && (n.s.includes(fs) || fs.includes(n.s));
+      const score = fs === n.s ? 10 : n.s.startsWith(fs) || fs.startsWith(n.s) ? 6 : inside ? 5 : fw.filter((w) => n.w.includes(w) && w.length > 2 && !GENERIC.has(w)).length * 3;
       if (score > (best?.score || 0)) best = { e, score };
     }
   }
@@ -46,7 +49,9 @@ export const guessFolder = async (admin: SupabaseClient, names: string[]) => (aw
 
 export async function findFilms(admin: SupabaseClient, o: { names: string[]; nickname: string; date?: string | null; folder?: string | null }) {
   const path = o.folder || (await customerFolder(admin, o.names))?.path_display;
-  if (!path) return { folder: null, films: [] as FilmHit[] };
+  // no folder of their own (Nick, Dec 3 2026: "that automatically finds it isn't working"): the whole film folder is
+  // searched for the job's name, then the customer's, so there's still something to pick
+  if (!path) return { folder: null, searched: true, films: await searchFilmFolder(admin, [o.nickname, ...o.names]) };
   const folder = { path_display: path, path_lower: path.toLowerCase() };
   const files = (await listFolder(admin, folder.path_lower, true)).filter((e) => e[".tag"] === "file" && ART.test(e.name));
   const nw = words(o.nickname), ns = squash(o.nickname);
@@ -72,4 +77,25 @@ export async function cacheFilm(admin: SupabaseClient, id: string) {
   const up = await admin.storage.from("proofs").upload(path, buf, { contentType: ext === ".pdf" ? "application/pdf" : "application/postscript", upsert: true });
   if (up.error) throw new Error(up.error.message);
   return { path, name: meta.name, display: meta.path_display };
+}
+
+
+/** film files anywhere in FBS Film Folder whose names match, best first: each text is tried in turn (the job's name, the
+ *  customer's), its own words too, and what's found first ranks first. For a customer with no folder, and "Find a file…" */
+export async function searchFilmFolder(admin: SupabaseClient, texts: string[], max = 40): Promise<FilmHit[]> {
+  const seen = new Map<string, FilmHit>();
+  const tries: string[] = [];
+  for (const t of texts) { const w = words(t); if (w.length) { tries.push(w.join(" ")); if (w.length > 1) tries.push(...w.filter((x) => x.length > 3 && !GENERIC.has(x))); } }
+  let rank = 1000;
+  for (const q of [...new Set(tries)].slice(0, 6)) {
+    const got = await searchFiles(admin, q, ["ai", "pdf", "eps"], 100).catch(() => [] as DbxEntry[]);
+    for (const f of got) {
+      if (!(f.path_lower || "").startsWith(FILM_ROOT.toLowerCase() + "/") || !ART.test(f.name) || seen.has(f.id)) continue;
+      seen.set(f.id, { id: f.id, name: f.name, path: f.path_display || f.name, modified: f.client_modified || f.server_modified || "", size: f.size || 0, score: rank-- });
+    }
+    if (seen.size >= max) break;
+  }
+  // in the order found; never scored like a name match in the customer's own folder (a reorder only takes one of those
+  // by itself: another customer's film found by a shared word must be picked by a person)
+  return [...seen.values()].sort((a, b) => b.score - a.score).slice(0, max).map((f) => ({ ...f, score: 0 }));
 }

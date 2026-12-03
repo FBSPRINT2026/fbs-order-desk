@@ -138,7 +138,7 @@ export async function pullReorderArt(x: EODraft, o: { customerId: string; jobLab
     const r = await fetch(`/api/dropbox/film?customer=${encodeURIComponent(o.customerId)}&q=${encodeURIComponent(q)}&date=${encodeURIComponent(o.jobDate || "")}`).catch(() => null);
     const j = r?.ok ? await r.json().catch(() => null) as { films?: { id: string; name: string; score: number }[]; folder?: string | null; error?: string } | null : null;
     if (!j) notes.push("Dropbox couldn't be searched for the film.");
-    else if (!j.folder) notes.push("No film folder found for this customer in Dropbox (link it on the customer page).");
+    else if (!j.folder) notes.push("This customer has no film folder in Dropbox (link it on the customer page); the film can be picked from all of FBS Film Folder.");
     // the film's name has to match the job's (a word at least, 2+ points): being made near the job's date only adds 1,
     // and on its own that took another job's film (Oct 17: Sit Down Shirts got Spiral.ai)
     const cands = (j?.films || []).filter((z) => z.score >= 2 && /\.(ai|pdf)$/i.test(z.name)).slice(0, 3);
