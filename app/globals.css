@@ -25275,3 +25275,4 @@ main.main .stats.emh-dgzs>button{min-width:120px}
   html body main.main .ord .ed-head .ed-actions{flex:1 1 100%;max-width:none;justify-content:flex-start;margin-left:0}
   html body main.main .ord .ed-head .ed-actions > .ed-br{display:none}
 }
+@media (max-width:900px){html body main.main .ord .ed-head{flex-wrap:wrap}}
