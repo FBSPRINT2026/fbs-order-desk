@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
 import StitchPictures from "@/components/StitchPictures";
 import DstPictureSearch from "@/components/DstPictureSearch";
@@ -25,6 +25,24 @@ export default function DstFinder() {
   const [open, setOpen] = useState<FinderLogo | null>(null);
   const [pic, setPic] = useState(false);
   const [drawn, setDrawn] = useState(0);
+  // a catalog round by hand (the same round the 10-minute schedule runs), one after another while this page is open
+  const [scan, setScan] = useState<{ on: boolean; rounds: number; note: string }>({ on: false, rounds: 0, note: "" });
+  const scanning = useRef(false);
+  async function runScan() {
+    if (scanning.current) { scanning.current = false; return; }
+    scanning.current = true;
+    for (let n = 1; n <= 60 && scanning.current; n++) {
+      setScan({ on: true, rounds: n, note: "" });
+      let j: Record<string, unknown> = {};
+      try { const r = await fetch("/api/cron/stitch-catalog", { cache: "no-store" }); j = await r.json().catch(() => ({})); if (!r.ok) { setScan({ on: false, rounds: n, note: String(j.error || `Stopped (${r.status})`) }); break; } } catch { setScan({ on: false, rounds: n, note: "Lost the connection; press it again." }); break; }
+      await load();
+      type R = { dropbox?: { done?: boolean }; reads?: { read?: number; copies?: number }; described?: { done?: number } };
+      const x = j as R, busy = x.dropbox?.done === false || (x.reads?.read || 0) + (x.reads?.copies || 0) > 0 || (x.described?.done || 0) > 0;
+      if (!busy) { setScan({ on: false, rounds: n, note: "Caught up: every file found so far is read." }); break; }
+    }
+    scanning.current = false;
+    setScan((x) => ({ ...x, on: false }));
+  }
   const load = useCallback(async () => { const r = await finderLoad(); if (r.ok) { setData(r); setErr(""); } else setErr(r.error); }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (drawn && drawn % 12 === 0) void load(); }, [drawn, load]);
@@ -40,8 +58,9 @@ export default function DstFinder() {
   return <div className="dstf">
     <StitchPictures fast onDrawn={setDrawn} />
     <div className="page-head"><div><h1>DST Finder</h1><div className="eyebrow">Every stitch file we have, from Dropbox, Printavo, email and the portal, in one place</div></div>
-      <div className="dstf-hb"><button type="button" className="btn" onClick={() => void load()}>Refresh</button><button type="button" className="btn primary" onClick={() => setPic(true)}>Search by picture</button></div></div>
+      <div className="dstf-hb"><button type="button" className="btn" onClick={() => void runScan()} title="Look for new stitch files and read them now, round after round while this page stays open">{scan.on ? `Building… round ${scan.rounds} · Stop` : "Build the catalog now"}</button><button type="button" className="btn" onClick={() => void load()}>Refresh</button><button type="button" className="btn primary" onClick={() => setPic(true)}>Search by picture</button></div></div>
     {err && <p className="dstf-err">{err}</p>}
+    {scan.note && !scan.on && <p className="faint">{scan.note}</p>}
     {c && <div className="stats">
       <button type="button" className="stat" onClick={() => { setCust(""); setSrc(""); }}><div className="k">Logos</div><div className="v">{c.logos.toLocaleString()}</div></button>
       <button type="button" className="stat"><div className="k">DST files</div><div className="v">{c.dst.toLocaleString()}</div></button>

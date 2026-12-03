@@ -81,7 +81,7 @@ export async function scanDropbox(admin: SupabaseClient, deadline: number) {
   const who = await customerMatcher(admin);
   let cursor = st.cursor, added = 0, pages = 0;
   for (;;) {
-    if (Date.now() > deadline) break;
+    if (pages && Date.now() > deadline) break; // at least one page each round
     const p = await dropboxFolderPage(admin, st.root, cursor);
     pages++;
     const rows: Row[] = [];
@@ -185,7 +185,8 @@ export async function readRound(admin: SupabaseClient, deadline: number, limit =
 export async function catalogRound(admin: SupabaseClient, ms = 240_000) {
   const deadline = Date.now() + ms;
   const out: Record<string, unknown> = {};
-  out.dropbox = await scanDropbox(admin, deadline - 60_000);
+  // listing gets half the round at most (a round by hand is under a minute; the 60s held back for reading once left it none)
+  out.dropbox = await scanDropbox(admin, deadline - Math.min(60_000, ms / 2));
   const day = new Date().toISOString().slice(0, 10), s2 = { ...(await state(admin)).state };
   if (s2.printavoAt !== day) { out.printavo = await scanPrintavo(admin); s2.printavoAt = day; }
   if (s2.portalAt !== day) { out.portal = await scanPortal(admin); s2.portalAt = day; }
