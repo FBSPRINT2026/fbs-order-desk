@@ -818,3 +818,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 10:23am · 1.3.1067 · Nick · Embroidery Hub machine cards, option A: same height, progress bar with minutes left and the projected finish, Paused tag, dashed Free card; the pencil changes heads and run speed (stitches a minute), re-timing the rest of the run. DST Finder's Build the catalog now keeps going after the first round lists the files
 - Dec 3 10:35am · 1.3.1068 · Nick · DST Finder catalog reads 8 files at a time and a round from the page reads for ~3 minutes (it read ~11 files a minute)
 - Dec 3 10:50am · 1.3.1069 · Nick · DST Finder: a round from the page is under 2 minutes (a 4½-minute one stopped the page's loop)
+- Dec 3 11:01am · 1.3.1071 · Amanda · Work order: in a group with a location change, every garment says where it's decorated ('Decorated at: Left Chest'; the moved one '(location change)')

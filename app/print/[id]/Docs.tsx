@@ -114,7 +114,7 @@ function pageSplit<T>(ls: T[], h: (l: T) => number, head: (l: T, prev: T | null)
   return out;
 }
 /** a garment line's height on a compact list: taller with a second line (a name, extras, a note, a moved spot) */
-const compactH = (g: Group, l: Group["lines"][number]) => (l.note?.trim() || l.extras || l.shopUse || persOf(l).length || movedSpots(g, l).length ? 0.37 : 0.25);
+const compactH = (g: Group, l: Group["lines"][number]) => (l.note?.trim() || l.extras || l.shopUse || persOf(l).length || movedSpots(g, l).length || decoSpots(g, l) ? 0.37 : 0.25);
 /** the compact garments split into pages (with a heading where each logo version starts) */
 function compactPages<T extends Group["lines"][number]>(g: Group, ls: T[], designs: Record<string, Design>, first: number, rest: number): T[][] {
   return pageSplit(ls, (l) => compactH(g, l), (l, prev) => { const v = versionHead(g, l, designs)?.key || ""; return v && (!prev || (versionHead(g, prev, designs)?.key || "") !== v) ? 0.3 : 0; }, first - 0.25, rest - 0.25);
@@ -849,7 +849,7 @@ function FullWorkOrder(p0: WoProps) {
                 const v = versionHead(g, l, p.designs), prev = li ? versionHead(g, ls[li - 1], p.designs) : null;
                 return <Fragment key={l.id}>
                   {v && (!prev || prev.key !== v.key) && <tr className="w2-cwh"><td colSpan={sizes.length + 3}><span className="w2-cw">{v.key}</span> {v.desc}</td></tr>}
-                  <LineRow l={l} sizes={sizes} hex={p.hexes[gi]} single={lines.length === 1} colorHexes={p.colorHexes} spots={movedSpots(g, l)} />
+                  <LineRow l={l} sizes={sizes} hex={p.hexes[gi]} single={lines.length === 1} colorHexes={p.colorHexes} spots={movedSpots(g, l)} at={decoSpots(g, l)} />
                 </Fragment>;
               })}</tbody>
             </table>
@@ -864,7 +864,7 @@ function FullWorkOrder(p0: WoProps) {
               const v = versionHead(g, l, p.designs), prev = li ? versionHead(g, ls[li - 1], p.designs) : null;
               return <Fragment key={l.id}>
                 {v && (!prev || prev.key !== v.key) && <div className="wo-cg-h"><span className="w2-cw">{v.key}</span> {v.desc}</div>}
-                <CompactLine l={l} colorHexes={p.colorHexes} spots={movedSpots(g, l)} />
+                <CompactLine l={l} colorHexes={p.colorHexes} spots={movedSpots(g, l)} at={decoSpots(g, l)} />
               </Fragment>;
             })}</div>
             <div className="wo-cg-tot">Total <b>{ls.reduce((a, l) => a + lineQty(l), 0)}</b><i /></div>
@@ -1157,7 +1157,14 @@ function versionOn(d: Imprint, lines: Group["lines"], l: Group["lines"][number])
 function movedSpots(g: Group, l: Group["lines"][number]): string[] {
   return [...new Set(g.imprints.filter((d) => hasSpotChange(d, g.lines)).map((d) => spotOf(d, l)).filter((x) => x && !g.imprints.some((d) => d.location === x)))];
 }
-function LineRow({ l, sizes, hex, single, colorHexes, cw = [], spots = [] }: { l: Group["lines"][number]; sizes: readonly string[]; hex: string; single: boolean; colorHexes?: Record<string, string>; /** its colorway letters (A, B…), as on the order */ cw?: string[]; /** a location change: where this garment's print goes instead */ spots?: string[] }) {
+/** where each of a garment's prints goes, when the group has a location change (Amanda, Dec 3 2026, #50231: "say under
+ *  each garment type the location that it's being decorated"): every garment says its spots, moved or not, so nobody has
+ *  to work out which garment stays at the print's own spot. "" when the group has no location change. */
+function decoSpots(g: Group, l: Group["lines"][number]): string {
+  if (!g.imprints.some((d) => hasSpotChange(d, g.lines))) return "";
+  return [...new Set(g.imprints.map((d) => spotOf(d, l) || d.location).filter(Boolean))].join(", ");
+}
+function LineRow({ l, sizes, hex, single, colorHexes, cw = [], spots = [], at = "" }: { /** where its prints go, when the group has a location change */ at?: string; l: Group["lines"][number]; sizes: readonly string[]; hex: string; single: boolean; colorHexes?: Record<string, string>; /** its colorway letters (A, B…), as on the order */ cw?: string[]; /** a location change: where this garment's print goes instead */ spots?: string[] }) {
   const own = (lineHex(l) || "") || colorHexes?.[ckey(l.color)] || colorHex(l.color) || (l.color ? guessHex(l.color) : "");
   const q = lineQty(l);
   const pers = persOf(l);
@@ -1166,7 +1173,8 @@ function LineRow({ l, sizes, hex, single, colorHexes, cw = [], spots = [] }: { l
       <td className="g">
         <div className="g1"><Swatch c={single ? hex : own || "#c9ced6"} /><b>{[l.style, l.brand].filter(Boolean).join(" · ") || "Garment"}</b>{l.color ? <span> · {l.color}</span> : null}{cw.map((x) => <span key={x} className="w2-cw" title={`Colorway ${x}`}>{x}</span>)}</div>
         {l.garment && <div className="g2">{l.garment}</div>}
-        {spots.length > 0 && <div className="lnote w2-spot"><b>Location change:</b> {spots.join(", ")}</div>}
+        {at ? <div className={"lnote" + (spots.length ? " w2-spot" : "")}><b>Decorated at:</b> {at}{spots.length ? " (location change)" : ""}</div>
+          : spots.length > 0 && <div className="lnote w2-spot"><b>Location change:</b> {spots.join(", ")}</div>}
         {l.shopUse ? <div className="lnote"><b>{l.extrasPrint === false ? "Ours, not printed" : "Ours, printed"}</b> (not on the customer&apos;s invoice)</div> : l.extras && <div className="lnote"><b>{l.extrasPrint === false ? "Not printed extras" : "Printed extras"}</b>{l.extrasFree === false ? "" : " (no charge)"}</div>}
         {l.note?.trim() && <div className="lnote">{l.note.trim()}</div>}
         {pers.length > 0
@@ -1182,13 +1190,13 @@ function LineRow({ l, sizes, hex, single, colorHexes, cw = [], spots = [] }: { l
 
 /** a garment on a compact work order (option B, Nov 13): swatch, style, name and color, its sizes ("XL 1", "S 2 · M 1"),
  *  a box for the count; extras, notes and names in a small second line */
-function CompactLine({ l, colorHexes, spots = [] }: { l: Group["lines"][number]; colorHexes?: Record<string, string>; /** a location change: where its print goes instead */ spots?: string[] }) {
+function CompactLine({ l, colorHexes, spots = [], at = "" }: { at?: string; l: Group["lines"][number]; colorHexes?: Record<string, string>; /** a location change: where its print goes instead */ spots?: string[] }) {
   const own = (lineHex(l) || "") || colorHexes?.[ckey(l.color)] || colorHex(l.color) || (l.color ? guessHex(l.color) : "");
   const q = lineQty(l);
   const sz = SIZES.filter((z) => l.sizes?.[z as keyof typeof l.sizes]).map((z) => `${sizeLabel(z)} ${l.sizes?.[z as keyof typeof l.sizes]}`);
   const pers = persOf(l), name = l.garment || (!l.style ? l.brand || "Garment" : "");
   const x = [
-    spots.length ? `Location change: ${spots.join(", ")}` : "",
+    at ? `Decorated at: ${at}${spots.length ? " (location change)" : ""}` : spots.length ? `Location change: ${spots.join(", ")}` : "",
     l.shopUse ? (l.extrasPrint === false ? "Ours, not printed" : "Ours, printed") : l.extras ? (l.extrasPrint === false ? "Not printed extras" : "Printed extras") : "",
     pers.length ? `${pers.reduce((a, e) => a + (e.qty || 1), 0)} name${pers.length === 1 ? "" : "s"} on the ${pers[0].loc || "Right Chest"}` : "",
     l.note?.trim() || "",
