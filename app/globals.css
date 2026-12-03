@@ -25337,3 +25337,19 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .dps-go{display:block;font-style:normal;font-size:12px;color:var(--accent);font-weight:700;margin-top:2px}
 .dgf-dstf{display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}
 .dgf-dstf .dstf-crop img{max-height:38vh}
+
+/* Embroidery Hub machine cards, option A (Nick, Dec 3 2026): every card the same height, the job, a progress bar with
+   how long's left and the projected finish, the buttons along the bottom; a free machine is a dashed card */
+.emh .emh-machines .emh-m{height:auto;min-height:176px;display:grid;grid-template-rows:auto auto 1fr auto;gap:8px;border-left-width:6px;border-radius:12px;padding:14px 16px}
+.emh .emh-machines .emh-m.free{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);background:var(--surface);text-align:center}
+.emh .emh-m.free b{font:800 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.emh .emh-m.free span{font:700 16px var(--body);color:var(--ink)}
+.emh .emh-m.free small{font-size:13px}
+.emh-pz{font:700 11.5px var(--body);letter-spacing:0;text-transform:none;background:#FFF4D6;color:#8A5A00;border-radius:999px;padding:2px 8px}
+.emh .emh-m .emh-open{margin:0}
+.emh-prog{align-self:end;min-width:0}
+.emh .emh-prog .emh-bar{height:8px;margin:0;border-radius:99px}.emh-prog .emh-bar i{border-radius:99px}
+.emh-m.paused .emh-prog .emh-bar i{background:#E0A020}
+.emh-pl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:5px;font-size:12.5px;color:var(--ink-3)}
+.emh-pl span{white-space:nowrap}.emh-pl b{color:var(--ink)}
+.emh .emh-m .emh-btns{margin-top:0}

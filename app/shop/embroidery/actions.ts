@@ -35,10 +35,10 @@ export type EmbJob = {
   firm: boolean; rush: boolean; priority: boolean; /** why it is high priority (orders.priority_note) */ priorityNote: string; delivery: string | null; status: string; slotId: string | null;
 };
 export type DgzWhere = "need" | "asked" | "done" | "sent" | "ok";
-export type EmbRun = { slotId: string; orderId: string; number: number; job: string; customer: string; pcs: number; machine: string; status: "running" | "paused"; startedAt: string | null; note: string; heads: number | null; minutes: number };
+export type EmbRun = { slotId: string; orderId: string; number: number; job: string; customer: string; pcs: number; machine: string; status: "running" | "paused"; startedAt: string | null; /** when it was paused (the time it stopped sewing) */ pausedAt: string | null; note: string; heads: number | null; /** stitches a minute it's set to run at (the pencil), else the shop's */ spm: number | null; minutes: number };
 export type EmbClean = { orderId: string; number: number; job: string; customer: string; pcs: number; delivery: string | null; since: string | null };
 export type EmbMachine = { id: string; name: string; heads: number };
-export type EmbFloor = { machines: EmbMachine[]; running: EmbRun[]; cleaning: EmbClean[]; next: EmbJob[]; today: string };
+export type EmbFloor = { /** the shop's stitches a minute (flats), Settings → Production */ spm: number; machines: EmbMachine[]; running: EmbRun[]; cleaning: EmbClean[]; next: EmbJob[]; today: string };
 
 const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) });
 async function staff() {
@@ -65,7 +65,7 @@ export async function loadEmbFloor(): Promise<{ ok: true; floor: EmbFloor } | { 
     const ps = await prodSettings(admin);
     const machs = embMachines(ps), ids = machs.map((m) => m.id);
     const [{ data: sl }, { data: os }] = await Promise.all([
-      allRows((a, b) => admin.from("production_slots").select("id, order_id, machine, status, started_at, note, minutes, label").in("machine", ids).neq("status", "scheduled").not("order_id", "is", null).gte("day", localDay(new Date(Date.now() - 45 * 86400000))).order("id").range(a, b), 5000),
+      allRows((a, b) => admin.from("production_slots").select("id, order_id, machine, status, started_at, progress_at, note, minutes, label").in("machine", ids).neq("status", "scheduled").not("order_id", "is", null).gte("day", localDay(new Date(Date.now() - 45 * 86400000))).order("id").range(a, b), 5000),
       admin.from("orders").select("id, number, nickname, status, due_date, groups, lines, emb_rank, need_by, delivery_method, firm, rush, priority, priority_note, updated_at, customers(company, name, is_test)").is("discarded_at", null).in("status", ["approved", "blanks", "production", "fulfillment"]).limit(1000),
     ]);
     type O = Order & { id: string; number: number; nickname: string | null; status: string; due_date: string | null; emb_rank: number | null; need_by: NeedBy | null; delivery_method: string | null; firm?: boolean | null; rush?: boolean | null; priority?: boolean | null; priority_note?: string | null; updated_at: string; customers: { company?: string; name?: string; is_test?: boolean } | null };
@@ -75,7 +75,7 @@ export async function loadEmbFloor(): Promise<{ ok: true; floor: EmbFloor } | { 
     const cust = (o: O) => o.customers?.company || o.customers?.name || "";
     const running: EmbRun[] = slots.filter((s) => s.status === "running" || s.status === "paused").map((s) => {
       const o = byId.get(s.order_id);
-      return { slotId: s.id, orderId: s.order_id, number: o?.number || 0, job: o?.nickname || s.label || "", customer: o ? cust(o) : "", pcs: o ? pcsOf(embGroups(o)) : 0, machine: s.machine, status: s.status as "running" | "paused", startedAt: s.started_at, note: s.note || "", heads: +((s.note || "").match(/(\d+) of \d+ heads/)?.[1] || 0) || null, minutes: s.minutes };
+      return { slotId: s.id, orderId: s.order_id, number: o?.number || 0, job: o?.nickname || s.label || "", customer: o ? cust(o) : "", pcs: o ? pcsOf(embGroups(o)) : 0, machine: s.machine, status: s.status as "running" | "paused", startedAt: s.started_at, pausedAt: s.status === "paused" ? s.progress_at || null : null, note: s.note || "", heads: +((s.note || "").match(/(\d+) of \d+ heads/)?.[1] || 0) || null, spm: +((s.note || "").match(/(\d+) st\/min/)?.[1] || 0) || null, minutes: s.minutes };
     });
     const doneOrOn = new Set(slots.map((s) => s.order_id));
     const cleaning: EmbClean[] = orders.filter((o) => o.status === "fulfillment").map((o) => ({ orderId: o.id, number: o.number, job: o.nickname || "", customer: cust(o), pcs: pcsOf(embGroups(o)), delivery: o.delivery_method, since: o.updated_at }));
@@ -95,7 +95,7 @@ export async function loadEmbFloor(): Promise<{ ok: true; floor: EmbFloor } | { 
         // Cedar Promo's carts (MEI and their other little clients) are set aside; Cedar Promo's regular orders are bulk (Nick, Dec 2 2026)
         kind: isAms(name) ? "ams" : isCart(name) && /cedar\s*promo/i.test(cust(o)) ? "cart" : "bulk", firm: !!o.firm, rush: !!o.rush, priority: !!o.priority, priorityNote: o.priority_note || "", delivery: o.delivery_method, status: o.status, slotId: null } as EmbJob;
     }).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || (a.needBy?.day || a.due || "9999").localeCompare(b.needBy?.day || b.due || "9999") || a.number - b.number);
-    return { ok: true, floor: { machines: machs.map((m) => ({ id: m.id, name: m.name.replace(/^Embroidery\s*·\s*/, ""), heads: m.heads || 1 })), running, cleaning, next, today: localDay(new Date()) } };
+    return { ok: true, floor: { spm: ps.embroidery?.spmFlat || 700, machines: machs.map((m) => ({ id: m.id, name: m.name.replace(/^Embroidery\s*·\s*/, ""), heads: m.heads || 1 })), running, cleaning, next, today: localDay(new Date()) } };
   } catch (e) { return fail(e); }
 }
 
@@ -157,23 +157,30 @@ export async function embStart(p: { orderId: string; machine: string; heads: num
  * adjust the heads… sometimes that changes"). What's sewn so far stays; the rest is figured at the new heads, so its
  * finish and the jobs after it move with it. Fewer than the machine has says why, like Start job.
  */
-export async function embHeads(slotId: string, heads: number, why?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/** the heads a job sews on and the stitches a minute it runs at, changed mid-run (the pencil on the Hub's machine card;
+ *  Nick, Dec 3 2026: "something… about run speed… stitches per minute… so that it can adjust the time"): what's sewn so
+ *  far stays, the rest is timed again at the new heads and speed */
+export async function embHeads(slotId: string, heads: number, why?: string, spm?: number): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const { admin, by } = await staff();
     const ps = await prodSettings(admin);
-    const { data: s } = await admin.from("production_slots").select("id, order_id, machine, status, started_at, minutes, note").eq("id", slotId).maybeSingle();
+    const { data: s } = await admin.from("production_slots").select("id, order_id, machine, status, started_at, progress_at, minutes, note").eq("id", slotId).maybeSingle();
     if (!s || !["running", "paused"].includes(String(s.status))) throw new Error("That job isn't on a machine.");
+    const sp = spm && spm > 0 ? Math.max(100, Math.min(1500, Math.round(spm))) : 0;
     const m = embMachines(ps).find((x) => x.id === s.machine);
     if (!m) throw new Error("That machine isn't an embroidery machine.");
     const h = Math.max(1, Math.min(m.heads || 1, Math.round(heads)));
     const { data: o } = await admin.from("orders").select("id, groups, lines").eq("id", s.order_id).maybeSingle();
     const need = o ? needsForOrder(ps, o as unknown as Order).find((n) => n.type === "embroidery") : null;
-    const used = s.started_at ? Math.max(0, Math.round((Date.now() - +new Date(s.started_at)) / 60000)) : 0;
+    const stop = s.status === "paused" && s.progress_at ? +new Date(s.progress_at) : Date.now();
+    const used = s.started_at ? Math.max(0, Math.round((stop - +new Date(s.started_at)) / 60000)) : 0;
     const left = s.minutes ? Math.max(0, 1 - used / s.minutes) : 1;
-    const full = need ? estimate(ps, need, { ...m, heads: h } as Machine).minutes : s.minutes;
+    // a speed set on the pencil times the whole job at it (flats and caps alike: it's what this run is sewing at)
+    const ps2 = sp ? { ...ps, embroidery: { ...ps.embroidery, spmFlat: sp, spmCap: sp } } : ps;
+    const full = need ? estimate(ps2, need, { ...m, heads: h } as Machine).minutes : s.minutes;
     const minutes = Math.max(used + 1, Math.round(used + left * full));
     const was = String(s.note || "").match(/(\d+) of \d+ heads/)?.[1];
-    const note = `${h} of ${m.heads} heads${h < (m.heads || 1) && why ? ` · ${why}` : ""}`;
+    const note = `${h} of ${m.heads} heads${h < (m.heads || 1) && why ? ` · ${why}` : ""}${sp ? ` · ${sp} st/min` : ""}`;
     const now = new Date().toISOString();
     await admin.from("production_slots").update({ minutes, note, updated_at: now }).eq("id", slotId);
     await admin.from("production_slot_log").insert({ slot_id: slotId, order_id: s.order_id, machine: s.machine, action: "heads", note: `Embroidery Hub · heads ${was || m.heads} → ${note}`, by });

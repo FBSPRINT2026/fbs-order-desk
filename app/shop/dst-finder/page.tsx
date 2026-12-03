@@ -36,8 +36,9 @@ export default function DstFinder() {
       let j: Record<string, unknown> = {};
       try { const r = await fetch("/api/cron/stitch-catalog", { cache: "no-store" }); j = await r.json().catch(() => ({})); if (!r.ok) { setScan({ on: false, rounds: n, note: String(j.error || `Stopped (${r.status})`) }); break; } } catch { setScan({ on: false, rounds: n, note: "Lost the connection; press it again." }); break; }
       await load();
-      type R = { dropbox?: { done?: boolean }; reads?: { read?: number; copies?: number }; described?: { done?: number } };
-      const x = j as R, busy = x.dropbox?.done === false || (x.reads?.read || 0) + (x.reads?.copies || 0) > 0 || (x.described?.done || 0) > 0;
+      // still going while a round found, read, grouped or described anything (the first round only lists; Dec 3 it stopped there)
+      type R = { dropbox?: { added?: number; done?: boolean }; printavo?: number; portal?: number; email?: number; reads?: { read?: number; copies?: number; errors?: number }; grouped?: { made?: number }; described?: { done?: number } };
+      const x = j as R, busy = x.dropbox?.done === false || (x.dropbox?.added || 0) + (x.printavo || 0) + (x.portal || 0) + (x.email || 0) + (x.reads?.read || 0) + (x.reads?.copies || 0) + (x.reads?.errors || 0) + (x.grouped?.made || 0) + (x.described?.done || 0) > 0;
       if (!busy) { setScan({ on: false, rounds: n, note: "Caught up: every file found so far is read." }); break; }
     }
     scanning.current = false;

@@ -97,18 +97,30 @@ export default function EmbroideryHub() {
         <h2 className="emc-h"><i className="emc-dot run" />Machines</h2>
         <div className="emh-machines">{f.machines.map((m) => {
           const runs = f.running.filter((x) => x.machine === m.id), x = runs[0];
-          if (!x) return <div key={m.id} className="emh-m free"><div className="emh-mn">{m.name}<span>free</span></div><small>Nothing on it</small><span className="emh-free">Start a job below ↓</span></div>;
-          const used = x.startedAt ? Math.max(0, Math.round((Date.now() - +new Date(x.startedAt)) / 60000)) : 0;
+          // a free machine: a dashed card, its name and Free in the middle (Nick, Dec 3 2026, option A)
+          if (!x) return <div key={m.id} className="emh-m free"><b>{m.name}</b><span>Free</span><small>Start a job below ↓</small></div>;
+          // how far along, and when it's projected to be done: a paused job counts only the time it was sewing, and its
+          // finish is projected from now as if it started again now
+          const stop = x.status === "paused" && x.pausedAt ? +new Date(x.pausedAt) : Date.now();
+          const used = x.startedAt ? Math.max(0, Math.round((stop - +new Date(x.startedAt)) / 60000)) : 0;
           const pct = x.minutes ? Math.min(100, Math.round((used / x.minutes) * 100)) : 0;
+          const left = Math.max(0, (x.minutes || 0) - used);
+          const at = new Date(Date.now() + left * 60000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+          const fewer = (x.heads || m.heads) < m.heads;
           return <div key={m.id} className={"emh-m " + (x.status === "paused" ? "paused" : "run")}>
-            {/* the heads it sews on, changed mid-run: a small pencil by the machine's name (Nick, Dec 3 2026: "doesn't need to be a big button") */}
-            <div className="emh-mn"><em className="emh-mname">{m.name}{x.status === "paused" ? " · PAUSED" : ""}
-              <button type="button" className="emh-pen" onClick={() => setHeadsFor(x)} title={`Change the heads (${x.heads || m.heads} of ${m.heads})`} aria-label={`Change the heads on ${m.name}`}>
+            {/* the heads and stitch speed, changed mid-run: a small pencil by the machine's name (Nick, Dec 3 2026) */}
+            <div className="emh-mn"><em className="emh-mname">{m.name}
+              <button type="button" className="emh-pen" onClick={() => setHeadsFor(x)} title="Change the heads or the stitch speed" aria-label={`Change the heads or speed on ${m.name}`}>
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 2.3a1.5 1.5 0 0 1 2.1 2.1L5.6 12.2l-2.9.8.8-2.9z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
-              </button>{(x.heads || m.heads) < m.heads && <small className="emh-hdn">{x.heads} of {m.heads} heads</small>}</em>
-              <span>{ago(x.startedAt)}{runs.length > 1 ? ` · +${runs.length - 1} more` : ""}</span></div>
-            <button type="button" className="emh-open" onClick={() => setPeek({ id: x.orderId })}><b>#{x.number} {x.job}</b><small>{x.customer} · {x.pcs} pcs{x.status === "paused" && x.note ? ` · ${x.note}` : ""}</small></button>
-            <div className="emh-bar" title={x.minutes ? `About ${x.minutes} min planned` : ""}>{x.status !== "paused" && <i style={{ width: pct + "%" }} />}</div>
+              </button>{x.status === "paused" && <span className="emh-pz">Paused · {ago(x.pausedAt)}</span>}</em>
+              <span>{x.status === "paused" ? "" : `started ${ago(x.startedAt)} ago`}{runs.length > 1 ? ` · +${runs.length - 1} more` : ""}</span></div>
+            <button type="button" className="emh-open" onClick={() => setPeek({ id: x.orderId })}><b>#{x.number} {x.job}</b>
+              <small>{x.customer} · {x.pcs} pc{x.pcs === 1 ? "" : "s"}{fewer ? ` · ${x.heads} of ${m.heads} heads` : ""}{x.spm ? ` · ${x.spm} st/min` : ""}</small></button>
+            <div className="emh-prog">
+              <div className="emh-bar">{<i style={{ width: pct + "%" }} />}</div>
+              <div className="emh-pl"><span>{pct}%{x.minutes ? ` · about ${left} min left` : ""}</span>
+                {x.minutes ? <span title="Projected from the planned time, the heads and the stitch speed">Projected done <b>{at}</b>{x.status === "paused" ? " if resumed now" : ""}</span> : null}</div>
+            </div>
             <div className="emh-btns">
               {x.status === "paused"
                 ? <button type="button" className="emh-b go" disabled={busy} onClick={() => act(() => embAct(x.slotId, "resume"), `#${x.number} sewing again.`)}>▶ Resume</button>
@@ -136,8 +148,8 @@ export default function EmbroideryHub() {
         <JobList f={f} kind={q ? null : hubKind} q={q} sort={sort} onPick={(j) => setPeek({ id: j.orderId, job: j })} onStart={setStart} />
       </div> : <LineUp f={f} kind={kind} setKind={setKind} reload={load} say={say} />}
 
-      {headsFor && <HeadsSheet run={headsFor} max={f.machines.find((m) => m.id === headsFor.machine)?.heads || 1} name={mName(headsFor.machine)} busy={busy} onClose={() => setHeadsFor(null)}
-        onSave={(h, why) => act(() => embHeads(headsFor.slotId, h, why), `#${headsFor.number} now on ${h} head${h === 1 ? "" : "s"}.`).then(() => setHeadsFor(null))} />}
+      {headsFor && <HeadsSheet run={headsFor} shopSpm={f.spm} max={f.machines.find((m) => m.id === headsFor.machine)?.heads || 1} name={mName(headsFor.machine)} busy={busy} onClose={() => setHeadsFor(null)}
+        onSave={(h, why, spm) => act(() => embHeads(headsFor.slotId, h, why, spm), `#${headsFor.number}: ${h} head${h === 1 ? "" : "s"}${spm ? ` at ${spm} stitches a minute` : ""}. Its time is worked out again.`).then(() => setHeadsFor(null))} />}
       {runSheet && <Sheet title={`#${runSheet.number} ${runSheet.job}`} sub={`${mName(runSheet.machine)} · ${runSheet.pcs} pcs`} onClose={() => setRunSheet(null)}>
         <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "complete"), `#${runSheet.number} complete.`)}>✓ Complete · sewn and cleaned up</button>
         <button type="button" className="emc-big clean" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "cleaning"), `#${runSheet.number} moved to cleaning up. ${mName(runSheet.machine)} is free.`)}>✂ Sewn · still cleaning it up</button>
@@ -156,16 +168,20 @@ function Kinds<K extends string>({ kind, setKind, f, withAll }: { kind: string; 
   return <div className={"emc-kinds" + (withAll ? " emh-k4" : "")} data-toolbar>{ks.map(([k, l]) => <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <span>{k === "all" ? f.next.length : f.next.filter((j) => j.kind === k).length}</span></button>)}</div>;
 }
 
-/** The heads a job on a machine sews on, changed after it started (Amanda, Dec 3 2026) */
-function HeadsSheet({ run, max, name, busy, onClose, onSave }: { run: EmbRun; max: number; name: string; busy: boolean; onClose: () => void; onSave: (heads: number, why?: string) => void }) {
+/** The heads a job on a machine sews on and the stitches a minute it runs at, changed after it started (Amanda, Dec 3
+ *  2026; the speed, Nick: "so that it can adjust the time"). What's sewn stays; the rest is timed again. */
+function HeadsSheet({ run, shopSpm, max, name, busy, onClose, onSave }: { run: EmbRun; shopSpm: number; max: number; name: string; busy: boolean; onClose: () => void; onSave: (heads: number, why?: string, spm?: number) => void }) {
   const [heads, setHeads] = useState(run.heads || max), [why, setWhy] = useState("");
-  const fewer = heads < max, same = heads === (run.heads || max);
-  return <Sheet title={`#${run.number} ${run.job}`} sub={`${name} · now on ${run.heads || max} of ${max} heads`} onClose={onClose}>
+  const [spm, setSpm] = useState(run.spm || shopSpm);
+  const fewer = heads < max, same = heads === (run.heads || max) && spm === (run.spm || shopSpm);
+  return <Sheet title={`#${run.number} ${run.job}`} sub={`${name} · ${run.heads || max} of ${max} heads · ${run.spm || shopSpm} stitches a minute`} onClose={onClose}>
     <b className="emc-lbl">Heads running it</b>
     <div className="emc-heads"><button type="button" aria-label="Fewer heads" onClick={() => setHeads((h) => Math.max(1, h - 1))}>−</button><b>{heads} <small>of {max}</small></b><button type="button" aria-label="More heads" onClick={() => setHeads((h) => Math.min(max, h + 1))}>+</button></div>
     {fewer && <><b className="emc-lbl">Why {heads} of {max}?</b><div className="emc-chips">{WHY.map((w) => <button key={w} type="button" className={why === w ? "on" : ""} onClick={() => setWhy(w)}>{w}</button>)}</div></>}
-    <small className="faint">What&apos;s sewn so far stays; the rest is timed at {heads} head{heads === 1 ? "" : "s"}.</small>
-    <button type="button" className="emc-big go" disabled={busy || same || (fewer && !why)} onClick={() => onSave(heads, fewer ? why : undefined)}>Save heads</button>
+    <b className="emc-lbl">Run speed · stitches a minute</b>
+    <div className="emc-heads"><button type="button" aria-label="Slower" onClick={() => setSpm((v) => Math.max(100, v - 50))}>−</button><b>{spm} <small>st/min</small></b><button type="button" aria-label="Faster" onClick={() => setSpm((v) => Math.min(1500, v + 50))}>+</button></div>
+    <small className="faint">The shop&apos;s usual is {shopSpm}. What&apos;s sewn so far stays; the rest is timed at {heads} head{heads === 1 ? "" : "s"} and {spm} stitches a minute, and the projected finish moves with it.</small>
+    <button type="button" className="emc-big go" disabled={busy || same || (fewer && !why)} onClick={() => onSave(heads, fewer ? why : undefined, spm !== shopSpm || run.spm ? spm : undefined)}>Save</button>
   </Sheet>;
 }
 
