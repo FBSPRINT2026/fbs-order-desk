@@ -1,0 +1,205 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSticky } from "@/lib/useSticky";
+import { loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type EmbClean, type NeedBy } from "./actions";
+
+/**
+ * Embroidery Control (Nick, Dec 2 2026): the embroidery room's iPad (FBS-EMB), Maria and Amanda. Floor: sewing now,
+ * cleaning up, and what's next in Amanda's order; Start job puts a job on a machine from now. Line up: Amanda's order,
+ * Run next, and when each job is really needed. Big words and big buttons; "Translate to Spanish" at the top right.
+ * The server side is ./actions.ts.
+ */
+const WHY = ["A head is down", "Machine issue", "Faster this way · slow to hoop", "Other"];
+const HOW: [NonNullable<NeedBy["how"]>, string][] = [["pickup", "Pickup"], ["ship", "Ships"], ["deliver", "Delivery"]];
+const KINDS: ["bulk" | "cart" | "ams", string][] = [["bulk", "Bulk"], ["cart", "Carts"], ["ams", "All My Sons"]];
+const ago = (iso: string | null) => { if (!iso) return ""; const m = Math.max(0, Math.round((Date.now() - +new Date(iso)) / 60000)); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
+const dayWord = (d: string | null | undefined, today: string) => { if (!d) return ""; if (d === today) return "Today"; const t = new Date(today + "T12:00"); t.setDate(t.getDate() + 1); if (d === t.toISOString().slice(0, 10)) return "Tomorrow"; return new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); };
+const needWords = (n: NeedBy | null, today: string) => n ? [n.how === "ship" ? "Ships" : n.how === "deliver" ? "Delivery" : n.how === "pickup" ? "Pickup" : "", dayWord(n.day, today).toLowerCase().replace(/^\w/, (c) => c.toUpperCase()), n.time].filter(Boolean).join(" · ") : "";
+const readyWord = (d: string | null) => (d === "ship" ? "Shipping" : d === "deliver" ? "Delivery" : d === "pickup" ? "Pickup shelf" : "Ready");
+const late = (d: string | null, today: string) => !!d && d < today;
+
+export default function EmbroideryControl() {
+  const [tab, setTab] = useSticky<"floor" | "lineup">("emb.tab", "floor");
+  const [kind, setKind] = useSticky<"bulk" | "cart" | "ams">("emb.kind", "bulk");
+  const [f, setF] = useState<EmbFloor | null>(null), [err, setErr] = useState(""), [msg, setMsg] = useState("");
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [runSheet, setRunSheet] = useState<EmbRun | null>(null), [cleanSheet, setCleanSheet] = useState<EmbClean | null>(null);
+  const [start, setStart] = useState<EmbJob | null>(null);
+  const load = useCallback(async () => { const r = await loadEmbFloor(); if (r.ok) { setF(r.floor); setErr(""); } else setErr(r.error); }, []);
+  useEffect(() => { void load(); const i = setInterval(() => void load(), 20000); return () => clearInterval(i); }, [load]);
+  const say = (m: string) => { setMsg(m); setTimeout(() => setMsg(""), 5000); };
+  const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => { setBusy(true); const r = await fn(); setBusy(false); if (!r.ok) return say(r.error || "Couldn't save."); say(done); setRunSheet(null); setCleanSheet(null); void load(); };
+
+  if (!f) return <div className="emc"><div className="page-head"><div><h1>Embroidery Control</h1><div className="eyebrow">{err || "Loading…"}</div></div></div></div>;
+  const mName = (id: string) => f.machines.find((m) => m.id === id)?.name || id;
+  return (
+    <div className="emc">
+      <div className="page-head"><div><h1>Embroidery Control</h1><div className="eyebrow">What&apos;s on the machines, and what runs next</div></div>
+        <div className="emc-tabs" role="tablist">{([["floor", "Floor"], ["lineup", "Line up"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div></div>
+      {msg && <div className="emc-msg" role="status">{msg}</div>}
+      {tab === "floor" ? <div className="emc-floor">
+        <section>
+          <h2 className="emc-h"><i className="emc-dot run" />Sewing now</h2>
+          <div className="emc-machines">{f.machines.map((m) => {
+            const r = f.running.filter((x) => x.machine === m.id);
+            return r.length ? r.map((x) => <Swipe key={x.slotId} onOpen={() => setRunSheet(x)}><div className={"emc-card " + (x.status === "paused" ? "paused" : "run")}>
+              <div className="emc-mach">{m.name}{x.status === "paused" ? " · PAUSED" : ""}{x.heads ? ` · ${x.heads} heads` : ""}</div>
+              <b>#{x.number} {x.job}</b><small>{x.customer} · {x.pcs} pcs · {ago(x.startedAt)}{x.note && x.status === "paused" ? ` · ${x.note}` : ""}</small></div></Swipe>)
+              : <div key={m.id} className="emc-card free"><div className="emc-mach">{m.name}</div><small>Free</small></div>;
+          })}</div>
+          <h2 className="emc-h"><i className="emc-dot clean" />Cleaning up <span className="faint">{f.cleaning.length}</span></h2>
+          {f.cleaning.length ? f.cleaning.map((c) => <Swipe key={c.orderId} onOpen={() => setCleanSheet(c)}><div className="emc-card clean"><div className="emc-mach">CLEANING UP · {ago(c.since)}</div><b>#{c.number} {c.job}</b><small>{c.customer} · {c.pcs} pcs · goes to {readyWord(c.delivery)}</small></div></Swipe>)
+            : <p className="faint emc-none">Nothing being cleaned up.</p>}
+        </section>
+        <section>
+          <h2 className="emc-h"><i className="emc-dot next" />Next</h2>
+          <input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Kinds kind={kind} setKind={setKind} f={f} />
+          <JobList f={f} kind={q ? null : kind} q={q} onPick={setStart} />
+        </section>
+      </div> : <LineUp f={f} kind={kind} setKind={setKind} reload={load} say={say} />}
+
+      {runSheet && <Sheet title={`#${runSheet.number} ${runSheet.job}`} sub={`${mName(runSheet.machine)} · ${runSheet.pcs} pcs`} onClose={() => setRunSheet(null)}>
+        {runSheet.status === "paused"
+          ? <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "resume"), `#${runSheet.number} sewing again.`)}>▶ Resume</button>
+          : <button type="button" className="emc-big pause" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "pause"), `#${runSheet.number} paused.`)}>⏸ Pause</button>}
+        <button type="button" className="emc-big clean" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "cleaning"), `#${runSheet.number} moved to cleaning up. ${mName(runSheet.machine)} is free.`)}>✂ Move to cleaning up</button>
+        <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embAct(runSheet.slotId, "complete"), `#${runSheet.number} complete.`)}>✓ Complete · sewn and cleaned up</button>
+      </Sheet>}
+      {cleanSheet && <Sheet title={`#${cleanSheet.number} ${cleanSheet.job}`} sub={`${cleanSheet.pcs} pcs · cleaning up`} onClose={() => setCleanSheet(null)}>
+        <button type="button" className="emc-big go" disabled={busy} onClick={() => act(() => embReady(cleanSheet.orderId), `#${cleanSheet.number} ready: ${readyWord(cleanSheet.delivery)}.`)}>✓ Mark ready · {readyWord(cleanSheet.delivery)}</button>
+      </Sheet>}
+      {start && <StartSheet f={f} job={start} onClose={() => setStart(null)} onDone={(m) => { setStart(null); say(m); void load(); }} />}
+    </div>
+  );
+}
+
+function Kinds({ kind, setKind, f }: { kind: string; setKind: (k: "bulk" | "cart" | "ams") => void; f: EmbFloor }) {
+  return <div className="emc-kinds" data-toolbar>{KINDS.map(([k, l]) => <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <span>{f.next.filter((j) => j.kind === k).length}</span></button>)}</div>;
+}
+
+/** a card that opens its actions on a tap or a swipe to the left */
+function Swipe({ children, onOpen }: { children: React.ReactNode; onOpen: () => void }) {
+  const x0 = useRef<number | null>(null), [dx, setDx] = useState(0);
+  return <div className="emc-swipe" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }}
+    onTouchStart={(e) => { x0.current = e.touches[0].clientX; }} onTouchMove={(e) => { if (x0.current != null) setDx(Math.min(0, e.touches[0].clientX - x0.current)); }}
+    onTouchEnd={() => { if (dx < -60) onOpen(); x0.current = null; setDx(0); }} style={{ transform: dx ? `translateX(${Math.max(-120, dx)}px)` : undefined }}>{children}<span className="emc-chev" aria-hidden>‹</span></div>;
+}
+
+function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
+  return <div className="emc-bg" onClick={onClose}><div className="emc-sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+    <b className="emc-st">{title}</b>{sub && <small className="faint">{sub}</small>}{children}
+    <button type="button" className="emc-big ghost" onClick={onClose}>Cancel</button></div></div>;
+}
+
+function JobRow({ j, today, onPick, extra }: { j: EmbJob; today: string; onPick?: () => void; extra?: React.ReactNode }) {
+  const nb = needWords(j.needBy, today);
+  return <div className={"emc-job" + (onPick ? " tap" : "")} role={onPick ? "button" : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick} onKeyDown={(e) => { if (onPick && e.key === "Enter") onPick(); }}>
+    <span className="emc-rank">{j.rank ?? "·"}</span>
+    <div className="emc-jm"><b>#{j.number} {j.job}</b>{j.firm && <span className="emc-tag firm">Firm</span>}{j.rush && <span className="emc-tag rush">Rush</span>}{j.priority && <span className="emc-tag pri">Priority</span>}
+      <small>{j.customer} · {j.pcs} pcs{j.stitches ? ` · ${Math.round(j.stitches / 100) / 10}k` : ""} · <span className={"emc-g " + j.goods}>{j.goods === "counted" ? "✓ Counted" : j.goods === "issue" ? "Goods issue" : j.goods === "partial" ? "Partly counted" : "Not counted"}</span></small>
+      {nb && <span className="emc-need">{nb}</span>}{j.needBy?.note && <small className="emc-nn">{j.needBy.note}</small>}</div>
+    <span className={"emc-due" + (late(j.due, today) ? " late" : "")}>{j.due ? (late(j.due, today) ? "Late · " : "") + dayWord(j.due, today) : "No date"}</span>{extra}</div>;
+}
+
+function JobList({ f, kind, q, onPick }: { f: EmbFloor; kind: string | null; q: string; onPick: (j: EmbJob) => void }) {
+  const t = q.trim().toLowerCase();
+  const list = f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : j.kind === kind));
+  if (!list.length) return <p className="faint emc-none">{t ? "No job matches." : "Nothing waiting here."}</p>;
+  return <div className="emc-list">{list.map((j) => <JobRow key={j.orderId} j={j} today={f.today} onPick={() => onPick(j)} />)}</div>;
+}
+
+function StartSheet({ f, job, onClose, onDone }: { f: EmbFloor; job: EmbJob; onClose: () => void; onDone: (m: string) => void }) {
+  const [step, setStep] = useState<"goods" | "pick" | "ask">(job.goods === "counted" ? "pick" : "goods");
+  const busyOn = (id: string) => f.running.find((r) => r.machine === id);
+  const firstFree = f.machines.find((m) => !busyOn(m.id)) || f.machines[0];
+  const [mach, setMach] = useState(firstFree?.id || ""), m = f.machines.find((x) => x.id === mach);
+  const [heads, setHeads] = useState(m?.heads || 1), [why, setWhy] = useState(""), [mins, setMins] = useState<number | null>(null);
+  const [ask, setAsk] = useState<{ number: number; job: string }[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  useEffect(() => { if (m) setHeads(m.heads); }, [mach]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let on = true; if (mach) void embEstimate(job.orderId, mach, heads).then((r) => { if (on) setMins(r.ok ? r.minutes : null); }); return () => { on = false; }; }, [mach, heads, job.orderId]);
+  const fewer = !!m && heads < m.heads;
+  const go = async (prior?: "finishing" | "done") => {
+    setBusy(true); setErr("");
+    const r = await embStart({ orderId: job.orderId, machine: mach, heads, why: fewer ? why : undefined, prior });
+    setBusy(false);
+    if (r.ok) return onDone(`#${job.number} started on the ${m?.name}.`);
+    if ("ask" in r) { setAsk(r.ask); setStep("ask"); return; }
+    setErr(r.error);
+  };
+  const hm = (n: number) => (n >= 60 ? `${Math.floor(n / 60)}h ${n % 60}m` : `${n}m`);
+  return <Sheet title={`#${job.number} ${job.job}`} sub={`${job.customer} · ${job.pcs} pcs`} onClose={onClose}>
+    {step === "goods" && <div className="emc-warn">
+      <b>{job.goods === "issue" ? `#${job.number} has a goods problem.` : `The goods for #${job.number} haven't been counted.`}</b>
+      <p>Count them in before you hoop, so a short size shows up now, not halfway through.</p>
+      <a className="emc-big go" href={`/j/${job.number}?v=checkin`}>Count it in now</a>
+      <button type="button" className="emc-big" onClick={() => setStep("pick")}>Run it anyway · I checked it</button>
+      <button type="button" className="emc-big ghost" onClick={onClose}>Pick another job</button>
+    </div>}
+    {step === "pick" && <>
+      <b className="emc-lbl">Which machine?</b>
+      <div className="emc-mg">{f.machines.map((x) => { const b = busyOn(x.id); return <button key={x.id} type="button" className={(mach === x.id ? "on " : "") + (b ? "busy" : "")} onClick={() => setMach(x.id)}>{x.name}<small>{b ? `Running #${b.number}` : "Free"}</small></button>; })}</div>
+      <b className="emc-lbl">Heads running it</b>
+      <div className="emc-heads"><button type="button" aria-label="Fewer heads" onClick={() => setHeads((h) => Math.max(1, h - 1))}>−</button><b>{heads} <small>of {m?.heads}</small></b><button type="button" aria-label="More heads" onClick={() => setHeads((h) => Math.min(m?.heads || 1, h + 1))}>+</button></div>
+      {fewer && <><b className="emc-lbl">Why {heads} of {m?.heads}?</b><div className="emc-chips">{WHY.map((w) => <button key={w} type="button" className={why === w ? "on" : ""} onClick={() => setWhy(w)}>{w}</button>)}</div></>}
+      {mins != null && <small className="faint">About {hm(mins)} on {heads} head{heads === 1 ? "" : "s"}.{busyOn(mach) ? " The job on it now comes off first." : ""}</small>}
+      {err && <div className="emc-err">{err}</div>}
+      <button type="button" className="emc-big go" disabled={busy || !mach || (fewer && !why)} onClick={() => void go()}>▶ Start job</button>
+    </>}
+    {step === "ask" && <div className="emc-warn">
+      <b>{ask.map((a) => `#${a.number}`).join(", ")} is still on the {m?.name}.</b>
+      <p>Is it done, or still being cleaned up? Either way it comes off the machine now.</p>
+      <button type="button" className="emc-big clean" disabled={busy} onClick={() => void go("finishing")}>✂ Still finishing · cleaning it up</button>
+      <button type="button" className="emc-big go" disabled={busy} onClick={() => void go("done")}>✓ Done · mark it complete</button>
+    </div>}
+  </Sheet>;
+}
+
+function LineUp({ f, kind, setKind, reload, say }: { f: EmbFloor; kind: "bulk" | "cart" | "ams"; setKind: (k: "bulk" | "cart" | "ams") => void; reload: () => Promise<void>; say: (m: string) => void }) {
+  const list = useMemo(() => f.next.filter((j) => j.kind === kind), [f, kind]);
+  const [edit, setEdit] = useState<string | null>(null), [sug, setSug] = useState<{ after: EmbJob; also: EmbJob[] } | null>(null);
+  const save = async (ids: string[], m: string) => { const r = await embRank(ids); if (!r.ok) return say(r.error); say(m); await reload(); };
+  // the whole kind in its new order: only these jobs' numbers change
+  const move = (j: EmbJob, to: number) => { const ids = list.map((x) => x.orderId).filter((x) => x !== j.orderId); ids.splice(Math.max(0, Math.min(ids.length, to)), 0, j.orderId); return ids; };
+  const runNext = async (j: EmbJob) => {
+    await save(move(j, 0), `#${j.number} is next.`);
+    // carts and All My Sons: the same logo on others that are counted, to run right after it
+    const also = kind !== "bulk" && j.logoKey ? f.next.filter((x) => x.orderId !== j.orderId && x.logoKey === j.logoKey && x.goods === "counted") : [];
+    setSug(also.length ? { after: j, also } : null);
+  };
+  const addAfter = async (j: EmbJob, also: EmbJob[]) => { const rest = list.map((x) => x.orderId).filter((x) => x !== j.orderId && !also.some((a) => a.orderId === x)); await save([j.orderId, ...also.map((a) => a.orderId), ...rest], `${also.length} more right after #${j.number}.`); setSug(null); };
+  const groups = kind === "bulk" ? [{ key: "", jobs: list }] : [...list.reduce((m, j) => m.set(j.logoKey || j.orderId, [...(m.get(j.logoKey || j.orderId) || []), j]), new Map<string, EmbJob[]>()).entries()].map(([key, jobs]) => ({ key, jobs }));
+  return <div className="emc-lu">
+    <div className="toolbar"><Kinds kind={kind} setKind={setKind} f={f} /><span className="faint">Maria&apos;s list shows this order · ▲▼ to move, Run next to put it first</span></div>
+    {sug && <div className="emc-sug"><b>Running #{sug.after.number} next? The same logo is on {sug.also.length} more {kind === "ams" ? "All My Sons job" : "cart"}{sug.also.length === 1 ? "" : "s"} that {sug.also.length === 1 ? "is" : "are"} counted: {sug.also.map((a) => `#${a.number} (${a.pcs})`).join(", ")}.</b>
+      <span className="faint">Running them right after it means no thread change.</span>
+      <div className="emc-row"><button type="button" className="btn primary" onClick={() => void addAfter(sug.after, sug.also)}>Add {sug.also.length === 1 ? "it" : `all ${sug.also.length}`} right after it</button><button type="button" className="btn ghost" onClick={() => setSug(null)}>No thanks</button></div></div>}
+    {groups.map((g) => <div key={g.key || "all"} className="emc-grp">
+      {kind !== "bulk" && <div className="emc-gh">{g.jobs.length > 1 ? `Same logo · ${g.jobs.length} jobs` : "Its own logo"}</div>}
+      {g.jobs.map((j) => { const i = list.indexOf(j); return <div key={j.orderId}>
+        <JobRow j={j} today={f.today} extra={<span className="emc-ops">
+          <button type="button" className="btn sm" aria-label="Move up" disabled={i === 0} onClick={() => void save(move(j, i - 1), `#${j.number} moved up.`)}>▲</button>
+          <button type="button" className="btn sm" aria-label="Move down" disabled={i === list.length - 1} onClick={() => void save(move(j, i + 1), `#${j.number} moved down.`)}>▼</button>
+          <button type="button" className="btn sm primary" onClick={() => void runNext(j)}>Run next</button>
+          <button type="button" className="btn sm" onClick={() => setEdit(edit === j.orderId ? null : j.orderId)}>{j.needBy ? "Needed…" : "+ Needed"}</button></span>} />
+        {edit === j.orderId && <NeedEdit j={j} today={f.today} onDone={async (m) => { setEdit(null); say(m); await reload(); }} />}
+      </div>; })}
+    </div>)}
+    {!list.length && <p className="faint emc-none">Nothing waiting here.</p>}
+  </div>;
+}
+
+function NeedEdit({ j, today, onDone }: { j: EmbJob; today: string; onDone: (m: string) => void }) {
+  const tmr = (() => { const t = new Date(today + "T12:00"); t.setDate(t.getDate() + 1); return t.toISOString().slice(0, 10); })();
+  const [n, setN] = useState<NeedBy>(j.needBy || { day: "", how: (j.delivery as NeedBy["how"]) || undefined });
+  const [busy, setBusy] = useState(false);
+  const save = async (v: NeedBy | null) => { setBusy(true); const r = await embNeedBy(j.orderId, v); setBusy(false); onDone(r.ok ? (v ? `#${j.number}: really needed saved.` : `#${j.number}: cleared.`) : r.error); };
+  return <div className="emc-ne">
+    <b className="emc-lbl">Really needed</b>
+    <div className="emc-chips">{[["Today", today], ["Tomorrow", tmr]].map(([l, d]) => <button key={l} type="button" className={n.day === d ? "on" : ""} onClick={() => setN({ ...n, day: d })}>{l}</button>)}<input type="date" value={n.day || ""} onChange={(e) => setN({ ...n, day: e.target.value })} aria-label="Pick a day" /></div>
+    <div className="emc-chips">{HOW.map(([k, l]) => <button key={k} type="button" className={n.how === k ? "on" : ""} onClick={() => setN({ ...n, how: k })}>{l}</button>)}<input type="text" placeholder="Time · 2:00 PM" value={n.time || ""} onChange={(e) => setN({ ...n, time: e.target.value })} aria-label="Time" /></div>
+    <input type="text" className="emc-note" placeholder="Note (customer picking up at 2, call when bagged…)" value={n.note || ""} onChange={(e) => setN({ ...n, note: e.target.value })} aria-label="Note" />
+    <div className="emc-row"><button type="button" className="btn primary" disabled={busy} onClick={() => void save(n)}>Save</button>{j.needBy && <button type="button" className="btn ghost" disabled={busy} onClick={() => void save(null)}>Clear</button>}</div>
+  </div>;
+}

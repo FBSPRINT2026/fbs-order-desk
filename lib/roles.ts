@@ -87,6 +87,7 @@ const STATION_PERMS: Record<string, Perms> = {
   [stationEmail({ key: "ship" })]: { ...NONE, shipping: true },
   [stationEmail({ key: "press" })]: { ...NONE, schedule: true, inkRoom: true },
   [stationEmail({ key: "po" })]: { ...NONE, schedule: true },
+  [stationEmail({ key: "emb" })]: { ...NONE, schedule: true, receiving: true },
 };
 /** the per-person changes kept in settings.data.access, by email (a shop computer's start from its own pages only) */
 export const accessOf = (settingsData: unknown): AccessOverrides => {
