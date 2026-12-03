@@ -270,8 +270,16 @@ export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
     // simple: the big words, as big as they fit, centered in the middle, the small line under them
     const big = (c.big || "").trim().toUpperCase(), small = (c.small || "").trim();
     const room = bottom - y - (small ? px(44) + 26 : 0);
-    let h = px(200); while (h > 60 && Math.min(3, lines(big, h, W)) * h * 1.05 > room) h -= 10;
-    const bn = Math.min(3, lines(big, h, W)), bh = bn * h * 1.05, top = y + Math.max(0, Math.floor((room - bh) / 2));
+    // as big as fits across the label (capital letters are wide: measured at 0.62 of their height, so SAMPLES no longer
+    // runs off the right edge), then the Text size makes it smaller or bigger from there (never past the edge)
+    // a word can't break, so the longest word has to fit across on its own (SAMPLES ran off the edge); capitals measured at
+    // 0.66 of their height, with a little margin
+    const wide = W * 0.94, longest = Math.max(1, ...plain(big).split(/\s+/).map((w) => w.length));
+    const fitsIn = (h: number) => Math.max(1, Math.ceil((plain(big).length * 0.66 * h) / wide));
+    const ok = (h: number) => longest * 0.66 * h <= wide && fitsIn(h) <= 3 && fitsIn(h) * h * 1.05 <= room;
+    let fit = 220; while (fit > 40 && !ok(fit)) fit -= 4;
+    let h = Math.round(fit * Math.min(1, S)); if (S > 1) { h = Math.round(fit * S); while (h > fit && !ok(h)) h -= 4; }
+    const bn = Math.min(3, fitsIn(h)), bh = bn * h * 1.05, top = y + Math.max(0, Math.floor((room - bh) / 2));
     if (big) z.text(L, top, h, big, { w: W, lines: bn, align: "C" });
     if (small) z.text(L, top + bh + 16, px(44), small, { w: W, lines: 1, align: "C" });
   }
