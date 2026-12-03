@@ -444,7 +444,7 @@ export default function ShopNav({ email, firstName, fullName = "", brand, shortc
                   // each side's own tools: separations and inks for screen printing, digitizing and threads for embroidery, neither for heat press
                   // folded: only the everyday pages (and whichever page you're on)
                   .filter(([href]) => mini || !(((g.title === "Sales" && !salesAll) || (g.title === "Production" && !prodAll)) && OCCASIONAL.includes(href) && !path.startsWith(href)))
-                  .filter(([href]) => g.title !== "Production" || !(side === "embroidery" ? ["/shop/separations", "/shop/inks", "/shop/gang-sheet"] : side === "heat" ? ["/shop/separations", "/shop/inks", "/shop/digitizing", "/shop/threads", "/shop/embroidery"] : ["/shop/digitizing", "/shop/threads", "/shop/gang-sheet", "/shop/embroidery"]).includes(href))
+                  .filter(([href]) => g.title !== "Production" || !(side === "embroidery" ? ["/shop/separations", "/shop/inks", "/shop/gang-sheet"] : side === "heat" ? ["/shop/separations", "/shop/inks", "/shop/digitizing", "/shop/threads", "/shop/embroidery", "/shop/dst-finder"] : ["/shop/digitizing", "/shop/threads", "/shop/gang-sheet", "/shop/embroidery", "/shop/dst-finder"]).includes(href))
                   .map(link)}
             {/* the shop floor (Nov 11 2026, Nick): Receiving, Fulfillment and Outbound are the same whatever SP / EMB / HP is
                 picked, so they sit together at the bottom of Production on a slightly lighter block */}
