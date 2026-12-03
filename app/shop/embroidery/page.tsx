@@ -18,16 +18,40 @@ const WHY = ["A head is down", "Machine issue", "Faster this way · slow to hoop
 const HOW: [NonNullable<NeedBy["how"]>, string][] = [["pickup", "Pickup"], ["ship", "Ships"], ["deliver", "Delivery"]];
 type Kind = "bulk" | "cart" | "ams";
 // the carts are Cedar Promo's (Nick, Dec 2 2026: "1 bulk, 2 Cedar Promo carts, 3 All My Sons")
-const KINDS: [Kind, string][] = [["bulk", "Bulk"], ["cart", "Cedar Promo"], ["ams", "All My Sons"]];
-const KIND_WORD: Record<Kind, string> = { bulk: "Bulk", cart: "Cedar Promo", ams: "All My Sons" };
+const KINDS: [Kind, string][] = [["bulk", "Bulk"], ["cart", "Cedar Promo Carts"], ["ams", "All My Sons"]];
+const KIND_WORD: Record<Kind, string> = { bulk: "Bulk", cart: "Cedar Promo Cart", ams: "All My Sons" };
 const DGZ: [keyof EmbDgzCounts, string, string][] = [["need", "Needs digitizing", "var(--danger)"], ["asked", "Requested", "var(--warn)"], ["done", "Needs sew-out", "var(--fbs-blue)"], ["sent", "Waiting on approval", "var(--warn)"]];
-type Sort = "rank" | "due" | "pcs" | "counted";
-const SORTS: [Sort, string][] = [["rank", "Amanda's order"], ["due", "Due date"], ["pcs", "Pieces"], ["counted", "Counted first"]];
+type Sort = "due" | "goods" | "dgz" | "customer";
+// sorted under headers (Nick, Dec 2 2026: "when you click due date… today, tomorrow, like in headers… counted, not counted,
+// here, not here… digitized, sew out, waiting on"); Amanda's own order stays on Line up
+const SORTS: [Sort, string][] = [["due", "Due date"], ["goods", "Counting"], ["dgz", "Digitizing"], ["customer", "Customer"]];
 const dueOf = (j: EmbJob) => j.needBy?.day || j.due || "9999";
-const sorted = (list: EmbJob[], by: Sort) => by === "rank" ? list : [...list].sort((a, b) =>
-  by === "due" ? dueOf(a).localeCompare(dueOf(b)) || a.number - b.number
-  : by === "pcs" ? b.pcs - a.pcs || a.number - b.number
-  : (a.goods === "counted" ? 0 : 1) - (b.goods === "counted" ? 0 : 1) || dueOf(a).localeCompare(dueOf(b)));
+const GOODS: [EmbJob["goods"], string][] = [["counted", "Counted"], ["here", "Here · not counted"], ["partial", "Partly here"], ["not", "Not here yet"], ["issue", "Goods issue"]];
+const DGZW: [EmbJob["dgz"], string][] = [["ok", "DST ready · can sew"], ["done", "Needs sew-out"], ["sent", "Waiting on approval"], ["asked", "Requested · waiting on the file"], ["need", "Needs digitizing"]];
+const BAD = new Set(["Late", "Goods issue", "Needs digitizing"]);
+function dayHead(d: string, today: string) {
+  if (d === "9999") return "No date";
+  if (d < today) return "Late";
+  if (d === today) return "Today · " + new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const t = new Date(today + "T12:00"); t.setDate(t.getDate() + 1);
+  const wd = new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return d === t.toISOString().slice(0, 10) ? "Tomorrow · " + wd : wd;
+}
+/** the jobs under their headers, in the headers' order */
+function grouped(list: EmbJob[], by: Sort, today: string): { head: string; jobs: EmbJob[] }[] {
+  const byDue = [...list].sort((a, b) => dueOf(a).localeCompare(dueOf(b)) || a.number - b.number);
+  const keyed = (keys: [string, string][], of: (j: EmbJob) => string) => keys.map(([k, head]) => ({ head, jobs: byDue.filter((j) => of(j) === k) })).filter((g) => g.jobs.length);
+  if (by === "goods") return keyed(GOODS, (j) => j.goods);
+  if (by === "dgz") return keyed(DGZW, (j) => j.dgz);
+  if (by === "customer") {
+    const m = new Map<string, EmbJob[]>();
+    for (const j of byDue) m.set(j.customer || "No customer", [...(m.get(j.customer || "No customer") || []), j]);
+    return [...m.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([head, jobs]) => ({ head, jobs }));
+  }
+  const m = new Map<string, EmbJob[]>();
+  for (const j of byDue) { const h = dayHead(dueOf(j), today); m.set(h, [...(m.get(h) || []), j]); }
+  return [...m.entries()].map(([head, jobs]) => ({ head, jobs }));
+}
 const ago = (iso: string | null) => { if (!iso) return ""; const m = Math.max(0, Math.round((Date.now() - +new Date(iso)) / 60000)); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
 const dayWord = (d: string | null | undefined, today: string) => { if (!d) return ""; if (d === today) return "Today"; const t = new Date(today + "T12:00"); t.setDate(t.getDate() + 1); if (d === t.toISOString().slice(0, 10)) return "Tomorrow"; return new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); };
 const needWords = (n: NeedBy | null, today: string) => n ? [n.how === "ship" ? "Ships" : n.how === "deliver" ? "Delivery" : n.how === "pickup" ? "Pickup" : "", dayWord(n.day, today).toLowerCase().replace(/^\w/, (c) => c.toUpperCase()), n.time].filter(Boolean).join(" · ") : "";
@@ -38,7 +62,7 @@ export default function EmbroideryHub() {
   const [tab, setTab] = useSticky<"floor" | "lineup">("emb.tab", "floor");
   const [kind, setKind] = useSticky<Kind>("emb.kind", "bulk");
   // the Hub's Next: All or one kind, and how it's sorted (Nick, Dec 2 2026)
-  const [hubKind, setHubKind] = useSticky<Kind | "all">("emb.hubKind", "all"), [sort, setSort] = useSticky<Sort>("emb.sort", "rank");
+  const [hubKind, setHubKind] = useSticky<Kind | "all">("emb.hubKind", "all"), [sort, setSort] = useSticky<Sort>("emb.sortBy", "due");
   const [sews, setSews] = useState<{ counts: EmbDgzCounts } | null>(null), [dgz, setDgz] = useState(false);
   // the Digitizing center opens on the stage tapped (its own remembered tab, digitizing.filter)
   const openDgz = (pick?: keyof EmbDgzCounts) => {
@@ -99,7 +123,7 @@ export default function EmbroideryHub() {
           {pickFor && <span className="emh-for">Pick a job for the {mName(pickFor)} <button type="button" className="btn sm ghost" onClick={() => setPickFor("")}>Cancel</button></span>}</h2>
         <input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} />
         <Kinds kind={hubKind} setKind={setHubKind} f={f} withAll />
-        <div className="emh-sort" data-toolbar><span>Sort</span>{SORTS.map(([k, l]) => <button key={k} type="button" className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{l}</button>)}</div>
+        <div className="emh-sort" data-toolbar><span>Sort by</span>{SORTS.map(([k, l]) => <button key={k} type="button" className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{l}</button>)}</div>
         <JobList f={f} kind={q ? null : hubKind} q={q} sort={sort} onPick={(j) => setPeek({ id: j.orderId, job: j })} onStart={setStart} />
       </div> : <LineUp f={f} kind={kind} setKind={setKind} reload={load} say={say} />}
 
@@ -132,16 +156,20 @@ function JobRow({ j, today, onPick, extra, tag, n }: { /** its place in the list
   return <div className={"emc-job" + (onPick ? " tap" : "")} role={onPick ? "button" : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick} onKeyDown={(e) => { if (onPick && e.key === "Enter") onPick(); }}>
     <span className="emc-rank">{n ?? j.rank ?? "·"}</span>
     <div className="emc-jm">{tag && <span className={"emh-kt " + j.kind}>{KIND_WORD[j.kind]}</span>}<b>#{j.number} {j.job}</b>{j.firm && <span className="emc-tag firm">Firm</span>}{j.rush && <span className="emc-tag rush">Rush</span>}{j.priority && <span className="emc-tag pri">Priority</span>}
-      <small>{j.customer} · {j.pcs} pcs{j.stitches ? ` · ${Math.round(j.stitches / 100) / 10}k` : ""} · <span className={"emc-g " + j.goods}>{j.goods === "counted" ? "✓ Counted" : j.goods === "issue" ? "Goods issue" : j.goods === "partial" ? "Partly counted" : "Not counted"}</span></small>
+      <small>{j.customer} · {j.pcs} pcs{j.stitches ? ` · ${Math.round(j.stitches / 100) / 10}k` : ""} · <span className={"emc-g " + j.goods}>{GOODS.find(([k]) => k === j.goods)?.[1].replace("Counted", "✓ Counted") || "Not counted"}</span>{" · "}<span className={"emh-dw " + j.dgz}>{j.dgz === "ok" ? "DST ✓" : DGZW.find(([k]) => k === j.dgz)?.[1].replace(" · waiting on the file", "")}</span></small>
       {nb && <span className="emc-need">{nb}</span>}{j.needBy?.note && <small className="emc-nn">{j.needBy.note}</small>}</div>
     <span className={"emc-due" + (late(j.due, today) ? " late" : "")}>{j.due ? (late(j.due, today) ? "Late · " : "") + dayWord(j.due, today) : "No date"}</span>{extra}</div>;
 }
 
-function JobList({ f, kind, q, sort = "rank", onPick, onStart }: { f: EmbFloor; kind: string | null; q: string; sort?: Sort; onPick: (j: EmbJob) => void; onStart?: (j: EmbJob) => void }) {
+function JobList({ f, kind, q, sort = "due", onPick, onStart }: { f: EmbFloor; kind: string | null; q: string; sort?: Sort; onPick: (j: EmbJob) => void; onStart?: (j: EmbJob) => void }) {
   const t = q.trim().toLowerCase();
-  const list = sorted(f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : kind === "all" || j.kind === kind)), sort);
+  const list = f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : kind === "all" || j.kind === kind));
   if (!list.length) return <p className="faint emc-none">{t ? "No job matches." : "Nothing waiting here."}</p>;
-  return <div className="emc-list emh-list">{list.map((j, i) => <JobRow key={j.orderId} n={i + 1} j={j} today={f.today} tag={kind === "all" || !!t} extra={<span className="emh-vs"><button type="button" className="emh-view" onClick={() => onPick(j)}>View</button>{onStart && <button type="button" className="emh-go" onClick={() => onStart(j)}>▶ Start</button>}</span>} />)}</div>;
+  let n = 0;
+  return <>{grouped(list, sort, f.today).map((g) => <div key={g.head}>
+    <div className={"emh-gh" + (BAD.has(g.head) ? " bad" : "")}>{g.head}<i>{g.jobs.length} job{g.jobs.length === 1 ? "" : "s"} · {g.jobs.reduce((a, j) => a + j.pcs, 0)} pcs</i><span /></div>
+    <div className="emc-list emh-list">{g.jobs.map((j) => <JobRow key={j.orderId} n={++n} j={j} today={f.today} tag={kind === "all" || !!t} extra={<span className="emh-vs"><button type="button" className="emh-view" onClick={() => onPick(j)}>View</button>{onStart && <button type="button" className="emh-go" onClick={() => onStart(j)}>▶ Start</button>}</span>} />)}</div>
+  </div>)}</>;
 }
 
 function StartSheet({ f, job, machine, onClose, onDone }: { f: EmbFloor; job: EmbJob; machine?: string; onClose: () => void; onDone: (m: string) => void }) {

@@ -9,6 +9,8 @@ import { sewFilesOf } from "@/lib/brands";
 import { bySize } from "@/lib/checkinShared";
 import type { DigitizedSet } from "@/lib/digitizedFiles";
 import type { Worksheet } from "@/lib/worksheet";
+import { checkinJobs } from "@/lib/checkin";
+import type { CheckJob } from "@/lib/checkinShared";
 import { moveOnIfPrinted } from "@/lib/partsPrinted";
 import { openOnMachine, closeOpenOnMachine } from "@/lib/machineHandoff";
 import { allRows } from "@/lib/readAll";
@@ -27,9 +29,10 @@ import { allRows } from "@/lib/readAll";
 export type NeedBy = { day?: string; how?: "pickup" | "ship" | "deliver"; time?: string; note?: string };
 export type EmbJob = {
   orderId: string; number: number; job: string; customer: string; pcs: number; stitches: number; logos: string[]; logoKey: string;
-  due: string | null; rank: number | null; needBy: NeedBy | null; goods: "counted" | "issue" | "partial" | "not"; kind: "bulk" | "cart" | "ams";
+  due: string | null; rank: number | null; needBy: NeedBy | null; goods: "counted" | "issue" | "partial" | "here" | "not"; /** where its logos are in digitizing: the furthest behind */ dgz: DgzWhere; kind: "bulk" | "cart" | "ams";
   firm: boolean; rush: boolean; priority: boolean; delivery: string | null; status: string; slotId: string | null;
 };
+export type DgzWhere = "need" | "asked" | "done" | "sent" | "ok";
 export type EmbRun = { slotId: string; orderId: string; number: number; job: string; customer: string; pcs: number; machine: string; status: "running" | "paused"; startedAt: string | null; note: string; heads: number | null; minutes: number };
 export type EmbClean = { orderId: string; number: number; job: string; customer: string; pcs: number; delivery: string | null; since: string | null };
 export type EmbMachine = { id: string; name: string; heads: number };
@@ -75,20 +78,20 @@ export async function loadEmbFloor(): Promise<{ ok: true; floor: EmbFloor } | { 
     const doneOrOn = new Set(slots.map((s) => s.order_id));
     const cleaning: EmbClean[] = orders.filter((o) => o.status === "fulfillment").map((o) => ({ orderId: o.id, number: o.number, job: o.nickname || "", customer: cust(o), pcs: pcsOf(embGroups(o)), delivery: o.delivery_method, since: o.updated_at }));
     const queue = orders.filter((o) => ["approved", "blanks", "production"].includes(o.status) && !doneOrOn.has(o.id));
-    // goods: the latest count of each
-    const qIds = queue.map((o) => o.id);
-    const goods = new Map<string, string>();
-    for (let i = 0; i < qIds.length; i += 200) {
-      const { data: ck } = await admin.from("goods_checkins").select("order_id, status, created_at").in("order_id", qIds.slice(i, i + 200)).order("created_at", { ascending: false });
-      for (const c of (ck || []) as { order_id: string; status: string }[]) if (!goods.has(c.order_id)) goods.set(c.order_id, c.status);
-    }
+    // goods: where they are, the same answer as Goods & Receiving (counted, here not counted, on the way / not here, a problem)
+    const today = localDay(new Date());
+    const gj = await checkinJobs(admin, today, today, null, true).catch(() => ({ jobs: [] as CheckJob[], problems: [] as CheckJob[] }));
+    const gState = new Map<string, string>([...gj.jobs, ...gj.problems].map((j) => [j.ref, j.state]));
+    const dgzOf = await dgzStates(admin, queue);
     const next: EmbJob[] = queue.map((o) => {
       const gs = embGroups(o), prints = gs.flatMap((g) => g.imprints.filter((im) => im.method === "embroidery"));
       const logos = [...new Set(prints.map((im) => im.design_id).filter(Boolean) as string[])].sort();
       const st = Math.max(0, ...prints.map((im) => +((im as unknown as { stitches?: number }).stitches || 0)));
-      const g = goods.get(o.id);
+      const g = gState.get(o.id);
       const name = o.nickname || "";
-      return { orderId: o.id, number: o.number, job: name, customer: cust(o), pcs: pcsOf(gs), stitches: st, logos, logoKey: logos.join("+"), due: o.due_date, rank: o.emb_rank, needBy: o.need_by, goods: g === "complete" ? "counted" : g === "issue" ? "issue" : g ? "partial" : "not", kind: isAms(name) ? "ams" : isCart(name) ? "cart" : "bulk", firm: !!o.firm, rush: !!o.rush, priority: !!o.priority, delivery: o.delivery_method, status: o.status, slotId: null } as EmbJob;
+      return { orderId: o.id, number: o.number, job: name, customer: cust(o), pcs: pcsOf(gs), stitches: st, logos, logoKey: logos.join("+"), due: o.due_date, rank: o.emb_rank, needBy: o.need_by, goods: g === "checked" ? "counted" : g === "issue" ? "issue" : g === "ready" ? "here" : g === "partial" ? "partial" : "not", dgz: dgzOf.get(o.id) || "ok",
+        // Cedar Promo's carts (MEI and their other little clients) are set aside; Cedar Promo's regular orders are bulk (Nick, Dec 2 2026)
+        kind: isAms(name) ? "ams" : isCart(name) && /cedar\s*promo/i.test(cust(o)) ? "cart" : "bulk", firm: !!o.firm, rush: !!o.rush, priority: !!o.priority, delivery: o.delivery_method, status: o.status, slotId: null } as EmbJob;
     }).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || (a.needBy?.day || a.due || "9999").localeCompare(b.needBy?.day || b.due || "9999") || a.number - b.number);
     return { ok: true, floor: { machines: machs.map((m) => ({ id: m.id, name: m.name.replace(/^Embroidery\s*·\s*/, ""), heads: m.heads || 1 })), running, cleaning, next, today: localDay(new Date()) } };
   } catch (e) { return fail(e); }
@@ -293,4 +296,26 @@ export async function embSewouts(): Promise<{ ok: true; ready: EmbSew[]; waiting
     out.sort((a, b) => a.number - b.number);
     return { ok: true, counts, ready: out.filter((x) => x.state === "done" && !x.changes), waiting: out.filter((x) => x.state === "sent"), changes: out.filter((x) => x.state === "done" && x.changes) };
   } catch (e) { return fail(e); }
+}
+
+/** each order's embroidery, by where its logos are in digitizing (the Digitizing page's answer, digitizeState): the one
+ *  furthest behind (needs digitizing, requested, needs sew-out, waiting on approval, ready) */
+async function dgzStates(admin: ReturnType<typeof createAdminClient>, orders: (Order & { id: string })[]): Promise<Map<string, DgzWhere>> {
+  const out = new Map<string, DgzWhere>();
+  const dIds = [...new Set(orders.flatMap((o) => embGroups(o).flatMap((g) => g.imprints.map((im) => im.design_id).filter(Boolean) as string[])))];
+  const ds: Design[] = [];
+  for (let i = 0; i < dIds.length; i += 200) { const { data } = await admin.from("designs").select("id, specs").in("id", dIds.slice(i, i + 200)); ds.push(...((data || []) as unknown as Design[])); }
+  const dById = new Map(ds.map((d) => [d.id, d]));
+  const oIds = orders.map((o) => o.id), sws: DgzSewout[] = [];
+  for (let i = 0; i < oIds.length; i += 200) { const { data } = await admin.from("sewouts").select("order_id, imprint_id, status, archived_at, sent_at, created_at, version").in("order_id", oIds.slice(i, i + 200)).order("version", { ascending: false }); sws.push(...((data || []) as DgzSewout[])); }
+  const rank: DgzWhere[] = ["need", "asked", "done", "sent", "ok"];
+  for (const o of orders) {
+    let worst = 4;
+    for (const g of embGroups(o)) for (const im of g.imprints.filter((x) => x.method === "embroidery")) {
+      const st = digitizeState(im, im.design_id ? dById.get(im.design_id) || null : null, liveSewout(sws, o.id, im.id)).state as DgzWhere;
+      worst = Math.min(worst, Math.max(0, rank.indexOf(st)));
+    }
+    out.set(o.id, rank[worst]);
+  }
+  return out;
 }

@@ -25207,3 +25207,9 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .emh-dgzx{position:sticky;top:0;float:right;z-index:2;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font:800 14px var(--body);cursor:pointer}
 .emh-m.free{border-left:1px solid var(--line)}
 .emh-list .emc-job{align-items:start}.emh-list .emc-rank{margin-top:2px}
+.emh-gh{display:flex;align-items:center;gap:8px;margin:14px 2px 8px;font:800 16px var(--display);color:var(--ink)}
+.emh-gh i{font:700 12.5px var(--body);font-style:normal;color:var(--ink-3)}.emh-gh span{flex:1;height:1px;background:var(--line)}
+.emh-gh.bad{color:var(--danger)}
+.emc-g.here,.emc-g.partial{color:#C77A12;font-weight:800}
+.emh-dw{font-weight:800}.emh-dw.ok{color:var(--ok)}.emh-dw.done{color:var(--fbs-blue,#0E7DB0)}.emh-dw.sent,.emh-dw.asked{color:var(--warn)}.emh-dw.need{color:var(--danger)}
+.emc-g.not{color:var(--ink-3)}
