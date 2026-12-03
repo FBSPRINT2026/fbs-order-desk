@@ -839,3 +839,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 3:51pm · 1.3.1091 · Nick · Box Label: Write-in is gone (Sizes, List, Simple); Simple's big words wrap by whole words so the small line sits right under them
 - Dec 3 3:53pm · 1.3.1092 · Nick · Box Label: six example labels along the bottom (samples, team sizes, blind ship, event kit, one person's box, misprints); tap one and the form fills in from it
 - Dec 3 3:57pm · 1.3.1093 · Nick · Box Label: the FBS logo is only as tall as the name and second line beside it, so the top takes no extra room
+- Dec 3 3:57pm · 1.3.1094 · Nick · Shop Tools: Box Label is called Labels in the menu
