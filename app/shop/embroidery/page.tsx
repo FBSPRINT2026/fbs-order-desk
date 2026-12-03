@@ -18,8 +18,8 @@ const WHY = ["A head is down", "Machine issue", "Faster this way · slow to hoop
 const HOW: [NonNullable<NeedBy["how"]>, string][] = [["pickup", "Pickup"], ["ship", "Ships"], ["deliver", "Delivery"]];
 type Kind = "bulk" | "cart" | "ams";
 // the carts are Cedar Promo's (Nick, Dec 2 2026: "1 bulk, 2 Cedar Promo carts, 3 All My Sons")
-const KINDS: [Kind, string][] = [["bulk", "Bulk"], ["cart", "Cedar Promo Carts"], ["ams", "All My Sons"]];
-const KIND_WORD: Record<Kind, string> = { bulk: "Bulk", cart: "Cedar Promo Cart", ams: "All My Sons" };
+const KINDS: [Kind, string][] = [["bulk", "Bulk"], ["cart", "Cedar Carts"], ["ams", "All My Sons"]];
+const KIND_WORD: Record<Kind, string> = { bulk: "Bulk", cart: "Cedar Cart", ams: "All My Sons" };
 const DGZ: [keyof EmbDgzCounts, string, string][] = [["need", "Needs digitizing", "var(--danger)"], ["asked", "Requested", "var(--warn)"], ["done", "Needs sew-out", "var(--fbs-blue)"], ["sent", "Waiting on approval", "var(--warn)"]];
 type Sort = "due" | "goods" | "dgz" | "customer";
 // sorted under headers (Nick, Dec 2 2026: "when you click due date… today, tomorrow, like in headers… counted, not counted,
