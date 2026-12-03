@@ -101,8 +101,12 @@ export default function EmbroideryHub() {
           const used = x.startedAt ? Math.max(0, Math.round((Date.now() - +new Date(x.startedAt)) / 60000)) : 0;
           const pct = x.minutes ? Math.min(100, Math.round((used / x.minutes) * 100)) : 0;
           return <div key={m.id} className={"emh-m " + (x.status === "paused" ? "paused" : "run")}>
-            <div className="emh-mn">{m.name}{x.status === "paused" ? " · PAUSED" : ""}<span>{ago(x.startedAt)}{runs.length > 1 ? ` · +${runs.length - 1} more` : ""}</span></div>
-            <button type="button" className="emh-hd" onClick={() => setHeadsFor(x)} title="Change the heads sewing it">{x.heads || m.heads} of {m.heads} heads · Change</button>
+            {/* the heads it sews on, changed mid-run: a small pencil by the machine's name (Nick, Dec 3 2026: "doesn't need to be a big button") */}
+            <div className="emh-mn"><em className="emh-mname">{m.name}{x.status === "paused" ? " · PAUSED" : ""}
+              <button type="button" className="emh-pen" onClick={() => setHeadsFor(x)} title={`Change the heads (${x.heads || m.heads} of ${m.heads})`} aria-label={`Change the heads on ${m.name}`}>
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 2.3a1.5 1.5 0 0 1 2.1 2.1L5.6 12.2l-2.9.8.8-2.9z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+              </button>{(x.heads || m.heads) < m.heads && <small className="emh-hdn">{x.heads} of {m.heads} heads</small>}</em>
+              <span>{ago(x.startedAt)}{runs.length > 1 ? ` · +${runs.length - 1} more` : ""}</span></div>
             <button type="button" className="emh-open" onClick={() => setPeek({ id: x.orderId })}><b>#{x.number} {x.job}</b><small>{x.customer} · {x.pcs} pcs{x.status === "paused" && x.note ? ` · ${x.note}` : ""}</small></button>
             <div className="emh-bar" title={x.minutes ? `About ${x.minutes} min planned` : ""}>{x.status !== "paused" && <i style={{ width: pct + "%" }} />}</div>
             <div className="emh-btns">
