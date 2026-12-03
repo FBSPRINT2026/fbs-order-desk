@@ -78,20 +78,24 @@ export default function EmbroideryHub() {
               <button type="button" className="emh-b go" disabled={busy} onClick={() => setRunSheet(x)}>✓ Done</button>
             </div></div>;
         })}</div>
+        {/* Cleaning up and Sew-outs share one row, half each (Nick, Dec 2 2026) */}
+        <div className="emh-half"><div>
         <h2 className="emc-h"><i className="emc-dot clean" />Cleaning up <span className="faint">{f.cleaning.length}</span></h2>
-        {f.cleaning.length ? <div className="emh-clean">{f.cleaning.map((c) => <div key={c.orderId} className="emh-c">
+        {f.cleaning.length ? <div className="emh-clean1">{f.cleaning.map((c) => <div key={c.orderId} className="emh-c">
           <button type="button" className="emh-open" onClick={() => setPeek({ id: c.orderId })}><b>#{c.number} {c.job}</b><small>{c.pcs} pcs · {readyWord(c.delivery).toLowerCase()} · {ago(c.since)}</small></button>
           <button type="button" className="emh-b go" disabled={busy} onClick={() => act(() => embReady(c.orderId), `#${c.number} ready: ${readyWord(c.delivery)}.`)}>✓ Ready</button></div>)}</div>
           : <p className="faint emc-none">Nothing being cleaned up.</p>}
+        </div><div>
+        <h2 className="emc-h"><i className="emc-dot sew" />Sew-outs <span className="faint">{sews ? sews.ready.length + sews.waiting.length + sews.changes.length : "…"}</span>
+          <a className="emh-dgz" href="/shop/digitizing">Digitizing ›</a></h2>
+        {sews && <SewList sews={sews} />}
+        </div></div>
         <h2 className="emc-h" ref={nextRef}><i className="emc-dot next" />Next <span className="faint">{f.next.length}</span>
           {pickFor && <span className="emh-for">Pick a job for the {mName(pickFor)} <button type="button" className="btn sm ghost" onClick={() => setPickFor("")}>Cancel</button></span>}</h2>
         <input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} />
         <Kinds kind={hubKind} setKind={setHubKind} f={f} withAll />
         <div className="emh-sort" data-toolbar><span>Sort</span>{SORTS.map(([k, l]) => <button key={k} type="button" className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{l}</button>)}</div>
         <JobList f={f} kind={q ? null : hubKind} q={q} sort={sort} onPick={(j) => setPeek({ id: j.orderId, job: j })} onStart={setStart} />
-        <h2 className="emc-h"><i className="emc-dot sew" />Sew-outs <span className="faint">{sews ? sews.ready.length + sews.waiting.length + sews.changes.length : "…"}</span>
-          <a className="emh-dgz" href="/shop/digitizing">Open Digitizing ›</a></h2>
-        {sews && <SewList sews={sews} />}
       </div> : <LineUp f={f} kind={kind} setKind={setKind} reload={load} say={say} />}
 
       {runSheet && <Sheet title={`#${runSheet.number} ${runSheet.job}`} sub={`${mName(runSheet.machine)} · ${runSheet.pcs} pcs`} onClose={() => setRunSheet(null)}>
@@ -113,14 +117,17 @@ function Kinds<K extends string>({ kind, setKind, f, withAll }: { kind: string; 
 /** the sew-outs: ready to sew out, waiting on the customer, changes asked. Each opens on Digitizing (the one sew-out tool:
  *  the iPad's camera, the crop, What we sewed, Send to customer) */
 function SewList({ sews }: { sews: { ready: EmbSew[]; waiting: EmbSew[]; changes: EmbSew[] } }) {
-  const row = (x: EmbSew, cls: string, btn: string) => <a key={x.key} className={"emh-sw " + cls} href={`/shop/digitizing?open=${encodeURIComponent(x.key)}`}>
-    <div><b>#{x.number} {x.job}</b><small>{[x.location, x.logo].filter(Boolean).join(" · ")}{x.since && cls !== "ready" ? ` · ${new Date(x.since).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</small></div>
+  const [more, setMore] = useState(false);
+  const row = (x: EmbSew, cls: string, btn: string, what: string) => <a key={x.key} className={"emh-sw " + cls} href={`/shop/digitizing?open=${encodeURIComponent(x.key)}`}>
+    <div><b>#{x.number} {x.job}{x.location ? ` · ${x.location}` : ""}</b><small>{what}{x.since && cls !== "ready" ? ` · ${new Date(x.since).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</small></div>
     <span className={"emh-swb" + (cls === "ready" ? " go" : "")}>{btn}</span></a>;
   if (!sews.ready.length && !sews.waiting.length && !sews.changes.length) return <p className="faint emc-none">No sew-outs to do.</p>;
+  // half the screen: the first few (ready, then changes, then waiting); the rest behind "more"
+  const all = [...sews.ready.map((x) => [x, "ready", "🧵 Sew it out", "Ready to sew out"] as const), ...sews.changes.map((x) => [x, "chg", "🧵 Sew again", "Changes asked · sew again"] as const), ...sews.waiting.map((x) => [x, "wait", "View", "Waiting on the customer"] as const)];
+  const shown = more ? all : all.slice(0, 3);
   return <div className="emh-sews">
-    {sews.ready.length > 0 && <><div className="emh-sub">Ready to sew out · {sews.ready.length}</div>{sews.ready.map((x) => row(x, "ready", "🧵 Sew it out"))}</>}
-    {sews.changes.length > 0 && <><div className="emh-sub">Changes asked · sew again · {sews.changes.length}</div>{sews.changes.map((x) => row(x, "chg", "🧵 Sew again"))}</>}
-    {sews.waiting.length > 0 && <><div className="emh-sub">Waiting on the customer · {sews.waiting.length}</div>{sews.waiting.map((x) => row(x, "wait", "View"))}</>}
+    {shown.map(([x, cls, btn, what]) => row(x, cls, btn, what))}
+    {all.length > 3 && <button type="button" className="emh-more" onClick={() => setMore(!more)}>{more ? "Show fewer" : `+ ${all.length - 3} more`}</button>}
   </div>;
 }
 
@@ -144,7 +151,7 @@ function JobList({ f, kind, q, sort = "rank", onPick, onStart }: { f: EmbFloor; 
   const t = q.trim().toLowerCase();
   const list = sorted(f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : kind === "all" || j.kind === kind)), sort);
   if (!list.length) return <p className="faint emc-none">{t ? "No job matches." : "Nothing waiting here."}</p>;
-  return <div className="emc-list emh-list">{list.map((j) => <JobRow key={j.orderId} j={j} today={f.today} tag={kind === "all" || !!t} onPick={() => onPick(j)} extra={onStart ? <button type="button" className="emh-go" onClick={(e) => { e.stopPropagation(); onStart(j); }}>▶ Start</button> : undefined} />)}</div>;
+  return <div className="emc-list emh-list">{list.map((j) => <JobRow key={j.orderId} j={j} today={f.today} tag={kind === "all" || !!t} extra={<span className="emh-vs"><button type="button" className="emh-view" onClick={() => onPick(j)}>View</button>{onStart && <button type="button" className="emh-go" onClick={() => onStart(j)}>▶ Start</button>}</span>} />)}</div>;
 }
 
 function StartSheet({ f, job, machine, onClose, onDone }: { f: EmbFloor; job: EmbJob; machine?: string; onClose: () => void; onDone: (m: string) => void }) {
