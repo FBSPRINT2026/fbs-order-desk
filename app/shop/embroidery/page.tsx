@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
 import { useRouter } from "next/navigation";
 import { JobPeek } from "@/components/StationShell";
+import DstPreview from "@/components/DstPreview";
+import { readDst, type DstInfo } from "@/lib/dst";
 import Digitizing from "@/app/shop/digitizing/page";
 import { embSewouts, embWorkOrder, type EmbDgzCounts, type EmbWo, loadEmbFloor, embEstimate, embStart, embAct, embReady, embRank, embNeedBy, type EmbFloor, type EmbJob, type EmbRun, type NeedBy } from "./actions";
 
@@ -318,17 +320,25 @@ function EmbWorkOrder({ orderId }: { orderId: string }) {
       <div className="ewo-h"><b>{L.location} · <span data-notranslate>{L.name}</span>{L.dst === "ok" ? <i className="ewo-dst">DST ✓</i> : L.dst === "emb" ? <i className="ewo-dst no">DST needed</i> : <i className="ewo-dst no">No stitch file yet</i>}</b>
         <span data-notranslate>{[L.size, L.stitches ? `${L.stitches.toLocaleString()} stitches` : "", L.colors ? `${L.colors} color${L.colors === 1 ? "" : "s"}` : "", L.stops ? `${L.stops} stops` : ""].filter(Boolean).join(" · ")}</span></div>
       <div className="ewo-b">
-        <div className="ewo-pic">{L.pic ? <img src={L.pic} alt={L.name} /> : <span className="faint">No picture</span>}{L.file && <small data-notranslate>{L.file}</small>}</div>
+        <div className="ewo-pic">{L.pic ? <img src={L.pic} alt={L.name} /> : L.dstUrl ? <DstPic url={L.dstUrl} colors={L.stopHex} fabric={L.fabric} /> : <span className="faint">No picture</span>}{L.file && <small data-notranslate>{L.file}</small>}</div>
         <div>
           {L.needles.length ? <div className="ewo-nd">{L.needles.map((n) => <div key={n.needle + n.label} className="ewo-n"><span className="ewo-no">{n.needle}</span><i style={{ background: n.hex || "#ccc" }} /><b data-notranslate>{n.label}</b></div>)}</div> : <p className="faint">No threads on the order yet.</p>}
           {L.seq.length > 1 && <div className="ewo-seq">Sew order: <b data-notranslate>{L.seq.join(" → ")}</b></div>}
           {L.details.length > 0 && <div className="ewo-det">{L.details.join(" · ")}</div>}
         </div>
       </div>
+      {L.mocks.length > 0 && <div className="ewo-mocks">{L.mocks.map((m) => <a key={m} href={m} target="_blank" rel="noreferrer"><img src={m} alt="Mockup" /></a>)}</div>}
       <table className="ewo-g" data-nofit><thead><tr><th>Garment</th><th>Sizes</th><th>Pieces</th></tr></thead><tbody>
         {L.garments.map((g, i) => <tr key={i}><td><b data-notranslate>{g.name}</b></td><td>{g.sizes.map(([k, v]) => <span key={k} className="ewo-chip" data-notranslate>{k} {v}</span>)}</td><td className="num"><b>{g.total}</b></td></tr>)}
       </tbody></table>
     </section>)}
     {wo.note && <p className="ewo-note"><b>Note:</b> {wo.note}</p>}
   </div>;
+}
+
+/** a stitch file drawn thread by thread, when the logo has no picture (components/DstPreview.tsx, the Digitizing page's) */
+function DstPic({ url, colors, fabric }: { url: string; colors: string[]; fabric: string }) {
+  const [info, setInfo] = useState<DstInfo | null>(null), [bad, setBad] = useState(false);
+  useEffect(() => { let on = true; void fetch(url).then((r) => r.arrayBuffer()).then((b) => { if (on) setInfo(readDst(b)); }).catch(() => on && setBad(true)); return () => { on = false; }; }, [url]);
+  return info ? <DstPreview info={info} colors={colors} fabric={fabric} width={200} /> : <span className="faint">{bad ? "No picture" : "Drawing the stitches…"}</span>;
 }

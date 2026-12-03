@@ -4,7 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { estimate, mergeProduction, needsForOrder, type Machine } from "@/lib/production";
 import { orderGroups, COMMITTED_STATUSES, type Order, type Design } from "@/lib/pricing";
 import { currentSewFile, digitizeState, liveSewout, type DgzSewout } from "@/lib/digitizeStatus";
-import { needleThreads } from "@/lib/needleThreads";
+import { needleThreads, stopColors } from "@/lib/needleThreads";
+import { groupPictures } from "@/lib/mockupFresh";
+import { guessHex, lineColor, mainLine } from "@/lib/mockup";
 import { sewFilesOf } from "@/lib/brands";
 import { bySize } from "@/lib/checkinShared";
 import type { DigitizedSet } from "@/lib/digitizedFiles";
@@ -208,7 +210,7 @@ export async function embNeedBy(orderId: string, need: NeedBy | null): Promise<{
 export type EmbNeedle = { needle: number; label: string; hex: string };
 export type EmbWoLogo = {
   key: string; location: string; name: string; pic: string; size: string; stitches: number; colors: number; stops: number;
-  file: string; dst: "ok" | "emb" | "none"; needles: EmbNeedle[]; seq: number[]; details: string[];
+  file: string; dst: "ok" | "emb" | "none"; /** the stitch file itself, to draw when there's no picture */ dstUrl: string; stopHex: string[]; fabric: string; /** the group's mockup pictures */ mocks: string[]; needles: EmbNeedle[]; seq: number[]; details: string[];
   garments: { name: string; sizes: [string, number][]; total: number }[];
 };
 export type EmbWo = { logos: EmbWoLogo[]; note: string };
@@ -224,7 +226,8 @@ export async function embWorkOrder(orderId: string): Promise<{ ok: true; wo: Emb
     const dById = new Map(((ds || []) as unknown as (Design & { name: string })[]).map((d) => [d.id, d]));
     const { data: inn } = await admin.from("order_internal").select("production_notes").eq("order_id", orderId).maybeSingle();
     const byKey = new Map<string, EmbWoLogo>();
-    const picPaths: Record<string, string> = {};
+    const picPaths: Record<string, string> = {}, dstPaths: Record<string, string> = {}, mockPaths: Record<string, string[]> = {};
+    const logoPv = Object.fromEntries([...dById.values()].map((d) => [d.id, (d as { preview_path?: string }).preview_path || ""]));
     for (const g of gs) for (const im of g.imprints.filter((x) => x.method === "embroidery")) {
       const d = im.design_id ? dById.get(im.design_id) || null : null;
       const f = currentSewFile(im, d ? (sewFilesOf(d) as unknown as DigitizedSet[]) : undefined) || (im.emb?.file as DigitizedSet | undefined);
@@ -243,12 +246,16 @@ export async function embWorkOrder(orderId: string): Promise<{ ok: true; wo: Emb
           stops: ws?.stops || 0, file: f?.name || "", dst: f ? (f.embOnly ? "emb" : "ok") : "none",
           needles: needleThreads(ws, im.inks || "").filter((t) => !t.skip).map((t) => ({ needle: t.needle, label: t.label, hex: t.hex })),
           seq, details: [emb.backing ? `Backing: ${emb.backing}` : "", emb.topping && emb.topping !== "None" ? `Topping: ${emb.topping}` : "", emb.puff ? (emb.puffNote || "3D puff") : "", emb.metallic ? "Metallic thread" : "", im.notes || ""].filter(Boolean),
-          garments: [],
+          garments: [], dstUrl: "", stopHex: stopColors(ws, im.inks || ""), fabric: guessHex(lineColor(mainLine(g.lines))) || "#F4F4F1", mocks: [],
         };
         const pic = f?.pic?.path || d?.preview_path || "";
         if (pic) picPaths[key] = pic;
+        // no picture of the logo: the stitch file is drawn instead (Nick, Dec 3 2026: #50155 "No picture")
+        else if (f?.path && !f.embOnly) dstPaths[key] = f.path;
         byKey.set(key, L);
       }
+      // the group's mockup (ours, a visual mockup, the customer's own: groupPictures, the same everywhere)
+      mockPaths[key] = [...new Set([...(mockPaths[key] || []), ...groupPictures(g, true, logoPv)])];
       for (const l of g.lines || []) {
         const sizes = Object.entries(l.sizes || {}).map(([k, v]) => [k, +(v || 0)] as [string, number]).filter(([, v]) => v > 0).sort((a, b) => bySize(a[0], b[0]));
         const total = sizes.reduce((a, [, v]) => a + v, 0);
@@ -256,10 +263,11 @@ export async function embWorkOrder(orderId: string): Promise<{ ok: true; wo: Emb
         L.garments.push({ name: [l.style, l.color, l.garment && !l.style ? l.garment : ""].filter(Boolean).join(" ") || l.garment || "Garment", sizes, total });
       }
     }
-    const keys = Object.keys(picPaths);
-    if (keys.length) {
-      const { data: su } = await admin.storage.from("proofs").createSignedUrls(keys.map((k) => picPaths[k]), 3600);
-      (su || []).forEach((r, i) => { const L = byKey.get(keys[i]); if (L && r?.signedUrl) L.pic = r.signedUrl; });
+    const sign = async (paths: string[]) => { const u = [...new Set(paths.filter(Boolean))]; if (!u.length) return new Map<string, string>(); const { data } = await admin.storage.from("proofs").createSignedUrls(u, 3600); return new Map((data || []).map((r, i) => [u[i], r?.signedUrl || ""])); };
+    const urls = await sign([...Object.values(picPaths), ...Object.values(dstPaths), ...Object.values(mockPaths).flat()]);
+    for (const [k, L] of byKey) {
+      L.pic = urls.get(picPaths[k]) || ""; L.dstUrl = urls.get(dstPaths[k]) || "";
+      L.mocks = (mockPaths[k] || []).map((x) => urls.get(x) || "").filter(Boolean).slice(0, 4);
     }
     return { ok: true, wo: { logos: [...byKey.values()], note: ((inn?.production_notes as string) || (o as { notes?: string }).notes || "").trim() } };
   } catch (e) { return fail(e); }
