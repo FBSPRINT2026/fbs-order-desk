@@ -68,6 +68,7 @@ import { Pill } from "@/components/bits";
 import { MixStrip, useMixParts } from "@/components/MixStrip";
 import { IssueTag, useOpenIssues } from "@/components/IssueTag";
 import ShipCheck from "@/components/ShipCheck";
+import PackingSlipTool from "@/components/tools/PackingSlipTool";
 import { markPrinted } from "@/app/shop/parts-actions";
 import { kindsOf, MIX_WORD } from "@/lib/mixParts";
 import SendProofTool from "@/components/tools/SendProofTool";
@@ -244,6 +245,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
   const latest = useRef<Order | null>(null);
   // Ship… from the Production menu (components/ShipCheck.tsx)
   const [shipAsk, setShipAsk] = useState(false);
+  const [packSlip, setPackSlip] = useState(false);
   // the saved version of the order on screen (its updated_at): an unsaved copy belongs to it (lib/unsavedCopy)
   const baseAt = useRef("");
   useEffect(() => { watchPerson(); }, []);
@@ -1738,6 +1740,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
               {o.product_kind === "promo" && <a href={`/print/${o.id}/po`} target="_blank" rel="noreferrer"><MenuItem icon="invoice" tone="green" title="Purchase order" sub="To the vendor: items, pictures, ship to us" /></a>}
             </div>
           </details>
+          {packSlip && <PackingSlipTool orderId={o.id} onClose={() => setPackSlip(false)} />}
           {shipAsk && <ShipCheck number={String(o.number)} onClose={() => setShipAsk(false)} onReady={() => { setShipAsk(false); window.location.href = `/shop/outbound?scan=${o.number}`; }} />}
           <details className="ot-more" onBlur={closeSoon}>
             <summary className="btn">Production ▾</summary>
@@ -1745,6 +1748,8 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
               {prodRole && <Link href={`/shop/orders/${o.id}/production`} title="The mockup as production prints it: confirm the real size, placement, inks and screens, and see what we did last time"><MenuItem icon="press" tone="violet" title="Production mockup" sub="Confirm size, placement and inks" /></Link>}
               <a href={`/print/${o.id}?work=1`} target="_blank" rel="noreferrer"><MenuItem icon="clipboard" tone="orange" title="Work order" sub="What the press crew runs from" /></a>
               <a href={`/print/${o.id}/labels`} target="_blank" rel="noreferrer"><MenuItem icon="label" tone="green" title="Box labels" sub="Print the labels for the boxes" /></a>
+              {/* the shipment's packing slip, counts changeable before it prints (Amanda, Dec 3 2026; components/tools/PackingSlipTool.tsx) */}
+              {!o.draft && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); await save(); setPackSlip(true); }}><MenuItem icon="clipboard" tone="blue" title="Packing slip" sub="What's in the boxes: change counts, then print" /></button>}
               <a href={`/j/${o.number}`} target="_blank" rel="noreferrer" title="The job's phone menu (what scanning the QR code opens)"><MenuItem icon="phone" tone="blue" title="Phone menu" sub="What scanning the QR code opens" /></a>
               {/* printed by part, after the fact, and Ship (Nick, Nov 19 2026: "mark printed for each… then it'll just say screen
                   printed"; lib/partsPrinted.ts, components/ShipCheck.tsx) */}
