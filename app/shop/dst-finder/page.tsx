@@ -1,9 +1,9 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
 import StitchPictures from "@/components/StitchPictures";
-import { finderLoad, finderLogo, finderPicture, type FinderCounts, type FinderFile, type FinderLogo } from "./actions";
-import type { FinderHit, LogoAi } from "@/lib/stitchFinder";
+import DstPictureSearch from "@/components/DstPictureSearch";
+import { finderLoad, finderLogo, type FinderCounts, type FinderFile, type FinderLogo } from "./actions";
 
 /**
  * DST Finder (Nick, Dec 3 2026: "we have a McKenna job for Garland ISD and we've done that logo before… we don't know
@@ -94,54 +94,8 @@ function LogoPanel({ logo, onClose }: { logo: FinderLogo; onClose: () => void })
 
 /** a picture to search with: pick or paste it, drag a box around the logo, search */
 function PictureSearch({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const [res, setRes] = useState<{ seen: LogoAi; hits: FinderHit[] } | null>(null);
-  const wrap = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; y: number } | null>(null);
-  const take = (f: File | Blob | null | undefined) => { if (!f) return; const u = URL.createObjectURL(f); const i = new Image(); i.onload = () => { setImg(i); setBox(null); setRes(null); }; i.src = u; };
-  useEffect(() => {
-    const p = (e: ClipboardEvent) => { const it = [...(e.clipboardData?.items || [])].find((x) => x.type.startsWith("image/")); if (it) take(it.getAsFile()); };
-    window.addEventListener("paste", p); return () => window.removeEventListener("paste", p);
-  }, []);
-  const at = (e: React.PointerEvent) => { const r = wrap.current!.getBoundingClientRect(); return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) }; };
-  const search = async () => {
-    if (!img) return;
-    setBusy(true); setErr("");
-    const b = box && box.w > 0.03 && box.h > 0.03 ? box : { x: 0, y: 0, w: 1, h: 1 };
-    const sw = img.naturalWidth * b.w, sh = img.naturalHeight * b.h, k = Math.min(1, 1200 / Math.max(sw, sh));
-    const cv = document.createElement("canvas"); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
-    cv.getContext("2d")!.drawImage(img, img.naturalWidth * b.x, img.naturalHeight * b.y, sw, sh, 0, 0, cv.width, cv.height);
-    const r = await finderPicture(cv.toDataURL("image/jpeg", 0.88).split(",")[1], "image/jpeg");
-    setBusy(false);
-    if (r.ok) setRes({ seen: r.seen, hits: r.hits }); else setErr(r.error);
-  };
   return <div className="dla-bg" onClick={onClose}><aside className="dstf-side wide" onClick={(e) => e.stopPropagation()}>
     <div className="dstf-sh"><div><h2>Search by picture</h2><span className="faint">A photo of the garment, a mockup or a screenshot. Drag a box around the logo; colors don't matter.</span></div><button type="button" className="btn" onClick={onClose}>✕ Close</button></div>
-    {!img ? <label className="dstf-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); take(e.dataTransfer.files?.[0]); }}>
-      <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => take(e.target.files?.[0])} />
-      <b>📷 Take a photo, pick a picture, or paste one</b><span className="faint">Drop it here too</span></label>
-      : <>
-        <div className="dstf-crop" ref={wrap}
-          onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); const p = at(e); drag.current = p; setBox({ x: p.x, y: p.y, w: 0, h: 0 }); }}
-          onPointerMove={(e) => { if (!drag.current) return; const p = at(e), s = drag.current; setBox({ x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) }); }}
-          onPointerUp={() => { drag.current = null; }}>
-          <img src={img.src} alt="" draggable={false} />
-          {box && box.w > 0 && <span className="dstf-box" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} />}
-        </div>
-        <div className="dstf-row"><button type="button" className="btn primary" disabled={busy} onClick={() => void search()}>{busy ? "Looking…" : box && box.w > 0.03 ? "Search the boxed part" : "Search the whole picture"}</button>
-          <button type="button" className="btn" onClick={() => { setImg(null); setBox(null); setRes(null); }}>Another picture</button>{box && <button type="button" className="btn" onClick={() => setBox(null)}>Clear the box</button>}</div>
-      </>}
-    {err && <p className="dstf-err">{err}</p>}
-    {res && <div className="dstf-res">
-      <p className="faint">The AI sees: <b data-notranslate>{[res.seen.words.join(" "), res.seen.symbols.join(", ")].filter(Boolean).join(" · ") || res.seen.summary}</b>{res.seen.org ? ` (likely ${res.seen.org})` : ""}</p>
-      {!res.hits.length ? <p>No logo in the catalog shares its words or shapes{" "}yet. If the catalog is still being built, try again later.</p>
-        : res.hits.filter((h) => h.sure !== "no").length === 0 ? <p>Nothing in the catalog is this logo. The closest ones are below.</p> : null}
-      {res.hits.slice(0, 12).map((h) => <button key={h.id} type="button" className={"dstf-hit " + h.sure} onClick={() => onOpen(h.id)}>
-        <span className="dstf-hp">{h.pic ? <img src={h.pic} alt="" /> : null}</span>
-        <span><b data-notranslate>{h.name}</b><small data-notranslate>{h.customer}</small>{h.why && <small>{h.why}</small>}</span>
-        <em>{h.sure === "yes" ? "Same logo" : h.sure === "maybe" ? "Close" : "Not it"}</em>
-      </button>)}
-    </div>}
+    <DstPictureSearch onPick={(h) => onOpen(h.id)} />
   </aside></div>;
 }

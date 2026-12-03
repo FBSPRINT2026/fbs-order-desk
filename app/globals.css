@@ -25317,3 +25317,19 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .dstf-hp{width:90px;height:70px;background:var(--surface-2,#f1f3f6);border-radius:8px;display:flex;align-items:center;justify-content:center}.dstf-hp img{max-width:90%;max-height:90%;object-fit:contain}
 .dstf-hit b{display:block}.dstf-hit small{display:block;color:var(--ink-3);font-size:12.5px}
 .dstf-hit em{font:800 13px var(--body);font-style:normal;white-space:nowrap}.dstf-hit.yes em{color:var(--ok)}.dstf-hit.maybe em{color:#B86E00}.dstf-hit.no em{color:var(--ink-3)}
+
+/* the DST Finder's search by picture, shared by the DST Finder page and the order's "Already digitized?" finder
+   (components/DstPictureSearch.tsx) */
+.dps{display:flex;flex-direction:column;gap:10px}
+.dps-pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.dps-pic{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--surface);text-align:center}
+.dps-pic img{width:100%;height:64px;object-fit:contain}
+.dps-pic small{font-size:11.5px;color:var(--ink-3);line-height:1.2}
+.dps-pic:hover{border-color:var(--accent)}
+.dps-pic.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.dps-pic[disabled]{cursor:progress;opacity:.7}
+.dps-own span{display:flex;align-items:center;justify-content:center;height:64px;font-size:24px;color:var(--ink-3)}
+.dps-tip{font-size:12px;margin:0}
+.dps-go{display:block;font-style:normal;font-size:12px;color:var(--accent);font-weight:700;margin-top:2px}
+.dgf-dstf{display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}
+.dgf-dstf .dstf-crop img{max-height:38vh}

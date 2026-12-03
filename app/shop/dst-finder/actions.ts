@@ -115,3 +115,34 @@ export async function picSave(id: string, b64: string | null): Promise<{ ok: tru
 export async function finderGroup() {
   try { const { admin } = await staff(); return { ok: true as const, ...(await groupLogos(admin)) }; } catch (e) { return fail(e); }
 }
+
+/**
+ * A catalog logo's files brought in for the order's "Already digitized?" finder (components/DigitizedFinder.tsx): the
+ * DST it sews (a Printavo job's first, then the newest), its EMB and its PDF worksheet, copied into storage like an
+ * email's or Dropbox's so the finder reads them, keeps them on the order's logo and asks about the sew-out.
+ */
+export async function finderTake(logoId: string): Promise<{ ok: true; files: { path: string; name: string; type: string }[] } | { ok: false; error: string }> {
+  try {
+    const { admin } = await staff();
+    const { data } = await admin.from("stitch_files").select("id, name, ext, source, ref, modified").eq("logo_id", logoId).is("dupe_of", null);
+    const fs = (data || []) as { id: string; name: string; ext: string; source: string; ref: string; modified: string | null }[];
+    const best = (ext: string) => fs.filter((f) => f.ext === ext).sort((a, b) => (a.source === "printavo" ? -1 : 0) - (b.source === "printavo" ? -1 : 0) || (b.modified || "").localeCompare(a.modified || ""))[0];
+    const pick = [best("dst"), best("emb"), best("pdf")].filter(Boolean) as typeof fs;
+    if (!pick.some((f) => f.ext === "dst" || f.ext === "emb")) return { ok: false, error: "That logo has no DST or EMB in the catalog, only a picture." };
+    const { download } = await import("@/lib/dropbox");
+    const stamp = Date.now(), out: { path: string; name: string; type: string }[] = [];
+    for (const f of pick) {
+      let buf: ArrayBuffer | null = null;
+      if (f.source === "dropbox") buf = (await download(admin, f.ref).catch(() => null))?.buf || null;
+      else { const { data: b } = await admin.storage.from("proofs").download(f.ref); buf = b ? await b.arrayBuffer() : null; }
+      if (!buf) continue;
+      const name = /\.[a-z0-9]+$/i.test(f.name) ? f.name : `${f.name}.${f.ext}`;
+      const path = `embroidery/incoming/${stamp}-${name.replace(/[^\w.\- ]+/g, "_").slice(0, 120)}`;
+      const type = f.ext === "pdf" ? "application/pdf" : "";
+      const up = await admin.storage.from("proofs").upload(path, new Uint8Array(buf), { contentType: type || "application/octet-stream", upsert: true });
+      if (!up.error) out.push({ path, name, type });
+    }
+    if (!out.some((x) => /\.(dst|emb)$/i.test(x.name))) return { ok: false, error: "Couldn't fetch that logo's stitch file. Try it from the DST Finder page." };
+    return { ok: true, files: out };
+  } catch (e) { return fail(e); }
+}

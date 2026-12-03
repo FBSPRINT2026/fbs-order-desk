@@ -37,9 +37,9 @@ import { mainSize, setFor, type NeckLabelSet } from "@/lib/neckLabels";
 /** save a custom finishing to the sometimes-used list (retail, or the wholesale contract list for a wholesale job) */
 export const saveFinishing = (wholesale: boolean) => async (f: { name: string; price: number }) =>
   fetch("/api/settings/finishing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...f, wholesale }) }).then((r) => r.ok).catch(() => false);
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { digitizeStamp, digitizeState, digitizingHref, embSpecsOf, type DgzSewout } from "@/lib/digitizeStatus";
-import DigitizedFinder from "@/components/DigitizedFinder";
+import DigitizedFinder, { type FinderTab } from "@/components/DigitizedFinder";
 import PersonalizationPicker from "@/components/PersonalizationPicker";
 import SizeFitAsk, { applySizeFit, checkSizeFit, type FitRow } from "@/components/SizeFit";
 import RosterTable from "@/components/RosterTable";
@@ -194,12 +194,28 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
   const [askSkip, setAskSkip] = useState(false);
   // "Already digitized?" open for one print (components/DigitizedFinder.tsx)
   const [finder, setFinder] = useState<string | null>(null);
+  /** the finder's first tab: "dstf" opens on the DST Finder, searching this order's pictures */
+  const [finderTab, setFinderTab] = useState<FinderTab>("email");
   // "Already digitized?" asks first whether we have the file (Nov 3, Nick)
   const [dgzAsk, setDgzAsk] = useState<string | null>(null);
   /** the print has a stitch file: its own, or its logo's from before */
   const hasSewFile = (d: Imprint) => !!d.emb?.file || !!(embSpecsOf((designs || []).find((x) => x.id === d.design_id)).files || []).length;
   const finderFor = finder ? g.imprints.find((x) => x.id === finder) : null;
   const finderDesign = finderFor?.design_id ? (designs || []).find((x) => x.id === finderFor.design_id) || null : null;
+  /** what the DST Finder searches for this print, best first: its own logo, the placement picture, their visual mockup
+   *  and mockups, then ours (Nick, Dec 3 2026: "look at a mock up or look at an image or look at a customer mock up") */
+  const finderPics = useMemo(() => {
+    if (!finderFor) return [];
+    const img = (p?: string) => !!p && /\.(png|jpe?g|webp|gif)$/i.test(p);
+    const out: { url: string; label: string }[] = [];
+    const add = (url: string | undefined, label: string) => { if (url && !out.some((x) => x.url === url)) out.push({ url, label }); };
+    if (finderFor.design_id) add(designUrls?.[finderFor.design_id], "This print's logo");
+    for (const p of [finderFor.supplied?.picture?.path, finderFor.placeRef?.path]) if (img(p)) add(thumbUrls?.[p!], "Placement picture");
+    if (img(g.visualMockup?.path)) add(thumbUrls?.[g.visualMockup!.path], "Visual mockup");
+    for (const m of g.customerMockups || []) if (img(m.path)) add(thumbUrls?.[m.path], "Their mockup");
+    for (const p of g.mockupThumbs || []) add(thumbUrls?.[p], "Our mockup");
+    return out.slice(0, 6);
+  }, [finderFor, designUrls, thumbUrls, g.visualMockup, g.customerMockups, g.mockupThumbs]);
   // a price typed on one line: the rest of the group too? (Oct 20, Nick: "change the price to 2.25… a quick pop-up: do
   // you want to change all the items on this group to 2.25?")
   const [askAll, setAskAll] = useState<null | { li: number; v: number }>(null);
@@ -1102,13 +1118,14 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
               <div className="dla-acts">
                 <button type="button" className="btn ghost" onClick={() => setDgzAsk(null)}>Cancel</button>
                 <button type="button" className="btn" onClick={noFile}>No, production gets it</button>
-                <button type="button" className="btn primary" autoFocus onClick={() => { setDgzAsk(null); setFinder(im.id); }}>Yes, bring it in</button>
+                <button type="button" className="btn" onClick={() => { setDgzAsk(null); setFinderTab("dstf"); setFinder(im.id); }} title="Search the shop's stitch files by this order's mockup or logo">Find it in the DST Finder</button>
+                <button type="button" className="btn primary" autoFocus onClick={() => { setDgzAsk(null); setFinderTab("email"); setFinder(im.id); }}>Yes, bring it in</button>
               </div>
             </div>
           </div>
         );
       })()}
-      {finderFor && <DigitizedFinder designId={finderDesign?.id || null}
+      {finderFor && <DigitizedFinder designId={finderDesign?.id || null} start={finderTab} pictures={finderPics}
         where={[finderFor.location, finderDesign ? designLabel(finderDesign) : "", g.name || ""].filter(Boolean).join(" · ")}
         hint={(finderDesign?.name || g.name || "").replace(/\b(mockup|front|back|left|right|chest|logo|final|copy)\b/gi, " ").replace(/\s+/g, " ").trim()}
         onClose={() => setFinder(null)}

@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import { expandFiles, takeDigitized, type DigitizedSet } from "@/lib/digitizedFiles";
 import { readDst, type DstInfo } from "@/lib/dst";
 import { findDigitizedDropbox, findDigitizedEmails, takeDropboxDigitized, takeEmailDigitized, type DbxHit, type MailHit } from "@/app/shop/digitized-finder-actions";
+import { finderTake } from "@/app/shop/dst-finder/actions";
+import DstPictureSearch, { type SearchPic } from "@/components/DstPictureSearch";
 
 /**
  * "Already digitized?" (Oct 29, Nick: "you're assuming it always has to be digitized… I have this one already… there
@@ -15,22 +17,30 @@ import { findDigitizedDropbox, findDigitizedEmails, takeDropboxDigitized, takeEm
  *   - Email: the shop's mailboxes, emails with a DST or EMB attached, the best matches for the logo first
  *   - Dropbox: stitch files named like it (a PDF worksheet beside them comes too)
  *   - This computer: the zip, or the DST, EMB and PDF
+ *   - DST Finder (Dec 3 2026, Nick: "a third option… look at a mock up… or a customer mock up… and try to find it"): the
+ *     order's own pictures searched against the shop's stitch catalog (components/DstPictureSearch.tsx, the same search
+ *     as the DST Finder page); the logo picked brings its DST, EMB and worksheet in like an email's
  * The package shows what's in (the DST is needed; the EMB and the worksheet are asked for), the DST is read (size,
  * stitches), and the answer to "Do we need a sew-out?" says where the print goes: Needs sew-out, or ready to sew.
  */
-type Tab = "email" | "dropbox" | "computer";
+export type FinderTab = "email" | "dropbox" | "computer" | "dstf";
+type Tab = FinderTab;
 const day = (s: string) => (s ? new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit", timeZone: "America/Chicago" }) : "");
 const inch = (n: number) => `${Math.round(n * 100) / 100}"`;
 
-export default function DigitizedFinder({ designId, where, hint, onClose, onDone }: {
+export default function DigitizedFinder({ designId, where, hint, onClose, onDone, pictures = [], start = "email" }: {
   designId: string | null;
+  /** the order's pictures of this print for the DST Finder tab (the logo, their visual mockup, their mockups, ours) */
+  pictures?: SearchPic[];
+  /** the tab it opens on ("dstf": the DST Finder) */
+  start?: Tab;
   /** "#40188 · Embark LL Bean Tote · Between handles · D-10286 Embark E" */ where: string;
   /** the words to look for first (the logo's name, the order's name) */ hint: string;
   onClose: () => void;
   /** the files are kept with the logo; `sewout`: the print still needs its sew-out */
   onDone: (set: DigitizedSet, info: DstInfo, sewout: boolean) => void;
 }) {
-  const [tab, setTab] = useState<Tab>("email");
+  const [tab, setTab] = useState<Tab>(start);
   const [q, setQ] = useState(hint);
   const [mail, setMail] = useState<MailHit[] | null>(null), [dbx, setDbx] = useState<DbxHit[] | null>(null);
   const [picked, setPicked] = useState(""), [busy, setBusy] = useState(""), [err, setErr] = useState("");
@@ -42,8 +52,8 @@ export default function DigitizedFinder({ designId, where, hint, onClose, onDone
     if (t === "dropbox") { const r = await findDigitizedDropbox(text); if (r.ok) setDbx(r.list); else setErr(r.error); }
     setBusy("");
   }
-  useEffect(() => { void search("email", hint); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (tab === "dropbox" && dbx === null && q.trim()) void search("dropbox"); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (start === "email") void search("email", hint); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (tab === "dropbox" && dbx === null && q.trim()) void search("dropbox"); if (tab === "email" && mail === null) void search("email"); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** the package from storage paths (what the server brought in) */
   async function fromStorage(list: { path: string; name: string; type: string }[]) {
@@ -92,6 +102,13 @@ export default function DigitizedFinder({ designId, where, hint, onClose, onDone
     if (!r.ok) { setErr(r.error); setBusy(""); return; }
     await fromStorage(r.files); setBusy("");
   }
+  async function pickLogo(id: string, name: string) {
+    setPicked(id); setBusy("take"); setErr("");
+    const r = await finderTake(id);
+    if (!r.ok) { setErr(r.error); setBusy(""); return; }
+    await fromStorage(r.files); setBusy("");
+    setErr(""); void name;
+  }
   async function finish(sewout: boolean) {
     setBusy("save"); setErr("");
     try {
@@ -109,11 +126,11 @@ export default function DigitizedFinder({ designId, where, hint, onClose, onDone
         <p className="dla-sub" data-notranslate>{where}</p>
         <div className="toolbar dgf-bar" data-toolbar>
           <div className="chips" role="tablist">
-            {([["email", "Email"], ["dropbox", "Dropbox"], ["computer", "This computer"]] as [Tab, string][]).map(([k, l]) => (
+            {([["dstf", "DST Finder"], ["email", "Email"], ["dropbox", "Dropbox"], ["computer", "This computer"]] as [Tab, string][]).map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={"chip" + (tab === k ? " on" : "")} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
-          {tab !== "computer" && <form className="dgf-q" onSubmit={(e) => { e.preventDefault(); void search(); }}>
+          {(tab === "email" || tab === "dropbox") && <form className="dgf-q" onSubmit={(e) => { e.preventDefault(); void search(); }}>
             <input type="search" value={q} placeholder={tab === "email" ? "Logo, order or customer name" : "File name"} aria-label="Search" onChange={(e) => setQ(e.target.value)} />
             <button type="submit" className="btn sm" disabled={!!busy}>{busy === "search" ? "Looking…" : "Search"}</button>
           </form>}
@@ -138,6 +155,12 @@ export default function DigitizedFinder({ designId, where, hint, onClose, onDone
               <span className="faint dgf-path" data-notranslate>{h.folder}</span>
             </button>
           ))}
+        </div>}
+
+        {tab === "dstf" && <div className="dgf-dstf">
+          <div className="faint dgf-hint">The shop&apos;s stitch files (Dropbox, Printavo jobs, logos, Amanda&apos;s email) searched by the logo&apos;s shape and words. Pick the one that matches.</div>
+          <DstPictureSearch pictures={pictures} pickWord={busy === "take" ? undefined : "Use this"} onPick={(h) => { if (busy !== "take") void pickLogo(h.id, h.name); }} />
+          {busy === "take" && <div className="faint">Bringing that logo&apos;s files in…</div>}
         </div>}
 
         {tab === "computer" && <label className="dgf-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void take([...e.dataTransfer.files]); }}>
