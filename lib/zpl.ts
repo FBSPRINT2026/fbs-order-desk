@@ -203,7 +203,11 @@ export type CustomLabel = {
 const FBS_LOGO = `<g fill="#000"><path d="M24.37,36.09h17.51v9.04h-17.51v61.94h-11.23v-61.94H4.64v-9.04h8.51v-10.28c0-11.24,5.72-16.17,18.45-16.17,3.76,0,7.51.55,10.29,1.51v8.79c-2.29-.82-4.570-1.23-8-1.23-5.88,0-9.51,1.9-9.51,8.62v8.77Z"/><path d="M56,11.15v32.75c2.33-5.34,7.26-9.320,13.98-9.32,8.5,0,14.8,4.38,14.8,19.18v35.63c0,14.8-6.3,19.19-14.8,19.19-7.26,0-12.47-4.66-14.53-10.55l-2.19,9.04h-7.67V11.15h10.41ZM56,87.61c0,6.44,4.39,11.92,10.14,11.92,5.34,0,8.22-2.33,8.22-10.69v-34.53c0-8.36-2.88-10.69-8.22-10.69-5.76,0-10.14,5.48-10.14,11.92v32.070Z"/><path d="M117.18,88.57c0-15.21-28.71-9.87-28.71-34.530v-.27c0-13.15,7.25-19.18,20.01-19.18s19.870,6.17,19.87,20.42v3.43h-10.3v-4.39c0-6.99-2.32-10.96-9.28-10.96s-9.28,3.7-9.28,10.28v.68c0,15.21,28.71,10.42,28.71,34.81v.27c0,13.43-7.25,19.46-19.87,19.46s-19.86-6.17-19.86-20.42v-4.52h10.15v5.48c0,6.99,2.47,10.96,9.28,10.96s9.28-3.7,9.28-10.28v-1.23Z"/><rect x="2.01" y="113.01" width="39.88" height="9.13"/><rect x="45.24" y="113.01" width="39.88" height="9.13"/><rect x="88.47" y="113.01" width="39.88" height="9.13"/></g>`;
 
 export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
-  const z = new Z(1), L = 22, W = 812 - 2 * L, foot = 1218 - 96;
+  const zz = new Z(1), L = 22, W = 812 - 2 * L, foot = 1218 - 96;
+  // every word on it in capitals, only the sizes differ (Nick, Dec 3 2026: "everything should just always be capitalized,
+  // every field on the label, just different sizes")
+  const z = { text: (x: number, y: number, h: number, t: string, o?: Parameters<Z["text"]>[4]) => zz.text(x, y, h, String(t).toUpperCase(), o),
+    box: zz.box.bind(zz), line: zz.line.bind(zz), raw: zz.raw.bind(zz), svg: zz.svg.bind(zz) };
   const S = Math.max(0.6, Math.min(1.8, c.scale || 1)), px = (n: number) => Math.round(n * S);
   const lines = (s: string, h: number, w: number) => Math.max(1, Math.ceil((plain(s).length * 0.42 * h) / w));
   // the top: the name (up to two lines), the second line, our logo at the right, only as tall as the name and second
@@ -277,9 +281,9 @@ export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
     // runs off the right edge), then the Text size makes it smaller or bigger from there (never past the edge)
     // a word can't break, so the longest word has to fit across on its own (SAMPLES ran off the edge); capitals measured at
     // 0.66 of their height, with a little margin
-    const wide = W * 0.94, longest = Math.max(1, ...plain(big).split(/\s+/).map((w) => w.length));
+    const wide = W * 0.94, longest = Math.max(1, ...plain(big.toUpperCase()).split(/\s+/).map((w) => w.length));
     // lines it takes, packing whole words the way the text wraps (counting characters left a gap under KAREN SMITH)
-    const fitsIn = (h: number) => { let n = 1, run = 0; for (const w of plain(big).split(/\s+/).filter(Boolean)) { const ww = w.length * 0.66 * h, sp = run ? 0.3 * h : 0; if (run && run + sp + ww > wide) { n++; run = ww; } else run += sp + ww; } return n; };
+    const fitsIn = (h: number) => { let n = 1, run = 0; for (const w of plain(big.toUpperCase()).split(/\s+/).filter(Boolean)) { const ww = w.length * 0.66 * h, sp = run ? 0.3 * h : 0; if (run && run + sp + ww > wide) { n++; run = ww; } else run += sp + ww; } return n; };
     const ok = (h: number) => longest * 0.66 * h <= wide && fitsIn(h) <= 3 && fitsIn(h) * h * 1.05 <= room;
     let fit = 220; while (fit > 40 && !ok(fit)) fit -= 4;
     let h = Math.round(fit * Math.min(1, S)); if (S > 1) { h = Math.round(fit * S); while (h > fit && !ok(h)) h -= 4; }
