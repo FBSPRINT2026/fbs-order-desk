@@ -828,3 +828,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 12:54pm · 1.3.1078 · Nick · FBS desktop background (1920x1080) at /brand/wallpaper/FBS-Desktop-1920x1080.png to download on any shop computer
 - Dec 3 1:02pm · 1.3.1079 · Nick · DST Finder catalog rounds fit well inside the server's 5-minute limit (one was cut off and the chain stopped)
 - Dec 3 1:04pm · 1.3.1080 · Nick · DST Finder catalog: a database timer restarts it every 5 minutes if it stalls and removes itself when the catalog is done (migration 357)
+- Dec 3 1:09pm · 1.3.1082 · Amanda · Morning run: portal requests for order trainings set to 'Make them by themselves' (Cedar store carts, All My Sons) are made by the Create order reader at 6 AM weekdays, saved as quotes, with a to-do to check them; Run it now on the training

@@ -70,6 +70,22 @@ export default function TrainingDefaults({ trainingId }: { trainingId: string })
     const { error } = await sb.from("order_trainings").update({ defaults: next }).eq("id", trainingId);
     setState(error ? `Couldn't save: ${error.message}` : "Saved");
   };
+  // the morning run (Amanda, Dec 3 2026: carts and AMS helper orders made "without me having to ask"): its portal
+  // requests are made by themselves at 6 AM weekdays (lib/ai/morningOrders.ts); whoever turns it on gets the to-do
+  const saveAuto = async (v: boolean) => {
+    const next: Defaults = { ...d };
+    if (v) { next.auto_make = true; const { data } = await sb.auth.getUser(); if (data.user?.email) next.auto_by = data.user.email.toLowerCase(); }
+    else { delete next.auto_make; delete next.auto_by; }
+    setD(next); setState("Saving…");
+    const { error } = await sb.from("order_trainings").update({ defaults: next }).eq("id", trainingId);
+    setState(error ? `Couldn't save: ${error.message}` : "Saved");
+  };
+  const runNow = async () => {
+    setState("Making the waiting requests… (a minute or two)");
+    const r = await fetch("/api/cron/morning-orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((x) => x.json()).catch(() => null) as { ok?: boolean; error?: string; made?: string[]; failed?: string[]; skipped?: number } | null;
+    if (!r?.ok) { setState(`Couldn't run it: ${r?.error || "no answer"}`); return; }
+    setState(`Made ${r.made?.length || 0}${r.failed?.length ? `, ${r.failed.length} couldn't be` : ""}${r.skipped ? `, ${r.skipped} left for later` : ""}: see your to-dos`);
+  };
   const runSel = (k: "cutoff" | "day" | "due", label: string) => (
     <div className="field tdf-f">
       <label htmlFor={`tdf-run-${k}-${trainingId}`}>{label}</label>
@@ -100,6 +116,14 @@ export default function TrainingDefaults({ trainingId }: { trainingId: string })
             <option value="">Full work order</option>
             <option value="simple">Simple (one page, no prices)</option>
           </select>
+        </div>
+        <div className="field tdf-f">
+          <label htmlFor={`tdf-auto-${trainingId}`}>Each morning</label>
+          <select id={`tdf-auto-${trainingId}`} value={d.auto_make ? "auto" : ""} onChange={(e) => void saveAuto(e.target.value === "auto")} title="Its portal requests are made by themselves at 6 AM weekdays, saved as quotes for you to check and approve">
+            <option value="">Wait for staff</option>
+            <option value="auto">Make them by themselves (6 AM)</option>
+          </select>
+          {d.auto_make && <button type="button" className="btn tdf-run" onClick={() => void runNow()}>Run it now</button>}
         </div>
         {runSel("cutoff", "Weekly run: in by")}
         {d.run && runSel("day", "Runs on")}

@@ -71,3 +71,52 @@ export async function simpleOrderSource(admin: SupabaseClient, orderId: string, 
     if (error || !made) return { ok: false, error: error?.message || "Couldn't bring it in." };
     return { ok: true, activityId: made.id as string, text: row.subject };
 }
+
+/**
+ * Any request a customer sent from their portal, as an incoming message the one Create order reader reads (the morning
+ * run, lib/ai/morningOrders.ts): a simple order as above; a request made on the order form (a store cart: its lines, the
+ * cart's own text in the notes, its artboard) the same way, so the reader picks the logos, colorways and program prices
+ * by the customer's trainings exactly as it does for an email. Filled in where it is (meta.into_order), keeping its number.
+ */
+export async function requestSource(admin: SupabaseClient, orderId: string, email: string): Promise<{ ok: true; activityId: string; text: string } | { ok: false; error: string }> {
+  const { data: o } = await admin.from("orders").select("id, number, customer_id, nickname, due_date, delivery_method, ship_to, po_number, notes, submitted_at, simple_order, groups, order_lane").eq("id", orderId).maybeSingle();
+  if (!o) return { ok: false, error: "Request not found." };
+  if (o.simple_order) return simpleOrderSource(admin, orderId, email);
+  const { data: cust } = await admin.from("customers").select("company, name, email, order_type_label").eq("id", o.customer_id).maybeSingle();
+  type L = { brand?: string; style?: string; garment?: string; color?: string; sizes?: Record<string, number> };
+  type P = { method?: string; location?: string; notes?: string; inks?: string };
+  type Gr = { name?: string; lines?: L[]; imprints?: P[]; customerMockups?: { name?: string; path: string }[] };
+  const gs = (Array.isArray(o.groups) ? o.groups : []) as Gr[];
+  const lines = gs.flatMap((g) => (g.lines || []).filter((l) => Object.values(l.sizes || {}).some((q) => +q > 0)).map((l) =>
+    `- ${[l.brand, l.style, l.garment && l.garment !== l.style ? l.garment : ""].filter(Boolean).join(" · ")} · ${l.color || "no color"} · ${Object.entries(l.sizes || {}).filter(([, q]) => +q > 0).map(([s, q]) => `${s} ${q}`).join(", ")}`));
+  const prints = gs.flatMap((g) => (g.imprints || []).filter((p) => p.location || p.notes).map((p) => `- ${[p.method, p.location, p.inks, p.notes].filter(Boolean).join(" · ")}`));
+  // their files: what's on the request (art_files) and the pictures they attached on the form (a cart's artboard)
+  const { data: af } = await admin.from("art_files").select("name, file_path, file_type").eq("order_id", orderId);
+  const typeOf = (p: string) => /\.pdf$/i.test(p) ? "application/pdf" : /\.png$/i.test(p) ? "image/png" : /\.jpe?g$/i.test(p) ? "image/jpeg" : "";
+  const seen = new Set<string>();
+  const atts = [...((af || []) as { name: string; file_path: string; file_type: string | null }[]).map((f) => ({ name: f.name, path: f.file_path, type: f.file_type || typeOf(f.file_path), size: 0 })),
+    ...gs.flatMap((g) => g.customerMockups || []).map((m) => ({ name: m.name || m.path.split("/").pop() || "File", path: m.path, type: typeOf(m.path), size: 0 }))]
+    .filter((f) => f.path && !seen.has(f.path) && seen.add(f.path)).slice(0, 12);
+  const lane = String(o.order_lane || "");
+  const body = [
+    `${cust?.company || cust?.name || "The customer"} sent this order from our customer portal on the order form. It is order #${o.number}; fill it in from what they sent: every garment line below, with its prints, logos and prices.`,
+    lane ? `Their order type${cust?.order_type_label ? ` (${cust.order_type_label})` : ""}: ${lane}` : "",
+    o.nickname ? `Order name: ${o.nickname}` : "",
+    o.po_number && o.po_number !== o.nickname ? `Their PO #: ${o.po_number}` : "",
+    o.due_date ? `Need it by: ${o.due_date}` : "",
+    lines.length ? `The garments they picked on the form:\n${lines.join("\n")}` : "",
+    prints.length ? `Prints they filled in:\n${prints.join("\n")}` : "",
+    (o.notes || "").trim() ? `What they wrote with it (their cart or order text, word for word):\n${String(o.notes).trim().slice(0, 6000)}` : "",
+    o.delivery_method === "ship" && (o.ship_to || "").trim() ? `How they'll get it: ship to ${o.ship_to}` : o.delivery_method === "pickup" ? "How they'll get it: pickup" : "",
+    atts.length ? `Their files: ${atts.map((f) => f.name).join("; ")}` : "",
+  ].filter(Boolean).join("\n\n");
+  const ext = `portal-request:${orderId}`;
+  const row = { customer_id: o.customer_id, kind: "portal", direction: "in", subject: `Request #${o.number}${o.nickname ? `: ${o.nickname}` : ""}`, body, from_email: cust?.email || "", to_email: "",
+    external_id: ext, thread_id: ext, occurred_at: o.submitted_at || new Date().toISOString(), order_id: null,
+    meta: { source: "portal", from_name: cust?.name || cust?.company || "", attachments: atts, att_checked: true, into_order: orderId }, created_by: email };
+  const { data: have } = await admin.from("activities").select("id").eq("external_id", ext).maybeSingle();
+  if (have) { const { error } = await admin.from("activities").update(row).eq("id", have.id); if (error) return { ok: false, error: error.message }; return { ok: true, activityId: have.id as string, text: row.subject }; }
+  const { data: made, error } = await admin.from("activities").insert(row).select("id").single();
+  if (error || !made) return { ok: false, error: error?.message || "Couldn't bring it in." };
+  return { ok: true, activityId: made.id as string, text: row.subject };
+}

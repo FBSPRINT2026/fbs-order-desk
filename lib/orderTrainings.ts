@@ -28,6 +28,9 @@ export type TrainingDefaults = {
   /** these orders get the simple work order (Nick, Nov 17 2026: "Simple work order should really just be Cedar Promo's
    *  cart orders… and All My Sons"): the whole job on a page, a card per group as on the order screen, no prices. Set
    *  by staff only, never learned (app/print/[id]/Docs.tsx CartWorkOrder) */ simple_wo?: boolean;
+  /** the morning run makes these jobs' portal requests by itself, 6 AM weekdays (Amanda, Dec 3 2026: cart orders and AMS
+   *  helper orders "without me having to ask"; lib/ai/morningOrders.ts). Set by staff only, never learned; `auto_by` is who
+   *  turned it on and gets the morning's to-do */ auto_make?: boolean; auto_by?: string;
   /** the fields staff set (learning leaves them alone) */ set?: string[];
   /** the fields learned, and from which orders ("#40311, #40314") */ learned?: Record<string, string>;
 };
