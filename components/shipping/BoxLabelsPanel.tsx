@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import BoxLabelTool from "@/components/tools/BoxLabelTool";
 import { customLabelSvg } from "@/lib/zpl";
 import { printLabelPages } from "@/lib/labelPrint";
@@ -50,11 +51,12 @@ export default function BoxLabelsPanel() {
         <button type="button" className="btn primary" onClick={() => setOpen(true)}>+ New box label</button>
       </div>
       {msg && <div className={msg.ok ? "faint" : "pv-err"}>{msg.t}</div>}
-      {open && <div className="dla-bg obl-pop" onClick={() => setOpen(false)}>
+      {/* on the page itself, not inside Outbound's right column, so nothing on top (the shop computer's search bar) covers it */}
+      {open && createPortal(<div className="dla-bg obl-pop" onClick={() => setOpen(false)}>
         <div className="obl-popb" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="New box label">
           <BoxLabelTool popup onClose={() => setOpen(false)} onPrinted={load} />
         </div>
-      </div>}
+      </div>, document.body)}
     </section>
   );
 }
