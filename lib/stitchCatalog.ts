@@ -101,9 +101,9 @@ export async function scanDropbox(admin: SupabaseClient, deadline: number) {
 
 /** the stitch files kept from Printavo jobs: the ones that were sewn (Nick: "the Printavo file would supersede") */
 export async function scanPrintavo(admin: SupabaseClient) {
-  const { data, error } = await admin.rpc("stitch_printavo_files");
-  if (error) throw new Error(error.message);
-  const list = (data || []) as { order_id: string; visual_id: string; customer_id: string | null; order_date: string | null; path: string; filename: string; size: number | null }[];
+  // read in pages: the database answers 1,000 rows at most (the first run stopped at exactly 1,000 of 2,022)
+  type PF = { order_id: string; visual_id: string; customer_id: string | null; order_date: string | null; path: string; filename: string; size: number | null };
+  const list = await readAll<PF>((a, b) => admin.rpc("stitch_printavo_files").order("path").range(a, b));
   const ids = [...new Set(list.map((x) => x.customer_id).filter(Boolean) as string[])];
   const names = new Map<string, string>();
   for (let i = 0; i < ids.length; i += 300) { const { data: cs } = await admin.from("customers").select("id, company, name").in("id", ids.slice(i, i + 300)); for (const c of (cs || []) as { id: string; company: string | null; name: string | null }[]) names.set(c.id, (c.company || c.name || "").trim()); }

@@ -810,3 +810,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 9:43am · 1.3.1059 · Amanda · Embroidery Hub: change the heads a job on a machine sews on (X of Y heads · Change on its card); sewn so far stays, the rest timed at the new heads, fewer asks why
 - Dec 3 10:04am · 1.3.1060 · Nick · DST Finder catalog is a one-time look back: off the 10-minute schedule, built from the page's Build the catalog now
 - Dec 3 10:04am · 1.3.1061 · Nick · DST Finder shows in the menu under Production's EMB side only, not SP or HP
+- Dec 3 10:05am · 1.3.1062 · Nick · DST Finder: Printavo's stitch files read in pages (stopped at 1,000 of 2,022)
