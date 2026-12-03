@@ -299,7 +299,7 @@ export default function ShopNav({ email, firstName, fullName = "", brand, shortc
   const GROUPS: { title: string; items: [string, string, string][] }[] = [
     { title: "Sales", items: [["/shop/customers", "customers", "Customers"], ["/shop/jobs", "proof", "Job Center"], ["/shop/stores", "stores", "Merch Stores"], ["/shop/orders", "orders", "Orders"], ["/shop/projects", "projects", "Projects"]] },
     { title: "Production", items: [["/shop/artwork", "artwork", "Artwork"], ["/shop/employees", "team", "Employees"], ["/shop/board", "board", "Schedule"], ["/shop/work-orders", "print", "Work Orders"], ["/shop/inks", "ink", "Ink Room"], ["/shop/details", "details", "Reorder Details"], ["/shop/separations", "seps", "Separations"], ["/shop/threads", "spool", "Thread Wall"], ["/shop/embroidery", "needle", "Embroidery Hub"], ["/shop/digitizing", "needle", "Digitizing"], ["/shop/dst-finder", "search", "DST Finder"], ["/shop/gang-sheet", "gang", "Gang Sheets"]] },
-    { title: "Shop Tools", items: [["/shop/ai", "ai", "AI Workbench"], ["/shop/films", "film", "Films"], ["/shop/order-goods", "cart", "Order Goods"], ["/shop/time", "clock", "Time Clock"], ["/shop/gang-sheet/builder", "gang", "Gang Sheet Builder"], ["/shop/art-builder", "artbuild", "Customer Artwork Builder"], ["/shop/receive-payment", "takepay", "Receive a Payment"], ["/shop/box-label", "boxlabel", "Box Label"], ["/shop/customers/contacts", "contacts", "Portal customers"]] },
+    { title: "Shop Tools", items: [["/shop/ai", "ai", "AI Workbench"], ["/shop/films", "film", "Films"], ["/shop/order-goods", "cart", "Order Goods"], ["/shop/time", "clock", "Time Clock"], ["/shop/gang-sheet/builder", "gang", "Gang Sheet Builder"], ["/shop/art-builder", "artbuild", "Customer Artwork Builder"], ["/shop/receive-payment", "takepay", "Receive a Payment"], ["/shop/box-label", "boxlabel", "Box Label"]] },
   ].map((g) => ({ ...g, items: [...g.items].sort((a, b) => a[2].localeCompare(b[2])) as [string, string, string][] }));
   const active = (href: string) => (href === "/shop" ? path === "/shop" : href === "/shop/board" ? path.startsWith("/shop/board") || path.startsWith("/shop/calendar") : href === "/shop/settings" ? path.startsWith("/shop/settings") || path.startsWith("/shop/catalog") : path.startsWith(href));
 
@@ -365,8 +365,8 @@ export default function ShopNav({ email, firstName, fullName = "", brand, shortc
     {link(["/shop/settings/quickbooks", "qb", "QuickBooks"])}
     {/* the customers' ClickUp boards: Nick only now (Nov 3, Nick: "remove the ClickUp tool from everybody's view except mine") */}
     {link(["/shop/clickup", "clickup", "ClickUp Jobs"])}
-    {/* moving customers over (Nov 3, Nick: "put the tool in my admin tools"): their contacts and details, then the move */}
-    {link(["/shop/customers/contacts", "contacts", "Portal customers"])}
+    {/* Portal customers (the rollout: moving customers over) is off the menu (Nick, Dec 3 2026: "hide the portal
+        customer rollout tool"); the page still opens at /shop/customers/contacts */}
     
     {/* payday: W-2 hours for QuickBooks Payroll, contractor checks, paycheck advances (Oct 30, Nick) */}
     {link(["/shop/payroll", "payroll", "Payroll Center"])}
