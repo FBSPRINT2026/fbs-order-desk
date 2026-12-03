@@ -30,7 +30,7 @@ export type NeedBy = { day?: string; how?: "pickup" | "ship" | "deliver"; time?:
 export type EmbJob = {
   orderId: string; number: number; job: string; customer: string; pcs: number; stitches: number; logos: string[]; logoKey: string;
   due: string | null; rank: number | null; needBy: NeedBy | null; goods: "counted" | "issue" | "partial" | "here" | "not"; /** where its logos are in digitizing: the furthest behind */ dgz: DgzWhere; kind: "bulk" | "cart" | "ams";
-  firm: boolean; rush: boolean; priority: boolean; delivery: string | null; status: string; slotId: string | null;
+  firm: boolean; rush: boolean; priority: boolean; /** why it is high priority (orders.priority_note) */ priorityNote: string; delivery: string | null; status: string; slotId: string | null;
 };
 export type DgzWhere = "need" | "asked" | "done" | "sent" | "ok";
 export type EmbRun = { slotId: string; orderId: string; number: number; job: string; customer: string; pcs: number; machine: string; status: "running" | "paused"; startedAt: string | null; note: string; heads: number | null; minutes: number };
@@ -64,9 +64,9 @@ export async function loadEmbFloor(): Promise<{ ok: true; floor: EmbFloor } | { 
     const machs = embMachines(ps), ids = machs.map((m) => m.id);
     const [{ data: sl }, { data: os }] = await Promise.all([
       allRows((a, b) => admin.from("production_slots").select("id, order_id, machine, status, started_at, note, minutes, label").in("machine", ids).neq("status", "scheduled").not("order_id", "is", null).gte("day", localDay(new Date(Date.now() - 45 * 86400000))).order("id").range(a, b), 5000),
-      admin.from("orders").select("id, number, nickname, status, due_date, groups, lines, emb_rank, need_by, delivery_method, firm, rush, priority, updated_at, customers(company, name, is_test)").is("discarded_at", null).in("status", ["approved", "blanks", "production", "fulfillment"]).limit(1000),
+      admin.from("orders").select("id, number, nickname, status, due_date, groups, lines, emb_rank, need_by, delivery_method, firm, rush, priority, priority_note, updated_at, customers(company, name, is_test)").is("discarded_at", null).in("status", ["approved", "blanks", "production", "fulfillment"]).limit(1000),
     ]);
-    type O = Order & { id: string; number: number; nickname: string | null; status: string; due_date: string | null; emb_rank: number | null; need_by: NeedBy | null; delivery_method: string | null; firm?: boolean | null; rush?: boolean | null; priority?: boolean | null; updated_at: string; customers: { company?: string; name?: string; is_test?: boolean } | null };
+    type O = Order & { id: string; number: number; nickname: string | null; status: string; due_date: string | null; emb_rank: number | null; need_by: NeedBy | null; delivery_method: string | null; firm?: boolean | null; rush?: boolean | null; priority?: boolean | null; priority_note?: string | null; updated_at: string; customers: { company?: string; name?: string; is_test?: boolean } | null };
     const orders = ((os || []) as unknown as O[]).filter((o) => !o.customers?.is_test && embGroups(o).length);
     const byId = new Map(orders.map((o) => [o.id, o]));
     const slots = (sl || []) as { id: string; order_id: string; machine: string; status: string; started_at: string | null; note: string | null; minutes: number; label: string | null }[];
@@ -91,7 +91,7 @@ export async function loadEmbFloor(): Promise<{ ok: true; floor: EmbFloor } | { 
       const name = o.nickname || "";
       return { orderId: o.id, number: o.number, job: name, customer: cust(o), pcs: pcsOf(gs), stitches: st, logos, logoKey: logos.join("+"), due: o.due_date, rank: o.emb_rank, needBy: o.need_by, goods: g === "checked" ? "counted" : g === "issue" ? "issue" : g === "ready" ? "here" : g === "partial" ? "partial" : "not", dgz: dgzOf.get(o.id) || "ok",
         // Cedar Promo's carts (MEI and their other little clients) are set aside; Cedar Promo's regular orders are bulk (Nick, Dec 2 2026)
-        kind: isAms(name) ? "ams" : isCart(name) && /cedar\s*promo/i.test(cust(o)) ? "cart" : "bulk", firm: !!o.firm, rush: !!o.rush, priority: !!o.priority, delivery: o.delivery_method, status: o.status, slotId: null } as EmbJob;
+        kind: isAms(name) ? "ams" : isCart(name) && /cedar\s*promo/i.test(cust(o)) ? "cart" : "bulk", firm: !!o.firm, rush: !!o.rush, priority: !!o.priority, priorityNote: o.priority_note || "", delivery: o.delivery_method, status: o.status, slotId: null } as EmbJob;
     }).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || (a.needBy?.day || a.due || "9999").localeCompare(b.needBy?.day || b.due || "9999") || a.number - b.number);
     return { ok: true, floor: { machines: machs.map((m) => ({ id: m.id, name: m.name.replace(/^Embroidery\s*·\s*/, ""), heads: m.heads || 1 })), running, cleaning, next, today: localDay(new Date()) } };
   } catch (e) { return fail(e); }

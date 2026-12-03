@@ -25213,3 +25213,28 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .emc-g.here,.emc-g.partial{color:#C77A12;font-weight:800}
 .emh-dw{font-weight:800}.emh-dw.ok{color:var(--ok)}.emh-dw.done{color:var(--fbs-blue,#0E7DB0)}.emh-dw.sent,.emh-dw.asked{color:var(--warn)}.emh-dw.need{color:var(--danger)}
 .emc-g.not{color:var(--ink-3)}
+/* Next: kinds left, Sort by right; the Priority box; flags */
+.emh-ctl{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.emh-ctl .emc-kinds{flex:1;margin:0;min-width:0}
+.emh-sortdd{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:0 4px 0 12px;height:46px;white-space:nowrap}
+.emh-sortdd span{font:700 12.5px var(--body);color:var(--ink-3)}
+.emh-sortdd select{border:0;background:transparent;font:800 15px var(--body);color:var(--ink);height:100%;padding:0 6px;cursor:pointer}
+.emh-pri{border:2px solid #7C4DDB;background:#F6F1FF;border-radius:16px;padding:4px 10px 10px;margin:6px 0 4px}
+.emh-gh.pri{color:#5B2FC2;margin-top:8px}
+.emh-fl{display:inline-block;font:800 11.5px var(--body);border-radius:6px;padding:1px 7px;margin-right:4px;color:#fff;background:#7C4DDB;vertical-align:2px}
+.emh-fl.rush{background:var(--danger)}.emh-fl.firm{background:var(--ink)}
+.emh-pn{display:block;font-size:13px;font-weight:700;color:#5B2FC2;margin-top:2px}
+/* smaller machine cards (Nick, Dec 3 2026) */
+.emh-m{height:136px;padding:10px 12px;border-left-width:8px}
+.emh-open b{font-size:16.5px}.emh-m small{font-size:13px}
+.emh-bar{margin-top:5px;height:6px}
+.emh-b{padding:8px 4px;min-height:38px;font-size:13.5px}
+.emh-free{padding:6px}
+/* a shop computer's top bar stays one line on an iPad standing up: the buttons go to icons (Nick, Dec 3 2026) */
+@media (max-width:1100px){
+  .stn-bar{flex-wrap:nowrap;gap:8px;padding:8px 10px}
+  .stn-home{padding:8px 10px}.stn-home small{display:none}
+  .stn-find{flex:1 1 auto;min-width:0}.stn-find input{font-size:15px}
+  .stn-act{padding-left:10px;padding-right:10px}.stn-act span{display:none}
+  .stn-tr{flex:none}
+}

@@ -122,8 +122,9 @@ export default function EmbroideryHub() {
         <h2 className="emc-h" ref={nextRef}><i className="emc-dot next" />Next <span className="faint">{f.next.length}</span>
           {pickFor && <span className="emh-for">Pick a job for the {mName(pickFor)} <button type="button" className="btn sm ghost" onClick={() => setPickFor("")}>Cancel</button></span>}</h2>
         <input className="emc-search" type="search" placeholder="Search a job, customer or #" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Kinds kind={hubKind} setKind={setHubKind} f={f} withAll />
-        <div className="emh-sort" data-toolbar><span>Sort by</span>{SORTS.map(([k, l]) => <button key={k} type="button" className={sort === k ? "on" : ""} onClick={() => setSort(k)}>{l}</button>)}</div>
+        {/* the kinds on the left, Sort by on the right of the same line (Nick, Dec 2 2026) */}
+        <div className="emh-ctl"><Kinds kind={hubKind} setKind={setHubKind} f={f} withAll />
+          <label className="emh-sortdd"><span>Sort by</span><select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by">{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label></div>
         <JobList f={f} kind={q ? null : hubKind} q={q} sort={sort} onPick={(j) => setPeek({ id: j.orderId, job: j })} onStart={setStart} />
       </div> : <LineUp f={f} kind={kind} setKind={setKind} reload={load} say={say} />}
 
@@ -155,9 +156,9 @@ function JobRow({ j, today, onPick, extra, tag, n }: { /** its place in the list
   const nb = needWords(j.needBy, today);
   return <div className={"emc-job" + (onPick ? " tap" : "")} role={onPick ? "button" : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick} onKeyDown={(e) => { if (onPick && e.key === "Enter") onPick(); }}>
     <span className="emc-rank">{n ?? j.rank ?? "·"}</span>
-    <div className="emc-jm">{tag && <span className={"emh-kt " + j.kind}>{KIND_WORD[j.kind]}</span>}<b>#{j.number} {j.job}</b>{j.firm && <span className="emc-tag firm">Firm</span>}{j.rush && <span className="emc-tag rush">Rush</span>}{j.priority && <span className="emc-tag pri">Priority</span>}
+    <div className="emc-jm">{j.priority && <span className="emh-fl pri">⚑ Priority</span>}{j.rush && <span className="emh-fl rush">Rush</span>}{j.firm && <span className="emh-fl firm">Firm</span>}{tag && <span className={"emh-kt " + j.kind}>{KIND_WORD[j.kind]}</span>}<b>#{j.number} {j.job}</b>
       <small>{j.customer} · {j.pcs} pcs{j.stitches ? ` · ${Math.round(j.stitches / 100) / 10}k` : ""} · <span className={"emc-g " + j.goods}>{GOODS.find(([k]) => k === j.goods)?.[1].replace("Counted", "✓ Counted") || "Not counted"}</span>{" · "}<span className={"emh-dw " + j.dgz}>{j.dgz === "ok" ? "DST ✓" : DGZW.find(([k]) => k === j.dgz)?.[1].replace(" · waiting on the file", "")}</span></small>
-      {nb && <span className="emc-need">{nb}</span>}{j.needBy?.note && <small className="emc-nn">{j.needBy.note}</small>}</div>
+      {j.priority && j.priorityNote && <span className="emh-pn">“{j.priorityNote}”</span>}{nb && <span className="emc-need">{nb}</span>}{j.needBy?.note && <small className="emc-nn">{j.needBy.note}</small>}</div>
     <span className={"emc-due" + (late(j.due, today) ? " late" : "")}>{j.due ? (late(j.due, today) ? "Late · " : "") + dayWord(j.due, today) : "No date"}</span>{extra}</div>;
 }
 
@@ -166,9 +167,14 @@ function JobList({ f, kind, q, sort = "due", onPick, onStart }: { f: EmbFloor; k
   const list = f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : kind === "all" || j.kind === kind));
   if (!list.length) return <p className="faint emc-none">{t ? "No job matches." : "Nothing waiting here."}</p>;
   let n = 0;
-  return <>{grouped(list, sort, f.today).map((g) => <div key={g.head}>
+  // what Amanda marks Priority on the order (the same flag the schedule and work order show) sits on top, whatever the sort
+  const pri = list.filter((j) => j.priority), rest = list.filter((j) => !j.priority);
+  const card = (j: EmbJob) => <JobRow key={j.orderId} n={++n} j={j} today={f.today} tag={kind === "all" || !!t} extra={<span className="emh-vs"><button type="button" className="emh-view" onClick={() => onPick(j)}>View</button>{onStart && <button type="button" className="emh-go" onClick={() => onStart(j)}>▶ Start</button>}</span>} />;
+  return <>{pri.length > 0 && <div className="emh-pri"><div className="emh-gh pri">⚑ Priority<i>{pri.length} job{pri.length === 1 ? "" : "s"} · {pri.reduce((a, j) => a + j.pcs, 0)} pcs</i><span /></div>
+    <div className="emc-list emh-list">{[...pri].sort((a, b) => dueOf(a).localeCompare(dueOf(b))).map(card)}</div></div>}
+  {grouped(rest, sort, f.today).map((g) => <div key={g.head}>
     <div className={"emh-gh" + (BAD.has(g.head) ? " bad" : "")}>{g.head}<i>{g.jobs.length} job{g.jobs.length === 1 ? "" : "s"} · {g.jobs.reduce((a, j) => a + j.pcs, 0)} pcs</i><span /></div>
-    <div className="emc-list emh-list">{g.jobs.map((j) => <JobRow key={j.orderId} n={++n} j={j} today={f.today} tag={kind === "all" || !!t} extra={<span className="emh-vs"><button type="button" className="emh-view" onClick={() => onPick(j)}>View</button>{onStart && <button type="button" className="emh-go" onClick={() => onStart(j)}>▶ Start</button>}</span>} />)}</div>
+    <div className="emc-list emh-list">{g.jobs.map(card)}</div>
   </div>)}</>;
 }
 
