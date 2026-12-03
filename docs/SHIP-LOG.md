@@ -826,3 +826,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 12:08pm · 1.3.1076 · Nick · Box labels, option A: no black bars (SHIP/PICKUP/DELIVERY, RUSH and the size header outlined with black words), every line about twice as thick, bigger bolder numbers, bigger ALL boxes; rows never run into the note line
 - Dec 3 12:36pm · 1.3.1077 · Nick · Email signature for shipping@fbsprint.com (public/brand/email/signature-shipping.html), the same look as the staff ones
 - Dec 3 12:54pm · 1.3.1078 · Nick · FBS desktop background (1920x1080) at /brand/wallpaper/FBS-Desktop-1920x1080.png to download on any shop computer
+- Dec 3 1:02pm · 1.3.1079 · Nick · DST Finder catalog rounds fit well inside the server's 5-minute limit (one was cut off and the chain stopped)

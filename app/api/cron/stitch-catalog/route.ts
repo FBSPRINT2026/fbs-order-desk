@@ -27,7 +27,7 @@ export async function GET(req: Request) {
   const chain = new URL(req.url).searchParams.get("chain") === "1";
   console.log("[stitch-catalog] round starts", cron ? "cron" : chain ? "chain" : "by hand");
   try {
-    const t0 = Date.now(), budget = cron || chain ? 240_000 : 100_000; // a round from the page: under 2 minutes, so the browser never gives up waiting on it
+    const t0 = Date.now(), budget = cron || chain ? 190_000 : 100_000; // well inside the 5-minute limit with the grouping after it (a 240-second round was cut off at the limit and the chain stopped, Dec 3) // a round from the page: under 2 minutes, so the browser never gives up waiting on it
     const out = await catalogRound(admin, budget * 0.8);
     const grouped = await groupLogos(admin);
     const described = await describeRound(admin, t0 + budget - 10_000);
