@@ -78,7 +78,10 @@ export const owedOf = (o: { status?: string | null; type?: string | null; declin
   return o && (isCanceled(o) || o.discarded_at) ? Math.min(0, b) : b;
 };
 /** the status to show for an order: its own, or "closed" for a closed quote (look it up in ST) */
-export const statusKey = (o: { status?: string | null; type?: string | null; revision_at?: string | null; declined_at?: string | null }) => (isClosedQuote(o) ? "closed" : isCanceled(o) ? "canceled" : o.status === "quote" && o.revision_at ? "revision" : String(o.status || ""));
+// a status no longer offered (Blanks Ordered, retired Nov 9, migration 300) reads as the status it became, so no menu or
+// pill ever falls back to its first choice (Nick, Dec 3 2026: #50154 showed "On hold…" after S&S's manifest set it to blanks)
+const RETIRED_STATUS: Record<string, string> = { blanks: "approved" };
+export const statusKey = (o: { status?: string | null; type?: string | null; revision_at?: string | null; declined_at?: string | null }) => (isClosedQuote(o) ? "closed" : isCanceled(o) ? "canceled" : o.status === "quote" && o.revision_at ? "revision" : RETIRED_STATUS[String(o.status || "")] || String(o.status || ""));
 /**
  * Revision (Nov 9, Nick: "if a job goes to revision needed… within quotes… a status called revision, after quote sent"):
  * a quote the customer asked changes on, until the new version is sent. Stored as status `quote` with `revision_at`

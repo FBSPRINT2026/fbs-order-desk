@@ -1091,7 +1091,7 @@ async function applyBlanks(admin: SupabaseClient, supplier: string, g: Group, or
     const { data: made } = await admin.from("blank_orders").insert({ order_id: orderId, supplier, supplier_order: g.supplier_order, po: g.customer_po, status: "ordered", placed_via: "manifest",
       lines: g.lines.map((l) => ({ sku: l.sku, qty: l.qty_ordered, label: `${l.style} ${l.color} ${l.size}` })), created_by: `${sname} manifest` }).select("id").single();
     blankId = made?.id;
-    await admin.from("orders").update({ status: "blanks" }).eq("id", orderId).in("status", ["approved", "art"]);
+    // no status change: Blanks Ordered is retired (migration 300); the goods show on the order's Goods tab
   }
   const { data: existing } = await admin.from("blank_shipments").select("tracking, note").eq("order_id", orderId);
   const have = new Set(((existing || []) as { tracking: string }[]).map((x) => x.tracking));
