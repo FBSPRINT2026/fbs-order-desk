@@ -1,4 +1,5 @@
 "use client";
+import BoxLabelsPanel from "@/components/shipping/BoxLabelsPanel";
 import { oldLiveSince } from "@/lib/printavoOld";
 import { jobCode, onScan } from "@/lib/scan";
 import Link from "next/link";
@@ -277,6 +278,8 @@ export default function Outbound() {
             {q && <button type="button" className="linkbtn" onClick={() => { setQ(""); qRef.current?.focus(); }}>Clear</button>}
           </span>
         </label>
+        {/* custom box labels: the 10 most recent to reprint, and + New box label (Nick, Dec 3 2026) */}
+        <BoxLabelsPanel />
         {(!stn || labelFor) && <LabelPanel pick={labelFor} perBox={perBox} />}
       </aside>
 
