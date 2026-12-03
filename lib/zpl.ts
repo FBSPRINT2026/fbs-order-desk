@@ -275,7 +275,8 @@ export function customLabelSvg(c: CustomLabel, box = 0, of = 0): string {
     // a word can't break, so the longest word has to fit across on its own (SAMPLES ran off the edge); capitals measured at
     // 0.66 of their height, with a little margin
     const wide = W * 0.94, longest = Math.max(1, ...plain(big).split(/\s+/).map((w) => w.length));
-    const fitsIn = (h: number) => Math.max(1, Math.ceil((plain(big).length * 0.66 * h) / wide));
+    // lines it takes, packing whole words the way the text wraps (counting characters left a gap under KAREN SMITH)
+    const fitsIn = (h: number) => { let n = 1, run = 0; for (const w of plain(big).split(/\s+/).filter(Boolean)) { const ww = w.length * 0.66 * h, sp = run ? 0.3 * h : 0; if (run && run + sp + ww > wide) { n++; run = ww; } else run += sp + ww; } return n; };
     const ok = (h: number) => longest * 0.66 * h <= wide && fitsIn(h) <= 3 && fitsIn(h) * h * 1.05 <= room;
     let fit = 220; while (fit > 40 && !ok(fit)) fit -= 4;
     let h = Math.round(fit * Math.min(1, S)); if (S > 1) { h = Math.round(fit * S); while (h > fit && !ok(h)) h -= 4; }

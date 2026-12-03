@@ -16,7 +16,6 @@ type Kind = CustomLabel["kind"];
 const KINDS: [Kind, string, string][] = [
   ["sizes", "Sizes", "a size grid: numbers, check boxes or blanks"],
   ["list", "List", "what's in it, one thing per line"],
-  ["writein", "Write-in", "blank lines to fill in by hand"],
   ["simple", "Simple", "big words: SAMPLES, a name"],
 ];
 const SETS: [string, string, string[]][] = [
@@ -47,6 +46,8 @@ export default function BoxLabelTool({ popup = false, onClose, onPrinted }: { po
   const [tpls, setTpls] = useState<LabelTemplate[]>([]), [tplName, setTplName] = useState(""), [cur, setCur] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null), [busy, setBusy] = useState(false);
 
+  // Write-in is gone (Nick, Dec 3 2026: "that doesn't do much"): a browser still set to it opens on Sizes
+  useEffect(() => { if (kind === "writein") setKind("sizes"); }, [kind, setKind]);
   const load = () => void labelTemplates().then((r) => { if (r.ok) setTpls(r.list); });
   useEffect(load, []);
 

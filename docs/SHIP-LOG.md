@@ -836,3 +836,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 3:43pm · 1.3.1088 · Nick · Portal customers (the customer rollout tool) off the left menu, Shop Tools and Admin Tools; the page still opens by its address
 - Dec 3 3:49pm · 1.3.1089 · Nick · Box Label: Text size (Small / Normal / Large / Extra large) scales the label's words, lists, size numbers and check boxes; the frame stays the same; templates keep their size
 - Dec 3 3:49pm · 1.3.1090 · Nick · Box Label Simple: the big words never run off the edge (the longest word has to fit), and Text size makes them and the small line smaller or bigger
+- Dec 3 3:51pm · 1.3.1091 · Nick · Box Label: Write-in is gone (Sizes, List, Simple); Simple's big words wrap by whole words so the small line sits right under them
