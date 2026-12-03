@@ -25238,3 +25238,28 @@ main.main .stats.emh-dgzs>button{min-width:120px}
   .stn-act{padding-left:10px;padding-right:10px}.stn-act span{display:none}
   .stn-tr{flex:none}
 }
+/* the Hub's job cards: three across standing up, the facts as navy line icons (Nick, Dec 3 2026) */
+.emh-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:640px){.emh-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.emh-cards{grid-template-columns:minmax(0,1fr)}}
+.emh-card{display:flex;flex-direction:column;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 10px 10px}
+.emh-ct{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:22px}
+.emh-ct .emc-rank{width:22px;height:22px;font-size:11.5px;margin:0 2px 0 0}
+.emh-card .emh-fl,.emh-card .emh-kt{font-size:10.5px;padding:1px 6px;margin:0;vertical-align:0}
+.emh-cn{font:700 12px var(--body);color:var(--ink-3);margin-top:5px}
+.emh-cname{font:800 15.5px var(--body);line-height:1.2;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.emh-cc{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emh-card .emh-pn{font-size:12px}
+.emh-card .emc-need{align-self:flex-start;margin-top:4px;font-size:11.5px}
+.emh-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 6px;margin:8px 0 9px;padding-top:7px;border-top:1px solid var(--line-2,#eef1f5)}
+.emh-facts .emh-f:first-child{grid-column:1/-1}
+.emh-f{display:flex;align-items:center;gap:5px;min-width:0;font:700 12.5px var(--body);color:var(--ink)}
+.emh-f>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emh-f svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--fbs-navy,#1E4E8C);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.emh-f.bad{color:var(--danger)}.emh-f.bad svg{stroke:var(--danger)}
+.emh-f.wait{color:#B86E00}.emh-f.wait svg{stroke:#B86E00}
+.emh-f.dim{color:var(--ink-3)}.emh-f.dim svg{stroke:#9aa3b0}
+.emh-f.blue{color:#0E7DB0}.emh-f.blue svg{stroke:#0E7DB0}
+.emh-ck{font-style:normal;color:var(--ok);font-weight:900}
+.emh-card .emh-vs{margin-top:auto;display:grid;grid-template-columns:1fr 1.6fr;gap:6px}
+.emh-card .emh-view,.emh-card .emh-go{min-height:36px;padding:6px 4px;font-size:13.5px}

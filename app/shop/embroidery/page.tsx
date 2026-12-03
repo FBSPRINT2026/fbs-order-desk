@@ -162,6 +162,40 @@ function JobRow({ j, today, onPick, extra, tag, n }: { /** its place in the list
     <span className={"emc-due" + (late(j.due, today) ? " late" : "")}>{j.due ? (late(j.due, today) ? "Late · " : "") + dayWord(j.due, today) : "No date"}</span>{extra}</div>;
 }
 
+/* the Hub's job card (Nick, Dec 3 2026: option A, three across on the iPad standing up, "monochromatic symbols… in our FBS
+   color tone"): who and what on top, then the facts as navy line icons, only the words colored for late, waiting, not yet */
+const ICON: Record<"due" | "pcs" | "st" | "goods" | "dgz", string> = {
+  due: "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M8 3v4M16 3v4",
+  pcs: "M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z",
+  st: "M4 20L18 6M17 4.5l2.5 2.5M6 14c-3 1-3 4 0 5s5-2 3-4",
+  goods: "M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",
+  dgz: "M6 3h9l4 4v14H6zM15 3v4h4M9 13l2 2 4-4",
+};
+function Fact({ i, tone, children, title }: { i: keyof typeof ICON; tone?: string; children: React.ReactNode; title: string }) {
+  return <span className={"emh-f " + (tone || "")} title={title}><svg viewBox="0 0 24 24" aria-hidden><path d={ICON[i]} /></svg><span>{children}</span></span>;
+}
+function HubCard({ j, today, n, tag, onView, onStart }: { j: EmbJob; today: string; n: number; tag?: boolean; onView: () => void; onStart?: () => void }) {
+  const nb = needWords(j.needBy, today), isLate = late(j.due, today);
+  const dueTxt = !j.due ? "No date" : isLate ? `${new Date(j.due + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })} · late` : dayWord(j.due, today);
+  const g = j.goods, d = j.dgz;
+  return <div className="emh-card">
+    <div className="emh-ct"><span className="emc-rank">{n}</span>{j.priority && <span className="emh-fl pri">⚑ Priority</span>}{j.rush && <span className="emh-fl rush">Rush</span>}{j.firm && <span className="emh-fl firm">Firm</span>}{tag && <span className={"emh-kt " + j.kind}>{KIND_WORD[j.kind]}</span>}</div>
+    <small className="emh-cn" data-notranslate>#{j.number}</small>
+    <b className="emh-cname" data-notranslate>{j.job || "Job"}</b>
+    <small className="emh-cc" data-notranslate>{j.customer}</small>
+    {j.priority && j.priorityNote && <span className="emh-pn">“{j.priorityNote}”</span>}
+    {nb && <span className="emc-need">{nb}</span>}
+    <div className="emh-facts">
+      <Fact i="due" title="Due" tone={isLate ? "bad" : j.due === today ? "blue" : ""}>{dueTxt}</Fact>
+      <Fact i="pcs" title="Pieces">{j.pcs} pcs</Fact>
+      <Fact i="st" title="Stitches">{j.stitches ? `${Math.round(j.stitches / 100) / 10}k` : "—"}</Fact>
+      <Fact i="goods" title="Goods" tone={g === "issue" ? "bad" : g === "counted" ? "" : g === "not" ? "dim" : "wait"}>{g === "counted" ? "Counted" : g === "issue" ? "Goods issue" : g === "here" ? "Here · count" : g === "partial" ? "Partly here" : "Not here"}</Fact>
+      <Fact i="dgz" title="Digitizing" tone={d === "need" ? "bad" : d === "done" ? "blue" : d === "ok" ? "" : "wait"}>{d === "ok" ? <>DST <i className="emh-ck">✓</i></> : d === "done" ? "Sew-out" : d === "sent" ? "Approval" : d === "asked" ? "Requested" : "Digitize"}</Fact>
+    </div>
+    <div className="emh-vs"><button type="button" className="emh-view" onClick={onView}>View</button>{onStart && <button type="button" className="emh-go" onClick={onStart}>▶ Start</button>}</div>
+  </div>;
+}
+
 function JobList({ f, kind, q, sort = "due", onPick, onStart }: { f: EmbFloor; kind: string | null; q: string; sort?: Sort; onPick: (j: EmbJob) => void; onStart?: (j: EmbJob) => void }) {
   const t = q.trim().toLowerCase();
   const list = f.next.filter((j) => (t ? `${j.number} ${j.job} ${j.customer}`.toLowerCase().includes(t) : kind === "all" || j.kind === kind));
@@ -169,12 +203,12 @@ function JobList({ f, kind, q, sort = "due", onPick, onStart }: { f: EmbFloor; k
   let n = 0;
   // what Amanda marks Priority on the order (the same flag the schedule and work order show) sits on top, whatever the sort
   const pri = list.filter((j) => j.priority), rest = list.filter((j) => !j.priority);
-  const card = (j: EmbJob) => <JobRow key={j.orderId} n={++n} j={j} today={f.today} tag={kind === "all" || !!t} extra={<span className="emh-vs"><button type="button" className="emh-view" onClick={() => onPick(j)}>View</button>{onStart && <button type="button" className="emh-go" onClick={() => onStart(j)}>▶ Start</button>}</span>} />;
+  const card = (j: EmbJob) => <HubCard key={j.orderId} n={++n} j={j} today={f.today} tag={kind === "all" || !!t} onView={() => onPick(j)} onStart={onStart ? () => onStart(j) : undefined} />;
   return <>{pri.length > 0 && <div className="emh-pri"><div className="emh-gh pri">⚑ Priority<i>{pri.length} job{pri.length === 1 ? "" : "s"} · {pri.reduce((a, j) => a + j.pcs, 0)} pcs</i><span /></div>
-    <div className="emc-list emh-list">{[...pri].sort((a, b) => dueOf(a).localeCompare(dueOf(b))).map(card)}</div></div>}
+    <div className="emh-cards">{[...pri].sort((a, b) => dueOf(a).localeCompare(dueOf(b))).map(card)}</div></div>}
   {grouped(rest, sort, f.today).map((g) => <div key={g.head}>
     <div className={"emh-gh" + (BAD.has(g.head) ? " bad" : "")}>{g.head}<i>{g.jobs.length} job{g.jobs.length === 1 ? "" : "s"} · {g.jobs.reduce((a, j) => a + j.pcs, 0)} pcs</i><span /></div>
-    <div className="emc-list emh-list">{g.jobs.map(card)}</div>
+    <div className="emh-cards">{g.jobs.map(card)}</div>
   </div>)}</>;
 }
 
