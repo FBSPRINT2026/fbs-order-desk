@@ -894,3 +894,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 4 10:58am · 1.3.1149 · Nick · Shop memory: watch everything's result
 - Dec 4 11:05am · 1.3.1150 · Nick · Shop memory: eLead Promo
 - Dec 4 11:30am · 1.3.1151 · Nick · Shop memory: quick quote pricing, Tricia at McNabb, PO isn't proof approval
+- Dec 4 11:48am · 1.3.1152 · Nick · Shop memory: On Your Left signage rates

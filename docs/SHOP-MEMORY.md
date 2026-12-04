@@ -115,6 +115,11 @@ Bullseye Ventures · ARCIS · Peticolas.
   (set price ÷ qty). Taxed 8.25% (as the Rahr 3-up invoice was). Example: **#50302** FFF5K 3ups, 10,000 front only
   $340 + $15 + $30 + tax = $416.76. Velvet Hammer 10,000 to follow when Sharon sends art.
 
+**On Your Left! — signage** (Eric; from their invoices 2024–2026, Nick Dec 4): banners **$2.99/sq ft**, mesh or 13 oz
+vinyl (5'x10' mesh scaffolding $149.50, 7'x10' $209.30, 10'x3' vinyl $89.70); coroplast 2'x3' **$24**, 2'x1.5' **$15**;
+step & repeat 8'x8' with tube frame $375. Make it as a **Signage** order (More → Order type). Quote #50314 (FFF5K 2027
+AD Exchange rebrand signage, $2,220.26 + tax).
+
 **Cedar Promos — store carts** (every web store: MEI, BMWC, Midway, Perkins, Arning, JC&A, NewBridge, A&A, GBA, ABA)
 - Embroidery $8 (1–11) / $5 (12–24) / $4 (25–49) / $3.50 (50+); hats/beanies/bags $9 / $6 / $5 / $4.75 (counted
   separately); flag-patch hat $11.50 / $8.50 / $7.50 / $7.25; heat transfer $1.50 (Cedar supplies transfers).
