@@ -5,7 +5,7 @@ import { addAward, removeAward } from "@/app/draftpunk/actions";
 import { PLACES } from "@/lib/draftpunk/judging";
 import { F, Win } from "./ui";
 
-export type Award = { id: string; title: string; year: number | null; place: string; image: string; notes: string };
+export type Award = { id: string; title: string; year: number | null; place: string; image: string; notes: string; major?: boolean };
 
 /** the club's awards, each with the picture it was given to use; club admins add them */
 export default function TrophyCase({ admin, onAwards }: { admin: boolean; onAwards?: (a: Award[]) => void }) {
@@ -13,7 +13,7 @@ export default function TrophyCase({ admin, onAwards }: { admin: boolean; onAwar
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState("");
   const load = async () => {
-    const { data } = await createClient().from("dp_awards").select("id, title, year, place, image, notes").order("year", { ascending: false });
+    const { data } = await createClient().from("dp_awards").select("id, title, year, place, image, notes, major").order("year", { ascending: false });
     const a = (data || []) as Award[];
     setAwards(a); onAwards?.(a);
   };
@@ -22,14 +22,47 @@ export default function TrophyCase({ admin, onAwards }: { admin: boolean; onAwar
   return (
     <Win title="Trophy case" note={admin ? <button className="dp-linkbtn" onClick={() => setAdding((v) => !v)}>{adding ? "Close" : "+ Add an award"}</button> : undefined}>
       {!awards.length && !adding && <p className="dp-dim" style={{ margin: 0 }}>Add an award the club won, with the picture you were given to use.</p>}
-      <div className="dp-trophies">
-        {awards.map((a) => (
-          <figure key={a.id} className="dp-trophy">
-            {a.image ? <img src={a.image} alt={a.title} /> : <div className="dp-trophy-blank" aria-hidden="true" />}
-            <figcaption><b>{a.title}</b>{a.year ? <span>{a.year}</span> : null}{a.notes && <small>{a.notes}</small>}</figcaption>
-            {admin && <button className="dp-linkbtn dp-dim" onClick={async () => { if (!confirm(`Take "${a.title}" out of the trophy case?`)) return; const r = await removeAward(a.id); if (r.ok) { try { sessionStorage.removeItem("dp:award"); } catch { /* fine */ } window.location.reload(); } else setMsg(r.msg || ""); }}>Remove</button>}
-          </figure>
-        ))}
+      {/* the major awards on the left (the Ninkasi biggest), every other trophy in a grid beside them (Nick, Dec 3 2026) */}
+      <div className="dp-tc">
+        {(() => {
+          const major = awards.filter((a) => a.major).sort((x, y) => Number(y.place === "ninkasi") - Number(x.place === "ninkasi") || (x.year || 0) - (y.year || 0));
+          const rest = awards.filter((a) => !a.major);
+          const short = (s: string) => s.replace(/^Bluebonnet Brew-off stein · /, "");
+          const remove = (a: Award) => admin ? <button className="dp-linkbtn dp-dim" onClick={async () => { if (!confirm(`Take "${a.title}" out of the trophy case?`)) return; const r = await removeAward(a.id); if (r.ok) { try { sessionStorage.removeItem("dp:award"); } catch { /* fine */ } window.location.reload(); } else setMsg(r.msg || ""); }}>Remove</button> : null;
+          return (
+            <>
+              {!!major.length && (
+                <div className="dp-tc-major">
+                  <div className="dp-tc-h">Major awards<span>{major.length}</span></div>
+                  {major.map((a, i) => i === 0 && a.place === "ninkasi" ? (
+                    <figure key={a.id} className="dp-tc-top">
+                      {a.image ? <img src={a.image} alt={a.title} /> : <div className="dp-trophy-blank" aria-hidden="true" />}
+                      <figcaption><b>{a.title}</b><span>{[a.year, a.notes].filter(Boolean).join(" · ")}</span>{remove(a)}</figcaption>
+                    </figure>
+                  ) : (
+                    <figure key={a.id} className="dp-tc-row">
+                      {a.image ? <img src={a.image} alt={a.title} /> : <div className="dp-trophy-blank" aria-hidden="true" />}
+                      <figcaption><b>{a.title}</b><span>{[a.year, a.notes].filter(Boolean).join(" · ")}</span>{remove(a)}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+              {!!rest.length && (
+                <div className="dp-tc-rest">
+                  <div className="dp-tc-h">{rest.every((a) => a.title.startsWith("Bluebonnet Brew-off stein")) ? "Bluebonnet first-place steins" : "Trophies"}<span>{rest.length}</span></div>
+                  <div className="dp-tc-grid">
+                    {rest.map((a) => (
+                      <figure key={a.id} title={[a.title, a.year, a.notes].filter(Boolean).join(" · ")}>
+                        {a.image ? <img src={a.image} alt={a.title} /> : <div className="dp-trophy-blank" aria-hidden="true" />}
+                        <figcaption><b>{short(a.title)}</b>{remove(a)}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          );
+        })()}
       </div>
       {adding && admin && (
         <form className="dp-row" style={{ marginTop: 12 }} onSubmit={async (e) => { e.preventDefault(); setMsg(""); const r = await addAward(new FormData(e.currentTarget)); if (r.ok) { setAdding(false); try { sessionStorage.removeItem("dp:award"); } catch { /* fine */ } window.location.reload(); } else setMsg(r.msg || "Not saved"); }}>
