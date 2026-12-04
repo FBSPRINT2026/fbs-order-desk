@@ -1772,7 +1772,10 @@ export function InvoiceDoc(p: DocData) {
               // the line's own mockup; the group's first only for its own color (never another color's picture); else the print's logo
               // on the garment's color
               const pic = p.byLine?.[gi]?.[li] || (lineColor(l) === lineColor(g.lines[0]) ? p.mockups[gi]?.[0] : "") || "";
-              const logo = g.imprints.map((d) => (d.design_id ? p.designUrls[d.design_id] : "")).find(Boolean) || "";
+              // no mockup picture: the print's logo as it prints, in its inks on this line's garment color (PrintThumb, the one small
+              // logo picture; Amanda, Dec 3 2026, #50298: the quote showed the raw art, a dark logo, on shirts it prints white on)
+              const logoPrint = g.imprints.find((d) => d.design_id && p.designUrls[d.design_id] && p.designs[d.design_id]);
+              const logo = logoPrint ? p.designUrls[logoPrint.design_id!] : "";
               const sz = invoiceSizes(l.sizes as Record<string, number>);
               const name = [l.brand, l.style].filter(Boolean).join(" ") || l.garment || "Garment";
               // a signage / promo / paper item (lib/simpleOrders.ts): a small picture of it at the left of its line, then its
@@ -1797,7 +1800,7 @@ export function InvoiceDoc(p: DocData) {
                     return <>{ownRows}{its.map((x, k) => <div key={k} className="iv2-note"><b>Personalization:</b> {x.text}{x.size ? ` · Size ${x.size}` : ""} · Qty {x.qty} · {money(x.unit)} each = {money(x.amount)}</div>)}</>; })()}
                   <div className="iv2-det">
                     {gc.wholesale && <div className="iv2-cs">Customer<br />supplied</div>}
-                    {pic ? <img className="iv2-th" src={pic} alt="" /> : <div className={"iv2-th none" + (logo ? " lg" : "")} style={{ ["--sc" as string]: guessHex(lineColor(l)) || "#e8ebf0" }}>{logo && <img src={logo} alt="" />}</div>}
+                    {pic ? <img className="iv2-th" src={pic} alt="" /> : <div className={"iv2-th none" + (logo ? " lg" : "")} style={{ ["--sc" as string]: guessHex(lineColor(l)) || "#e8ebf0" }}>{logoPrint && <PrintThumb d={p.designs[logoPrint.design_id!]} url={printArtUrl(p.designUrls, logoPrint.design_id!, logoPrint)} print={logoPrint} lines={[l]} />}</div>}
                     <div className="iv2-blk">
                       {!l.spec && <div className={"iv2-sz" + (sz.length > 7 ? " many" : "")}>{sz.map(({ z, n, extra }) => { const toDtf = !!lc.dtfQty && n > 0 && g.imprints.some((d) => d.method === "screen" && d.dtf?.sizes?.includes(z)); return <span key={z} className={toDtf ? "z" : n ? (extra ? "x" : "") : "z"}>{sizeLabel(z)}<b>{n}</b>{toDtf ? <small> →DTF</small> : null}</span>; })}</div>}
                       {prints.length > 0 && (

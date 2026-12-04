@@ -594,6 +594,7 @@ html,body,.pdoc,.pdoc *{-webkit-text-size-adjust:100%!important;text-size-adjust
 /* no mockup for this color: the print's logo on the garment's color */
 .pdoc .iv2-th.none.lg{background:var(--sc);display:block;padding:.09in}
 .pdoc .iv2-th.none.lg img{width:100%;height:100%;object-fit:contain;display:block}
+.pdoc .iv2-th.none.lg .logo-thumb{display:block;width:100%;height:100%}
 /* the decoration method line: the same small type as the print lines, never shortened by InkFit */
 .pdoc .iv2-how span{font-size:var(--ikb);color:var(--ink2);line-height:1.35}
 /* setup charges, fees and 2XL+ materials sit in the totals box's column, label and amount together (Oct 30, Nick: "line up

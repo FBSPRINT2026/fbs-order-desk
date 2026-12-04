@@ -7,6 +7,7 @@ import RequestAsk, { isSentRequest } from "@/components/RequestAsk";
 import { ArtSearchContext, PageSearchContext } from "@/components/ArtSearchContext";
 import Link from "next/link";
 import { LogoFace, ShirtView, onShirtsOf } from "@/components/LogoOnShirts";
+import LogoThumb from "@/components/LogoThumb";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import MockupOrderButton from "@/components/MockupOrderButton";
 import { ST, isClosedQuote, statusKey, type Design } from "@/lib/pricing";
@@ -610,7 +611,7 @@ export default function AccountAreas({ simple = false, titleAsk, newMockup, prog
               <div className="pd-card-h"><h3>Your artwork</h3><button type="button" className="pd-link" onClick={() => go("artwork")}>{artCount ? `All ${artCount}` : "Open"}</button></div>
               {favs.length ? (
                 <div className="pd-art">{favs.map((d) => (
-                  <button key={d.id} type="button" title={d.name} onClick={() => go("artwork")}><img src={designUrls[d.id]} alt={d.name} loading="lazy" />{d.starred && <span className="st" aria-label="Favorite">★</span>}</button>
+                  <button key={d.id} type="button" title={d.name} onClick={() => go("artwork")}><LogoThumb d={d} url={designUrls[d.id] || ""} />{d.starred && <span className="st" aria-label="Favorite">★</span>}</button>
                 ))}</div>
               ) : <div className="pd-none">Logos you upload and mockups you make show up here. Star your favorites to keep them on top.</div>}
             </div>
