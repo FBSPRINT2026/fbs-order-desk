@@ -17,6 +17,20 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(to, portal ? 307 : 301);
     }
   }
+  // draftpunk.beer (Nick, Dec 3 2026: "if I type that in it goes right to this… so you don't really see [the portal]"):
+  // the same site and database, its own address. Its home page is the DraftPunk dashboard, a short address (/brews)
+  // shows the DraftPunk page of that name, and a portal page goes to the portal's own address.
+  let dpTo: URL | null = null;
+  if (host === "draftpunk.beer" || host === "www.draftpunk.beer") {
+    const p = request.nextUrl.pathname;
+    const own = p.startsWith("/draftpunk") || p.startsWith("/_next") || p.startsWith("/api") || p.startsWith("/auth") || p === "/robots.txt";
+    if (!own) {
+      if (/^\/(shop|portal|login|proof|print|p|s|j|work|crew|site)(\/|$)/.test(p)) return NextResponse.redirect(`${SITE_URL}${p}${request.nextUrl.search}`, 307);
+      dpTo = request.nextUrl.clone();
+      dpTo.pathname = p === "/" ? "/draftpunk/dashboard" : `/draftpunk${p}`;
+    }
+  }
+  const pass = () => (dpTo ? NextResponse.rewrite(dpTo, { request }) : NextResponse.next({ request }));
   // Sign-in links can land on any page (e.g. the home page) carrying ?code= or ?token_hash=.
   // Send them to the page that finishes signing in.
   const sp = request.nextUrl.searchParams;
@@ -38,7 +52,7 @@ export async function middleware(request: NextRequest) {
     && /^\/(api\/(crew|jobs|work|inks\/batches|print)(\/|$)|crew(\/|$)|j\/|work(\/|$))/.test(request.nextUrl.pathname)) {
     return NextResponse.json({ error: "You're looking as someone else: nothing is saved. Tap Stop at the top to make changes." }, { status: 403 });
   }
-  let response = NextResponse.next({ request });
+  let response = pass();
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     // Settings missing in Vercel: let pages load so the problem is visible instead of a blank error.
     return response;
@@ -50,7 +64,7 @@ export async function middleware(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = pass();
         cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       },
     },
