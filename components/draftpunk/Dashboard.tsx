@@ -68,7 +68,11 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
   const planned = useMemo(() => brews.filter((b) => b.status === "planned" && daysSince(b.brewed_on) <= 0).sort((a, b) => a.brewed_on.localeCompare(b.brewed_on))[0], [brews]);
   const live = useMemo(() => brews.filter((b) => b.status !== "planned" && isFermenting({ ...b, ferment: b.recipe_snapshot?.ferment })), [brews]);
 
-  const cards: ChamberCard[] = useMemo(() => (ch || []).map((c) => {
+  // the keezer is served from, not fermented in: it shows on the On tap card (kind "keezer")
+  const ferm = useMemo(() => (ch || []).filter((c) => c.kind !== "keezer"), [ch]);
+  const keezer = (ch || []).find((c) => c.kind === "keezer");
+  const kRead = keezer ? reads.find((r) => r.chamber_id === keezer.id) : undefined;
+  const cards: ChamberCard[] = useMemo(() => ferm.map((c) => {
     const rd = reads.find((r) => r.chamber_id === c.id);
     const base: ChamberCard = { name: c.name, temp: rd?.temp_f != null ? Number(rd.temp_f) : null, set: rd?.set_f != null ? Number(rd.set_f) : null, vessel: c.vessel || "fermzilla" };
     const b = live.find((x) => x.measured?.chamberId === c.id);
@@ -93,7 +97,7 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
       next: nxt?.name || "Package it", nextSub: nxt ? `${nxt.tempF}° · ${left <= 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`}` : left > 0 ? `in ${left} days` : "when it's ready",
       level: 0.72, busy: !cold && day <= 7,
     } };
-  }), [ch, reads, live, tilts]);
+  }), [ferm, reads, live, tilts]);
 
   // the banner's ideas when nothing is planned: empty chambers, a keg running low, a recipe not brewed in a while
   const ideas = useMemo(() => {
@@ -116,8 +120,8 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
 
   return (
     <div className="dp-dash">
-      {edit != null && ch?.[edit] && <SetTemp chamber={ch[edit]} card={cards[edit]} brew={live.find((x) => x.measured?.chamberId === ch[edit].id)} onClose={() => setEdit(null)}
-        onDone={(set, temp) => { setReads((r) => [{ chamber_id: ch[edit].id, temp_f: temp ?? cards[edit].temp, set_f: set ?? null }, ...r]); setEdit(null); }} />}
+      {edit != null && (edit === -1 ? keezer : ferm[edit]) && <SetTemp chamber={(edit === -1 ? keezer : ferm[edit])!} card={edit === -1 ? { name: keezer!.name, vessel: "fermzilla", temp: kRead?.temp_f != null ? Number(kRead.temp_f) : null, set: kRead?.set_f != null ? Number(kRead.set_f) : null } : cards[edit]} brew={edit === -1 ? undefined : live.find((x) => x.measured?.chamberId === ferm[edit].id)} onClose={() => setEdit(null)}
+        onDone={(set, temp) => { const c = (edit === -1 ? keezer : ferm[edit])!; setReads((r) => [{ chamber_id: c.id, temp_f: temp ?? null, set_f: set ?? null }, ...r]); setEdit(null); }} />}
       <div className="dp-dash-hi"><h1 className="dp-h1">{hello}, {name.split(" ")[0]}</h1><span className="dp-dim">{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
       <div className="dp-dash-ban">
         <span className="dp-dash-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>
@@ -134,14 +138,15 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
           {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link> and they show up here.</p></section>}
           {/* a chamber with beer in it is its drawn card; an empty one is a short row with its temperature */}
           {cards.map((c, i) => c.beer
-            ? <div key={i} className="dp-dash-ch" onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ch?.[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chambersSvg([c]) }} />
+            ? <div key={i} className="dp-dash-ch" onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ferm[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chambersSvg([c]) }} />
             : <div key={i} className="dp-dash-empty"><div><b>{c.name}</b><span>Empty{c.set != null ? " · holding" : ""}</span></div>
                 <Link className="dp-btn" href="/draftpunk?tab=mine">+ Start a brew</Link>
-                <div className="dp-dash-et">{c.temp != null ? <b>{c.temp.toFixed(1)}°</b> : <b className="dp-dim">—</b>}<span>{c.set != null ? (ch?.[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}° ✎</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link its Inkbird</Link> : "Controller off"}</span></div></div>)}
+                <div className="dp-dash-et">{c.temp != null ? <b>{c.temp.toFixed(1)}°</b> : <b className="dp-dim">—</b>}<span>{c.set != null ? (ferm[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}° ✎</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link its Inkbird</Link> : "Controller off"}</span></div></div>)}
         </div>
         <div>
           <section className="dp-card dp-dash-c">
             <div className="dp-dash-h">On tap<span>{kegs.length} pouring</span></div>
+            {keezer && <div className="dp-dash-kz"><span>{keezer.name}</span><b>{kRead?.temp_f != null ? `${Number(kRead.temp_f).toFixed(1)}°` : "—"}</b>{kRead?.set_f != null && (keezer.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(-1)}>Set {Math.round(Number(kRead.set_f))}° ✎</button> : <span>Set {Math.round(Number(kRead.set_f))}°</span>)}</div>}
             {!kegs.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on tap. <Link href="/draftpunk/brewery">Put a keg on</Link></p>}
             {kegs.map((k) => { const p = k.size_gal ? Math.max(0, Math.min(1, k.left_gal / k.size_gal)) : 0; return (
               <div key={k.id} className="dp-dash-tap"><span className="dp-dash-keg"><i style={{ top: `${(1 - p) * 100}%`, background: k.color || "#e58500" }} /></span>

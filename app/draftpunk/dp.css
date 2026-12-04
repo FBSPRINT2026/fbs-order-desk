@@ -631,3 +631,8 @@
   .dp-shell { align-content: start; }
   .dp-phonebar { align-self: start; }
 }
+
+/* the keezer's temperature on the On tap card */
+.dp-dash-kz { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: var(--dp-sunk); }
+.dp-dash-kz span:first-child { flex: 1; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-mute); }
+.dp-dash-kz b { font-size: 20px; font-weight: 800; }

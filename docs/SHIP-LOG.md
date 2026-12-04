@@ -867,3 +867,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 8:58pm · 1.3.1122 · Nick · DraftPunk Home Screen app: pull down from the top to refresh (an iPhone Home Screen app has none of its own)
 - Dec 3 9:07pm · 1.3.1123 · Nick · DraftPunk dashboard banner keeps one size while its ideas rotate: one line on a wide screen, two lines' room on a phone
 - Dec 3 9:07pm · 1.3.1124 · Nick · DraftPunk phone: the orange header keeps one height on every page (a short page like Brew days stretched it to fill the screen)
+- Dec 3 9:16pm · 1.3.1125 · Nick · DraftPunk: all five Inkbirds linked; a keezer is a chamber kind of its own (migration 363), shown with its temperature and Set on the dashboard's On tap card, never as a fermenting chamber or in autopilot's chamber list
