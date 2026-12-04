@@ -10,7 +10,7 @@ export type JobView = {
 
 const WORD: Record<string, [string, string]> = {
   ok: ["Working", "var(--ok)"], stuck: ["Stuck", "var(--danger)"], failing: ["Failing", "var(--danger)"],
-  cut_off: ["Cut off", "var(--danger)"], silent: ["Not running", "var(--warn)"], unknown: ["Not checked yet", "var(--ink-3)"],
+  cut_off: ["Cut off", "var(--danger)"], silent: ["Not running", "var(--warn)"], behind: ["Needs a look", "var(--danger)"], unknown: ["Not checked yet", "var(--ink-3)"],
 };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
 const dur = (ms: number | null) => (ms == null ? "" : ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);

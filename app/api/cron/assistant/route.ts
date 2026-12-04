@@ -1,4 +1,3 @@
-import { driveCheck } from "@/lib/backupDrive";
 import { billReminders } from "@/lib/bills";
 import { NextResponse } from "next/server";
 import { SHOP_NOTIFY_EMAIL } from "@/lib/config";
@@ -24,8 +23,7 @@ async function runGET(req: Request) {
   const admin = createAdminClient();
   const out: Record<string, unknown> = {};
   const t0 = Date.now();
-  // the backup drive at home: a My Day to-do for the owner when it hasn't run, is paused or is nearly full
-  await driveCheck(admin).catch(() => {});
+  // the backup drive at home is watched every 15 minutes with everything else (lib/jobRunner.ts, "backup-drive")
   await healthCheckAlive(admin).catch(() => {});
   // a bill sent 7 days ago with something still unpaid: one reminder for what's left (lib/bills.ts)
   await billReminders(admin).catch(() => {});

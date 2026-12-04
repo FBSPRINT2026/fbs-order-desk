@@ -11,6 +11,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *    it worked, what it said. A run that never ends was cut off at the server's 5-minute limit.
  *  - each job's own backlog is read from the database (`backlog` below), not trusted from the job: how many items wait
  *    and how many it finished in the last hour. Work waiting with nothing finishing is a stuck job, whatever the job thinks.
+ *  - what each one is for is checked too (`check`): the newest finished backup, the backup drive at home, the time
+ *    clock, label printers, mailboxes, both timers. A job that runs and produces nothing is "behind" (Dec 4 2026).
  *  - every 15 minutes `checkJobs` (/api/jobs/health) decides each job's state: ok, stuck (work waits, nothing moves),
  *    failing (its last runs all failed), cut off (its runs keep hitting the time limit), silent (it hasn't run when it
  *    should have). A job that isn't ok puts one to-do on the owner's My Day saying which job and why; the to-do closes
@@ -32,10 +34,73 @@ export type JobDef = {
   weekdays?: boolean;
   /** what waits for it and what it finished in the last hour, read from the database */
   backlog?: (admin: SupabaseClient) => Promise<{ waiting: number; movedHour: number; note?: string }>;
+  /** what it's for, checked by itself: "" when the result is there, else what's wrong in a sentence. A job can run
+   *  every time and still produce nothing (the weekly backup, Nov 13 – Dec 4 2026), and some things aren't our runs
+   *  at all (the backup drive at home, the time clock, label printers): this is how those are watched. */
+  check?: (admin: SupabaseClient) => Promise<string>;
+  /** watched only through `check` (no runs of its own to judge) */
+  noRuns?: boolean;
 };
 
 const count = async (q: PromiseLike<{ count: number | null }>) => (await q).count || 0;
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+
+const hrs = (iso: string | null | undefined) => (iso ? (Date.now() - Date.parse(iso)) / 3600e3 : Infinity);
+const shopHours = () => { const c = central(); return !["Sat", "Sun"].includes(c.wd) && c.h >= 8 && c.h < 17; };
+
+/** the weekly backup's result: a full backup finished and copied to Dropbox within 8 days, and none half built for a day */
+async function backupProblem(a: SupabaseClient) {
+  const { data } = await a.from("data_backups").select("status, created_at, dropbox").eq("kind", "full").order("created_at", { ascending: false }).limit(20);
+  const rows = (data || []) as { status: string; created_at: string; dropbox: { done?: boolean } | null }[];
+  const good = rows.find((r) => r.status === "done" && r.dropbox?.done);
+  const building = rows.find((r) => r.status === "building");
+  if (building && hrs(building.created_at) > 24) return `A backup started ${when(building.created_at)} is still being built.${good ? ` The last finished one is from ${when(good.created_at)}.` : ""}`;
+  if (!good) return "No finished backup is in Dropbox.";
+  if (hrs(good.created_at) > 8 * 24) return `The last backup copied to Dropbox is from ${when(good.created_at)} (${Math.floor(hrs(good.created_at) / 24)} days ago).`;
+  return "";
+}
+
+/** both timers: Vercel's can't start our jobs without its secret, and the database's keeps its own record of failures */
+async function schedulerProblem(a: SupabaseClient) {
+  // Nov 10 – Dec 3 2026: CRON_SECRET went missing in Vercel and every Vercel-timed job (the weekly backup, the daily
+  // checks…) was turned away without a word
+  if (!process.env.CRON_SECRET) return "Vercel's timer can't start the daily checks or the weekly backup: CRON_SECRET is missing in Vercel (Nick adds it).";
+  const { data, error } = await a.rpc("cron_health");
+  if (error) return `Couldn't read the database's timer: ${error.message}`;
+  const rows = (data || []) as { jobname: string; active: boolean; runs: number; fails: number; last_error: string | null }[];
+  const off = rows.filter((r) => !r.active).map((r) => r.jobname);
+  const bad = rows.filter((r) => r.runs >= 4 && r.fails / r.runs > 0.5);
+  const parts = [
+    ...bad.map((r) => `${r.jobname} failed ${r.fails} of ${r.runs} times in 2 hours (${r.last_error || "no message"})`),
+    ...(off.length ? [`switched off: ${off.join(", ")}`] : []),
+  ];
+  return parts.length ? `The database's timer: ${parts.join("; ")}.` : "";
+}
+
+/** every clock on the wall checks in about once a minute; one quiet for 30 minutes from 5 AM to 8 PM is off or offline */
+async function clockProblem(a: SupabaseClient) {
+  const c = central();
+  if (c.h < 5 || c.h >= 20) return "";
+  const { data } = await a.from("timeclock_devices").select("name, last_seen_at").eq("active", true);
+  const off = ((data || []) as { name: string; last_seen_at: string | null }[]).filter((d) => hrs(d.last_seen_at) > 0.5);
+  return off.map((d) => `${d.name} hasn't checked in since ${when(d.last_seen_at)}: punches aren't coming in. Is it on and on the network?`).join(" ");
+}
+
+/** a label printer's relay asks for labels while its computer is on; quiet an hour in shop hours, labels won't print there */
+async function relayProblem(a: SupabaseClient) {
+  if (!shopHours()) return "";
+  const { data } = await a.from("print_relays").select("name, last_seen_at").eq("revoked", false);
+  const off = ((data || []) as { name: string; last_seen_at: string | null }[]).filter((r) => r.last_seen_at && hrs(r.last_seen_at) > 1);
+  return off.map((r) => `${r.name}'s label printer relay hasn't checked in since ${when(r.last_seen_at)}: labels sent there won't print. Is that computer on with its relay running?`).join(" ");
+}
+
+/** a mailbox that hasn't read mail for an hour, or whose last try failed */
+async function mailboxProblem(a: SupabaseClient) {
+  const { data } = await a.from("mail_accounts").select("email, last_ok_at, last_error, last_error_at").eq("enabled", true);
+  const bad = ((data || []) as { email: string; last_ok_at: string | null; last_error: string | null; last_error_at: string | null }[])
+    .filter((m) => hrs(m.last_ok_at) > 1 && (!m.last_error_at || hrs(m.last_error_at) < hrs(m.last_ok_at) || !m.last_ok_at));
+  return bad.map((m) => `${m.email} hasn't read mail since ${when(m.last_ok_at)}${m.last_error ? ` (${m.last_error.slice(0, 120)})` : ""}.`).join(" ");
+}
 
 export const JOBS: JobDef[] = [
   { key: "qbo-sync", label: "QuickBooks sync", what: "Sends invoices, payments, credits and customers to QuickBooks", quiet: 45,
@@ -70,8 +135,15 @@ export const JOBS: JobDef[] = [
   { key: "assistant", label: "Daily checks", what: "The Assistant's daily follow-ups, bill reminders and the backup drive check", quiet: 26 * 60 },
   { key: "corrections", label: "Overnight corrections review", what: "Gathers the day's AI corrections for review", quiet: 26 * 60 },
   { key: "sep-coach", label: "Separation coach", what: "The nightly separation lessons", quiet: 26 * 60 },
-  { key: "backup", label: "Weekly Dropbox backup", what: "Copies the database and files to Dropbox every Sunday", quiet: 8 * 24 * 60 },
+  { key: "backup", label: "Weekly Dropbox backup", what: "Copies the database and files to Dropbox every week", quiet: 8 * 24 * 60, check: backupProblem },
   { key: "job-health", label: "This health check", what: "Checks every background job every 15 minutes", quiet: 45 },
+  // things that aren't our own runs: checked by what they produce
+  { key: "scheduler", label: "Schedulers", what: "Vercel's and the database's timers that start every job above", noRuns: true, check: schedulerProblem },
+  { key: "backup-drive", label: "Backup drive at home", what: "Copies the whole Dropbox to the FBS Backup drive every night", noRuns: true,
+    check: async (a) => { const { driveState, driveProblem } = await import("@/lib/backupDrive"); return driveProblem((await driveState(a)).st).replace(/^Backup drive: /, ""); } },
+  { key: "time-clock", label: "Time clock on the wall", what: "The ZKTeco clock sends every punch as it happens", noRuns: true, check: clockProblem },
+  { key: "label-printers", label: "Label printers", what: "Each shop computer's Zebra relay picks up box labels", noRuns: true, check: relayProblem },
+  { key: "mailboxes", label: "Mailboxes", what: "Each connected mailbox signs in and reads mail", noRuns: true, check: mailboxProblem },
 ];
 export const jobDef = (key: string) => JOBS.find((j) => j.key === key);
 
@@ -96,7 +168,12 @@ export function watched<A extends unknown[]>(key: string, handler: (req: Request
     const done = async (fields: Record<string, unknown>) => { if (id) await admin.from("job_runs").update({ finished_at: new Date().toISOString(), ms: Date.now() - t0, ...fields }).eq("id", id).then(() => null, () => null); };
     try {
       const res = await handler(req, ...rest);
-      if (res.status === 401 || res.status === 403) { if (id) await admin.from("job_runs").delete().eq("id", id).then(() => null, () => null); return res; }
+      // a person not signed in isn't a run; a timer turned away is a failure (Nov 10 – Dec 3 2026: Vercel's timer lost its
+      // secret, every weekly backup was turned away, and nothing was written down)
+      const ua = (req.headers.get("user-agent") || "").toLowerCase();
+      const fromTimer = ua.includes("vercel-cron") || ua.includes("pg_net") || req.headers.has("x-sync-token");
+      if ((res.status === 401 || res.status === 403) && !fromTimer) { if (id) await admin.from("job_runs").delete().eq("id", id).then(() => null, () => null); return res; }
+      if (res.status === 401 || res.status === 403) { await done({ ok: false, status: res.status, error: "The timer was turned away (its secret or token doesn't match)." }); return res; }
       let body: Record<string, unknown> | null = null;
       if ((res.headers.get("content-type") || "").includes("json")) body = await res.clone().json().catch(() => null);
       const j = (body?.job && typeof body.job === "object" ? body.job : body) as Record<string, unknown> | null;
@@ -111,7 +188,7 @@ export function watched<A extends unknown[]>(key: string, handler: (req: Request
 }
 
 type Run = { job: string; started_at: string; finished_at: string | null; ok: boolean | null; error: string | null };
-export type JobState = "ok" | "stuck" | "failing" | "cut_off" | "silent";
+export type JobState = "ok" | "stuck" | "failing" | "cut_off" | "silent" | "behind";
 export type JobRow = { job: string; state: JobState; why: string | null; since: string | null; task_id: string | null; checked_at: string | null; last_run: string | null; last_ok: string | null; waiting: number | null; moved_hour: number | null };
 
 /** Central time, for "only in the mornings" */
@@ -119,7 +196,8 @@ const central = () => { const p = new Intl.DateTimeFormat("en-US", { timeZone: "
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
 
 /** one job's state from its runs and its backlog */
-function judge(def: JobDef, runs: Run[], bl: { waiting: number; movedHour: number } | null, watchFrom: number): { state: JobState; why: string } {
+function judge(def: JobDef, runs: Run[], bl: { waiting: number; movedHour: number } | null, watchFrom: number, result: string): { state: JobState; why: string } {
+  if (def.noRuns) return result ? { state: "behind", why: result } : { state: "ok", why: "" };
   const now = Date.now();
   const finished = runs.filter((r) => r.finished_at);
   // started more than 6 minutes ago and never finished: the server cut it off
@@ -144,6 +222,8 @@ function judge(def: JobDef, runs: Run[], bl: { waiting: number; movedHour: numbe
     const watched = now - watchFrom > def.quiet * 60_000;
     if (watched && inHours && workday && now - lastStart > def.quiet * 60_000) return { state: "silent", why: `It hasn't run since ${when(runs[0]?.started_at || null)} (it should run at least every ${def.quiet >= 120 ? `${Math.round(def.quiet / 60)} hours` : `${def.quiet} minutes`}).` };
   }
+  // it runs, but what it's for isn't there
+  if (result) return { state: "behind", why: result };
   return { state: "ok", why: "" };
 }
 
@@ -169,7 +249,8 @@ export async function checkJobs(admin: SupabaseClient) {
     const mine = ((runsAll || []) as Run[]).filter((r) => r.job === def.key);
     const recent = mine.filter((r, i) => i < 5 || r.started_at >= ago(70)).filter((r) => r.started_at >= since || mine.indexOf(r) < 5);
     const bl = def.backlog ? await def.backlog(admin).catch(() => null) : null;
-    const { state, why } = judge(def, recent, bl, watchFrom);
+    const result = def.check ? await def.check(admin).catch((e) => `Couldn't check it: ${e instanceof Error ? e.message : String(e)}`) : "";
+    const { state, why } = judge(def, recent, bl, watchFrom, result);
     const p = prev.get(def.key);
     const row: Partial<JobRow> & { job: string } = {
       job: def.key, state, why: why || null, checked_at: new Date().toISOString(),
@@ -180,7 +261,7 @@ export async function checkJobs(admin: SupabaseClient) {
     // the owner's to-do: one while it's not ok; done by itself once it is
     if (state !== "ok" && owner) {
       const open = row.task_id ? (await admin.from("tasks").select("id, status").eq("id", row.task_id).maybeSingle()).data : null;
-      const title = `Background job stuck: ${def.label}`.slice(0, 200);
+      const title = `Needs a look: ${def.label}`.slice(0, 200);
       const notes = `${why}\n\n${def.what}. Settings → Background jobs shows its last runs.`;
       if (open?.status === "open") await admin.from("tasks").update({ notes }).eq("id", open.id);
       else if (!open || open.status === "done") {

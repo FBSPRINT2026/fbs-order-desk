@@ -890,3 +890,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 4 10:48am · 1.3.1145 · Nick · Shop memory is shared: Nick's and Amanda's sessions both read and add to it (who and when on each entry)
 - Dec 4 10:49am · 1.3.1146 · Nick · Background jobs: a job is only called not running once the watcher has been writing runs down longer than its quiet time (the first check flagged every job)
 - Dec 4 10:50am · 1.3.1147 · Nick · Shop memory: background jobs are on
+- Dec 4 10:57am · 1.3.1148 · Nick · Watch everything: each background job's result is checked too (the newest finished backup, the backup drive, the time clock, label printers, mailboxes, both timers); a timer turned away now counts as a failure; the weekly backup can finish any night
