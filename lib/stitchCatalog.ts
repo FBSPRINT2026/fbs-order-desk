@@ -184,7 +184,13 @@ export async function readRound(admin: SupabaseClient, deadline: number, limit =
             if (!up.error) { pic_path = p; pic_from = "emb"; }
           }
         }
-        await admin.from("stitch_files").update({ hash, info, pic_path, pic_from, size: buf.byteLength, status: "read", error: null, updated_at: now }).eq("id", f.id);
+        // a file's own text can hold characters the database won't store (a DST's title padded with NUL bytes, Dec 4 2026
+        // "Tripple C- DST.dst"): they're taken out, and a save that's still refused marks the file, never leaves it "new"
+        // (the refused save was counted as read, so every round read the same two files over and over until its time ran out)
+        const clean = (v: unknown): unknown => typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim()
+          : Array.isArray(v) ? v.map(clean) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v;
+        const { error: saveErr } = await admin.from("stitch_files").update({ hash, info: clean(info), pic_path, pic_from, size: buf.byteLength, status: "read", error: null, updated_at: now }).eq("id", f.id);
+        if (saveErr) throw new Error(`Couldn't save what was read: ${saveErr.message}`);
         read++;
       } catch (e) { await fail(f, e); }
     }
@@ -203,12 +209,16 @@ export async function catalogRound(admin: SupabaseClient, ms = 240_000) {
   if (s2.portalAt !== day) { out.portal = await scanPortal(admin); s2.portalAt = day; }
   if (s2.emailAt !== day) { out.email = await scanEmail(admin); s2.emailAt = day; }
   await saveState(admin, { state: s2 });
-  const reads = { read: 0, copies: 0, errors: 0 };
+  const reads: { read: number; copies: number; errors: number; stuck?: number } = { read: 0, copies: 0, errors: 0 };
   const stopAt = deadline - Math.min(20_000, ms * 0.1);
   while (Date.now() < stopAt) {
+    const { count: before } = await admin.from("stitch_files").select("id", { count: "exact", head: true }).eq("status", "new");
     const r = await readRound(admin, stopAt);
     reads.read += r.read; reads.copies += r.copies; reads.errors += r.errors;
     if (!r.read && !r.copies && !r.errors) break;
+    // a pass that left as many files waiting as it found went nowhere: stop instead of reading them again until time runs out
+    const { count: after } = await admin.from("stitch_files").select("id", { count: "exact", head: true }).eq("status", "new");
+    if ((after ?? 0) >= (before ?? 0)) { reads.stuck = after ?? 0; break; }
   }
   out.reads = reads;
   return out;
