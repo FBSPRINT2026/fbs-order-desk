@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { MailAccount } from "@/lib/mail/config";
 import { fixBodiesEws, fixBodiesSlow } from "@/lib/mail/cache";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const maxDuration = 300;
  * minutes by the database schedule (mail_bodies_tick, migration 139) with the sync token. Skips a mailbox whose mail
  * check is running (the server only allows a couple of connections).
  */
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const admin = createAdminClient();
   const { data: ps } = await admin.from("printavo_sync").select("token").eq("id", 1).single();
   if (req.headers.get("x-sync-token") !== (ps as { token: string } | null)?.token) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
@@ -49,3 +50,6 @@ async function work(admin: ReturnType<typeof createAdminClient>) {
   }
   console.info(`mail bodies ${JSON.stringify(out)}`);
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("mail-bodies", runGET);

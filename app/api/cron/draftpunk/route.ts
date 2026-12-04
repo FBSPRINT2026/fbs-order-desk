@@ -7,6 +7,7 @@ import { normalize } from "@/lib/draftpunk/defaults";
 import { sendEmail } from "@/lib/email";
 import { SITE_URL } from "@/lib/config";
 import type { Recipe } from "@/lib/draftpunk/types";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
  *    fought: a mismatch is an alarm instead);
  * 3. emails the brewer each alarm, at most once every 6 hours per kind.
  */
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   const admin = createAdminClient();
@@ -79,3 +80,6 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({ ok: true, ran: out });
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("draftpunk", runGET);

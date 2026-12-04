@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/supabase/server";
 import { aiState } from "@/lib/ai/claude";
 import { morningOrders } from "@/lib/ai/morningOrders";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const maxDuration = 300;
 // The morning run (lib/ai/morningOrders.ts): portal requests for the order trainings set to "make them by themselves"
 // are made at 6 AM shop time on weekdays. Vercel Cron (vercel.json) calls it every 15 minutes around then, in UTC, so it
 // works out the shop's own hour and only runs from 6:00 to 7:59 (summer or winter time); each call makes what fits.
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   const now = new Date();
@@ -35,3 +36,6 @@ export async function POST(req: Request) {
   const only = Array.isArray(b.only) ? b.only.map(String).slice(0, 50) : undefined;
   return NextResponse.json({ ok: true, ...(await morningOrders(admin, Date.now() + 290_000, { only, by: String(v.email || "") })) });
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("morning-orders", runGET);

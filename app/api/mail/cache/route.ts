@@ -5,6 +5,7 @@ import type { MailAccount } from "@/lib/mail/config";
 import { cacheAccount } from "@/lib/mail/cache";
 import { inboxSig, writeBrief } from "@/lib/mail/brief";
 import { organizerFor } from "@/lib/mail/mirror";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export const maxDuration = 60;
  * Email cached mode: keep the last 45 days of each connected mailbox in mail_cache (lib/mail/cache.ts). Called every
  * 2 minutes (odd minutes) by the database schedule (mail_cache_tick, migration 129) with the sync token.
  */
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const admin = createAdminClient();
   const { data: ps } = await admin.from("printavo_sync").select("token").eq("id", 1).single();
   if (req.headers.get("x-sync-token") !== (ps as { token: string } | null)?.token) {
@@ -55,3 +56,6 @@ export async function GET(req: Request) {
   await Promise.race([summaries, new Promise((r) => setTimeout(r, Math.max(0, deadline + 4000 - Date.now())))]);
   return NextResponse.json({ ok: true, mailboxes: out });
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("mail-cache", runGET);

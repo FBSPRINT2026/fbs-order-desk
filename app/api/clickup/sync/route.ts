@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/supabase/server";
 import { catchUpClickUpFiles, syncClickUp } from "@/lib/clickup";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,5 +47,5 @@ async function run(req: Request) {
   });
   return NextResponse.json(r);
 }
-export const GET = run;
+export const GET = watched("clickup", run);
 export const POST = run;

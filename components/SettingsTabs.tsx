@@ -45,6 +45,7 @@ export const SETTINGS_GROUPS: Group[] = [
     { label: "Dropbox & backups", note: "Where art files live, the home backup drive, and restore points", paths: [["/shop/settings/dropbox", ""]], words: "dropbox files backup drive restore point" },
     { label: "Canva", note: "Canva designs", paths: [["/shop/settings/canva", ""]], words: "canva designs" },
     { label: "Service status", note: "Is each outside service working", paths: [["/shop/settings/status", ""]], words: "status stax claude sanmar working keys" },
+    { label: "Background jobs", note: "Everything the site does by itself (QuickBooks sync, email, the DST Finder…), whether it's working, and its last runs", paths: [["/shop/settings/background", ""]], words: "background jobs sync cron stuck failing health catalog running" },
   ] },
 ];
 /** settings that live on their own pages, listed at the bottom so they can be found from here too */

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/supabase/server";
 import { catalogRound } from "@/lib/stitchCatalog";
 import { describeRound, groupLogos } from "@/lib/stitchFinder";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const maxDuration = 300;
  * token by hand, or anyone on the staff from the DST Finder page (Scan again). Each round lists what's new in the FBS
  * Embroidery Folder, the Printavo, portal and email files once a day, then reads files until its time is up.
  */
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const admin = createAdminClient();
   const secret = process.env.CRON_SECRET;
   const cron = !!secret && req.headers.get("authorization") === `Bearer ${secret}`;
@@ -50,3 +51,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("stitch-catalog", runGET);

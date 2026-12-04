@@ -5,6 +5,7 @@ import { uaPunches, uaRaw, uaSkipped, uaUserFields, uaUsers, uattendReady, type 
 import { addDays, localDay, localToIso } from "@/lib/timeclock";
 import { settleDoubleEntries } from "@/lib/timeclockServer";
 import { allRows } from "@/lib/readAll";
+import { watched } from "@/lib/jobRunner";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -112,7 +113,7 @@ async function record(admin: Admin, ok: boolean, info: unknown, error = "") {
   await admin.from("uattend_sync").update(ok ? { last_run_at: now, last_ok_at: now, last_error: null, last_error_at: null, last_summary: info } : { last_run_at: now, last_error: error.slice(0, 500), last_error_at: now }).eq("id", 1);
 }
 
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const admin = createAdminClient();
   const { data: ps } = await admin.from("printavo_sync").select("token").eq("id", 1).single();
   if (!ps || req.headers.get("x-sync-token") !== (ps as { token: string }).token) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
@@ -203,3 +204,6 @@ export async function POST(req: Request) {
     return NextResponse.json(s);
   } catch (e) { const m = e instanceof Error ? e.message : String(e); await record(admin, false, null, m); return NextResponse.json({ error: m }, { status: 502 }); }
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("uattend", runGET);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runQuickDrop, type QuickDropRow } from "@/lib/quickDrop";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export const maxDuration = 300;
  * Runs the waiting Portal Quick Drop requests (lib/quickDrop.ts), oldest first, one at a time. Called every minute by the
  * database's schedule while a request waits (pg_cron → quick_drop_tick, with the sync token, like the other server jobs).
  */
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const admin = createAdminClient();
   const tok = req.headers.get("x-sync-token");
   const { data: s } = tok ? await admin.from("printavo_sync").select("token").eq("id", 1).single() : { data: null };
@@ -34,3 +35,6 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({ done });
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("quick-drop", runGET);

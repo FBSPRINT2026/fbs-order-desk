@@ -6,6 +6,7 @@ import { resolvePending } from "@/lib/manifest";
 import { aiMatchPending } from "@/lib/goodsAi";
 import { checkManifestMail } from "@/lib/manifestMail";
 import { osCatalogDue, osCatalogSync, osTrackingPass } from "@/lib/onestop";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export const maxDuration = 300;
  * GET : the database schedule (hourly, Mon–Fri 6 a.m.–6 p.m. Central), with the sync key.
  * POST: staff, the "Attempt to Relink Orders" button on Goods & Receiving ({ force } has the AI look at every shipment again).
  */
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const admin = createAdminClient();
   const { data: s } = await admin.from("printavo_sync").select("token").eq("id", 1).single();
   if (!s || req.headers.get("x-sync-token") !== s.token) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
@@ -56,3 +57,6 @@ async function go(admin: ReturnType<typeof createAdminClient>, opts: { force?: b
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 }); }
   finally { await admin.rpc("printavo_sync_release", { p_job: "goods-ai" }); }
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("goods-match", runGET);

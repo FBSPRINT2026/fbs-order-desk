@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { backupRound, dropboxRound, startBackup } from "@/lib/backupFull";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const maxDuration = 300;
  * next: carry on a backup that's being built, copy a finished one to Dropbox, or start this week's if the last one is
  * 6+ days old (CRON_SECRET set again Dec 3 2026; it had gone missing after Nov 10 and three Sundays were skipped). Nothing to do: it says so. Needs CRON_SECRET (as the daily Assistant), or the sync token to run a round by hand. lib/backupFull.ts does the work.
  */
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const admin = createAdminClient();
   // Vercel Cron (CRON_SECRET), or the sync token for running a round by hand (the same guard as the other server jobs)
   const secret = process.env.CRON_SECRET;
@@ -34,3 +35,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("backup", runGET);

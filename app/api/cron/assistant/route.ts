@@ -8,6 +8,7 @@ import { mergeSettings } from "@/lib/pricing";
 import { aiState } from "@/lib/ai/claude";
 import { processEmailActivity } from "@/lib/ai/email";
 import { emailButton, sendEmail, siteUrl } from "@/lib/email";
+import { healthCheckAlive, watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export const maxDuration = 60;
 // Vercel sends it as "Authorization: Bearer <CRON_SECRET>".
 //   1. With "daily digest" on: emails the shop today's follow-up list.
 //   2. With AI on and "read emails" on: reads stored emails it hasn't read yet (as many as fit in the time limit).
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   const admin = createAdminClient();
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
   const t0 = Date.now();
   // the backup drive at home: a My Day to-do for the owner when it hasn't run, is paused or is nearly full
   await driveCheck(admin).catch(() => {});
+  await healthCheckAlive(admin).catch(() => {});
   // a bill sent 7 days ago with something still unpaid: one reminder for what's left (lib/bills.ts)
   await billReminders(admin).catch(() => {});
 
@@ -65,3 +67,6 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({ ok: true, ...out });
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("assistant", runGET);

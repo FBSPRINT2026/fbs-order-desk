@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/supabase/server";
 import type { MailAccount } from "@/lib/mail/config";
 import { runAccount } from "@/lib/mail/run";
+import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const maxDuration = 60;
  * Read new mail in every connected staff mailbox (Inbox + Sent Items), longest-waiting first, until the minute is
  * nearly up. Called every 2 minutes by the database schedule (mail_sync_tick, migration 107) with the sync token.
  */
-export async function GET(req: Request) {
+async function runGET(req: Request) {
   const admin = createAdminClient();
   const { data: ps } = await admin.from("printavo_sync").select("token").eq("id", 1).single();
   if (req.headers.get("x-sync-token") !== (ps as { token: string } | null)?.token) {
@@ -31,3 +32,6 @@ export async function GET(req: Request) {
   }
   return NextResponse.json({ ok: true, mailboxes: out });
 }
+
+/** written down as it runs, and checked every 15 minutes (lib/jobRunner.ts) */
+export const GET = watched("mail-sync", runGET);
