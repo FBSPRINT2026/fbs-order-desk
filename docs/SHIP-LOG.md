@@ -892,3 +892,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 4 10:50am · 1.3.1147 · Nick · Shop memory: background jobs are on
 - Dec 4 10:57am · 1.3.1148 · Nick · Watch everything: each background job's result is checked too (the newest finished backup, the backup drive, the time clock, label printers, mailboxes, both timers); a timer turned away now counts as a failure; the weekly backup can finish any night
 - Dec 4 10:58am · 1.3.1149 · Nick · Shop memory: watch everything's result
+- Dec 4 11:05am · 1.3.1150 · Nick · Shop memory: eLead Promo

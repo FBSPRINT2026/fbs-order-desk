@@ -149,6 +149,12 @@ commission.
 
 **Illusive / ILSV Apparel** (wholesale): sends **Printavo work-order links** only (see §7).
 
+**eLead Promo** (Tina Knight, tina@eleadpromo.com; portal customer "eLeadPromo"): promo distributor; sends a commonsku
+PO (PDF) + art per job, goods shipped to us (usually SanMar, she sends tracking), ships to her end client. **Bill what
+the PO says** (the price on her PO is the agreed price): #50309 / PO 70478 Signify Health K528 polos, left chest
+embroidery $7.50/pc + digitizing $60 = $262.50 (Nick, Dec 4). She wants an order confirmation (PO received, art
+received, proof timing) before the proof.
+
 **33 iNK** (Jordan): one invoice in 2026 (#34146, QOTSA tour shirts, $23,631.97, paid).
 
 **Aubrey ISD** (Tera Murphy): gift blankets (#27286, Nov 2024) with a 2" × 3.5" holiday sticker — files in Dropbox
