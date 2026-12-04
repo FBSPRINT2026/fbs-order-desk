@@ -157,7 +157,12 @@ received, proof timing) before the proof.
 
 **33 iNK** (Jordan): one invoice in 2026 (#34146, QOTSA tour shirts, $23,631.97, paid).
 
-**Aubrey ISD** (Tera Murphy): gift blankets (#27286, Nov 2024) with a 2" × 3.5" holiday sticker — files in Dropbox
+**Quick embroidered-garment quotes (retail, we supply the goods):** our SanMar cost × 1.2 + $10 per piece (the $10 covers
+the embroidery); quote 2XL+ at their own cost. The portal's SanMar lookup (/api/ss/lookup?supplier=sanmar) gives our
+account's prices, the same as being logged in. For schools, budget picks only (no Brooks Brothers / Mercer+Mettle)
+(Nick, Dec 4). Popular quarter zips: ST357/LST357, 18810, PC78Q, PC850Q, K880/LK880.
+
+**Aubrey ISD** (Tera Murphy) · also **Tricia Noyes** (tnoyes@aubreyisd.net), McNabb Middle School secretary: gift blankets (#27286, Nov 2024) with a 2" × 3.5" holiday sticker — files in Dropbox
 `/Nick Backup Folder/Working Files/Aubrey Sticker 2x3.5*.pdf`.
 
 ## 6. Money routines
@@ -222,6 +227,8 @@ received, proof timing) before the proof.
 
 ## 10. Lessons (mistakes not to repeat)
 
+- Dec 4: saved eLead #50309 as "Approved order" because Tina sent a PO — **a customer's PO isn't the proof approval**;
+  when their PO asks for a proof, save it as a quote until it's approved (Approved also sends the invoice to QuickBooks).
 - Dec 4: made the On Your Left flyers as a garment invoice — **use Paper printing** for flyers.
 - Dec 4: didn't save the 3-up pricing as **program pricing** until asked — save customer pricing on their Programs page.
 - Dec 4: the weekly Dropbox backup hadn't finished since Nov 13 and Nick found it — **watch everything's result, not just
