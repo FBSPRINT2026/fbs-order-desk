@@ -49,7 +49,7 @@ export default function Chambers({ userId }: { userId: string }) {
       <details style={{ marginTop: 12 }}>
         <summary className="dp-dim" style={{ cursor: "pointer" }}>Log a chamber from Home Assistant or a script instead</summary>
         <p>POST JSON to your address: <code>{"{\"chamber\":\"Chamber 1\",\"temp\":66.2,\"setpoint\":66,\"unit\":\"F\"}"}</code></p>
-        {url ? <input readOnly value={url.replace("/tilt?", "/log?")} onFocus={(e) => e.currentTarget.select()} /> : <button className="dp-btn" onClick={() => tiltUrl().then(setUrl)}>Show my address</button>}
+        {url ? <input readOnly value={url.replace(/\/tilt\/(.+)$/, "/log?k=$1")} onFocus={(e) => e.currentTarget.select()} /> : <button className="dp-btn" onClick={() => tiltUrl().then(setUrl)}>Show my address</button>}
       </details>
     </Win>
   );

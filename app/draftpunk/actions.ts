@@ -52,7 +52,7 @@ export async function tiltUrl(): Promise<string> {
     await admin.from("dp_brewers").update({ tilt_key: key }).eq("user_id", me.userId);
   }
   const { SITE_URL } = await import("@/lib/config");
-  return `${SITE_URL}/api/draftpunk/tilt?k=${key}`;
+  return `${SITE_URL}/api/draftpunk/tilt/${key}`;
 }
 
 /**
