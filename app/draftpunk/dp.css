@@ -505,3 +505,7 @@
 .dp-dash-ic { width: 40px; height: 40px; }
 .dp-dash-et b { font-size: 22px; }
 .dp-side .dp-navg { margin-bottom: 8px; }
+/* the footer on a white band across the menu, and the award sitting right on top of it, not cut off (Nick, Dec 3 2026) */
+.dp-app .dp-side { padding-bottom: 0; }
+.dp-app .dp-side .dp-me { margin: auto -14px 0; padding: 12px 22px; background: #fff; border-top: 1px solid var(--dp-line); z-index: 2; }
+.dp-app .dp-side > .dp-side-award { bottom: 56px; }
