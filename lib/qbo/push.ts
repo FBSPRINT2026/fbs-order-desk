@@ -523,7 +523,7 @@ export class Pusher {
       if (r2(+p.amount) < 0) return { status: "skipped", reason: `The other half of a credit moved to another invoice (${(p as { note?: string }).note || ""}); see that invoice's payment.` };
       return this.applyCredit(row, p, o);
     }
-    if (!link && pid.startsWith("stax-refund:")) return { status: "needs_review", reason: `Refund of ${Math.abs(r2(+p.amount)).toFixed(2)} on #${n} back to the card (Stax refund ${pid.slice(12, 20)}): record it in QuickBooks as a Refund Receipt (or refund of the overpayment), then Skip.` };
+    if (!link && pid.startsWith("stax-refund:")) return this.refundCredit(row, p, o);
     // Printavo's own refunds / returns: Printavo sends them to QuickBooks itself; never made (or reviewed) here
     if (r2(+p.amount) <= 0 && !link && fromPrintavo(p)) return { status: "skipped", reason: `A ${r2(+p.amount) < 0 ? "refund / return" : "zero payment"} that came from Printavo, which sends its own to QuickBooks. Never made by us.` };
     if (r2(+p.amount) <= 0 && !link) return { status: "needs_review", reason: paymentPayload({ payment: p, orderNumber: n, invoiceId: "", customerRef: "", qs: this.qs }).problems.join(" ") };
@@ -602,6 +602,64 @@ export class Pusher {
    * customer's payment(s): that unapplied amount is applied to this invoice, preferring the payment that paid the invoice
    * the credit came from, then the customer's oldest. No money moves and no new payment is made.
    */
+  /**
+   * A credit refunded to the card or bank it was paid with (lib/credits.ts, a Stax refund: a negative row on the invoice it
+   * came from) goes to QuickBooks too (Nick, Dec 4 2026: "yes", after credits were made to sync). The money was the
+   * customer's overpayment, left unapplied on their QuickBooks payment; Stax takes the refund out of its next deposit. So:
+   * a journal entry charges it back to the customer (Accounts Receivable) out of Undeposited Funds (the next Stax deposit
+   * is that much smaller), and the customer's unapplied payment is applied to it. Nothing is left open on either side.
+   */
+  async refundCredit(row: QRow, p: OurPayment, o: OrderRow): Promise<Outcome> {
+    const n = +o.number, amt = r2(-(+p.amount));
+    const pid = String((p as { processor_id?: string | null }).processor_id || "");
+    if (!(amt > 0)) return { status: "skipped", reason: "Not a refund." };
+    const preview = { action: "refund credit", amount: amt };
+    if (!this.qbo) return { status: "pending", reason: `Not connected: would record the ${amt.toFixed(2)} refund on #${n} in QuickBooks.`, preview };
+    if (!this.live) return { status: "pending", reason: `Preview: would record the ${amt.toFixed(2)} refund on #${n} in QuickBooks.`, preview };
+    const inv = await this.link("invoice", o.id);
+    const custLink = o.customer_id ? await this.link("customer", o.customer_id) : null;
+    let cust = custLink?.qbo_id || "";
+    if (inv) { const r = await this.qbo.with({ entity: "invoice", localId: o.id, qboId: inv.qbo_id }).read<Rec & { CustomerRef?: { value: string } }>("Invoice", inv.qbo_id); cust = String(r?.CustomerRef?.value || cust); }
+    if (!cust) return { status: "needs_review", reason: `The refund on #${n}: this customer isn't linked to QuickBooks yet. Link them under Customer matching, then Retry.`, preview };
+    const q = this.qbo.with({ entity: "payment", localId: p.id });
+    const accts = await q.query<Rec & { AccountType?: string; AccountSubType?: string; Active?: boolean }>("Account", "WHERE AccountType IN ('Accounts Receivable', 'Other Current Asset')");
+    const ar = accts.find((a) => a.AccountType === "Accounts Receivable" && a.Active !== false);
+    const uf = accts.find((a) => a.AccountSubType === "UndepositedFunds" && a.Active !== false);
+    if (!ar || !uf) return { status: "needs_review", reason: "QuickBooks has no Accounts Receivable or Undeposited Funds account to record the refund with.", preview };
+    const desc = `Refund of the credit on #${n} to the card or bank it was paid with (Stax refund ${pid.slice(12, 20)}), from the FBS portal`;
+    const je = await q.create<Rec>("JournalEntry", {
+      ...((p as { paid_on?: string }).paid_on ? { TxnDate: (p as { paid_on?: string }).paid_on } : {}), PrivateNote: desc,
+      Line: [
+        { Amount: amt, DetailType: "JournalEntryLineDetail", Description: desc, JournalEntryLineDetail: { PostingType: "Debit", AccountRef: { value: ar.Id }, Entity: { Type: "Customer", EntityRef: { value: cust } } } },
+        { Amount: amt, DetailType: "JournalEntryLineDetail", Description: desc, JournalEntryLineDetail: { PostingType: "Credit", AccountRef: { value: uf.Id } } },
+      ],
+    }, this.key(row, "refund"));
+    await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: `refund:${je.Id}`, source: "refund_recorded", note: `journal entry #${je.Id}` });
+    const { need, used } = await this.applyUnapplied(q, cust, inv?.qbo_id || null, amt, { TxnId: je.Id, TxnType: "JournalEntry" });
+    if (need >= 0.005) return { status: "needs_review", reason: `Recorded the ${amt.toFixed(2)} refund on #${n} (journal entry #${je.Id}); ${need.toFixed(2)} of it had no unapplied payment to come from. Apply their credit to that journal entry in Receive Payment, then Skip.`, preview };
+    return { status: "done", reason: `Recorded the ${amt.toFixed(2)} refund on #${n}: journal entry #${je.Id} out of Undeposited Funds (so the next Stax deposit matches), paid by their unapplied payment (${used.join(", ")}).`, preview };
+  }
+
+  /** apply up to `amount` of the customer's unapplied QuickBooks payments to one invoice or journal entry: the payment that
+   *  paid `prefer` (an invoice's QuickBooks id) first, then the oldest */
+  private async applyUnapplied(q: Qbo, cust: string, prefer: string | null, amount: number, target: { TxnId: string; TxnType: string }) {
+    type Pay = Rec & { TotalAmt?: number; UnappliedAmt?: number; TxnDate?: string; CustomerRef?: { value: string }; Line?: { Amount?: number; LinkedTxn?: { TxnId: string; TxnType: string }[] }[] };
+    const first = (x: Pay) => (prefer && (x.Line || []).some((l) => (l.LinkedTxn || []).some((t) => t.TxnId === prefer)) ? 0 : 1);
+    const pays = (await q.query<Pay>("Payment", `WHERE CustomerRef = '${esc(cust)}'`, 500))
+      .filter((x) => r2(+(x.UnappliedAmt || 0)) > 0.004)
+      .sort((a, b) => first(a) - first(b) || String(a.TxnDate || "").localeCompare(String(b.TxnDate || "")));
+    let need = r2(amount);
+    const used: string[] = [];
+    for (const pay of pays) {
+      if (need < 0.005) break;
+      const take = Math.min(need, r2(+(pay.UnappliedAmt || 0)));
+      await q.with({ qboId: pay.Id }).sparseUpdate("Payment", pay.Id, String(pay.SyncToken), { Line: [...(pay.Line || []), { Amount: take, LinkedTxn: [target] }], TotalAmt: pay.TotalAmt, CustomerRef: pay.CustomerRef });
+      used.push(`#${pay.Id} ${take.toFixed(2)}`);
+      need = r2(need - take);
+    }
+    return { need, used };
+  }
+
   async applyCredit(row: QRow, p: OurPayment, o: OrderRow): Promise<Outcome> {
     const n = +o.number, amt = r2(+p.amount);
     const pid = String((p as { processor_id?: string | null }).processor_id || "");
@@ -614,7 +672,6 @@ export class Pusher {
     const preview = { action: "apply credit", invoiceQboId: inv.qbo_id, amount: amt };
     if (!this.qbo) return { status: "pending", reason: `Not connected: would apply ${amt.toFixed(2)} of the customer's credit to QuickBooks invoice #${n}.`, preview };
     if (!this.live) return { status: "pending", reason: `Preview: would apply ${amt.toFixed(2)} of the customer's credit to QuickBooks invoice #${n}.`, preview };
-    type Pay = Rec & { TotalAmt?: number; UnappliedAmt?: number; TxnDate?: string; CustomerRef?: { value: string }; Line?: { Amount?: number; LinkedTxn?: { TxnId: string; TxnType: string }[] }[] };
     const q = this.qbo.with({ entity: "payment", localId: p.id });
     const invRec = await this.qbo.with({ entity: "invoice", localId: o.id, qboId: inv.qbo_id }).read<Rec & { Balance?: number; CustomerRef?: { value: string } }>("Invoice", inv.qbo_id);
     if (!invRec) return { status: "needs_review", reason: `QuickBooks invoice #${n} is gone.`, preview };
@@ -623,29 +680,12 @@ export class Pusher {
       await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: `credit:${inv.qbo_id}:${p.id.slice(0, 8)}`, source: "credit_applied", note: "invoice already paid in QuickBooks" });
       return { status: "done", reason: `Invoice #${n} is already paid in QuickBooks; the credit needed nothing more.` };
     }
-    let need = Math.min(amt, r2(+(invRec.Balance || 0)));
     // the invoice the credit came from (its other half), so its own payment's leftover is used first
     const { data: sib } = await this.admin.from("payments").select("order_id").eq("processor_id", pid).lt("amount", 0).limit(1);
     const fromId = (sib || [])[0]?.order_id as string | undefined;
     const fromLink = fromId ? await this.link("invoice", fromId) : null;
-    const cust = String(invRec.CustomerRef?.value || "");
-    const pays = (await q.query<Pay>("Payment", `WHERE CustomerRef = '${esc(cust)}'`, 500))
-      .filter((x) => r2(+(x.UnappliedAmt || 0)) > 0.004)
-      .sort((a, b) => {
-        const fa = fromLink && (a.Line || []).some((l) => (l.LinkedTxn || []).some((t) => t.TxnId === fromLink.qbo_id)) ? 0 : 1;
-        const fb = fromLink && (b.Line || []).some((l) => (l.LinkedTxn || []).some((t) => t.TxnId === fromLink.qbo_id)) ? 0 : 1;
-        return fa - fb || String(a.TxnDate || "").localeCompare(String(b.TxnDate || ""));
-      });
-    if (!pays.length) return { status: "needs_review", reason: `${(p as { note?: string }).note || "A credit"} on #${n}: QuickBooks has no unapplied payment for this customer to apply it from. Check the overpayment is in QuickBooks, then Retry.`, preview };
-    const used: string[] = [];
-    for (const pay of pays) {
-      if (need < 0.005) break;
-      const take = Math.min(need, r2(+(pay.UnappliedAmt || 0)));
-      const lines = [...(pay.Line || []), { Amount: take, LinkedTxn: [{ TxnId: inv.qbo_id, TxnType: "Invoice" }] }];
-      await q.with({ qboId: pay.Id }).sparseUpdate("Payment", pay.Id, String(pay.SyncToken), { Line: lines, TotalAmt: pay.TotalAmt, CustomerRef: pay.CustomerRef });
-      used.push(`#${pay.Id} ${take.toFixed(2)}`);
-      need = r2(need - take);
-    }
+    const { need, used } = await this.applyUnapplied(q, String(invRec.CustomerRef?.value || ""), fromLink?.qbo_id || null, Math.min(amt, r2(+(invRec.Balance || 0))), { TxnId: inv.qbo_id, TxnType: "Invoice" });
+    if (!used.length) return { status: "needs_review", reason: `${(p as { note?: string }).note || "A credit"} on #${n}: QuickBooks has no unapplied payment for this customer to apply it from. Check the overpayment is in QuickBooks, then Retry.`, preview };
     await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: `credit:${inv.qbo_id}:${p.id.slice(0, 8)}`, source: "credit_applied", note: used.join(", ") });
     if (need >= 0.005) return { status: "needs_review", reason: `Applied ${r2(amt - need).toFixed(2)} of the credit to QuickBooks invoice #${n} (${used.join(", ")}); ${need.toFixed(2)} more had no unapplied payment to come from.`, preview };
     return { status: "done", reason: `Applied the ${amt.toFixed(2)} credit to QuickBooks invoice #${n} from the customer's unapplied payment (${used.join(", ")}).`, preview };
