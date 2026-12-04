@@ -1,0 +1,218 @@
+# Shop memory: what Claude should know about FBS, Nick and the portal
+
+Kept by Claude for Nick (started Dec 4 2026). **Read this before working on anything.** The site's own rules are
+CLAUDE.md; this is the rest: the business, the people, the programs and pricing, how the portal is used day to day,
+and how Nick wants to work. Every time Nick corrects something, the correction goes in here the same day (newest
+facts win; old ones are replaced, not left beside them). Built from the long "Nick's Portal Build" chat (Sep–Dec 2026,
+~15,000 turns, read through its summaries), the project docs, the ship log and the portal's own data.
+
+---
+
+## 1. How Nick wants to work (the most important part)
+
+- **Be the assistant who remembers.** Nick counts on Claude to know the programs, pricing and how the site is built
+  the way he does. Before quoting, invoicing or building: look it up (this file, the customer's Programs page, their
+  order training, past invoices). "Have you lost your memory?" means Claude skipped this step.
+- **Use the site like a human first.** When asked to make an order, invoice, payment or change, do it in the portal
+  the way staff would (Chrome, the built-in tools, the right order type). Don't build new features to do a one-off
+  ("you have access to the computer… just make the order like a human, don't need to build it into the site", Dec 4).
+- **Tell Nick when something's broken, don't wait to be told** ("you should have told me the DST checker wasn't
+  working, not the other way around… we're working on this together", Dec 4). Check background jobs; say so first.
+- **Permanent fixes, never patches** (CLAUDE.md's first rule). Name the family of problems; fix it everywhere; prove it
+  on other real jobs; say what else it now covers. But **ask before a big build** and accept "not now".
+- **Be honest about mistakes and uncertainty.** Don't defend a wrong explanation (the Outlook signature episode,
+  Dec 4: Nick said "That's incorrect" twice). Own it, fix it.
+- **Show, don't describe.** Nick likes to see options (A / B / C mockups) before a build, a screenshot after, and
+  the real thing open in his Chrome. "Show me" = put it in front of him.
+- **Short, plain answers.** No jargon, no tool names, no recaps. Lead with what happened.
+- **Copy-and-paste values go in their own code block** (one value per block, labelled) — URLs, env names, SQL,
+  addresses (Oct 10).
+- **Secrets:** Nick adds them himself in Vercel. Never ask for passwords or keys in chat.
+- **Emails:** draft them (message card), never send without his OK. When he revises tone, rewrite the whole draft his
+  way; he writes casually and directly ("we'd love to do more work…", "sorry for the mistakes").
+- **Money actions** (payments, refunds, voids, write-offs, QuickBooks changes): do exactly what he says; ask before
+  anything he didn't name. Never void, delete or change statuses in QuickBooks without his OK.
+- **Don't spawn helpers / over-engineer**; don't run long loops of guesses. If stuck after 2–3 tries, ask.
+
+## 2. The business
+
+- **FBS Print** (fbsprint.com), Dallas area. Screen printing, embroidery, heat press / DTF, plus outsourced paper
+  printing, signage and promo products. Lots of **wholesale / contract** work for other print shops and promo
+  distributors (customer supplies the garments) and **retail** work (we supply the garments).
+- Ran on **Printavo** until **Nov 14 2026**; now runs on our own portal (portal.fbsprint.com, repo `fbs-order-desk`,
+  Next.js on Vercel, Supabase database). Old Printavo jobs are numbers **below 40000** (archived; a small "P" mark);
+  **40000–49999** were made in Printavo's last weeks / adopted; **50000+** are ours.
+- **QuickBooks Online** is the books. **The portal is the gold standard over QuickBooks** (Dec 4): portal changes
+  overwrite QuickBooks.
+- Card payments: **Stax** (deposits land in Bank of America; match them to Undeposited Funds in QuickBooks). Also
+  checks, ACH, Zelle/Venmo, Square.
+
+## 3. People
+
+**Staff (portal logins)**
+- **Nick (Nicholas McCoy)** — owner, nicholas@fbsprint.com. Works at the shop on the laptop **NICK-YOGA2**; this
+  chat is linked to **fbs-home-pc** (home computer, Illustrator 2026 + 2027, Chrome). Signs in to the portal in Chrome.
+- **Amanda McCoy** — admin, amanda@fbsprint.com. Builds a lot of orders; also ships changes to the site.
+- **Claudia Garcia** — admin, claudia@fbsprint.com (salaried contractor). Her inbox gets many customer emails
+  (Illusive's work orders land there).
+- **Jose Moreno** — production lead (salaried W-2). Approves phone clock-ins; makes films.
+- **Maria Guzman** — embroidery (embroidery@fbsprint.com).
+- **Linda McCoy** — contractor, own check layout ($15/hr + mileage car $0.50 / truck $0.70 + tolls).
+- Shop computers: FBS-REC (receiving), FBS-SHIP (outbound/shipping by the door), FBS-PRESS, FBS-PO (work orders).
+
+**Outside people who come up**
+- **Jake Istnick — Ice Bro Promos LLC** (QuickBooks vendor 22309): gets **commission on Arcis heat-press
+  orders** — see §6.
+- **Vincent** — On Your Left's flyering person; we courier flyers to him ($30).
+- **Tal Francisco / Andrew Rodriguez — ILSV / Illusive Apparel** (tal@ilsv.net, andrew@ilsv.net).
+- **Sharon & Eric Lindberg — On Your Left! Marketing & Events** (race events: Form Follows Fitness 5K, Velvet Hammer,
+  Rahr Ofest, Dallas Marathon timing).
+- **Linda Garland — Arcis Golf** (lgarland@arcisgolf.com).
+- **Peter Sleiman — Cedar Promos**; **Mike Howard — Nine18 Printing Solutions**; **Jorge Alfie — Tiger Blue**;
+  **Nichole Kirk — Dear Heart Designs**; **Kenna Davidson — theMcKennagroup**; **Tiffany Burris — Logotology**;
+  **Mari Kawamura — The--Bar**; **Tera Murphy — Aubrey ISD**; **Jordan Hertzog — 33 iNK**.
+
+## 4. Biggest customers (Jun 2025 – Dec 2026, invoices)
+
+Brandegroup (AU, retail, ~$829k, 35 jobs) · Cedar Promos (wholesale, 1,462 jobs) · Dear Heart Designs (wholesale) ·
+Nine18 (wholesale, 1,595 jobs) · On Your Left! (retail) · Creative Apparel · Gateway Church · theMcKennagroup ·
+eLeadPromo · The--Bar · Tiger Blue · Incentive Brands · Logotology · Cowboy Cool · City of Richardson · TCA Team ·
+Aubrey ISD · TEAMIZZY · Plano Balloon Festival · States Made · ILLUSIVE · Southern Made Ink · A Premier Brand ·
+Bullseye Ventures · ARCIS · Peticolas.
+
+## 5. Programs & pricing (where each lives, and the numbers)
+
+**Always check the customer's Programs page and order training first.** Standard pricing otherwise:
+- **Retail** = garment cost × markup + retail print price + finishing (ooShirts-style). **Wholesale** = the FBS
+  Contract Pricing List 2024v1r1 (print only; customer's garments). Screens $20/color new, $15 remake; PMS match $15
+  per matched ink, **once per PMS per order**; color change $10; 12-piece minimum (wholesale); digitizing $40
+  (complex $80+); sew-out $15; embroidery breaks 6–11 $8 … 500+ $3; 6,000 stitches included, +$0.25/1,000;
+  specialty ink $0.50/location; fold/bag $0.20 each; personalization (emb) $6, vinyl name $3.50, number $2.50/digit.
+- A **price typed by hand is the price** (no minimum on top); per-piece prices keep up to 4 decimals (Dec 4).
+
+**On Your Left! — 3-up flyers** (Programs → "3-up flyers"; order training "3-up flyers"; Dec 4 2026)
+- 8.5" × 3.67" 3-up, 100# Gloss Text, **set quantities** (not breaks):
+
+  | Qty | Front only | Double sided |
+  |---|---|---|
+  | 500 | $77 | $129 |
+  | 1,000 | $86 | $134 |
+  | 2,500 | $156 | $163 |
+  | 5,000 | $208 | $225 |
+  | 10,000 | $340 | $425 |
+  | 15,000 | $487 | $620 |
+
+- These are the Sept 2022 prices **+4% then rounded up to the dollar**; the 4% covers card fees. **Never tell the
+  customer why.**
+- **Sort into stacks** (rubber banded, e.g. "by 1,000") **$15** per design; **Courier to Vincent $30**.
+- Make it as a **Paper printing** invoice (order type, not apparel): size, stock, ink 4/0 or 4/4, details; qty ×
+  (set price ÷ qty). Taxed 8.25% (as the Rahr 3-up invoice was). Example: **#50302** FFF5K 3ups, 10,000 front only
+  $340 + $15 + $30 + tax = $416.76. Velvet Hammer 10,000 to follow when Sharon sends art.
+
+**Cedar Promos — store carts** (every web store: MEI, BMWC, Midway, Perkins, Arning, JC&A, NewBridge, A&A, GBA, ABA)
+- Embroidery $8 (1–11) / $5 (12–24) / $4 (25–49) / $3.50 (50+); hats/beanies/bags $9 / $6 / $5 / $4.75 (counted
+  separately); flag-patch hat $11.50 / $8.50 / $7.50 / $7.25; heat transfer $1.50 (Cedar supplies transfers).
+  No setups/digitizing/2XL charges; shipping at cost. ClickUp list "Cart Orders", "<Store> <Person> Cart #<8 digits>".
+- Keslow Camera (bulk): screen tees ~$1.30 at volume; jackets emb $6–$8; caps $7–$9.25.
+
+**Nine18 Printing Solutions** (customer supplies goods; jobs for their end clients — each end client is separate)
+- **All My Sons (AMS)** rate card: helper tees / long sleeves / ladies tees $1.35; hoodies & sweatshirts $1.50 (1 color,
+  up to 2 prints); driver polos, jackets/fleece, dress shirts, other embroidery $3.75; hats & beanies $4.00; shorts $3.25;
+  embroidery personalization $5. Weekly run: orders in by Thursday cutoff run Tuesday, due end of week.
+- **Armstrong Relocation**: screen print standard logo $2.00; embroidery $3.75 in the program (Printavo billed polos/
+  jackets/shorts $3.25 and headwear $3.75 — **Nick's call, still open**).
+- **AOC (Angels of Care)**: embroidery AOC logo $2.50; AOC PHH logo $8; IPEA/EAD tees 2/2 at 250+ $2.30; heat press
+  decals $5–$6. The ClickUp task often states the approved price.
+
+**Tiger Blue** (cheer teams; Jorge): supplies **their own separations and visual mockups** (Dropbox); **$15 per screen,
+new or remake**; youth screens charged but youth + adult priced together at the group's break. Their work order shows
+their mockup big with each print's inks.
+
+**Peticolas Brewing**: Next Level 6210, 50-piece minimum, garment included; 1/0 $10, 1/1 $11.50 … grid to 6/6 $14.50;
+other shirts = blank-cost difference × 1.2 (Bella 3001CVC +$0.50); 2XL $2.25, 3XL $3, 4XL $5, 5XL $6; no setup ever;
+private label and roll & rubber band included; free delivery.
+
+**Furry Feline Creatives**: supplies all garments; no screens/setup ever; flat price per piece by design (Mewjira $6.25
+/ $6.00 at 150 / $5.50 at 200, etc.; 21 designs on their program); relabel $1.
+
+**The--Bar** (Mari): Hanes F260 crewnecks, "THE BAR" arch; bulk print $4.50 (2 color) / $3.50 (1 color), **plus**
+Size Tag $0.65 and Fulfillment $0.75 per piece as separate finishing.
+
+**Arcis Golf**: heat-press golf-club retail orders + storage fees ($870/month) + pick/pack/ship. See §6 for Jake's
+commission.
+
+**Illusive / ILSV Apparel** (wholesale): sends **Printavo work-order links** only (see §7).
+
+**33 iNK** (Jordan): one invoice in 2026 (#34146, QOTSA tour shirts, $23,631.97, paid).
+
+**Aubrey ISD** (Tera Murphy): gift blankets (#27286, Nov 2024) with a 2" × 3.5" holiday sticker — files in Dropbox
+`/Nick Backup Folder/Working Files/Aubrey Sticker 2x3.5*.pdf`.
+
+## 6. Money routines
+
+- **Arcis commission to Jake Istnick (Ice Bro Promos LLC):** **$3.25 per piece** on Arcis **heat-press** invoices
+  with **more than 15 pieces** (15 or fewer don't count; storage fees, shipping charges and pick/pack/ship don't count;
+  closed quotes don't count). Q1–Q3 2025 paid Nov 20 2025 ($5,869.50). **Q4 2025 – Dec 4 2026: 449 pcs = $1,459.25,
+  paid by Zelle Dec 4 2026** — QuickBooks bill 101207 (Commissions & fees) + bill payment 101208 ("Zelle", Bank of
+  America). Next report starts Dec 5 2026. Watch: #50237 Nov pick/pack/ship (5,923 pcs) was left out (not heat press).
+- **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
+  later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;
+  contractor checks only with Nick's OK.
+- **QuickBooks ids:** A/R 53, Undeposited Funds 4, Bank Charges 9, Bank of America 137, Accounts Payable 56,
+  Commissions & fees 10. Sync runs every few minutes from the portal; Settings → QuickBooks shows the queue.
+- **Small balances:** Nick has written tiny leftovers off to Bank Charges (Brandegroup −$1.25, Dec 4). ILLUSIVE has a
+  −$337.50 credit Nick applies himself.
+- **Customer credits** applied in the portal sync to QuickBooks (applied from the customer's unapplied payment);
+  refunds sync as a journal entry out of Undeposited Funds.
+
+## 7. How orders come in, and how to make them
+
+- **Create order** (one tool, from any email / ClickUp job / file) reads the job and makes it; it follows each
+  customer's **order training** (Customer → Programs). It can only make **apparel** orders — for **paper printing,
+  signage, promo or a generic invoice** switch the order's **Order type** (Order page → More → Order type) and fill
+  the item lines, like a person would.
+- **Order types:** Apparel · Signage (by sq ft) · Promotional products (PO to the vendor) · **Paper printing** (business
+  cards, flyers, 3-ups) · Generic invoice (item, description, qty, amount).
+- **Illusive / ILSV work orders:** Tal's email has only a link to `ilsv.printavo.com/work_orders/…`. The portal's server
+  can't open it (403); Chrome can. Do: open it in Chrome, read garments/sizes/files; POST from a portal tab to
+  `/api/inbox/link-art` `{ activity, printavo: { url, order: { title, text, files:[{url,name}] } } }` so the files land
+  on the email; then Create order. Their art PDF has **front and back side by side**: open it in Illustrator
+  (fbs-home-pc), copy each piece → Mockup Creator → Helper → **Paste From Illustrator** → Full Front / Full Back.
+  **Match their mockups' size and placement visually**, set the inks to the PMS on their sheet (pasting picks a stock
+  ink — change it). Goods usually come from S&S/SanMar already delivered; count them.
+- **Files from Dropbox / filepicker** to Nick's computer: the **Portal Quick Drop** Dropbox folder syncs; the cloud
+  workspace can't download from Dropbox or filepicker directly.
+- **Emails:** the portal mirrors mailboxes (`mail_cache`); an email's activity id opens Create order at
+  `/shop/email-order/<activity id>`.
+
+## 8. How the portal is built (map)
+
+- Repo `/home/claude/fbs-order-desk`; ship with `SHIP_BY=Nick bash scripts/ship.sh "what changed"`; every change is in
+  `docs/SHIP-LOG.md`; version under the logo. Supabase project `tmkpbdcqguyzbddrsspr`; Vercel project
+  `prj_D2SLUJwYJHPyxhDjSgbdtUfnKI5O`, team `team_PNjZDIvDiaLZesJ2hB8OcBoJ`.
+- Pricing engine `lib/pricing.ts` (`calcGroup` / `calcOrder`); programs `lib/programs.ts` (tables `programs`,
+  `program_items`); order trainings table `order_trainings`; simple (non-apparel) orders `lib/simpleOrders.ts`.
+- **Background jobs** (Dec 4): every scheduled job reports in (`job_runs`, `job_health`); Settings → Background jobs;
+  a stuck job puts a to-do on Nick's My Day. *(Database tables waiting on Nick's OK as of Dec 4.)*
+- Big areas: Orders, Job Center, Email, Artwork / Mockup Creator / Separations / Films, Digitizing / Embroidery Hub /
+  DST Finder, Schedule, Receiving / Issue Center, Fulfillment, Outbound / Shipping Center, Payroll Center, Time Clock,
+  crew phones (/crew, /j/<n>), customer portal.
+
+## 9. Open items (as of Dec 4 2026)
+
+- Approve the background-jobs database tables (migration 365).
+- Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)
+- Armstrong embroidery $3.25 vs $3.75 (Nick's call).
+- Velvet Hammer flyers (10,000) — waiting on Sharon's art.
+- #50300 (Illusive CRUSH): only 7 of 13 Comfort Colors 3023CL arrived — count before printing.
+- Nick's Outlook signatures (Nick / Amanda / Claudia) — he said they were wrong; not resolved.
+- Mockup sizing on boxy/women's/long-body styles (prints too small and high) — "not now".
+- Create order making non-apparel orders by itself — Nick said do it by hand instead.
+
+## 10. Lessons (mistakes not to repeat)
+
+- Dec 4: made the On Your Left flyers as a garment invoice — **use Paper printing** for flyers.
+- Dec 4: didn't save the 3-up pricing as **program pricing** until asked — save customer pricing on their Programs page.
+- Dec 4: let the DST Finder sit stuck a day — **check Settings → Background jobs**; tell Nick first.
+- Dec 4: processed Illusive #50300 without the art the established way — follow §7.
+- Dec 4: argued about the Outlook signature cause instead of fixing it — don't argue; fix.
