@@ -644,3 +644,21 @@
 
 /* on a phone the inventory grows with the page; a box scrolling inside the page is hard to use with a thumb */
 @media (max-width: 760px) { .dp-dash-inv { max-height: none; overflow: visible; } }
+
+/* Dec 4 2026 (Nick: "most of the time only one or two things in the chambers… the others should collapse and just show
+   the temperature… the names all the same height as the rollout… too much bold everywhere"):
+   an empty chamber is one quiet line; its name is drawn exactly like a full card's (13 of the card's 520 units, which
+   the card scales with its column: cqw), and the lists read in regular weight */
+.dp-dash-lay > div:first-child { container-type: inline-size; }
+.dp-dash-empty { display: flex !important; align-items: baseline; gap: 10px; padding: 12px 16px !important; margin-bottom: 8px; border: 1px solid var(--dp-line) !important; border-radius: 14px; background: var(--dp-card); }
+.dp-dash-empty > b { font-size: calc(13 * 100cqw / 520); font-weight: 800; letter-spacing: .11em; text-transform: uppercase; color: var(--dp-text); white-space: nowrap; }
+.dp-dash-e-st { flex: 1; font-size: 13px; color: var(--dp-mute); }
+.dp-dash-e-t { font-size: 17px; font-weight: 600; color: var(--dp-text); white-space: nowrap; }
+.dp-dash-e-set, .dp-dash-e-set button { font-size: 13px; font-weight: 500; color: var(--dp-acc); white-space: nowrap; }
+.dp-dash-in { font-size: 15px; font-weight: 450; color: var(--dp-text); min-width: 0; }
+.dp-dash-in em { font-style: normal; font-size: 13px; color: var(--dp-mute); }
+.dp-dash-iq { font-size: 15px; font-weight: 500; white-space: nowrap; color: var(--dp-text); }
+.dp-dash-grp { font-weight: 700 !important; font-size: 11px !important; }
+.dp-dash-tabs button { font-weight: 600 !important; }
+.dp-dash-kz b { font-weight: 600 !important; font-size: 18px !important; }
+.dp-dash-kz span:first-child { font-weight: 700 !important; }

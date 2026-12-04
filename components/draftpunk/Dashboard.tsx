@@ -164,9 +164,11 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
           {/* a chamber with beer in it is its drawn card; an empty one is a short row with its temperature */}
           {cards.map((c, i) => c.beer
             ? <div key={i} className="dp-dash-ch" onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ferm[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chambersSvg([c]) }} />
-            : <div key={i} className="dp-dash-empty"><div><b>{c.name}</b><span>Empty{c.set != null ? " · holding" : ""}</span></div>
-                <Link className="dp-btn" href="/draftpunk?tab=mine">+ Start a brew</Link>
-                <div className="dp-dash-et">{c.temp != null ? <b>{c.temp.toFixed(1)}°</b> : <b className="dp-dim">—</b>}<span>{c.set != null ? (ferm[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}° ✎</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link its Inkbird</Link> : "Controller off"}</span></div></div>)}
+            : <div key={i} className="dp-dash-empty">
+                <b>{c.name}</b><span className="dp-dash-e-st">Empty</span>
+                <span className="dp-dash-e-t">{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</span>
+                <span className="dp-dash-e-set">{c.set != null ? (ferm[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}°</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link Inkbird</Link> : "Off"}</span>
+              </div>)}
         </div>
         <div>
           <section className="dp-card dp-dash-c">
@@ -184,7 +186,7 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
             {!list.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on the shelf here. <Link href="/draftpunk/inventory">Ingredients</Link></p>}
             <div className="dp-dash-inv">
               {groupShelf(list).map(({ group, items: gi }) => <div key={group}><div className="dp-dash-grp">{group}</div>{gi.map((i) => { const n = Number(i.in_stock || 0), key = `${i.kind}|${lc(i.name)}`, need = needs.get(key) || 0, low = need > 0 && (haveAll.get(key) || 0) < need; const aa = i.data?.alpha ?? i.data?.aa; return (
-                <div key={i.id} className="dp-dash-it"><b>{i.name}{i.kind === "hop" && i.data?.year ? ` · ${String(i.data.year)}` : ""}</b><span style={low ? { color: "#d97706" } : undefined}><b>{Math.round(n * 100) / 100}</b> {i.kind === "misc" ? String(i.data?.unit || "") : UNIT[i.kind]}{low ? " · low" : ""}</span>
+                <div key={i.id} className="dp-dash-it"><span className="dp-dash-in">{i.name}{i.kind === "hop" && i.data?.year ? <em> {String(i.data.year)}</em> : null}</span><span className="dp-dash-iq" style={low ? { color: "#d97706" } : undefined}>{Math.round(n * 100) / 100} {i.kind === "misc" ? String(i.data?.unit || "") : UNIT[i.kind]}{low ? " · low" : ""}</span>
                   {i.kind === "fermentable" && need > 0 ? <span className="dp-dash-bar" title={need ? `One batch uses ${Math.round(need * 100) / 100} lb` : "No recipe uses this yet"}><i style={{ width: `${need ? Math.min(100, (n / (need * 3)) * 100) : 0}%`, background: low ? "#d97706" : "#d9b25e" }} /></span> : aa != null ? <span className="dp-dim" style={{ fontSize: 12 }}>{String(aa)}% AA</span> : null}</div>
               ); })}</div>)}
             </div>
