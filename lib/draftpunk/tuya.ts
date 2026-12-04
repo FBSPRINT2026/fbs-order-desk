@@ -46,11 +46,17 @@ export async function inkbirdStatus(deviceId: string) {
   const scaleOf = (code: string) => { try { return JSON.parse(specs.find((s) => s.code === code)?.values || "{}").scale || 0; } catch { return 0; } };
   const unitRaw = String(status.find((s) => /unit/.test(s.code))?.value ?? "c").toLowerCase();
   const unit = unitRaw.startsWith("f") ? "f" : "c";
-  const curCode = status.find((s) => /temp_current|cur_temp|temp_cur/.test(s.code) && (unit === "c" ? !/_f$/.test(s.code) : true))?.code;
-  const setCode = status.find((s) => /temp_set|set_temp|temp_target/.test(s.code))?.code;
+  // a controller can report a code in both units (temp_current and temp_current_f, Dec 3 2026: Chamber 2 read 19.7, its
+  // Celsius twin, while its screen said 67.4°F): prefer the code in the controller's unit, and convert each code by its own
+  // unit (a code ending _f is °F; one that has an _f twin is °C; otherwise the controller's unit)
+  const codes = status.map((s) => s.code);
+  const pick = (re: RegExp) => { const c = codes.filter((x) => re.test(x)); return c.find((x) => (unit === "f") === /_f$/.test(x)) || c[0]; };
+  const unitOf = (code: string) => (/_f$/.test(code) ? "f" : codes.includes(`${code}_f`) ? "c" : unit);
+  const curCode = pick(/temp_current|cur_temp|temp_cur/);
+  const setCode = pick(/temp_set|set_temp|temp_target/);
   const val = (code?: string) => { const v = status.find((s) => s.code === code)?.value; return typeof v === "number" ? v / 10 ** scaleOf(code!) : undefined; };
   const cur = val(curCode), set = val(setCode);
-  return { tempF: cur != null ? toF(cur, unit) : undefined, setF: set != null ? toF(set, unit) : undefined, unit, curCode, setCode, setScale: setCode ? scaleOf(setCode) : 0, codes: status.map((s) => s.code) };
+  return { tempF: cur != null ? toF(cur, unitOf(curCode!)) : undefined, setF: set != null ? toF(set, unitOf(setCode!)) : undefined, unit: setCode ? unitOf(setCode) : unit, curCode, setCode, setScale: setCode ? scaleOf(setCode) : 0, codes };
 }
 /** change the controller's setpoint (°F in; converted to the controller's own unit and scale) */
 export async function inkbirdSet(deviceId: string, f: number) {
