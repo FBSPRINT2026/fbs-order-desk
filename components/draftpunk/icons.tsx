@@ -15,6 +15,7 @@ const P: Record<string, string> = {
   copy: "M8 8h12v12H8z M4 16V4h12",
   share: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M8.6 13.5l6.8 4 M15.4 6.5l-6.8 4",
   plus: "M12 5v14 M5 12h14",
+  dash: "M4 4h7v9H4z M13 4h7v5h-7z M13 11h7v9h-7z M4 15h7v5H4z",
   more: "M5 12h.01 M12 12h.01 M19 12h.01",
   brewery: "M5 3h9a1 1 0 0 1 1 1v17H4V4a1 1 0 0 1 1-1z M4 9h11 M12 5v2 M12 12v4 M17 21V11h3v10",
   spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",

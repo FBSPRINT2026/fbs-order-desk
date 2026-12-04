@@ -438,3 +438,45 @@
 .dp-me-b svg { width: 19px; height: 19px; }
 .dp-me-v { margin-left: auto; font-size: 12.5px; color: var(--dp-mute); }
 .dp-me-pop { position: absolute; bottom: calc(100% + 6px); left: 8px; right: 8px; background: var(--dp-card); border: 1px solid var(--dp-line); border-radius: 12px; box-shadow: var(--dp-shadow); padding: 12px; display: grid; gap: 8px; z-index: 20; }
+/* the dashboard (Dec 3 2026) */
+.dp-dash-hi { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.dp-dash-hi .dp-h1 { margin: 0; }
+.dp-dash-ban { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(100deg, var(--dp-card) 0%, color-mix(in srgb, var(--dp-acc) 9%, var(--dp-card)) 100%); border: 1px solid color-mix(in srgb, var(--dp-acc) 25%, var(--dp-line)); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+.dp-dash-ic { width: 46px; height: 46px; border-radius: 12px; background: var(--dp-acc); display: grid; place-items: center; flex: none; }
+.dp-dash-bt { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.dp-dash-bt b { font-size: 19px; }
+.dp-dash-bt .dp-dim { animation: dpFade .4s; }
+@keyframes dpFade { from { opacity: 0 } to { opacity: 1 } }
+.dp-dash-dots { display: flex; gap: 5px; margin-top: 6px; }
+.dp-dash-dots i { width: 6px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--dp-acc) 30%, var(--dp-line)); }
+.dp-dash-dots i.on { width: 16px; background: var(--dp-acc); }
+.dp-dash-lay { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .dp-dash-lay { grid-template-columns: 1fr; } }
+.dp-dash-ch { color: var(--dp-text); }
+.dp-dash-c { margin-bottom: 14px; padding: 14px 16px; }
+.dp-dash-h { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dp-mute); margin-bottom: 10px; }
+.dp-dash-tap, .dp-dash-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--dp-line); }
+.dp-dash-row { justify-content: space-between; }
+.dp-dash-tap:last-child, .dp-dash-row:last-child { border: 0; }
+.dp-dash-keg { width: 22px; height: 34px; border-radius: 5px; background: #e6e9ec; border: 1.5px solid #9aa3ad; position: relative; overflow: hidden; flex: none; }
+.dp-dash-keg i { position: absolute; left: 0; right: 0; bottom: 0; }
+.dp-dash-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--dp-sunk); border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+.dp-dash-tabs button { border: 0; background: none; font: 700 13px var(--dp-font); color: var(--dp-mute); padding: 6px 0; border-radius: 8px; cursor: pointer; }
+.dp-dash-tabs button.on { background: var(--dp-card); color: var(--dp-text); box-shadow: 0 1px 2px #0001; }
+.dp-dash-inv { max-height: 340px; overflow-y: auto; }
+.dp-dash-it { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--dp-line); }
+.dp-dash-it:last-child { border: 0; }
+.dp-dash-it > span:first-of-type { white-space: nowrap; }
+.dp-dash-bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--dp-sunk); overflow: hidden; }
+.dp-dash-bar i { display: block; height: 100%; border-radius: 3px; }
+@keyframes dpRise { 0% { transform: translateY(0); opacity: 0 } 15% { opacity: .9 } 100% { transform: translateY(var(--d)); opacity: 0 } }
+.dp-bub { animation: dpRise var(--s) linear infinite; animation-delay: var(--w); transform-box: fill-box; }
+/* the side menu (Dec 3 2026): wider, the club's name big, Dashboard first, the award a faint silhouette rising from
+   behind the footer at the bottom right, half of it off the edge (option B) */
+.dp-shell { grid-template-columns: 264px minmax(0, 1fr); }
+.dp-side { overflow: hidden; }
+.dp-side > * { position: relative; z-index: 1; }
+.dp-app .dp-brand-big { font: 900 30px/1 var(--dp-font); letter-spacing: -.035em; color: var(--dp-acc); padding: 2px 10px 18px; }
+.dp-app .dp-brand-big small { font: 700 11.5px/1 var(--dp-font); letter-spacing: .2em; color: var(--dp-mute); margin-top: 4px; }
+.dp-nav-dash { font-weight: 700; margin-bottom: 8px; }
+.dp-app .dp-side > .dp-side-award { position: absolute; z-index: 0; right: -118px; bottom: -36px; width: 250px; height: 270px; background: var(--dp-acc); opacity: .09; pointer-events: none; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }

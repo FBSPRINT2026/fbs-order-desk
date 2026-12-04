@@ -1,0 +1,161 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { calcRecipe, sgFmt } from "@/lib/draftpunk/calc";
+import { normalize } from "@/lib/draftpunk/defaults";
+import { isFermenting } from "@/lib/draftpunk/fermenting";
+import { chambersSvg, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
+import type { Recipe } from "@/lib/draftpunk/types";
+
+/**
+ * The DraftPunk dashboard (Nick, Dec 3 2026, approved from mockups): the next brew day across the top (or, with none
+ * planned, the assistant's ideas taking turns); the chambers down the left, each drawn with its fermenter filled in the
+ * beer's color and a ring of its fermentation steps (an empty one folds to a row with its temperature); on the right
+ * what's on tap, the inventory (Grains / Hops / Yeast) and competitions coming up.
+ */
+type Ch = { id: string; name: string; kind: string; vessel: Vessel; sort: number };
+type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: string; plan: { label?: string } | null; recipe_snapshot: Recipe; measured: { og?: number; fg?: number; chamberId?: string; vessel?: Vessel; autopilot?: { on: boolean; stage: number } } };
+type Keg = { id: string; beer: string; color: string; size_gal: number; left_gal: number; status: string };
+type Ing = { id: string; kind: string; name: string; in_stock: number | null; data: Record<string, unknown> };
+type Entry = { id: string; competition: string; held_on: string | null; entry_name: string };
+const day0 = (iso: string) => new Date(iso + "T12:00:00").getTime();
+const daysSince = (iso: string) => Math.floor((Date.now() - day0(iso)) / 86400000);
+const fmtDay = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const UNIT: Record<string, string> = { fermentable: "lb", hop: "oz", yeast: "pk" };
+const LOW: Record<string, number> = { fermentable: 10, hop: 2, yeast: 1 };
+
+export default function Dashboard({ userId, name }: { userId: string; name: string }) {
+  const [ch, setCh] = useState<Ch[] | null>(null);
+  const [reads, setReads] = useState<{ chamber_id: string; temp_f: number | null; set_f: number | null }[]>([]);
+  const [brews, setBrews] = useState<Brew[]>([]);
+  const [tilts, setTilts] = useState<{ brew_id: string; sg: number | null }[]>([]);
+  const [kegs, setKegs] = useState<Keg[]>([]);
+  const [ings, setIngs] = useState<Ing[]>([]);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [recipes, setRecipes] = useState<{ id: string; name: string }[]>([]);
+  const [tab, setTab] = useState<"fermentable" | "hop" | "yeast">("fermentable");
+  const [ii, setIi] = useState(0);
+
+  useEffect(() => {
+    const load = async () => {
+      const sb = createClient();
+      const today = new Date().toISOString().slice(0, 10);
+      const [c, r, b, k, i, e, rc] = await Promise.all([
+        sb.from("dp_chambers").select("id, name, kind, vessel, sort").eq("owner_id", userId).order("sort").order("name"),
+        sb.from("dp_readings").select("chamber_id, temp_f, set_f, read_at").eq("owner_id", userId).eq("source", "inkbird").gte("read_at", new Date(Date.now() - 6 * 3600000).toISOString()).order("read_at", { ascending: false }).limit(300),
+        sb.from("dp_brews").select("id, recipe_id, brewed_on, status, plan, recipe_snapshot, measured").eq("owner_id", userId).order("brewed_on", { ascending: false }).limit(400),
+        sb.from("dp_kegs").select("id, beer, color, size_gal, left_gal, status").eq("owner_id", userId).eq("status", "serving").order("slot"),
+        sb.from("dp_ingredients").select("id, kind, name, in_stock, data").eq("owner_id", userId).in("kind", ["fermentable", "hop", "yeast"]).gt("in_stock", 0).order("name"),
+        sb.from("dp_entries").select("id, competition, held_on, entry_name").eq("owner_id", userId).gte("held_on", today).order("held_on").limit(4),
+        sb.from("dp_recipes").select("id, name").eq("owner_id", userId).order("updated_at", { ascending: false }).limit(200),
+      ]);
+      setCh((c.data || []) as Ch[]); setReads((r.data || []) as typeof reads); setBrews((b.data || []) as Brew[]);
+      setKegs((k.data || []) as Keg[]); setIngs((i.data || []) as Ing[]); setEntries((e.data || []) as Entry[]); setRecipes((rc.data || []) as { id: string; name: string }[]);
+      const live = ((b.data || []) as Brew[]).filter((x) => x.status !== "planned" && isFermenting({ ...x, ferment: x.recipe_snapshot?.ferment })).map((x) => x.id);
+      if (live.length) {
+        const { data: t } = await sb.from("dp_readings").select("brew_id, sg, read_at").in("brew_id", live).eq("source", "tilt").gte("read_at", new Date(Date.now() - 2 * 86400000).toISOString()).order("read_at", { ascending: false }).limit(400);
+        setTilts((t || []) as typeof tilts);
+      }
+    };
+    load(); const t = setInterval(load, 60000); return () => clearInterval(t);
+  }, [userId]);
+
+  const planned = useMemo(() => brews.filter((b) => b.status === "planned" && daysSince(b.brewed_on) <= 0).sort((a, b) => a.brewed_on.localeCompare(b.brewed_on))[0], [brews]);
+  const live = useMemo(() => brews.filter((b) => b.status !== "planned" && isFermenting({ ...b, ferment: b.recipe_snapshot?.ferment })), [brews]);
+
+  const cards: ChamberCard[] = useMemo(() => (ch || []).map((c) => {
+    const rd = reads.find((r) => r.chamber_id === c.id);
+    const base: ChamberCard = { name: c.name, temp: rd?.temp_f != null ? Number(rd.temp_f) : null, set: rd?.set_f != null ? Number(rd.set_f) : null, vessel: c.vessel || "fermzilla" };
+    const b = live.find((x) => x.measured?.chamberId === c.id);
+    if (!b) return base;
+    const steps = (b.recipe_snapshot?.ferment || []).filter((s) => s && s.name);
+    const day = daysSince(b.brewed_on) + 1;
+    let stage = 0, acc = 0;
+    if (b.measured?.autopilot?.on) stage = Math.min(steps.length - 1, Math.max(0, b.measured.autopilot.stage));
+    else for (let i = 0; i < steps.length; i++) { acc += steps[i].days || 0; if (day <= acc || i === steps.length - 1) { stage = i; break; } }
+    const upto = steps.slice(0, stage + 1).reduce((a, s) => a + (s.days || 0), 0);
+    const of = steps.reduce((a, s) => a + (s.days || 0), 0) || day;
+    const cur = steps[stage], nxt = steps[stage + 1];
+    let color = "#F6C343"; try { color = calcRecipe(normalize(b.recipe_snapshot)).color; } catch { /* old snapshot */ }
+    const sg = tilts.find((t) => t.brew_id === b.id)?.sg;
+    const og = b.measured?.og, fg = b.measured?.fg || (() => { try { return calcRecipe(normalize(b.recipe_snapshot)).fg; } catch { return undefined; } })();
+    const pct = sg != null && og && fg && og > fg ? Math.round(Math.max(0, Math.min(1, (og - Number(sg)) / (og - fg))) * 100) : null;
+    const left = Math.max(0, upto - day + 1);
+    const cold = /crash|cold|lager|condition/i.test(cur?.name || "");
+    return { ...base, vessel: b.measured?.vessel || base.vessel, beer: {
+      name: b.recipe_snapshot?.name || "Brew", color, day, of, steps: steps.length ? steps.map((s) => s.name) : ["Fermenting"], stage,
+      now: cur?.name || "Fermenting", nowSub: sg != null ? `${sgFmt(Number(sg))}${pct != null ? ` · ${pct}% to FG` : ""}` : cur ? `Holding ${cur.tempF}°` : "",
+      next: nxt?.name || "Package it", nextSub: nxt ? `${nxt.tempF}° · ${left <= 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`}` : left > 0 ? `in ${left} days` : "when it's ready",
+      level: 0.72, busy: !cold && day <= 7,
+    } };
+  }), [ch, reads, live, tilts]);
+
+  // the banner's ideas when nothing is planned: empty chambers, a keg running low, a recipe not brewed in a while
+  const ideas = useMemo(() => {
+    const out: { text: string; btn: string; href: string }[] = [];
+    const empty = cards.filter((c) => !c.beer).map((c) => c.name);
+    if (empty.length) out.push({ text: `${empty.join(" and ")} ${empty.length > 1 ? "are" : "is"} empty.`, btn: "Get something started", href: "/draftpunk?tab=mine" });
+    for (const k of kegs) { const p = k.size_gal ? k.left_gal / k.size_gal : 1; if (p < 0.3) out.push({ text: `${k.beer || "A keg"} is down to ${Math.round(p * 100)}% on tap. Brew it again?`, btn: `Plan ${k.beer || "a brew"}`, href: "/draftpunk?tab=mine" }); }
+    const last = new Map<string, string>(); for (const b of brews) if (b.recipe_id && b.status !== "planned" && !last.has(b.recipe_id)) last.set(b.recipe_id, b.brewed_on);
+    const stale = recipes.filter((r) => last.has(r.id) && daysSince(last.get(r.id)!) > 180).sort((a, b) => last.get(a.id)!.localeCompare(last.get(b.id)!))[0];
+    if (stale) out.push({ text: `${stale.name} hasn't been brewed in ${Math.round(daysSince(last.get(stale.id)!) / 30)} months.`, btn: `Plan ${stale.name}`, href: `/draftpunk/r/${stale.id}` });
+    if (!out.length) out.push({ text: "Pick a recipe and press Brew it to plan your next brew day.", btn: "Get something started", href: "/draftpunk?tab=mine" });
+    return out;
+  }, [cards, kegs, brews, recipes]);
+  useEffect(() => { if (ideas.length < 2) return; const t = setInterval(() => setIi((n) => (n + 1) % ideas.length), 5000); return () => clearInterval(t); }, [ideas.length]);
+  const idea = ideas[ii % ideas.length];
+
+  const list = ings.filter((i) => i.kind === tab);
+  const hello = new Date().getHours() < 12 ? "Morning" : new Date().getHours() < 17 ? "Afternoon" : "Evening";
+
+  return (
+    <div className="dp-dash">
+      <div className="dp-dash-hi"><h1 className="dp-h1">{hello}, {name.split(" ")[0]}</h1><span className="dp-dim">{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
+      <div className="dp-dash-ban">
+        <span className="dp-dash-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>
+        {planned ? (
+          <div className="dp-dash-bt"><b>Brew day {fmtDay(planned.brewed_on)}</b><span className="dp-dim">{planned.recipe_snapshot?.name}{planned.plan?.label ? ` ${planned.plan.label}` : ""}</span></div>
+        ) : (
+          <div className="dp-dash-bt"><b>No brew day planned</b><span className="dp-dim" key={ii}>{idea.text}</span>
+            {ideas.length > 1 && <span className="dp-dash-dots">{ideas.map((_, k) => <i key={k} className={k === ii % ideas.length ? "on" : ""} />)}</span>}</div>
+        )}
+        {planned ? <Link className="dp-btn dp-go" href={`/draftpunk/brews/${planned.id}`}>Open the plan</Link> : <Link className="dp-btn dp-go" href={idea.href}>{idea.btn}</Link>}
+      </div>
+      <div className="dp-dash-lay">
+        <div>
+          {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link> and they show up here.</p></section>}
+          {!!cards.length && <div className="dp-dash-ch" dangerouslySetInnerHTML={{ __html: chambersSvg(cards) }} />}
+        </div>
+        <div>
+          <section className="dp-card dp-dash-c">
+            <div className="dp-dash-h">On tap<span>{kegs.length} pouring</span></div>
+            {!kegs.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on tap. <Link href="/draftpunk/brewery">Put a keg on</Link></p>}
+            {kegs.map((k) => { const p = k.size_gal ? Math.max(0, Math.min(1, k.left_gal / k.size_gal)) : 0; return (
+              <div key={k.id} className="dp-dash-tap"><span className="dp-dash-keg"><i style={{ top: `${(1 - p) * 100}%`, background: k.color || "#e58500" }} /></span>
+                <div><b>{k.beer || "Keg"}</b><div className="dp-dim" style={p < 0.3 ? { color: "#d97706" } : undefined}>{Math.round(p * 100)}% left{p < 0.3 ? " · getting low" : ""}</div></div></div>
+            ); })}
+          </section>
+          <section className="dp-card dp-dash-c">
+            <div className="dp-dash-h">Inventory<span>{list.length ? `${Math.round(list.reduce((a, x) => a + Number(x.in_stock || 0), 0) * 10) / 10} ${UNIT[tab]}` : ""}</span></div>
+            <div className="dp-dash-tabs">{(["fermentable", "hop", "yeast"] as const).map((k) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{k === "fermentable" ? "Grains" : k === "hop" ? "Hops" : "Yeast"}</button>)}</div>
+            {!list.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on the shelf here. <Link href="/draftpunk/inventory">Ingredients</Link></p>}
+            <div className="dp-dash-inv">
+              {list.map((i) => { const n = Number(i.in_stock || 0), low = n <= LOW[i.kind]; const aa = i.data?.alpha ?? i.data?.aa; return (
+                <div key={i.id} className="dp-dash-it"><b>{i.name}</b><span style={low ? { color: "#d97706" } : undefined}><b>{Math.round(n * 100) / 100}</b> {UNIT[i.kind]}{low ? " · low" : ""}</span>
+                  {i.kind === "fermentable" ? <span className="dp-dash-bar"><i style={{ width: `${Math.min(100, (n / 55) * 100)}%`, background: low ? "#d97706" : "#d9b25e" }} /></span> : aa != null ? <span className="dp-dim" style={{ fontSize: 12 }}>{String(aa)}% AA</span> : null}</div>
+              ); })}
+            </div>
+          </section>
+          <section className="dp-card dp-dash-c">
+            <div className="dp-dash-h">Competitions</div>
+            {!entries.length && <p className="dp-dim" style={{ margin: 0 }}>None coming up. <Link href="/draftpunk/competitions">Add one</Link></p>}
+            {entries.map((e) => { const d = e.held_on ? -daysSince(e.held_on) : null; return (
+              <div key={e.id} className="dp-dash-row"><div><b>{e.competition || "Competition"}</b><div className="dp-dim">{e.entry_name}{e.held_on ? ` · ${fmtDay(e.held_on)}` : ""}</div></div>{d != null && <b style={{ color: d < 45 ? "var(--dp-acc)" : undefined, whiteSpace: "nowrap" }}>{d} days</b>}</div>
+            ); })}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

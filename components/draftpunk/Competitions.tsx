@@ -10,7 +10,7 @@ import { useToast } from "./Shell";
 import { F, Num, Win } from "./ui";
 import TrophyCase, { type Award } from "./TrophyCase";
 
-type Entry = { id: string; owner_id: string; competition: string; held_on: string | null; style_id: string | null; entry_name: string; recipe_id: string | null; brew_id: string | null; version_id?: string | null; scores: Sheet[]; place: string; mini_bos: boolean; notes: string };
+type Entry = { id: string; owner_id: string; competition: string; held_on: string | null; style_id: string | null; entry_name: string; recipe_id: string | null; brew_id: string | null; version_id?: string | null; scores: Sheet[]; place: string; mini_bos: boolean; notes: string; year?: number | null };
 type Opt = { id: string; name: string };
 
 /**
@@ -35,7 +35,9 @@ export default function Competitions({ userId, admin = false }: { userId: string
       sb.from("dp_brews").select("id, brewed_on, recipe_id, version_id, recipe_snapshot->name").eq("owner_id", userId).order("brewed_on", { ascending: false }).limit(200),
       sb.from("dp_brewers").select("user_id, name"),
     ]);
-    setRows((e || []) as Entry[]);
+    // newest first; an entry known only by its year (the club's awards sheet) sorts at the end of that year
+    const when = (r: Entry) => r.held_on || (r.year ? `${r.year}-12-31` : "9999");
+    setRows(((e || []) as Entry[]).sort((a, b) => when(b).localeCompare(when(a))));
     setRecipes((rc || []) as Opt[]);
     setBrews(((bw || []) as unknown as { id: string; brewed_on: string; recipe_id: string | null; version_id: string | null; name: string }[]).map((b) => ({ id: b.id, recipe_id: b.recipe_id, version_id: b.version_id, name: `${fmtDate(b.brewed_on)} · ${b.name}` })));
     setMembers(Object.fromEntries(((m || []) as { user_id: string; name: string }[]).map((x) => [x.user_id, x.name])));
@@ -101,7 +103,7 @@ export default function Competitions({ userId, admin = false }: { userId: string
               <div className="dp-row" style={{ alignItems: "center", justifyContent: "space-between", cursor: e.owner_id === userId ? "pointer" : "default" }} onClick={() => e.owner_id === userId && setOpen(isOpen ? null : e.id)}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 17 }}>{e.entry_name || recipes.find((r) => r.id === e.recipe_id)?.name || "Entry"} {e.place && <span className={`dp-medal dp-medal-${e.place}`}>{MEDAL_LABEL[e.place]}</span>}{e.place && awardFor(e.place) && <img className="dp-award-mark" src={awardFor(e.place)!.image} alt={awardFor(e.place)!.title} />}{e.mini_bos && <span className="dp-chip" style={{ marginLeft: 6 }}>Mini-BOS</span>}</div>
-                  <div className="dp-dim" style={{ fontSize: 13 }}>{e.competition}{e.held_on ? ` · ${fmtDate(e.held_on)}` : ""}{st ? ` · ${styleLabel(st)}` : ""}{view === "club" ? ` · ${members[e.owner_id] || ""}` : ""}</div>
+                  <div className="dp-dim" style={{ fontSize: 13 }}>{e.competition}{e.held_on ? ` · ${fmtDate(e.held_on)}` : e.year ? ` · ${e.year}` : ""}{st ? ` · ${styleLabel(st)}` : ""}{view === "club" ? ` · ${members[e.owner_id] || ""}` : ""}</div>
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <div className="dp-big" style={{ fontSize: 30 }}>{sc ? r1(sc, 1) : "–"}</div>

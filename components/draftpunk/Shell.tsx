@@ -4,7 +4,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Icon from "./icons";
-import Emblem from "./Emblem";
 import { APP_VERSION } from "@/lib/version";
 import { isFermenting, type FermBrew } from "@/lib/draftpunk/fermenting";
 
@@ -124,8 +123,10 @@ export default function Shell({ name, children }: { name: string; children: Reac
   return (
     <div className="dp-shell">
       <nav className="dp-side dp-noprint" aria-label="DraftPunk">
-        <Link href="/draftpunk" className="dp-brand">{award ? <span className="dp-brand-award" role="img" aria-label={`${award.year ? `${award.year} ` : ""}${award.title} winners`} title={`${award.year ? `${award.year} ` : ""}${award.title} winners`} style={{ WebkitMaskImage: `url(${award.image})`, maskImage: `url(${award.image})` }} /> : <Emblem size={34} />}<span>Draft Punk<small>Homebrew Club</small></span></Link>
-        <Link href="/draftpunk/r/new" className="dp-btn dp-go dp-side-new"><Icon name="plus" />New recipe</Link>
+        {/* the club's name, big, with nothing beside it; the award is a faint silhouette rising from the bottom (Nick, Dec 3 2026, option B) */}
+        <Link href="/draftpunk/dashboard" className="dp-brand dp-brand-big"><span>Draft Punk<small>Homebrew Club</small></span></Link>
+        {award && <span className="dp-side-award" role="img" aria-label={`${award.year ? `${award.year} ` : ""}${award.title} winners`} title={`${award.year ? `${award.year} ` : ""}${award.title} winners`} style={{ WebkitMaskImage: `url(${award.image})`, maskImage: `url(${award.image})` }} />}
+        <Link href="/draftpunk/dashboard" className={`dp-nav dp-nav-dash ${path.startsWith("/draftpunk/dashboard") ? "on" : ""}`}><Icon name="dash" />Dashboard</Link>
         {GROUPS.map((g) => (
           <div key={g.title} className="dp-navg">
             <div className="dp-navg-t">{g.title}</div>
