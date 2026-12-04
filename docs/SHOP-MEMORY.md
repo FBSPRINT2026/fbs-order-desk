@@ -199,14 +199,13 @@ commission.
 - Pricing engine `lib/pricing.ts` (`calcGroup` / `calcOrder`); programs `lib/programs.ts` (tables `programs`,
   `program_items`); order trainings table `order_trainings`; simple (non-apparel) orders `lib/simpleOrders.ts`.
 - **Background jobs** (Dec 4): every scheduled job reports in (`job_runs`, `job_health`); Settings → Background jobs;
-  a stuck job puts a to-do on Nick's My Day. *(Database tables waiting on Nick's OK as of Dec 4.)*
+  a stuck job puts a to-do on Nick's My Day. On since Dec 4 (migration 365); the health check runs every 15 minutes.
 - Big areas: Orders, Job Center, Email, Artwork / Mockup Creator / Separations / Films, Digitizing / Embroidery Hub /
   DST Finder, Schedule, Receiving / Issue Center, Fulfillment, Outbound / Shipping Center, Payroll Center, Time Clock,
   crew phones (/crew, /j/<n>), customer portal.
 
 ## 9. Open items (as of Dec 4 2026)
 
-- Approve the background-jobs database tables (migration 365).
 - Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)
 - Armstrong embroidery $3.25 vs $3.75 (Nick's call).
 - Velvet Hammer flyers (10,000) — waiting on Sharon's art.
