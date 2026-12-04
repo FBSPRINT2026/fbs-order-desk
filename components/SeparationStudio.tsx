@@ -490,6 +490,13 @@ export default function SeparationStudio({ id }: { id: string }) {
   }, [res, tab, hasArt]);
   const [bg, setBg] = useSticky<"shirt" | "checker">("sep.bg", "shirt");
   const pxRef = useRef<Px | null>(null);
+  // which frame of the vector art each picture was drawn in (Amanda, Dec 4 2026, #50227 Roulettes: the art came out cut
+  // off at the bottom). The printing part of the frame is measured on the picture and placed in the frame that picture
+  // was drawn in; measured on a picture of an older, larger frame and placed in the newer one, it cut the art again each
+  // round. The frame is only narrowed from a picture of the frame in use now.
+  const urlFrame = useRef<{ url: string; v: VArt } | null>(null);
+  const imgFrame = useMemo(() => new WeakMap<HTMLImageElement, VArt | null>(), []);
+  const pxFrame = useRef<VArt | null>(null);
   const [pxTick, setPxTick] = useState(0);
   const set = (p: Partial<Studio>) => setSt((s) => ({ ...s, ...p }));
   // "Make Separations Better": the production manager (and the owner) talk to the coach
@@ -681,13 +688,13 @@ export default function SeparationStudio({ id }: { id: string }) {
   }, [sb, id]);
   useEffect(() => { load(); }, [load]);
   // vector art: the picture the Studio works from is drawn from its shapes (without the background, when removed)
-  useEffect(() => { if (vart?.ok && (fromShapes.current || vart !== vraw || vart.w !== vraw?.w)) setArtUrl(URL.createObjectURL(new Blob([vartSvg(vart)], { type: "image/svg+xml" }))); }, [vart]);
+  useEffect(() => { if (vart?.ok && (fromShapes.current || vart !== vraw || vart.w !== vraw?.w)) { const u = URL.createObjectURL(new Blob([vartSvg(vart)], { type: "image/svg+xml" })); urlFrame.current = { url: u, v: vart }; setArtUrl(u); } }, [vart]);
   // a picture is cropped to its art (empty see-through space, or a white background when that isn't printed), so the
   // print width, the ppi and the films measure the graphic, not the box around it
-  useEffect(() => { if (!artUrl) return; loadImg(artUrl).then((im) => (vart?.ok ? im : cropImgToArt(im, st.removeBg))).then(setImg).catch((e) => setErr(e.message)); }, [artUrl, st.removeBg]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!artUrl) return; const fr = urlFrame.current?.url === artUrl ? urlFrame.current.v : null; loadImg(artUrl).then((im) => (vart?.ok ? im : cropImgToArt(im, st.removeBg))).then((im) => { imgFrame.set(im, fr); setImg(im); }).catch((e) => setErr(e.message)); }, [artUrl, st.removeBg]); // eslint-disable-line react-hooks/exhaustive-deps
   // vector art drawn from its shapes has no white background: flooding near-white from the edges took out white
   // letters that touch the art's edge (Oct 16, #40070's "C O O" and the MH monogram)
-  useEffect(() => { if (!img) return; pxRef.current = pixelsOf(img, st.removeBg && !vart?.ok, !!vart); setPxTick((t) => t + 1); }, [img, st.removeBg, vart]);
+  useEffect(() => { if (!img) return; pxRef.current = pixelsOf(img, st.removeBg && !vart?.ok, !!vart); pxFrame.current = imgFrame.get(img) || null; setPxTick((t) => t + 1); }, [img, st.removeBg, vart]);
 
   /* ---------- fades (gradients) between inks ---------- */
   // each fade in the art, with its middle color (from the art itself) and whether two inks' halftones can make it:
@@ -898,7 +905,7 @@ export default function SeparationStudio({ id }: { id: string }) {
       // the whole picture is than its ink, for every size worked out from the picture. Vector art is drawn again from its
       // shapes in just the printing part of its frame (#50128: its 10" was a navy box, the ink 5.4"), so its films,
       // Illustrator file and sizes are the ink; it settles in one step (the next separation fills the frame)
-      if (vart?.ok) {
+      if (vart?.ok && pxFrame.current === vart) {
         const vb = inkBox(r);
         // (this separation still shows; the next one, in the new frame, replaces it)
         if (vb) setInkFrame({ x: vart.x + (vb.x / r.w) * vart.w, y: vart.y + (vb.y / r.h) * vart.h, w: (vb.w / r.w) * vart.w, h: (vb.h / r.h) * vart.h });
