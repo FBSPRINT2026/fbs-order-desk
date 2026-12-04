@@ -117,7 +117,8 @@ Bullseye Ventures · ARCIS · Peticolas.
 
 **On Your Left! — signage** (Eric; from their invoices 2024–2026, Nick Dec 4): banners **$2.99/sq ft**, mesh or 13 oz
 vinyl (5'x10' mesh scaffolding $149.50, 7'x10' $209.30, 10'x3' vinyl $89.70); coroplast 2'x3' **$24**, 2'x1.5' **$15**;
-step & repeat 8'x8' with tube frame $375. Make it as a **Signage** order (More → Order type). Quote #50314 (FFF5K 2027
+step & repeat 8'x8' with tube frame $375. Saved on their Programs page (Signage items). Full price by default; Nick
+sometimes takes a little off when they order lots of the same thing (e.g. 10+ of one coroplast sign) — his call. Make it as a **Signage** order (More → Order type). Quote #50314 (FFF5K 2027
 AD Exchange rebrand signage, $2,220.26 + tax).
 
 **Cedar Promos — store carts** (every web store: MEI, BMWC, Midway, Perkins, Arning, JC&A, NewBridge, A&A, GBA, ABA)
