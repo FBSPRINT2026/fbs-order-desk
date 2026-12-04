@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Settings } from "@/lib/pricing";
 import { Qbo, QboError, QBO_NO_DELETES } from "@/lib/qbo/client";
 import {
-  customerCreateBody, customerDiff, fromPrintavo, hashOf, invoiceFingerprint, invoicePayload, isInvoiceStatus, qboInvoiceable, matchPayment,
+  customerCreateBody, customerDiff, OWNED_FIELDS, fromPrintavo, hashOf, invoiceFingerprint, invoicePayload, isInvoiceStatus, qboInvoiceable, matchPayment,
   ownedFromOurs, ownedFromQbo, paymentPayload, type OrderRow, type OurCustomer, type OurPayment, type Owned, type QboSettings,
 } from "@/lib/qbo/map";
 
@@ -148,12 +148,16 @@ export class Pusher {
     if (!cur) return { status: "needs_review", reason: `The linked QuickBooks customer #${link.qbo_id} is gone (deleted or merged in QuickBooks). Unlink it under Customer matching and link the right one.` };
     // a link made before baselines existed (or by hand in the database): take both sides as they are now, send nothing
     if (!link.ours_base && link.source !== "created") {
+      // baselines saved, then ours is sent below like any change (the portal wins)
       await this.saveLink({ entity: "customer", local_id: c.id, qbo_id: link.qbo_id, source: link.source, rec: cur, ours_base: ownedFromOurs(c, this.qs), last_sent: link.last_sent || ownedFromQbo(cur) });
-      return { status: "done", reason: "Linked: from now on, what changes here is sent. Differences with QuickBooks are listed under Customer matching.", qboId: link.qbo_id, preview: { action: "baseline", qboId: link.qbo_id } };
+      link = (await this.link("customer", c.id)) || link;
     }
     // QuickBooks' side baseline: what it had when first read after linking
     const lastSent = (link.last_sent as Owned) || ownedFromQbo(cur);
-    const d = customerDiff(c, cur, lastSent, this.qs, link.qbo_owned_fields || [], res.force_fields || [], (link.ours_base as Owned) || null);
+    // the portal is the gold standard (Nick, Dec 4 2026: "our portal is the gold standard and should override quickbooks now
+    // that we have transitioned from printavo"): every field we have a value for wins over QuickBooks, changed there or
+    // not; only fields staff chose to leave to QuickBooks (qbo_owned_fields) and ones we have nothing for are left alone
+    const d = customerDiff(c, cur, lastSent, this.qs, link.qbo_owned_fields || [], [...OWNED_FIELDS], (link.ours_base as Owned) || null);
     const changes = d.change.map((f) => ({ field: f, from: d.now[f] || "", to: d.ours[f] || "" }));
     if (d.conflicts.length) {
       return {

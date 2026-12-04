@@ -302,6 +302,10 @@ decide; never re-suggest what's under its "Not doing" (Nick, Nov 11 2026).**
   Canceled (an invoice called off) is stored like a Closed Quote: status `completed` with `declined_at`, type invoice
   (`isCanceled` / `statusKey` → "canceled"), so every finished-job filter skips it; it never goes to QuickBooks live. Neither does a quote of any kind, a Closed
   Quote included (Nick, Nov 12): every QuickBooks "is this an invoice" check is `qboInvoiceable` in `lib/qbo/map.ts`.
+  **The portal is the gold standard over QuickBooks** (Nick, Dec 4 2026: "our portal is the gold standard and should
+  override quickbooks now that we have transitioned from printavo"): a linked customer gets every field we have sent
+  over whatever QuickBooks has (`customer()` in `lib/qbo/push.ts`, only `qbo_owned_fields` excepted), and an older Printavo
+  job (below #40000) made editable here goes to QuickBooks like a 40,000, payments too (migration 364).
   **The 40,000s in QuickBooks are ours** (Nick, Nov 12 2026): Printavo's QuickBooks invoice for #40000–#49999 is found by its
   number and brought to our order (lines, fees, shipping, total; its number and date kept), and one Printavo never sent
   is made like a new invoice (`adoptFind` in `lib/qbo/push.ts`). Printavo stopped sending to QuickBooks on Nov 4.
