@@ -122,6 +122,7 @@ export default function Shell({ name, children }: { name: string; children: Reac
   };
   return (
     <div className="dp-shell">
+      <header className="dp-phonebar dp-noprint"><Link href="/draftpunk/dashboard" className="dp-phonebar-name">Draft Punk<small>Homebrew Club</small></Link><Link href="/draftpunk/more" className="dp-phonebar-menu" aria-label="Menu"><Icon name="more" /></Link></header>
       <nav className="dp-side dp-noprint" aria-label="DraftPunk">
         {/* the club's name, big, with nothing beside it; the award is a faint silhouette rising from the bottom (Nick, Dec 3 2026, option B) */}
         {award && <span className="dp-side-award" role="img" aria-label={`${award.year ? `${award.year} ` : ""}${award.title} winners`} title={`${award.year ? `${award.year} ` : ""}${award.title} winners`} style={{ WebkitMaskImage: `url(${award.image})`, maskImage: `url(${award.image})` }} />}
@@ -164,11 +165,14 @@ export default function Shell({ name, children }: { name: string; children: Reac
       </nav>
       <main className="dp-main">{children}</main>
       <nav className="dp-bottom dp-noprint" aria-label="DraftPunk">
-        {/* a phone's bottom bar: the four used most, and More for the rest */}
-        {NAV.filter((n) => ["My recipes", "Brew days", "Equipment", "Tools"].includes(n.label)).map((n) => (
-          <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}><Icon name={n.icon} />{n.label === "My recipes" ? "Recipes" : n.label}</Link>
-        ))}
-        <Link href="/draftpunk/more" className={path.startsWith("/draftpunk/more") || ["/draftpunk/brewery", "/draftpunk/competitions", "/draftpunk/club", "/draftpunk/inventory", "/draftpunk/assistant", "/draftpunk/best"].some((h) => path.startsWith(h)) ? "on" : ""}><Icon name="more" />More</Link>
+        {/* a phone's bottom bar (Nick, Dec 3 2026: "the center to be the dashboard… brew day… ingredients… tools… that's
+            when I need the tool section"): Recipes, Brew days, the Dashboard raised in the middle, Ingredients, Tools; the
+            rest is under the menu button at the top */}
+        <Link href="/draftpunk?tab=mine" className={on("/draftpunk?tab=mine") ? "on" : ""}><Icon name="recipes" />Recipes</Link>
+        <Link href="/draftpunk/brews" className={path.startsWith("/draftpunk/brews") ? "on" : ""}><Icon name="calendar" />Brew days</Link>
+        <Link href="/draftpunk/dashboard" className={`dp-bottom-dash ${path.startsWith("/draftpunk/dashboard") ? "on" : ""}`}><span><Icon name="dash" /></span>Dashboard</Link>
+        <Link href="/draftpunk/inventory" className={path.startsWith("/draftpunk/inventory") ? "on" : ""}><Icon name="stock" />Ingredients</Link>
+        <Link href="/draftpunk/tools" className={path.startsWith("/draftpunk/tools") ? "on" : ""}><Icon name="tools" />Tools</Link>
       </nav>
     </div>
   );
