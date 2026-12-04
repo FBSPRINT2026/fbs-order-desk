@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import "./dp.css";
 
-// its own Home Screen app: name, icon (apple-icon.png beside this file) and start page apart from the portal's
-export const metadata: Metadata = { title: "Draft Punk", description: "Homebrew recipes for the club", manifest: "/draftpunk.webmanifest", appleWebApp: { capable: true, title: "Draft Punk", statusBarStyle: "default" } };
+// its own Home Screen app: name, icon (the club badge, /draftpunk-icon/180.png from the database) and start page apart from the portal's
+export const metadata: Metadata = { title: "Draft Punk", description: "Homebrew recipes for the club", manifest: "/draftpunk.webmanifest", appleWebApp: { capable: true, title: "Draft Punk", statusBarStyle: "default" }, icons: { apple: [{ url: "/draftpunk-icon/180.png" }] } };
 
 /**
  * DraftPunk (Nick, Nov 23 2026): a homebrew recipe app like BeerSmith, for Nick and his homebrew club, inside the portal

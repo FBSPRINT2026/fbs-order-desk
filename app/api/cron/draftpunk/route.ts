@@ -15,7 +15,7 @@ export const maxDuration = 60;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /**
- * DraftPunk's fermentation autopilot, every 15 minutes (Vercel Cron, vercel.json; CRON_SECRET like the others):
+ * DraftPunk's fermentation autopilot, every 5 minutes (Nick, Dec 3 2026: "every 5 minutes for now") (Vercel Cron, vercel.json; CRON_SECRET like the others):
  * 1. reads every chamber's Inkbird through the Tuya cloud (when TUYA_* is set) into dp_readings;
  * 2. for each brew with autopilot on, moves it to its next fermentation step when the step's trigger is met and sets
  *    that chamber's Inkbird to the new step's temperature (only on a step change, so a brewer's own change by hand isn't

@@ -861,3 +861,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 7:44pm · 1.3.1116 · Nick · DraftPunk as its own Home Screen app: its own manifest (opens on the dashboard, Draft Punk name) and icon (the club's emblem on orange), apart from the FBS portal's
 - Dec 3 7:47pm · 1.3.1117 · Nick · draftpunk.beer: the same site answers at its own address; its home page is the DraftPunk dashboard, short addresses (/brews) open the DraftPunk page of that name, portal pages go to the portal's address
 - Dec 3 7:49pm · 1.3.1118 · Nick · DraftPunk phone bar: Draft Punk and the menu button show in white (they were drawn in the orange of links); empty chambers a little tighter on a phone
+- Dec 3 8:40pm · 1.3.1119 · Nick · DraftPunk: Home Screen icon is the club's Born in the Burbs badge, kept in the database (dp_assets, migration 362) and served from /draftpunk-icon, never in the public code; the Inkbird check runs every 5 minutes
