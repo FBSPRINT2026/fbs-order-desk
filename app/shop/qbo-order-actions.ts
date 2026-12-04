@@ -102,7 +102,7 @@ export async function qboSyncOrder(orderId: string) {
     const v = await getViewer();
     if (!v.user || !v.isStaff || !["owner", "admin"].includes(v.role)) throw new Error("Only an owner or admin can sync to QuickBooks.");
     const admin = createAdminClient();
-    const { data: o } = await admin.from("orders").select("id, number, type, customer_id").eq("id", orderId).maybeSingle();
+    const { data: o } = await admin.from("orders").select("id, number, type, customer_id, printavo_id").eq("id", orderId).maybeSingle();
     if (!o) throw new Error("Order not found.");
     if (o.type !== "invoice") return { ok: false as const, message: "It's a quote: quotes don't go to QuickBooks. Make it an invoice first." };
     // a test company's order: Sync now updates its TEST invoice (the sync never sends test companies)
@@ -113,7 +113,8 @@ export async function qboSyncOrder(orderId: string) {
       return { ok: r.status === "done", message: r.reason.slice(0, 400) };
     }
     const qs = await loadQboSettings(admin);
-    if (+o.number < qs.adopt_from_number) return { ok: false as const, message: `#${o.number} is from before the portal; Printavo keeps it in QuickBooks.` };
+    // an older Printavo job made editable here goes to QuickBooks like a 40,000 (lib/qbo/push.ts editedOld)
+    if (+o.number < qs.adopt_from_number && !(o as { printavo_id?: string | null }).printavo_id) return { ok: false as const, message: `#${o.number} is from before the portal; Printavo keeps it in QuickBooks.` };
     if (o.customer_id) await admin.rpc("qbo_enqueue", { p_entity: "customer", p_local_id: o.customer_id, p_op: "upsert", p_reason: "sync now" });
     await admin.rpc("qbo_enqueue", { p_entity: "invoice", p_local_id: o.id, p_op: "upsert", p_reason: "sync now" });
     const { data: rows } = await admin.from("qbo_queue").select("id").in("status", ["pending", "error", "needs_review"]).or(`and(entity.eq.invoice,local_id.eq.${o.id})${o.customer_id ? `,and(entity.eq.customer,local_id.eq.${o.customer_id})` : ""}`);

@@ -97,8 +97,9 @@ export class Pusher {
     return (data as OurCustomer) || null;
   }
   private async needsQboCustomer(customerId: string) {
-    const { data } = await this.admin.from("orders").select("status, type, declined_at").eq("customer_id", customerId).gte("number", Math.min(this.qs.adopt_from_number || this.qs.live_from_number, this.qs.live_from_number)).limit(200);
-    return (data || []).some((o) => qboInvoiceable(o));
+    const { data } = await this.admin.from("orders").select("number, printavo_id, status, type, declined_at").eq("customer_id", customerId).or(`number.gte.${Math.min(this.qs.adopt_from_number || this.qs.live_from_number, this.qs.live_from_number)},printavo_id.not.is.null`).limit(200);
+    // an older Printavo job made editable here counts like a 40,000 (invoice(): editedOld)
+    return (data || []).some((o) => qboInvoiceable(o) && (+o.number >= Math.min(this.qs.adopt_from_number || this.qs.live_from_number, this.qs.live_from_number) || !!o.printavo_id));
   }
 
   async customer(row: QRow, dependency = false): Promise<Outcome & { qboId?: string }> {
@@ -497,7 +498,9 @@ export class Pusher {
     const o = await this.order(p.order_id);
     if (!o) return { status: "skipped", reason: "Its order was deleted." };
     const n = +o.number;
-    if (n < this.qs.adopt_from_number) return { status: "skipped", reason: `Payment on #${n}, from Printavo's time: never touched.` };
+    // an older Printavo job made editable here is handled like a 40,000 (see invoice(): editedOld), its payments too (Nick,
+    // Dec 4 2026: The Bar's ACH on #34392 and four more were skipped after their invoices were brought to ours)
+    if (n < this.qs.adopt_from_number && !(o as { printavo_id?: string | null }).printavo_id) return { status: "skipped", reason: `Payment on #${n}, from Printavo's time: never touched.` };
     const cust = o.customer_id ? await this.ourCustomer(o.customer_id) : null;
     if (cust?.is_test) return { status: "skipped", reason: "Test customer: never sent." };
     if ((o as { qbo_hold?: string | null }).qbo_hold) return { status: "needs_review", reason: `Payment on #${n}: the invoice is held back from QuickBooks (${(o as { qbo_hold?: string | null }).qbo_hold}).` };
