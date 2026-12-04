@@ -92,7 +92,12 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
   const live = useMemo(() => brews.filter((b) => b.status !== "planned" && isFermenting({ ...b, ferment: b.recipe_snapshot?.ferment })), [brews]);
 
   // the keezer is served from, not fermented in: it shows on the On tap card (kind "keezer")
-  const ferm = useMemo(() => (ch || []).filter((c) => c.kind !== "keezer"), [ch]);
+  // chambers with beer in them first (as drawn cards), the empty ones folded up under them; each group keeps its own order
+  const ferm = useMemo(() => {
+    const all = (ch || []).filter((c) => c.kind !== "keezer");
+    const used = (c: { id: string }) => live.some((x) => x.measured?.chamberId === c.id);
+    return [...all.filter(used), ...all.filter((c) => !used(c))];
+  }, [ch, live]);
   const keezer = (ch || []).find((c) => c.kind === "keezer");
   const kRead = keezer ? reads.find((r) => r.chamber_id === keezer.id) : undefined;
   const cards: ChamberCard[] = useMemo(() => ferm.map((c) => {
