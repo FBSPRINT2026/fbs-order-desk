@@ -521,7 +521,7 @@ export class Pusher {
     const pid = String((p as { processor_id?: string | null }).processor_id || "");
     if (!link && pid.startsWith("credit:")) {
       if (r2(+p.amount) < 0) return { status: "skipped", reason: `The other half of a credit moved to another invoice (${(p as { note?: string }).note || ""}); see that invoice's payment.` };
-      return { status: "needs_review", reason: `${(p as { note?: string }).note || "A credit"} on #${n}: no money moved. In QuickBooks, Receive Payment for this customer and apply ${r2(+p.amount).toFixed(2)} of their credit (the overpayment) to invoice #${n}, then Skip.` };
+      return this.applyCredit(row, p, o);
     }
     if (!link && pid.startsWith("stax-refund:")) return { status: "needs_review", reason: `Refund of ${Math.abs(r2(+p.amount)).toFixed(2)} on #${n} back to the card (Stax refund ${pid.slice(12, 20)}): record it in QuickBooks as a Refund Receipt (or refund of the overpayment), then Skip.` };
     // Printavo's own refunds / returns: Printavo sends them to QuickBooks itself; never made (or reviewed) here
@@ -593,6 +593,62 @@ export class Pusher {
     const made = await this.qbo.with({ entity: "payment", localId: p.id }).create<Rec>("Payment", build.body, this.key(row, "create"));
     await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: made.Id, source: "created", rec: made, hash: hashOf(build.body), pushed: true });
     return { status: "done", reason: `Applied ${build.amount.toFixed(2)} to QuickBooks invoice #${n} (payment #${made.Id}).`, preview, result: { qboId: made.Id } };
+  }
+
+  /**
+   * A credit applied in the portal goes to QuickBooks too (Nick, Dec 4 2026: "you aren't syncing the credits… i already
+   * applied those credits within the portal"). In the portal it's two rows that cancel out (lib/credits.ts): −X on the
+   * invoice it came from, +X on the one it pays. In QuickBooks the money is the overpayment left unapplied on the
+   * customer's payment(s): that unapplied amount is applied to this invoice, preferring the payment that paid the invoice
+   * the credit came from, then the customer's oldest. No money moves and no new payment is made.
+   */
+  async applyCredit(row: QRow, p: OurPayment, o: OrderRow): Promise<Outcome> {
+    const n = +o.number, amt = r2(+p.amount);
+    const pid = String((p as { processor_id?: string | null }).processor_id || "");
+    let inv = await this.link("invoice", o.id);
+    if (!inv) {
+      await this.admin.rpc("qbo_enqueue", { p_entity: "invoice", p_local_id: o.id, p_op: "upsert", p_reason: "for a credit" });
+      if (row.attempts >= 12) return { status: "needs_review", reason: `Invoice #${n} isn't in QuickBooks yet, so the credit can't be applied. See the invoice's row.` };
+      return { status: "pending", reason: `Waiting for invoice #${n} to be in QuickBooks.`, retryMin: 15 };
+    }
+    const preview = { action: "apply credit", invoiceQboId: inv.qbo_id, amount: amt };
+    if (!this.qbo) return { status: "pending", reason: `Not connected: would apply ${amt.toFixed(2)} of the customer's credit to QuickBooks invoice #${n}.`, preview };
+    if (!this.live) return { status: "pending", reason: `Preview: would apply ${amt.toFixed(2)} of the customer's credit to QuickBooks invoice #${n}.`, preview };
+    type Pay = Rec & { TotalAmt?: number; UnappliedAmt?: number; TxnDate?: string; CustomerRef?: { value: string }; Line?: { Amount?: number; LinkedTxn?: { TxnId: string; TxnType: string }[] }[] };
+    const q = this.qbo.with({ entity: "payment", localId: p.id });
+    const invRec = await this.qbo.with({ entity: "invoice", localId: o.id, qboId: inv.qbo_id }).read<Rec & { Balance?: number; CustomerRef?: { value: string } }>("Invoice", inv.qbo_id);
+    if (!invRec) return { status: "needs_review", reason: `QuickBooks invoice #${n} is gone.`, preview };
+    // already paid there (applied by hand): nothing to do
+    if (r2(+(invRec.Balance || 0)) < 0.005) {
+      await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: `credit:${inv.qbo_id}:${p.id.slice(0, 8)}`, source: "credit_applied", note: "invoice already paid in QuickBooks" });
+      return { status: "done", reason: `Invoice #${n} is already paid in QuickBooks; the credit needed nothing more.` };
+    }
+    let need = Math.min(amt, r2(+(invRec.Balance || 0)));
+    // the invoice the credit came from (its other half), so its own payment's leftover is used first
+    const { data: sib } = await this.admin.from("payments").select("order_id").eq("processor_id", pid).lt("amount", 0).limit(1);
+    const fromId = (sib || [])[0]?.order_id as string | undefined;
+    const fromLink = fromId ? await this.link("invoice", fromId) : null;
+    const cust = String(invRec.CustomerRef?.value || "");
+    const pays = (await q.query<Pay>("Payment", `WHERE CustomerRef = '${esc(cust)}'`, 500))
+      .filter((x) => r2(+(x.UnappliedAmt || 0)) > 0.004)
+      .sort((a, b) => {
+        const fa = fromLink && (a.Line || []).some((l) => (l.LinkedTxn || []).some((t) => t.TxnId === fromLink.qbo_id)) ? 0 : 1;
+        const fb = fromLink && (b.Line || []).some((l) => (l.LinkedTxn || []).some((t) => t.TxnId === fromLink.qbo_id)) ? 0 : 1;
+        return fa - fb || String(a.TxnDate || "").localeCompare(String(b.TxnDate || ""));
+      });
+    if (!pays.length) return { status: "needs_review", reason: `${(p as { note?: string }).note || "A credit"} on #${n}: QuickBooks has no unapplied payment for this customer to apply it from. Check the overpayment is in QuickBooks, then Retry.`, preview };
+    const used: string[] = [];
+    for (const pay of pays) {
+      if (need < 0.005) break;
+      const take = Math.min(need, r2(+(pay.UnappliedAmt || 0)));
+      const lines = [...(pay.Line || []), { Amount: take, LinkedTxn: [{ TxnId: inv.qbo_id, TxnType: "Invoice" }] }];
+      await q.with({ qboId: pay.Id }).sparseUpdate("Payment", pay.Id, String(pay.SyncToken), { Line: lines, TotalAmt: pay.TotalAmt, CustomerRef: pay.CustomerRef });
+      used.push(`#${pay.Id} ${take.toFixed(2)}`);
+      need = r2(need - take);
+    }
+    await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: `credit:${inv.qbo_id}:${p.id.slice(0, 8)}`, source: "credit_applied", note: used.join(", ") });
+    if (need >= 0.005) return { status: "needs_review", reason: `Applied ${r2(amt - need).toFixed(2)} of the credit to QuickBooks invoice #${n} (${used.join(", ")}); ${need.toFixed(2)} more had no unapplied payment to come from.`, preview };
+    return { status: "done", reason: `Applied the ${amt.toFixed(2)} credit to QuickBooks invoice #${n} from the customer's unapplied payment (${used.join(", ")}).`, preview };
   }
 
   /** one portal charge (all the payments with its processor id) as one QuickBooks payment, on the invoices it paid */
