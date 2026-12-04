@@ -39,6 +39,13 @@ export default function Chambers({ userId }: { userId: string }) {
         <F label="New chamber" grow="1 1 220px"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Chamber 1, the keezer…" onKeyDown={(e) => e.key === "Enter" && add()} /></F>
         <button className="dp-btn" onClick={add}>Add chamber</button>
       </div>
+      {/* Tilts (Nick, Dec 3 2026: a Tilt 2 and a Tilt Pico, the Wi-Fi bridge that logs on its own): one address for every Tilt */}
+      <div className="dp-sheet" style={{ marginTop: 14 }}>
+        <b>Tilt hydrometers</b>
+        <span className="dp-dim">In the Tilt app, connect your Tilt Pico, then set its 3rd-party Cloud URL to this address, every 15 minutes. Every Tilt color logs to the same address; in each brew log, pick the color floating in that beer.</span>
+        {url ? <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} /> : <button className="dp-btn" style={{ justifySelf: "start" }} onClick={() => tiltUrl().then(setUrl)}>Show my Tilt address</button>}
+        <span className="dp-dim" style={{ fontSize: 12 }}>Keep it private: anyone with it can send readings to your logs.</span>
+      </div>
       <details style={{ marginTop: 12 }}>
         <summary className="dp-dim" style={{ cursor: "pointer" }}>Log a chamber from Home Assistant or a script instead</summary>
         <p>POST JSON to your address: <code>{"{\"chamber\":\"Chamber 1\",\"temp\":66.2,\"setpoint\":66,\"unit\":\"F\"}"}</code></p>
