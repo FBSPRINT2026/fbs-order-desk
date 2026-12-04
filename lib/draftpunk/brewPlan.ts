@@ -70,7 +70,8 @@ export function planLabel(versionNum: number | undefined, subs: Sub[] | undefine
 /** what the recipe calls for against what's on the shelf (rice hulls and other aids included; yeast at least one pack) */
 export function shoppingList(r: Recipe, shelf: ShelfItem[]): ShopLine[] {
   const lines: ShopLine[] = [];
-  const have = (kind: Kind, name: string) => shelf.find((i) => i.kind === kind && same(i.name, name))?.in_stock || 0;
+  // every lot of it on the shelf (hops are kept by crop year, one row a year: Nick, Dec 3 2026)
+  const have = (kind: Kind, name: string) => shelf.filter((i) => i.kind === kind && same(i.name, name)).reduce((a, i) => a + (Number(i.in_stock) || 0), 0);
   const push = (kind: Kind, name: string, want: number, unit: string) => {
     const l = lines.find((x) => x.kind === kind && same(x.name, name));
     if (l) l.want += want; else lines.push({ kind, name, want, have: have(kind, name), buy: 0, unit });

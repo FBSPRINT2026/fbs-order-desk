@@ -115,7 +115,7 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
   useEffect(() => { if (ideas.length < 2) return; const t = setInterval(() => setIi((n) => (n + 1) % ideas.length), 5000); return () => clearInterval(t); }, [ideas.length]);
   const idea = ideas[ii % ideas.length];
 
-  const list = ings.filter((i) => i.kind === tab);
+  const list = ings.filter((i) => i.kind === tab).sort((a, b) => a.name.localeCompare(b.name) || (Number(a.data?.year) || 9999) - (Number(b.data?.year) || 9999));
   const hello = new Date().getHours() < 12 ? "Morning" : new Date().getHours() < 17 ? "Afternoon" : "Evening";
 
   return (
@@ -159,7 +159,7 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
             {!list.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on the shelf here. <Link href="/draftpunk/inventory">Ingredients</Link></p>}
             <div className="dp-dash-inv">
               {list.map((i) => { const n = Number(i.in_stock || 0), low = n <= LOW[i.kind]; const aa = i.data?.alpha ?? i.data?.aa; return (
-                <div key={i.id} className="dp-dash-it"><b>{i.name}</b><span style={low ? { color: "#d97706" } : undefined}><b>{Math.round(n * 100) / 100}</b> {UNIT[i.kind]}{low ? " · low" : ""}</span>
+                <div key={i.id} className="dp-dash-it"><b>{i.name}{i.kind === "hop" && i.data?.year ? ` · ${String(i.data.year)}` : ""}</b><span style={low ? { color: "#d97706" } : undefined}><b>{Math.round(n * 100) / 100}</b> {UNIT[i.kind]}{low ? " · low" : ""}</span>
                   {i.kind === "fermentable" ? <span className="dp-dash-bar"><i style={{ width: `${Math.min(100, (n / 55) * 100)}%`, background: low ? "#d97706" : "#d9b25e" }} /></span> : aa != null ? <span className="dp-dim" style={{ fontSize: 12 }}>{String(aa)}% AA</span> : null}</div>
               ); })}
             </div>

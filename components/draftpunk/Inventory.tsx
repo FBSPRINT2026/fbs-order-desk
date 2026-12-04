@@ -43,17 +43,25 @@ export default function Inventory({ userId }: { userId: string }) {
     setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, data } : x)));
     await createClient().from("dp_ingredients").update({ data }).eq("id", it.id);
   };
+  // hops are kept by crop year (Nick, Dec 3 2026: "catalog by year"): one row a lot, oldest first, used up first
+  const setYear = async (it: Item, n: number) => {
+    const data = { ...it.data, year: n ? Math.round(n) : undefined };
+    setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, data } : x)));
+    await createClient().from("dp_ingredients").update({ data }).eq("id", it.id);
+  };
+  const yearOf = (i: Item) => Number((i.data as { year?: number }).year) || 9999;
+  const shelf = useMemo(() => [...items].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name) || yearOf(a) - yearOf(b)), [items]);
   const add = async (kind: Item["kind"], key: string, custom?: string) => {
     const lib = (LIB[kind] as unknown as { id: string; name: string }[]).find((x) => x.id === key);
     const name = custom || lib?.name || "Item";
-    if (items.some((i) => i.kind === kind && i.name.toLowerCase() === name.toLowerCase())) { toast("Already on the shelf"); setPick(""); return; }
+    if (kind !== "hop" && items.some((i) => i.kind === kind && i.name.toLowerCase() === name.toLowerCase())) { toast("Already on the shelf"); setPick(""); return; }
     const { id: _id, ...data } = (lib || { name }) as { id?: string; name: string };
     await createClient().from("dp_ingredients").insert({ owner_id: userId, kind, name, data: { ...data, ref: lib?.id }, in_stock: 0 });
     setPick(""); load();
   };
   // from the club's library: the item as its maker lists it
   const addFrom = async (kind: Item["kind"], name: string, data: Record<string, unknown>) => {
-    if (items.some((i) => i.kind === kind && i.name.toLowerCase() === name.toLowerCase())) { toast("Already on the shelf"); return; }
+    if (kind !== "hop" && items.some((i) => i.kind === kind && i.name.toLowerCase() === name.toLowerCase())) { toast("Already on the shelf"); return; }
     await createClient().from("dp_ingredients").insert({ owner_id: userId, kind, name, data, in_stock: 0 });
     toast(`${name} is on the shelf`); load();
   };
@@ -66,8 +74,14 @@ export default function Inventory({ userId }: { userId: string }) {
   const useUp = async () => {
     const sb = createClient();
     for (const l of need) {
-      const it = items.find((i) => i.kind === l.kind && i.name.toLowerCase() === l.name.toLowerCase());
-      if (it) await sb.from("dp_ingredients").update({ in_stock: Math.max(0, r1((it.in_stock || 0) - l.want, 3)) }).eq("id", it.id);
+      // oldest lot first
+      let left = l.want;
+      for (const it of shelf.filter((i) => i.kind === l.kind && i.name.toLowerCase() === l.name.toLowerCase())) {
+        if (left <= 0) break;
+        const take = Math.min(left, it.in_stock || 0);
+        left -= take;
+        await sb.from("dp_ingredients").update({ in_stock: Math.max(0, r1((it.in_stock || 0) - take, 3)) }).eq("id", it.id);
+      }
     }
     toast("Taken out of stock"); load();
   };
@@ -79,12 +93,13 @@ export default function Inventory({ userId }: { userId: string }) {
       <div className="dp-grid">
         <Win title="On the shelf">
           <table className="dp-tbl" data-nofit>
-            <thead><tr><th>Item</th><th>Kind</th><th className="dp-num">Have</th><th className="dp-num">Lot AA%</th><th /></tr></thead>
+            <thead><tr><th>Item</th><th>Kind</th><th className="dp-num">Have</th><th className="dp-num">Year</th><th className="dp-num">Lot AA%</th><th /></tr></thead>
             <tbody>
-              {items.map((i) => (
+              {shelf.map((i) => (
                 <tr key={i.id}>
                   <td><div className="dp-namecell">{i.name}{(i.data.supplier || i.data.lab || i.data.origin) ? <span className="dp-sub">{String(i.data.supplier || i.data.lab || i.data.origin)}</span> : null}</div></td><td className="dp-dim">{i.kind}</td>
                   <td className="dp-num"><Num value={i.in_stock ?? 0} onChange={(n) => setStock(i, n)} /> {UNIT[i.kind]}</td>
+                  <td className="dp-num">{i.kind === "hop" ? <Num value={(i.data as { year?: number }).year} title="Crop year on the package" onChange={(n) => setYear(i, n)} /> : null}</td>
                   <td className="dp-num">{i.kind === "hop" ? <Num value={(i.data as { lotAlpha?: number }).lotAlpha} title="Alpha acid % on this package (recipes adjust to it on brew day)" onChange={(n) => setLot(i, n)} /> : null}</td>
                   <td className="dp-num"><button className="dp-btn dp-x" onClick={() => remove(i)}>X</button></td>
                 </tr>

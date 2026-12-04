@@ -870,3 +870,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 9:16pm · 1.3.1125 · Nick · DraftPunk: all five Inkbirds linked; a keezer is a chamber kind of its own (migration 363), shown with its temperature and Set on the dashboard's On tap card, never as a fermenting chamber or in autopilot's chamber list
 - Dec 3 9:21pm · 1.3.1126 · Nick · DraftPunk Chambers & sensors: the Tilt address with how to set up a Tilt Pico (the Wi-Fi bridge), so a Tilt can be hooked up before any brew is logged
 - Dec 3 10:12pm · 1.3.1127 · Nick · DraftPunk Tilt address with the key in the path (/api/draftpunk/tilt/<key>, no ?): the Tilt app called the ?k= form an unsupported URL; the old form still works
+- Dec 3 10:32pm · 1.3.1128 · Nick · DraftPunk hops kept by crop year: each year is its own lot (Year beside Lot AA%), listed oldest first on Stock and the dashboard, counted together on shopping lists and used up oldest first
