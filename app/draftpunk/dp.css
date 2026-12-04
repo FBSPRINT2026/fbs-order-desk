@@ -641,3 +641,6 @@
 .dp-dash-grp { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-mute); padding: 12px 0 2px; }
 .dp-dash-inv > div:first-child .dp-dash-grp { padding-top: 4px; }
 .dp-shelf-grp td { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-mute); padding-top: 14px !important; border-bottom: 0 !important; }
+
+/* on a phone the inventory grows with the page; a box scrolling inside the page is hard to use with a thumb */
+@media (max-width: 760px) { .dp-dash-inv { max-height: none; overflow: visible; } }

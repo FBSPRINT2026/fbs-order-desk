@@ -22,6 +22,8 @@ export function shelfGroup(i: Item): string {
     if (type === "sugar" || type === "extract" || has(n, /syrup|sugar|honey(?! malt)|dextrose|molasses/)) return "Sugars & syrups";
     if (color >= 200 || has(n, /roast|chocolate|black|carafa|midnight/)) return "Roasted";
     if (has(n, /crystal|caramel|caramunich|caravienn|cara ?red|cara ?amber|special b|drc/) && !has(n, /carapils|carafoam|dextrin/)) return "Crystal & caramel";
+    // a dextrin or cara- malt is never base, whatever its name holds ("Carapils" read as a Pilsner)
+    if (has(n, /\bcara|dextrin|acid|sauer|melan|biscuit|victory|aromatic|honey/)) return "Specialty";
     if (color <= 10 && (max >= 60 || has(n, /pils|2-row|2 row|pale|munich|vienna|wheat|maris|golden promise/))) return "Base malts";
     return "Specialty";
   }
