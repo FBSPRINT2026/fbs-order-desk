@@ -896,3 +896,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 4 11:30am · 1.3.1151 · Nick · Shop memory: quick quote pricing, Tricia at McNabb, PO isn't proof approval
 - Dec 4 11:48am · 1.3.1152 · Nick · Shop memory: On Your Left signage rates
 - Dec 4 11:52am · 1.3.1153 · Nick · Shop memory: OYL signage program + discount note
+- Dec 4 12:15pm · 1.3.1154 · Nick · Shop memory: customer art size, one group per design

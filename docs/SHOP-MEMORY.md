@@ -235,6 +235,8 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 
 - Dec 4: saved eLead #50309 as "Approved order" because Tina sent a PO — **a customer's PO isn't the proof approval**;
   when their PO asks for a proof, save it as a quote until it's approved (Approved also sends the invoice to QuickBooks).
+- Dec 4: Dear Heart #50318 went in at the Mockup Creator's default sizes — **print customer art at the size in their
+  file** (check the PDF's art size), and keep tees + pulls of one design in **one group** (price break across all pieces).
 - Dec 4: made the On Your Left flyers as a garment invoice — **use Paper printing** for flyers.
 - Dec 4: didn't save the 3-up pricing as **program pricing** until asked — save customer pricing on their Programs page.
 - Dec 4: the weekly Dropbox backup hadn't finished since Nov 13 and Nick found it — **watch everything's result, not just
