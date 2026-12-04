@@ -178,6 +178,18 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   closed quotes don't count). Q1–Q3 2025 paid Nov 20 2025 ($5,869.50). **Q4 2025 – Dec 4 2026: 449 pcs = $1,459.25,
   paid by Zelle Dec 4 2026** — QuickBooks bill 101207 (Commissions & fees) + bill payment 101208 ("Zelle", Bank of
   America). Next report starts Dec 5 2026. Watch: #50237 Nov pick/pack/ship (5,923 pcs) was left out (not heat press).
+- **FedEx rebills for Creative Apparel (monthly; Nick, Dec 4 2026):** we ship Creative Apparel's Walmart orders **FedEx
+  Collect** on our account 680091978; returns, resends, refusals and some Collect packages get charged back to us. Each
+  month: Nick signs in to FedEx Billing Online → pull the invoices since the last batch → keep the Creative Apparel /
+  Walmart rows (shipper "CREATIVE APPAREL", Ground "Collect, Domestic") → export with FedEx's full column set → add
+  **Walmart PO #** and **Walmart Store #** as the first two columns (Shelley needs both to rebill Walmart) → email
+  **Shelley Hansen** (shelley@creativeapparelconcepts.com, cc Lyn Taylor) on the "Overprint on PO#29048" thread.
+  Where to find PO/store: the store is in Recipient Company ("WALMART #1224"; when blank, match the address); the PO is
+  in Ref#3/PO when set, else in the tracking lists we/they emailed (tracking → store → their order # → Walmart PO, e.g.
+  "TENNESSEE TRACKING" Oct 21, the June 22 Florida list). Their order # (e.g. 378445) is the FedEx customer reference.
+  Nov 13 batch: 131 shipments $2,194.54 (POs 1884986648 ×110, 1884984052 ×9, 1884982937 ×6, 1884982142 ×4,
+  1884983031 ×2); resent with PO + store Dec 4. History: Florida overprint on PO 29053 → credit memo $3,786.29 →
+  placeholder PO #29104 (1,702 pcs @ $1.30), shipped to stores as Walmart orders came in.
 - **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
   later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;
   contractor checks only with Nick's OK.
