@@ -12,7 +12,7 @@ import { colorHex, WILFLEX_HEX } from "@/lib/inkColors";
 import { dtfPart } from "@/lib/pricing";
 import { paperSize, twoSided, type SimpleSpec } from "@/lib/simpleOrders";
 import { calcOrder, changeWord, inkWord, shopNotes, printHow, termsText, inkNames, isLightColor, isPmsInk, lineQty, needsUnderbase, sizeLabel, youthSplit, youthPcs, screenSizes, FULL_COLOR, METHODS, methodLabel, methodShort, SIZES, YOUTH_SIZES, ADULT_SIZES, type Customer, type Design, type Group, type Imprint, type Order, type Payment, type Settings } from "@/lib/pricing";
-import { money, parseDate } from "@/lib/format";
+import { money, parseDate, unitMoney } from "@/lib/format";
 import { qrSvg } from "@/lib/qr";
 import { jobLink } from "@/lib/zpl";
 import { guessHex, lineColor, lineHex, spotFor } from "@/lib/mockup";
@@ -1744,7 +1744,7 @@ export function InvoiceDoc(p: DocData) {
           <div className="iv2-gcols lbl"><span>Item #</span><span>Description</span><span>Qty</span><span>Rate</span><span>Amount</span></div>
           {groups.flatMap((g, gi) => g.lines.map((l, li) => ({ l, lc: c.groups[gi]?.lines[li] }))).filter((x) => x.lc && (x.l.garment?.trim() || x.l.note?.trim() || x.lc.sub)).map(({ l, lc }) => (
             <div className={"iv2-grow" + (l.garment?.trim() ? "" : " nono")} key={l.id}>
-              {l.garment?.trim() ? <b>{l.garment.trim()}</b> : null}<span className="iv2-gdesc">{l.note?.trim() || ""}</span><span className="n">{lc!.qty}</span><span className="n">{money(lc!.each)}</span><span className="n"><b>{money(lc!.sub)}</b></span>
+              {l.garment?.trim() ? <b>{l.garment.trim()}</b> : null}<span className="iv2-gdesc">{l.note?.trim() || ""}</span><span className="n">{lc!.qty}</span><span className="n">{unitMoney(lc!.each)}</span><span className="n"><b>{money(lc!.sub)}</b></span>
             </div>
           ))}
         </div>
@@ -1782,14 +1782,14 @@ export function InvoiceDoc(p: DocData) {
               // name and description (Nov 4, Nick: "the little picture of it to the left of on the invoice")
               if (l.spec) return (
                 <div className="iv2-ln iv2-it" key={l.id}>
-                  <div className="iv2-row"><span className="iv2-nm iv2-itn">{pic ? <img className="iv2-itp" src={pic} alt="" /> : null}<span><b>{l.garment || "Item"}</b>{l.note?.trim() && <span className="iv2-itd">{l.note.trim()}</span>}</span></span><span>{lc.qty}</span><span>{money(lc.each)}</span><span><b>{money(lc.sub)}</b></span></div>
+                  <div className="iv2-row"><span className="iv2-nm iv2-itn">{pic ? <img className="iv2-itp" src={pic} alt="" /> : null}<span><b>{l.garment || "Item"}</b>{l.note?.trim() && <span className="iv2-itd">{l.note.trim()}</span>}</span></span><span>{lc.qty}</span><span>{unitMoney(lc.each)}</span><span><b>{money(lc.sub)}</b></span></div>
                 </div>
               );
               const dtfRows = (gc.persItems || []).filter((x) => x.lineId === l.id && x.label === "DTF transfers");
               return (<Fragment key={l.id}>
                 <div className={"iv2-ln" + (smp ? " iv2-smp" : "")}>
                   {smp && <div className="iv2-smt">Pre-production sample · printed first, sent for your OK, then the run</div>}
-                  <div className="iv2-row"><span className="iv2-nm"><b>{name}</b>{l.color ? <> · {l.color}</> : null}{l.garment && name !== l.garment && <small className="iv2-nsub"> {l.garment}</small>}</span><span>{lc.qty - (lc.dtfQty || 0)}</span><span>{money(lc.each)}</span><span><b>{money(lc.sub)}</b></span></div>
+                  <div className="iv2-row"><span className="iv2-nm"><b>{name}</b>{l.color ? <> · {l.color}</> : null}{l.garment && name !== l.garment && <small className="iv2-nsub"> {l.garment}</small>}</span><span>{lc.qty - (lc.dtfQty || 0)}</span><span>{unitMoney(lc.each)}</span><span><b>{money(lc.sub)}</b></span></div>
                   {(l.garment && name !== l.garment) && <div className="iv2-sub">{l.garment}</div>}
                   {l.extras && <div className="iv2-note"><b>{l.extrasPrint === false ? "Not printed extras" : "Printed extras"}</b>{l.extrasFree === false ? "" : " (no charge)"}</div>}
                   {l.note?.trim() && <div className="iv2-note">{l.note.trim()}</div>}

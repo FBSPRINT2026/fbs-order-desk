@@ -1038,6 +1038,9 @@ export function finishingList(s: Settings, pl: PriceList, custom?: Finishing[] |
 }
 
 export const r2 = (n: number) => Math.round((+n || 0) * 100) / 100;
+/** a price typed each keeps up to four decimals (paper printing: 10,000 flyers at $0.034 = $340, not $0.03 = $300; Dec 4
+ *  2026); the line's total is still to the cent */
+export const r4 = (n: number) => Math.round((+n || 0) * 10000) / 10000;
 const num = (v: unknown) => (v === "" || v == null || isNaN(+(v as number)) ? 0 : +(v as number));
 
 export function tierIndex(q: number, s: { tiers: number[] }) {
@@ -1493,7 +1496,7 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
     const ovFin = hasOv && !l.shopUse && !l.ghost && !g.allIn && !gs && +(l.priceOverride as number) !== 0 ? finishEach : 0; // a line typed as $0 is free, finishing included
     // an item line on an outsourced or generic invoice (GLine.spec) has no price list: no rate typed is $0, never a
     // garment price (Nov 26: a blank generic invoice line showed $13.32)
-    const each = l.shopUse || gs || (l.spec && !hasOv) ? 0 : hasOv ? r2(+(l.priceOverride as number) + ovFin) : smpEach != null ? smpEach : calcEach;
+    const each = l.shopUse || gs || (l.spec && !hasOv) ? 0 : hasOv ? r4(+(l.priceOverride as number) + ovFin) : smpEach != null ? smpEach : calcEach;
     // a line charged nothing (its price typed as $0, free extras) carries no 2XL+ materials charge either (Amanda,
     // Nov 18 2026, #50145: a $0 add-on still billed $5 for a 2XL and a 3XL); a size charge typed on the line still counts
     const free = hasOv && each === 0;

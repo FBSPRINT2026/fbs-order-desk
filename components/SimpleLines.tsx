@@ -192,7 +192,7 @@ export default function SimpleLines({ orderId, customerId, kind, groups, update,
                   {kind === "signage" && !hidePrices && sqft(s) > 0 ? <span className="sol-calc">{sqft(s)} sq ft × {money(+(s.rate || 0))} = {money(signEach(s))} each</span> : <span />}
                   <span className="sol-money">
                     <label><span>Qty</span><input type="number" min="0" value={q || ""} onChange={(e) => edit(gi, li, (x) => { x.sizes = { [ONE_SIZE]: Math.max(0, Math.round(+e.target.value || 0)) }; })} /></label>
-                    {!hidePrices && <label><span>Each</span><input type="number" min="0" step="0.01" value={l.priceOverride ?? ""} onChange={(e) => edit(gi, li, (x) => { x.priceOverride = e.target.value === "" ? null : +e.target.value; })} /></label>}
+                    {!hidePrices && <label><span>Each</span><input type="number" min="0" step="any" value={l.priceOverride ?? ""} onChange={(e) => edit(gi, li, (x) => { x.priceOverride = e.target.value === "" ? null : +e.target.value; })} /></label>}
                     {!hidePrices && <b>{money(q * each)}</b>}
                   </span>
                 </div>

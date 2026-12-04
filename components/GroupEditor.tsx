@@ -10,7 +10,7 @@ import { PrintThumb } from "@/components/LogoThumb";
 import { estimateStitches, threadByName } from "@/lib/embroidery";
 import { kidLine, screenFeeOf } from "@/lib/pricing";
 import { changeWord, cleanPrintNotes, frontFirst, inkNames, shopNotes, isLightColor, lineQty, pmsInks, pmsKey, screensFor, ADULT_SIZES, BABY_SIZES, TODDLER_SIZES, WAIST_SIZES, FULL_COLOR, designLabel, designOther, INK_COLORS, THREAD_COLORS, LOCATIONS, fitLocation, locationsFor, METHODS, methodLabel, ONE_SIZE, SIZES, YOUTH_SIZES, newGLine, newImprint, uid, persEach, persOf, PERS_SHOW, type PersEntry, type Design, type GLine, type Garment, type Group, type GroupCalc, type Method, type PriceList, type Settings, type Size, colorCosts, sizeUpEach, supplierSizeUp, isSpecialtyItem, specialtyText, digitizingFee, sewoutFee, puffEach, printFilled, specialInks, specialInkEach, BLACKLIGHT_INK, hasBlacklight, isBlacklightInk, EFFECT_INKS, hasEffect, setEffect, groupSizes, mixedRanges, dtfPart } from "@/lib/pricing";
-import { money } from "@/lib/format";
+import { money, unitMoney } from "@/lib/format";
 import { guessHex, garmentHex, lineHex, mainLine, registerAreas, smallerSpot } from "@/lib/mockup";
 import ColorwaySwap from "@/components/ColorwaySwap";
 import MockupBg from "@/components/MockupBg";
@@ -1191,7 +1191,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
                     {!gc.wholesale && !hidePrices && <div className="a-cs" />}
                     <div className="a-qt c"><input type="number" readOnly tabIndex={-1} className="pre qty locked" value={lc?.qty ?? 0} aria-label="Sample quantity" /></div>
                     {hidePrices ? <div className="a-ea r" /> : <>
-                      <div className="a-ea r">{sm.setEach && sm.lines.length === 1 ? <MoneyField min="0" className="pre ov" aria-label="Sample price each" value={lc ? lc.each : ""} onChange={(e) => { const v = +e.target.value; if (!isNaN(v)) sm.setEach!(v); }} /> : <span className="num">{money(lc?.each)}</span>}</div>
+                      <div className="a-ea r">{sm.setEach && sm.lines.length === 1 ? <MoneyField min="0" className="pre ov" aria-label="Sample price each" value={lc ? lc.each : ""} onChange={(e) => { const v = +e.target.value; if (!isNaN(v)) sm.setEach!(v); }} /> : <span className="num">{unitMoney(lc?.each)}</span>}</div>
                       <div className="a-to r num"><b>{money(lc?.sub)}</b></div>
                     </>}
                     <div className="a-x" />
@@ -1213,7 +1213,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
                   {!gc.wholesale && !hidePrices && <div className="a-cs" />}
                   <div className="a-qt c"><input type="number" min="0" step="1" inputMode="numeric" className="pre qty" aria-label="Ghost prints" placeholder="0" value={l.sizes?.OS || ""} disabled={fixed} onChange={(e) => update((x) => { const v = Math.max(0, Math.floor(+e.target.value || 0)); x.lines[li].sizes = v ? { OS: v } : {}; })} /></div>
                   {hidePrices ? <div className="a-ea r" /> : <>
-                    <div className="a-ea r num glg-ea">{money(lc?.each)}</div>
+                    <div className="a-ea r num glg-ea">{unitMoney(lc?.each)}</div>
                     <div className="a-to r num"><b>{money(lc?.sub)}</b></div>
                   </>}
                   <div className="a-x">{!fixed && <button type="button" className="glg-x" aria-label="Remove ghost prints" title="Remove ghost prints" onClick={() => update((x) => { x.lines.splice(li, 1); })}>×</button>}</div>

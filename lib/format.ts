@@ -7,6 +7,10 @@ let hideMoney = false;
 export const setHideMoney = (b: boolean) => { hideMoney = b; };
 export const moneyHidden = () => hideMoney && typeof window !== "undefined";
 export const money = (n: number | string | null | undefined) => (moneyHidden() ? "—" : fmt$.format(+(n ?? 0) || 0));
+/** a price each: two decimals, more when the price has them (Dec 4 2026: 10,000 flyers at $0.034 showed $0.03 each and
+ *  billed $300, not $340): up to four, so a typed $0.0615 reads as typed */
+const fmtUnit = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
+export const unitMoney = (n: number | string | null | undefined) => (moneyHidden() ? "—" : fmtUnit.format(+(n ?? 0) || 0));
 /**
  * pay rates, paychecks and labor cost: shown to whoever may see pay (the "pay" permission), whether or not they see
  * prices, and only once they've typed their PIN in this tab ("$•••" until then; lib/payLock.ts). A component that uses

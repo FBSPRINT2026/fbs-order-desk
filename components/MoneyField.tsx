@@ -11,12 +11,13 @@ import { useState, type InputHTMLAttributes } from "react";
 export default function MoneyField(props: InputHTMLAttributes<HTMLInputElement>) {
   const [typing, setTyping] = useState(false);
   const { value, onFocus, onBlur, ...rest } = props;
-  if (value === undefined) return <input type="number" step="0.01" {...rest} onFocus={onFocus} onBlur={onBlur} />;
+  if (value === undefined) return <input type="number" step="any" {...rest} onFocus={onFocus} onBlur={onBlur} />;
   const raw = value == null ? "" : String(value);
   const n = raw.trim() === "" ? NaN : Number(raw);
-  const shown = typing || isNaN(n) ? raw : n.toFixed(2);
+  // two decimals, or as many as the price has up to four ($0.034 each on 10,000 flyers; Dec 4 2026)
+  const shown = typing || isNaN(n) ? raw : Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? n.toFixed(2) : String(Math.round(n * 10000) / 10000);
   return (
-    <input type="number" step="0.01" {...rest} value={shown}
+    <input type="number" step="any" {...rest} value={shown}
       onFocus={(e) => { setTyping(true); onFocus?.(e); }}
       onBlur={(e) => { setTyping(false); onBlur?.(e); }} />
   );

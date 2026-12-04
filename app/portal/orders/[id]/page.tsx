@@ -18,7 +18,7 @@ import PortalArtView from "@/components/PortalArtView";
 import OrderRail from "@/components/OrderRail";
 import { jobFor } from "@/lib/portalJobs";
 import { setupWords, calcOrder, FULL_COLOR, inkNames, inkWord, methodLabel, methodShort, ONE_SIZE, orderGroups, PAY_TERMS, payDueDate, sizeLabel, SIZES, termsText, type Message, type Order, type Payment, type Proof, withoutShopPieces } from "@/lib/pricing";
-import { fmtDate, fmtDateLong, money } from "@/lib/format";
+import { fmtDate, fmtDateLong, money, unitMoney } from "@/lib/format";
 import { customerHold, customerStatus, type Flag } from "@/lib/orderStages";
 import { payState } from "@/lib/payReady";
 import { MessageThread, OrderActions, PayButton, ProofCard } from "./client";
@@ -312,7 +312,7 @@ export default async function PortalOrder({ params, searchParams }: { params: Pr
                             <td><b>{l.style || "Garment"}</b> {garmentName(l.garment, l.style)}{l.color ? <div className="sub">{l.color}</div> : null}</td>
                             {grid ? used.map((s) => <td key={s} className="r num">{+(l.sizes?.[s] || 0) || ""}</td>) : osOnly ? null : <td><div className="sizechips">{SIZES.filter((s) => l.sizes?.[s]).map((s) => <span key={s}>{sizeLabel(s)} {l.sizes[s]}</span>)}</div></td>}
                             <td className="r num b">{lc?.qty}</td>
-                            {!isReq && <td className="r num">{money(lc?.each)}</td>}
+                            {!isReq && <td className="r num">{unitMoney(lc?.each)}</td>}
                             {!isReq && <td className="r num b">{money(lc?.sub)}</td>}
                           </tr>
                         );
@@ -327,7 +327,7 @@ export default async function PortalOrder({ params, searchParams }: { params: Pr
                       <li key={l.id}>
                         <div className="pod-gl-n"><b>{l.style || "Garment"}</b> {garmentName(l.garment, l.style)}{l.color ? <small>{l.color}</small> : null}</div>
                         {sz.length > 0 && <div className="pod-gl-sz">{sz.map((s) => <span key={s}><small>{sizeLabel(s)}</small><b>{l.sizes[s]}</b></span>)}</div>}
-                        <div className="pod-gl-t"><span>{(lc?.qty || 0).toLocaleString("en-US")} pcs{!isReq ? ` × ${money(lc?.each)}` : ""}</span>{!isReq && <b>{money(lc?.sub)}</b>}</div>
+                        <div className="pod-gl-t"><span>{(lc?.qty || 0).toLocaleString("en-US")} pcs{!isReq ? ` × ${unitMoney(lc?.each)}` : ""}</span>{!isReq && <b>{money(lc?.sub)}</b>}</div>
                       </li>);
                   })}</ul>
                 </section>
