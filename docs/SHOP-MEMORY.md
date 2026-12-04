@@ -163,6 +163,13 @@ received, proof timing) before the proof.
 
 **33 iNK** (Jordan): one invoice in 2026 (#34146, QOTSA tour shirts, $23,631.97, paid).
 
+**Buying blanks and transfers for an approved order (Nick, Dec 4 2026, #50316 David Phillips):** blanks through the
+portal's Order goods panel (S&S, PO = customer initials + job #, e.g. "DP 50316"; Check With S&S, then Place order).
+DTF transfers: Gang Sheet Builder from the order (`/shop/gang-sheet/builder?order=<id>`) → Download PDF (it files the
+PDF on the order) → dtfdallas.com gang sheets, pick the size the builder says, upload the PDF, "FBS #<job>" in notes →
+checkout is Amanda's Shop Pay; **always Local Pickup** (Richardson, 801 Alpha Dr Ste 112, next door), never shipping.
+"DTF Express" = DTF Dallas.
+
 **Quick embroidered-garment quotes (retail, we supply the goods):** our SanMar cost × 1.2 + $10 per piece (the $10 covers
 the embroidery); quote 2XL+ at their own cost. The portal's SanMar lookup (/api/ss/lookup?supplier=sanmar) gives our
 account's prices, the same as being logged in. For schools, budget picks only (no Brooks Brothers / Mercer+Mettle)
