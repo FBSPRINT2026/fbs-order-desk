@@ -624,3 +624,10 @@
   .dp-dash-bt .dp-dim { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; height: calc(2 * 1.35em); }
   .dp-dash-bt { min-width: 0; }
 }
+
+/* the phone's orange header is always the same height (Nick, Dec 3 2026): on a short page the shell's grid was
+   handing the leftover height to its rows, the header included; rows now sit at the top and keep their own size */
+@media (max-width: 760px) {
+  .dp-shell { align-content: start; }
+  .dp-phonebar { align-self: start; }
+}
