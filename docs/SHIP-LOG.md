@@ -886,3 +886,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 4 10:15am · 1.3.1141 · Nick · A price typed each keeps up to four decimals (10,000 flyers at $0.034 = $340, not $0.03 = $300): the totals, the price boxes, the invoice, the portal and the order page all show and charge it as typed
 - Dec 4 10:38am · 1.3.1142 · Nick · Shop memory (docs/SHOP-MEMORY.md): how Nick works, the people, every customer program and its pricing, money routines, how orders come in, the site map, open items and lessons
 - Dec 4 10:45am · 1.3.1143 · Nick · Shop memory: Claude's own workstations from Dec 5 (computer use, work like staff)
+- Dec 4 10:46am · 1.3.1144 · Nick · House rule (Nick): every session reads docs/SHOP-MEMORY.md first and keeps it up to date
