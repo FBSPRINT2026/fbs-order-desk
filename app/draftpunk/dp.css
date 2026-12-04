@@ -541,3 +541,28 @@
 .dp-tc figure .dp-linkbtn { display: block; font-size: 11.5px; visibility: hidden; }
 .dp-tc figure:hover .dp-linkbtn { visibility: visible; }
 .dp-tc-grid figure .dp-linkbtn { margin: 0 auto; }
+/* the Club switch beside + New entry */
+.dp-switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; cursor: pointer; user-select: none; }
+.dp-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.dp-switch span { width: 40px; height: 22px; border-radius: 11px; background: var(--dp-line); position: relative; transition: background .15s; }
+.dp-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: left .15s; }
+.dp-switch input:checked + span { background: var(--dp-acc); }
+.dp-switch input:checked + span::after { left: 21px; }
+.dp-switch input:focus-visible + span { outline: 2px solid var(--dp-acc); outline-offset: 2px; }
+/* the trophy case's tools and edit mode; the Ninkasi as the star */
+.dp-tc-tools { display: inline-flex; gap: 14px; }
+.dp-tc-tools .on { font-weight: 800; }
+.dp-tc figure .dp-tc-ed { display: flex; gap: 10px; align-items: center; justify-content: inherit; font-size: 12px; margin-top: 2px; }
+.dp-tc figure .dp-tc-ed .dp-linkbtn { visibility: visible; display: inline; }
+.dp-tc-ed label { display: inline-flex; gap: 4px; align-items: center; }
+.dp-tc-top { padding: 16px; gap: 20px; }
+.dp-tc-top img { width: 180px; height: 180px; }
+.dp-tc-top b { font-size: 26px; }
+.dp-tc-top span { font-size: 14px; }
+/* breathing room: the name bigger and not underlined; headings and text less squeezed everywhere (Nick, Dec 3 2026) */
+.dp-app .dp-brand-big:hover { text-decoration: none; }
+.dp-app .dp-side-top .dp-brand-big { font-size: 40px; line-height: .95; letter-spacing: -.018em; }
+.dp-app .dp-side-top .dp-brand-big small { font-size: 12px; letter-spacing: .26em; margin-top: 5px; }
+.dp-app .dp-h1, .dp-app .dp-h2, .dp-app .dp-card-t, .dp-app h1, .dp-app h2, .dp-app h3 { letter-spacing: -.01em; }
+.dp-app { letter-spacing: .008em; }
+.dp-app .dp-main { line-height: 1.5; }

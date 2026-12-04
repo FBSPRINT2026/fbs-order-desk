@@ -8,9 +8,10 @@ import { descriptor, entryScore, MEDAL_LABEL, PLACES, SECTIONS, sheetTotal, type
 import { STYLE_GROUPS, styleById, styleLabel } from "@/lib/draftpunk/styles";
 import { useToast } from "./Shell";
 import { F, Num, Win } from "./ui";
+import { useSticky } from "@/lib/useSticky";
 import TrophyCase, { type Award } from "./TrophyCase";
 
-type Entry = { id: string; owner_id: string; competition: string; held_on: string | null; style_id: string | null; entry_name: string; recipe_id: string | null; brew_id: string | null; version_id?: string | null; scores: Sheet[]; place: string; mini_bos: boolean; notes: string; year?: number | null };
+type Entry = { id: string; owner_id: string; competition: string; held_on: string | null; style_id: string | null; entry_name: string; recipe_id: string | null; brew_id: string | null; version_id?: string | null; scores: Sheet[]; place: string; mini_bos: boolean; notes: string; year?: number | null; brewers?: string[] };
 type Opt = { id: string; name: string };
 
 /**
@@ -26,14 +27,18 @@ export default function Competitions({ userId, admin = false }: { userId: string
   const [brews, setBrews] = useState<(Opt & { recipe_id: string | null; version_id: string | null })[]>([]);
   const [members, setMembers] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
-  const [view, setView] = useState<"mine" | "club">("mine");
+  // Club on: every entry and award the club has; off: only what I brewed, alone or with someone (Nick, Dec 3 2026)
+  const [club, setClub] = useSticky("dp.comp.club", false);
+  const view: "mine" | "club" = club ? "club" : "mine";
+  const setView = (v: "mine" | "club") => setClub(v === "club");
+  const [myNames, setMyNames] = useState<string[]>([]);
   const load = async () => {
     const sb = createClient();
     const [{ data: e }, { data: rc }, { data: bw }, { data: m }] = await Promise.all([
       sb.from("dp_entries").select("*").order("held_on", { ascending: false, nullsFirst: true }),
       sb.from("dp_recipes").select("id, name").eq("owner_id", userId).order("name"),
       sb.from("dp_brews").select("id, brewed_on, recipe_id, version_id, recipe_snapshot->name").eq("owner_id", userId).order("brewed_on", { ascending: false }).limit(200),
-      sb.from("dp_brewers").select("user_id, name"),
+      sb.from("dp_brewers").select("user_id, name, nickname"),
     ]);
     // newest first; an entry known only by its year (the club's awards sheet) sorts at the end of that year
     const when = (r: Entry) => r.held_on || (r.year ? `${r.year}-12-31` : "9999");
@@ -41,9 +46,12 @@ export default function Competitions({ userId, admin = false }: { userId: string
     setRecipes((rc || []) as Opt[]);
     setBrews(((bw || []) as unknown as { id: string; brewed_on: string; recipe_id: string | null; version_id: string | null; name: string }[]).map((b) => ({ id: b.id, recipe_id: b.recipe_id, version_id: b.version_id, name: `${fmtDate(b.brewed_on)} · ${b.name}` })));
     setMembers(Object.fromEntries(((m || []) as { user_id: string; name: string }[]).map((x) => [x.user_id, x.name])));
+    const me = ((m || []) as { user_id: string; name: string; nickname?: string }[]).find((x) => x.user_id === userId);
+    setMyNames([me?.nickname, me?.name?.split(/\s+/)[0], me?.name].filter(Boolean).map((s) => String(s).toLowerCase()));
   };
   useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  const mine = useMemo(() => (rows || []).filter((r) => r.owner_id === userId), [rows, userId]);
+  // mine: what I brewed (an entry naming its brewers counts when I'm one of them; one naming none counts when it's mine)
+  const mine = useMemo(() => (rows || []).filter((r) => (r.brewers?.length ? r.brewers.some((b) => myNames.includes(b.trim().toLowerCase())) : r.owner_id === userId)), [rows, userId, myNames]);
   const shown = view === "mine" ? mine : rows || [];
   const medals = (list: Entry[]) => list.filter((r) => r.place && r.place !== "hm").length;
 
@@ -77,9 +85,12 @@ export default function Competitions({ userId, admin = false }: { userId: string
     <>
       <div className="dp-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <h1 className="dp-h1" style={{ margin: 0 }}>Competitions</h1>
-        <button className="dp-btn dp-go" onClick={add}>+ New entry</button>
+        <div className="dp-row" style={{ alignItems: "center", gap: 12 }}>
+          <button className="dp-btn dp-go" onClick={add}>+ New entry</button>
+          <label className="dp-switch" title="Show the whole club's entries and awards"><input type="checkbox" checked={club} onChange={(e) => setClub(e.target.checked)} /><span />Club</label>
+        </div>
       </div>
-      <TrophyCase admin={admin} onAwards={setAwards} />
+      <TrophyCase admin={admin} onAwards={setAwards} mine={myNames} club={club} />
       <div className="dp-kpi-row">
         <div className="dp-card dp-stat-tile"><span>Entries</span><b>{mine.length}</b></div>
         <div className="dp-card dp-stat-tile"><span>Medals</span><b>{medals(mine)}</b></div>
@@ -88,7 +99,7 @@ export default function Competitions({ userId, admin = false }: { userId: string
       </div>
 
       <div className="dp-row" style={{ margin: "6px 0 10px", alignItems: "center" }}>
-        <span className="dp-seg"><button className={view === "mine" ? "on" : ""} onClick={() => setView("mine")}>My entries</button><button className={view === "club" ? "on" : ""} onClick={() => setView("club")}>Club medal wall</button></span>
+        <b>{club ? "The club's medal wall" : "My entries"}</b>
       </div>
 
       {!rows ? <p className="dp-dim">Loading…</p> : !shown.length ? (

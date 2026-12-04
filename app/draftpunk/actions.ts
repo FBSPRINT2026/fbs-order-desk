@@ -122,3 +122,11 @@ export async function removeAward(id: string): Promise<{ ok: boolean; msg?: stri
   const { error } = await createAdminClient().from("dp_awards").delete().eq("id", id);
   return error ? { ok: false, msg: error.message } : { ok: true };
 }
+
+/** the trophy case's Edit: mark an award major or not (club admins only) */
+export async function setAwardMajor(id: string, major: boolean): Promise<{ ok: boolean; msg?: string }> {
+  const me = await getBrewer();
+  if (me.brewer?.club_role !== "admin") return { ok: false, msg: "Only a club admin can change the trophy case" };
+  const { error } = await createAdminClient().from("dp_awards").update({ major }).eq("id", id);
+  return error ? { ok: false, msg: error.message } : { ok: true };
+}
