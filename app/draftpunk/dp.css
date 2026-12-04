@@ -537,3 +537,7 @@
 .dp-app .dp-side .dp-me { background: color-mix(in srgb, var(--dp-acc) 16%, #fff); border-top-color: color-mix(in srgb, var(--dp-acc) 25%, #fff); color: var(--dp-acc); }
 .dp-app .dp-side .dp-me .dp-me-b, .dp-app .dp-side .dp-me .dp-me-v { color: var(--dp-acc); font-weight: 700; }
 .dp-app .dp-side .dp-me .dp-me-av { background: var(--dp-acc); color: #fff; }
+/* Remove only shows on the trophy the pointer is over */
+.dp-tc figure .dp-linkbtn { display: block; font-size: 11.5px; visibility: hidden; }
+.dp-tc figure:hover .dp-linkbtn { visibility: visible; }
+.dp-tc-grid figure .dp-linkbtn { margin: 0 auto; }

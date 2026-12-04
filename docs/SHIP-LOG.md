@@ -855,3 +855,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 7:11pm · 1.3.1110 · Nick · DraftPunk side menu: the footer (initials, settings, sign out, version) on a white band, the Ninkasi watermark sitting right on top of it instead of cut off at the bottom
 - Dec 3 7:20pm · 1.3.1111 · Nick · DraftPunk trophy case: major awards on the left (the Ninkasi big; Best of Show at Iron Mash, Bluebonnet Homebrewer of the Year 2017, Team of the Year 2019 and 2021) and the 12 Bluebonnet first-place BBO steins in a grid on the right, across the top of Competitions (migration 347, dp_awards.major)
 - Dec 3 7:26pm · 1.3.1112 · Nick · DraftPunk side menu: an orange top block with Draft Punk / Homebrew Club reversed out in white and a white Dashboard button; the settings footer in light orange (option A)
+- Dec 3 7:29pm · 1.3.1113 · Nick · DraftPunk trophy case: Remove shows only on the trophy under the pointer
