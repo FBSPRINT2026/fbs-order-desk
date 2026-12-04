@@ -218,6 +218,9 @@ commission.
 
 - Dec 4: made the On Your Left flyers as a garment invoice — **use Paper printing** for flyers.
 - Dec 4: didn't save the 3-up pricing as **program pricing** until asked — save customer pricing on their Programs page.
+- Dec 4: the weekly Dropbox backup hadn't finished since Nov 13 and Nick found it — **watch everything's result, not just
+  that jobs run** ("You should be monitoring everything too, like the backups", Nick, Dec 4). Settings → Background jobs
+  now checks backups, the backup drive, the time clock, label printers, mailboxes and both timers.
 - Dec 4: let the DST Finder sit stuck a day — **check Settings → Background jobs**; tell Nick first.
 - Dec 4: processed Illusive #50300 without the art the established way — follow §7.
 - Dec 4: argued about the Outlook signature cause instead of fixing it — don't argue; fix.
