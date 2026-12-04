@@ -145,7 +145,7 @@ export async function readRound(admin: SupabaseClient, deadline: number, limit =
   let read = 0, copies = 0, errors = 0;
   type F = { id: string; source: string; ref: string; path: string; name: string; ext: StitchExt; size: number | null };
   const list = (data || []) as F[];
-  const fetchOne = async (f: F): Promise<ArrayBuffer> => f.source === "dropbox" ? (await download(admin, f.ref)).buf
+  const fetchOne = async (f: F): Promise<ArrayBuffer> => f.source === "dropbox" ? (await download(admin, f.ref, Math.max(5_000, Math.min(60_000, deadline - Date.now())))).buf
     : await (async () => { const { data: b, error } = await admin.storage.from("proofs").download(f.ref); if (error || !b) throw new Error(error?.message || "Not in storage"); return b.arrayBuffer(); })();
   const fail = async (f: F, e: unknown) => { errors++; await admin.from("stitch_files").update({ status: "error", error: (e instanceof Error ? e.message : String(e)).slice(0, 300), updated_at: new Date().toISOString() }).eq("id", f.id); };
   // 8 downloads at a time (one at a time read ~11 files a round, Dec 3 2026); what's done with each is one after another,

@@ -46,8 +46,18 @@ export async function groupLogos(admin: SupabaseClient) {
     const key = `${who}|${f.stem || f.name.toLowerCase()}`;
     groups.set(key, [...(groups.get(key) || []), f]);
   }
-  const existing = await readAll<{ id: string; key: string }>((a, b) => admin.from("stitch_logos").select("id, key").order("id").range(a, b));
+  // each logo as it's saved now: one whose files haven't changed isn't written again (Dec 4 2026: all 2,852 were rewritten
+  // every round, minutes of the server's 5, and the fresh updated_at made the restart timer think the catalog was moving)
+  type Saved = { id: string; key: string; name: string; customer_id: string | null; customer_guess: string | null; pic_path: string | null; files: unknown; latest: string | null; sewn: boolean | null };
+  const existing = await readAll<Saved>((a, b) => admin.from("stitch_logos").select("id, key, name, customer_id, customer_guess, pic_path, files, latest, sewn").order("id").range(a, b));
   const byKey = new Map(existing.map((l) => [l.key, l.id]));
+  const savedBy = new Map(existing.map((l) => [l.id, l]));
+  const t = (v: string | null | undefined) => (v ? new Date(v).getTime() : 0);
+  // the database hands JSON back with its keys in its own order
+  const js = (v: unknown): string => (Array.isArray(v) ? `[${v.map(js).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${k}:${js((v as Record<string, unknown>)[k])}`).join(",")}}` : JSON.stringify(v ?? null));
+  const same = (a: Saved | undefined, r: { name: string; customer_id: string | null; customer_guess: string; pic_path: string | null; files: unknown; latest: string | null; sewn: boolean }) =>
+    !!a && a.name === r.name && (a.customer_id || null) === r.customer_id && (a.customer_guess || "") === r.customer_guess && (a.pic_path || null) === r.pic_path
+    && js(a.files) === js(r.files) && t(a.latest) === t(r.latest) && !!a.sewn === r.sewn;
   let made = 0;
   for (const [key, fs] of groups) {
     const newest = [...fs].sort((a, b) => (b.modified || "").localeCompare(a.modified || ""))[0];
@@ -59,7 +69,7 @@ export async function groupLogos(admin: SupabaseClient) {
       latest: newest.modified, sewn: fs.some((f) => f.source === "printavo" || ((f.places || []) as { source?: string }[]).some((p) => p.source === "printavo")), updated_at: new Date().toISOString(),
     };
     let id = byKey.get(key);
-    if (id) await admin.from("stitch_logos").update(row).eq("id", id);
+    if (id) { if (!same(savedBy.get(id), row)) await admin.from("stitch_logos").update(row).eq("id", id); }
     else {
       const { data } = await admin.from("stitch_logos").insert(row).select("id").single();
       id = data?.id as string; if (id) { byKey.set(key, id); made++; }

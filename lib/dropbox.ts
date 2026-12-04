@@ -59,9 +59,12 @@ export async function listFolder(admin: SupabaseClient, path: string, recursive 
   return out;
 }
 
-export async function download(admin: SupabaseClient, pathOrId: string): Promise<{ buf: ArrayBuffer; meta: DbxEntry }> {
+/** A download that never answers can't hold up whatever asked for it (Dec 4 2026: two 4 KB DSTs that Dropbox never sent
+ *  hung every DST Finder catalog round until the server's 5-minute limit, so nothing after them ran for a day): it gives
+ *  up after `ms` (4 minutes unless the caller says less) and throws like any failed download. */
+export async function download(admin: SupabaseClient, pathOrId: string, ms = 240_000): Promise<{ buf: ArrayBuffer; meta: DbxEntry }> {
   const t = await token(admin);
-  const r = await fetch("https://content.dropboxapi.com/2/files/download", { method: "POST", headers: { Authorization: `Bearer ${t}`, "Dropbox-API-Arg": JSON.stringify({ path: pathOrId }).replace(/[\u007f-￿]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) }, cache: "no-store" });
+  const r = await fetch("https://content.dropboxapi.com/2/files/download", { method: "POST", headers: { Authorization: `Bearer ${t}`, "Dropbox-API-Arg": JSON.stringify({ path: pathOrId }).replace(/[\u007f-￿]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) }, cache: "no-store", signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new DropboxError(`Dropbox download: ${(await r.text().catch(() => "")).slice(0, 200) || r.status}`);
   return { buf: await r.arrayBuffer(), meta: JSON.parse(r.headers.get("dropbox-api-result") || "{}") as DbxEntry };
 }
