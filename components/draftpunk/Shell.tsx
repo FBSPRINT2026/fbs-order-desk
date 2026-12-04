@@ -124,9 +124,12 @@ export default function Shell({ name, children }: { name: string; children: Reac
     <div className="dp-shell">
       <nav className="dp-side dp-noprint" aria-label="DraftPunk">
         {/* the club's name, big, with nothing beside it; the award is a faint silhouette rising from the bottom (Nick, Dec 3 2026, option B) */}
-        <Link href="/draftpunk/dashboard" className="dp-brand dp-brand-big"><span>Draft Punk<small>Homebrew Club</small></span></Link>
         {award && <span className="dp-side-award" role="img" aria-label={`${award.year ? `${award.year} ` : ""}${award.title} winners`} title={`${award.year ? `${award.year} ` : ""}${award.title} winners`} style={{ WebkitMaskImage: `url(${award.image})`, maskImage: `url(${award.image})` }} />}
-        <Link href="/draftpunk/dashboard" className={`dp-nav dp-nav-dash ${path.startsWith("/draftpunk/dashboard") ? "on" : ""}`}><Icon name="dash" />Dashboard</Link>
+        {/* the top block in the club's color: the name reversed out and the Dashboard button (Nick, Dec 3 2026) */}
+        <div className="dp-side-top">
+          <Link href="/draftpunk/dashboard" className="dp-brand dp-brand-big"><span>Draft Punk<small>Homebrew Club</small></span></Link>
+          <Link href="/draftpunk/dashboard" className={`dp-side-dash ${path.startsWith("/draftpunk/dashboard") ? "on" : ""}`}><Icon name="dash" />Dashboard</Link>
+        </div>
         {GROUPS.map((g) => (
           <div key={g.title} className="dp-navg">
             <div className="dp-navg-t">{g.title}</div>

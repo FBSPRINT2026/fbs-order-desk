@@ -525,3 +525,15 @@
 .dp-tc-grid figure { text-align: center; }
 .dp-tc-grid img { width: 54px; height: 86px; object-fit: contain; display: block; margin: 0 auto 4px; }
 .dp-tc-grid b { display: block; font-size: 11.5px; line-height: 1.2; }
+/* the side menu's orange top (name reversed out, a white Dashboard button) and a light-orange footer (option A) */
+.dp-app .dp-side { padding-top: 0; }
+.dp-side-top { margin: 0 -14px 6px; padding: 18px 14px 14px; background: var(--dp-acc); }
+.dp-app .dp-side-top .dp-brand-big { color: #fff; padding: 0 8px 0; }
+.dp-app .dp-side-top .dp-brand-big small { color: color-mix(in srgb, #fff 82%, var(--dp-acc)); }
+.dp-side-dash { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 9px 12px; border-radius: 10px; background: #fff; color: var(--dp-acc); font-weight: 800; font-size: 14.5px; }
+.dp-side-dash:hover { text-decoration: none; filter: brightness(.97); }
+.dp-side-dash svg { width: 19px; height: 19px; }
+.dp-side-dash.on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dp-acc) 35%, #fff); }
+.dp-app .dp-side .dp-me { background: color-mix(in srgb, var(--dp-acc) 16%, #fff); border-top-color: color-mix(in srgb, var(--dp-acc) 25%, #fff); color: var(--dp-acc); }
+.dp-app .dp-side .dp-me .dp-me-b, .dp-app .dp-side .dp-me .dp-me-v { color: var(--dp-acc); font-weight: 700; }
+.dp-app .dp-side .dp-me .dp-me-av { background: var(--dp-acc); color: #fff; }
