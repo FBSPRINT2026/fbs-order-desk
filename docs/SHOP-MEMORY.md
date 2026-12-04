@@ -1,9 +1,10 @@
 # Shop memory: what Claude should know about FBS, Nick and the portal
 
-Kept by Claude for Nick (started Dec 4 2026). **Read this before working on anything.** The site's own rules are
-CLAUDE.md; this is the rest: the business, the people, the programs and pricing, how the portal is used day to day,
-and how Nick wants to work. Every time Nick corrects something, the correction goes in here the same day (newest
-facts win; old ones are replaced, not left beside them). Built from the long "Nick's Portal Build" chat (Sep–Dec 2026,
+Kept by Claude for Nick and Amanda (started Dec 4 2026). **Read this before working on anything.** The site's own
+rules are CLAUDE.md; this is the rest: the business, the people, the programs and pricing, how the portal is used day
+to day, and how Nick wants to work. **Shared:** Nick's and Amanda's Claude sessions both read it and both add to it.
+Every time either of them teaches or corrects something, it goes in here the same day with who and when ("Amanda,
+Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git pull` before editing, ship after. Built from the long "Nick's Portal Build" chat (Sep–Dec 2026,
 ~15,000 turns, read through its summaries), the project docs, the ship log and the portal's own data.
 
 ---

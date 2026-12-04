@@ -1,8 +1,11 @@
 # FBS Order Desk: house rules for changes
 
 **Read `docs/SHOP-MEMORY.md` before anything else, every session** (Nick, Dec 4 2026): how Nick works, the people,
-every customer's programs and pricing, the money routines, how orders come in and are made, what's open. When Nick
-corrects something, update that file the same day.
+every customer's programs and pricing, the money routines, how orders come in and are made, what's open. It's shared:
+Nick's and Amanda's sessions both read it and both add to it ("Amanda's Claude also needs to contribute to the
+memory", Nick, Dec 4). When Nick or Amanda teaches or corrects something (a price, a customer's way of ordering, a
+preference, a mistake), write it there the same day, say who and when ("Amanda, Dec 5"), replace what it outdates, and
+ship it like any change. Start from the newest copy (`git pull`) so neither erases the other's.
 
 **More than one person works on this site (Nick and Amanda). Read `docs/WORKING-ON-THE-SITE.md` first: start from the
 newest code, ship small and often with `SHIP_BY=<Nick or Amanda> bash scripts/ship.sh "what changed"`, read `tail -30 docs/SHIP-LOG.md` to see what the other person changed, never force-push.**
