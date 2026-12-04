@@ -610,3 +610,9 @@
 .dp-settemp-v input { height: 56px; text-align: center; font-size: 34px; font-weight: 800; border: 1px solid var(--dp-line); border-radius: 10px; background: var(--dp-card); color: var(--dp-text); min-width: 0; }
 .dp-settemp-v span { font-weight: 700; color: var(--dp-mute); }
 .dp-settemp-b { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* pull down to refresh in the Home Screen app */
+.dp-ptr { position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; z-index: 80; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--dp-card, #fff); color: #c9690a; box-shadow: 0 4px 14px rgba(0,0,0,.18); pointer-events: none; }
+.dp-ptr svg { transition: transform .15s; }
+.dp-ptr .spin { animation: dp-ptr-spin .8s linear infinite; }
+@keyframes dp-ptr-spin { to { transform: rotate(360deg); } }
