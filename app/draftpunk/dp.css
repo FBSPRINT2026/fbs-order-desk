@@ -480,3 +480,27 @@
 .dp-app .dp-brand-big small { font: 700 11.5px/1 var(--dp-font); letter-spacing: .2em; color: var(--dp-mute); margin-top: 4px; }
 .dp-nav-dash { font-weight: 700; margin-bottom: 8px; }
 .dp-app .dp-side > .dp-side-award { position: absolute; z-index: 0; right: -118px; bottom: -36px; width: 250px; height: 270px; background: var(--dp-acc); opacity: .09; pointer-events: none; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.dp-dash-hi .dp-h1 { font-size: 30px; letter-spacing: -.03em; }
+.dp-dash-ch { margin-bottom: 12px; }
+.dp-dash-empty { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 14px 18px; margin-bottom: 12px; background: var(--dp-card); border: 1.5px dashed var(--dp-line); border-radius: 16px; }
+.dp-dash-empty > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dp-dash-empty b { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.dp-dash-empty > div:first-child span { font-size: 15px; font-weight: 600; color: var(--dp-mute); }
+.dp-dash-et { text-align: right; line-height: 1.1; }
+.dp-dash-et b { display: block; font-size: 26px; letter-spacing: -.02em; text-transform: none; color: var(--dp-mute); white-space: nowrap; }
+.dp-dash-et span { font-size: 12px; font-weight: 700; color: var(--dp-mute); white-space: nowrap; }
+.dp-nav-dash { font-weight: 600; }
+/* tighter side menu, bigger name, a much bigger award watermark (Nick, Dec 3 2026) */
+.dp-side { padding-top: 16px; gap: 1px; }
+.dp-app .dp-brand-big { font-size: 35px; line-height: .92; letter-spacing: -.05em; padding: 0 10px 14px; }
+.dp-app .dp-brand-big small { margin-top: 1px; font-size: 11px; letter-spacing: .24em; }
+.dp-side .dp-nav { padding: 6px 12px; font-size: 14.5px; }
+.dp-side .dp-navg-t { margin-top: 6px; margin-bottom: 2px; }
+.dp-nav-dash { margin-bottom: 4px; }
+.dp-app .dp-side > .dp-side-award { width: 440px; height: 460px; right: -215px; bottom: -70px; opacity: .1; }
+.dp-dash-hi .dp-h1 { font-size: 26px; }
+.dp-dash-bt b { font-size: 17px; }
+.dp-dash-bt .dp-dim { font-size: 14px; }
+.dp-dash-ban { padding: 12px 16px; }
+.dp-dash-ic { width: 40px; height: 40px; }
+.dp-dash-et b { font-size: 22px; }
