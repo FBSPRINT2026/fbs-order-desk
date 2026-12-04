@@ -888,3 +888,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 4 10:45am · 1.3.1143 · Nick · Shop memory: Claude's own workstations from Dec 5 (computer use, work like staff)
 - Dec 4 10:46am · 1.3.1144 · Nick · House rule (Nick): every session reads docs/SHOP-MEMORY.md first and keeps it up to date
 - Dec 4 10:48am · 1.3.1145 · Nick · Shop memory is shared: Nick's and Amanda's sessions both read and add to it (who and when on each entry)
+- Dec 4 10:49am · 1.3.1146 · Nick · Background jobs: a job is only called not running once the watcher has been writing runs down longer than its quiet time (the first check flagged every job)

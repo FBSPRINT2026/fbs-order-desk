@@ -119,7 +119,7 @@ const central = () => { const p = new Intl.DateTimeFormat("en-US", { timeZone: "
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never");
 
 /** one job's state from its runs and its backlog */
-function judge(def: JobDef, runs: Run[], bl: { waiting: number; movedHour: number } | null): { state: JobState; why: string } {
+function judge(def: JobDef, runs: Run[], bl: { waiting: number; movedHour: number } | null, watchFrom: number): { state: JobState; why: string } {
   const now = Date.now();
   const finished = runs.filter((r) => r.finished_at);
   // started more than 6 minutes ago and never finished: the server cut it off
@@ -139,7 +139,10 @@ function judge(def: JobDef, runs: Run[], bl: { waiting: number; movedHour: numbe
     const inHours = !def.hours || (c.h >= def.hours[0] && c.h < def.hours[1]);
     const workday = !def.weekdays || !["Sat", "Sun"].includes(c.wd);
     const lastStart = runs[0] ? new Date(runs[0].started_at).getTime() : 0;
-    if (inHours && workday && now - lastStart > def.quiet * 60_000) return { state: "silent", why: `It hasn't run since ${when(runs[0]?.started_at || null)} (it should run at least every ${def.quiet >= 120 ? `${Math.round(def.quiet / 60)} hours` : `${def.quiet} minutes`}).` };
+    // only once runs have been written down for longer than its quiet time (the first check after the watcher started
+    // found no runs for any job and called every one silent, Dec 4 2026)
+    const watched = now - watchFrom > def.quiet * 60_000;
+    if (watched && inHours && workday && now - lastStart > def.quiet * 60_000) return { state: "silent", why: `It hasn't run since ${when(runs[0]?.started_at || null)} (it should run at least every ${def.quiet >= 120 ? `${Math.round(def.quiet / 60)} hours` : `${def.quiet} minutes`}).` };
   }
   return { state: "ok", why: "" };
 }
@@ -155,6 +158,9 @@ export async function checkJobs(admin: SupabaseClient) {
   const since = ago(26 * 60 + 60);
   const { data: runsAll } = await admin.from("job_runs").select("job, started_at, finished_at, ok, error").gte("started_at", ago(9 * 24 * 60)).order("started_at", { ascending: false }).limit(1000);
   const { data: prevAll } = await admin.from("job_health").select("*");
+  // when the watcher started writing runs down: nothing is "not running" before it has had time to see a run
+  const { data: first } = await admin.from("job_runs").select("started_at").order("started_at").limit(1);
+  const watchFrom = first?.[0]?.started_at ? new Date(first[0].started_at as string).getTime() : Date.now();
   const prev = new Map(((prevAll || []) as JobRow[]).map((r) => [r.job, r]));
   const owner = await ownerEmail(admin);
   const out: { job: string; state: JobState; why: string }[] = [];
@@ -163,7 +169,7 @@ export async function checkJobs(admin: SupabaseClient) {
     const mine = ((runsAll || []) as Run[]).filter((r) => r.job === def.key);
     const recent = mine.filter((r, i) => i < 5 || r.started_at >= ago(70)).filter((r) => r.started_at >= since || mine.indexOf(r) < 5);
     const bl = def.backlog ? await def.backlog(admin).catch(() => null) : null;
-    const { state, why } = judge(def, recent, bl);
+    const { state, why } = judge(def, recent, bl, watchFrom);
     const p = prev.get(def.key);
     const row: Partial<JobRow> & { job: string } = {
       job: def.key, state, why: why || null, checked_at: new Date().toISOString(),
