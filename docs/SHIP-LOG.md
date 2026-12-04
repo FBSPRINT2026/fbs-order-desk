@@ -865,3 +865,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 3 8:46pm · 1.3.1120 · Nick · DraftPunk Inkbirds: a controller that reports its temperature in both °C and °F is read in its own unit (Chamber 2 read 19.7, its Celsius twin, instead of 67.4°F); each code converted by its own unit
 - Dec 3 8:56pm · 1.3.1121 · Nick · DraftPunk: set a chamber's Inkbird from the dashboard (tap SET on its card, or Set on an empty chamber's row): sent through Tuya, read back and logged; warns when it differs from the autopilot's step. A long NOW line no longer runs into the stage ring
 - Dec 3 8:58pm · 1.3.1122 · Nick · DraftPunk Home Screen app: pull down from the top to refresh (an iPhone Home Screen app has none of its own)
+- Dec 3 9:07pm · 1.3.1123 · Nick · DraftPunk dashboard banner keeps one size while its ideas rotate: one line on a wide screen, two lines' room on a phone

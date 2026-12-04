@@ -616,3 +616,11 @@
 .dp-ptr svg { transition: transform .15s; }
 .dp-ptr .spin { animation: dp-ptr-spin .8s linear infinite; }
 @keyframes dp-ptr-spin { to { transform: rotate(360deg); } }
+
+/* the banner keeps one size while its ideas rotate (Nick, Dec 3 2026: "keeps changing size, it should be consistent"):
+   one line on a wide screen, always two lines' room on a phone */
+.dp-dash-bt .dp-dim { line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .dp-dash-bt .dp-dim { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; height: calc(2 * 1.35em); }
+  .dp-dash-bt { min-width: 0; }
+}
