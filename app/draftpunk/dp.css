@@ -460,7 +460,7 @@
 .dp-dash-tap:last-child, .dp-dash-row:last-child { border: 0; }
 .dp-dash-keg { width: 22px; height: 34px; border-radius: 5px; background: #e6e9ec; border: 1.5px solid #9aa3ad; position: relative; overflow: hidden; flex: none; }
 .dp-dash-keg i { position: absolute; left: 0; right: 0; bottom: 0; }
-.dp-dash-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--dp-sunk); border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+.dp-dash-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--dp-sunk); border-radius: 10px; padding: 3px; margin-bottom: 8px; }
 .dp-dash-tabs button { border: 0; background: none; font: 700 13px var(--dp-font); color: var(--dp-mute); padding: 6px 0; border-radius: 8px; cursor: pointer; }
 .dp-dash-tabs button.on { background: var(--dp-card); color: var(--dp-text); box-shadow: 0 1px 2px #0001; }
 .dp-dash-inv { max-height: 340px; overflow-y: auto; }
@@ -636,3 +636,8 @@
 .dp-dash-kz { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: var(--dp-sunk); }
 .dp-dash-kz span:first-child { flex: 1; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-mute); }
 .dp-dash-kz b { font-size: 20px; font-weight: 800; }
+
+/* inventory groups, like a recipe reads (base malts, crystal, noble hops…) */
+.dp-dash-grp { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-mute); padding: 12px 0 2px; }
+.dp-dash-inv > div:first-child .dp-dash-grp { padding-top: 4px; }
+.dp-shelf-grp td { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-mute); padding-top: 14px !important; border-bottom: 0 !important; }

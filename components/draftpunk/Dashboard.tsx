@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { calcRecipe, sgFmt } from "@/lib/draftpunk/calc";
 import { normalize } from "@/lib/draftpunk/defaults";
 import { isFermenting } from "@/lib/draftpunk/fermenting";
+import { groupShelf } from "@/lib/draftpunk/shelfGroups";
 import { chambersSvg, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
 import type { Recipe } from "@/lib/draftpunk/types";
 import { setChamberTemp } from "@/app/draftpunk/actions";
@@ -23,8 +24,30 @@ type Entry = { id: string; competition: string; held_on: string | null; entry_na
 const day0 = (iso: string) => new Date(iso + "T12:00:00").getTime();
 const daysSince = (iso: string) => Math.floor((Date.now() - day0(iso)) / 86400000);
 const fmtDay = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-const UNIT: Record<string, string> = { fermentable: "lb", hop: "oz", yeast: "pk" };
-const LOW: Record<string, number> = { fermentable: 10, hop: 2, yeast: 1 };
+const UNIT: Record<string, string> = { fermentable: "lb", hop: "oz", yeast: "pk", misc: "" };
+/**
+ * Low is about what you brew, not a fixed weight (Nick, Dec 3 2026: every specialty malt said "low"): an item is low
+ * when all its lots together are less than one batch of the recipe that uses the most of it; something no recipe uses
+ * is never low. The bar shows how many batches' worth is on the shelf (full at three).
+ */
+const lc = (s: string) => s.trim().toLowerCase();
+function batchNeeds(recipes: { data?: Partial<Recipe> }[]) {
+  const need = new Map<string, number>();
+  const add = (kind: string, name: string | undefined, amt: number | undefined) => {
+    if (!name || !amt) return;
+    const k = `${kind}|${lc(name)}`;
+    need.set(k, Math.max(need.get(k) || 0, amt));
+  };
+  for (const r of recipes) {
+    const per = new Map<string, number>();
+    const sum = (kind: string, name?: string, amt?: number) => { if (name && amt) per.set(`${kind}|${lc(name)}`, (per.get(`${kind}|${lc(name)}`) || 0) + amt); };
+    (r.data?.ferms || []).forEach((f) => sum("fermentable", f.name, Number(f.lb)));
+    (r.data?.hops || []).forEach((h) => sum("hop", h.name, Number(h.oz)));
+    (r.data?.yeasts || []).forEach((y) => sum("yeast", y.name, Math.max(1, Number(y.packs) || 1)));
+    per.forEach((v, k) => { const [kind, ...n] = k.split("|"); add(kind, n.join("|"), v); });
+  }
+  return need;
+}
 
 export default function Dashboard({ userId, name }: { userId: string; name: string }) {
   const [ch, setCh] = useState<Ch[] | null>(null);
@@ -34,8 +57,8 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
   const [kegs, setKegs] = useState<Keg[]>([]);
   const [ings, setIngs] = useState<Ing[]>([]);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [recipes, setRecipes] = useState<{ id: string; name: string }[]>([]);
-  const [tab, setTab] = useState<"fermentable" | "hop" | "yeast">("fermentable");
+  const [recipes, setRecipes] = useState<{ id: string; name: string; data?: Partial<Recipe> }[]>([]);
+  const [tab, setTab] = useState<"fermentable" | "hop" | "yeast" | "misc">("fermentable");
   const [ii, setIi] = useState(0);
   const [medals, setMedals] = useState(0);
   const [edit, setEdit] = useState<number | null>(null);
@@ -49,13 +72,13 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
         sb.from("dp_readings").select("chamber_id, temp_f, set_f, read_at").eq("owner_id", userId).eq("source", "inkbird").gte("read_at", new Date(Date.now() - 6 * 3600000).toISOString()).order("read_at", { ascending: false }).limit(300),
         sb.from("dp_brews").select("id, recipe_id, brewed_on, status, plan, recipe_snapshot, measured").eq("owner_id", userId).order("brewed_on", { ascending: false }).limit(400),
         sb.from("dp_kegs").select("id, beer, color, size_gal, left_gal, status").eq("owner_id", userId).eq("status", "serving").order("slot"),
-        sb.from("dp_ingredients").select("id, kind, name, in_stock, data").eq("owner_id", userId).in("kind", ["fermentable", "hop", "yeast"]).gt("in_stock", 0).order("name"),
+        sb.from("dp_ingredients").select("id, kind, name, in_stock, data").eq("owner_id", userId).in("kind", ["fermentable", "hop", "yeast", "misc"]).gt("in_stock", 0).order("name"),
         sb.from("dp_entries").select("id, competition, held_on, entry_name").eq("owner_id", userId).gte("held_on", today).order("held_on").limit(4),
-        sb.from("dp_recipes").select("id, name").eq("owner_id", userId).order("updated_at", { ascending: false }).limit(200),
+        sb.from("dp_recipes").select("id, name, data").eq("owner_id", userId).order("updated_at", { ascending: false }).limit(200),
       ]);
       sb.from("dp_entries").select("id", { count: "exact", head: true }).eq("owner_id", userId).in("place", ["gold", "silver", "bronze", "bos", "ninkasi"]).then(({ count }) => setMedals(count || 0));
       setCh((c.data || []) as Ch[]); setReads((r.data || []) as typeof reads); setBrews((b.data || []) as Brew[]);
-      setKegs((k.data || []) as Keg[]); setIngs((i.data || []) as Ing[]); setEntries((e.data || []) as Entry[]); setRecipes((rc.data || []) as { id: string; name: string }[]);
+      setKegs((k.data || []) as Keg[]); setIngs((i.data || []) as Ing[]); setEntries((e.data || []) as Entry[]); setRecipes((rc.data || []) as { id: string; name: string; data?: Partial<Recipe> }[]);
       const live = ((b.data || []) as Brew[]).filter((x) => x.status !== "planned" && isFermenting({ ...x, ferment: x.recipe_snapshot?.ferment })).map((x) => x.id);
       if (live.length) {
         const { data: t } = await sb.from("dp_readings").select("brew_id, sg, read_at").in("brew_id", live).eq("source", "tilt").gte("read_at", new Date(Date.now() - 2 * 86400000).toISOString()).order("read_at", { ascending: false }).limit(400);
@@ -115,6 +138,8 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
   useEffect(() => { if (ideas.length < 2) return; const t = setInterval(() => setIi((n) => (n + 1) % ideas.length), 5000); return () => clearInterval(t); }, [ideas.length]);
   const idea = ideas[ii % ideas.length];
 
+  const needs = useMemo(() => batchNeeds(recipes), [recipes]);
+  const haveAll = useMemo(() => { const m = new Map<string, number>(); for (const i of ings) m.set(`${i.kind}|${lc(i.name)}`, (m.get(`${i.kind}|${lc(i.name)}`) || 0) + Number(i.in_stock || 0)); return m; }, [ings]);
   const list = ings.filter((i) => i.kind === tab).sort((a, b) => a.name.localeCompare(b.name) || (Number(a.data?.year) || 9999) - (Number(b.data?.year) || 9999));
   const hello = new Date().getHours() < 12 ? "Morning" : new Date().getHours() < 17 ? "Afternoon" : "Evening";
 
@@ -154,14 +179,14 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
             ); })}
           </section>
           <section className="dp-card dp-dash-c">
-            <div className="dp-dash-h">Inventory<span>{list.length ? `${Math.round(list.reduce((a, x) => a + Number(x.in_stock || 0), 0) * 10) / 10} ${UNIT[tab]}` : ""}</span></div>
-            <div className="dp-dash-tabs">{(["fermentable", "hop", "yeast"] as const).map((k) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{k === "fermentable" ? "Grains" : k === "hop" ? "Hops" : "Yeast"}</button>)}</div>
+            <div className="dp-dash-h">Inventory<span>{list.length ? (tab === "misc" ? `${list.length} items` : `${Math.round(list.reduce((a, x) => a + Number(x.in_stock || 0), 0) * 10) / 10} ${UNIT[tab]}`) : ""}</span></div>
+            <div className="dp-dash-tabs">{(["fermentable", "hop", "yeast", "misc"] as const).map((k) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{k === "fermentable" ? "Grains" : k === "hop" ? "Hops" : k === "yeast" ? "Yeast" : "Misc"}</button>)}</div>
             {!list.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on the shelf here. <Link href="/draftpunk/inventory">Ingredients</Link></p>}
             <div className="dp-dash-inv">
-              {list.map((i) => { const n = Number(i.in_stock || 0), low = n <= LOW[i.kind]; const aa = i.data?.alpha ?? i.data?.aa; return (
-                <div key={i.id} className="dp-dash-it"><b>{i.name}{i.kind === "hop" && i.data?.year ? ` · ${String(i.data.year)}` : ""}</b><span style={low ? { color: "#d97706" } : undefined}><b>{Math.round(n * 100) / 100}</b> {UNIT[i.kind]}{low ? " · low" : ""}</span>
-                  {i.kind === "fermentable" ? <span className="dp-dash-bar"><i style={{ width: `${Math.min(100, (n / 55) * 100)}%`, background: low ? "#d97706" : "#d9b25e" }} /></span> : aa != null ? <span className="dp-dim" style={{ fontSize: 12 }}>{String(aa)}% AA</span> : null}</div>
-              ); })}
+              {groupShelf(list).map(({ group, items: gi }) => <div key={group}><div className="dp-dash-grp">{group}</div>{gi.map((i) => { const n = Number(i.in_stock || 0), key = `${i.kind}|${lc(i.name)}`, need = needs.get(key) || 0, low = need > 0 && (haveAll.get(key) || 0) < need; const aa = i.data?.alpha ?? i.data?.aa; return (
+                <div key={i.id} className="dp-dash-it"><b>{i.name}{i.kind === "hop" && i.data?.year ? ` · ${String(i.data.year)}` : ""}</b><span style={low ? { color: "#d97706" } : undefined}><b>{Math.round(n * 100) / 100}</b> {i.kind === "misc" ? String(i.data?.unit || "") : UNIT[i.kind]}{low ? " · low" : ""}</span>
+                  {i.kind === "fermentable" ? <span className="dp-dash-bar" title={need ? `One batch uses ${Math.round(need * 100) / 100} lb` : "No recipe uses this yet"}><i style={{ width: `${need ? Math.min(100, (n / (need * 3)) * 100) : 0}%`, background: low ? "#d97706" : "#d9b25e" }} /></span> : aa != null ? <span className="dp-dim" style={{ fontSize: 12 }}>{String(aa)}% AA</span> : null}</div>
+              ); })}</div>)}
             </div>
           </section>
           <section className="dp-card dp-dash-c">

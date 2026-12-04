@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { groupShelf } from "@/lib/draftpunk/shelfGroups";
 import { createClient } from "@/lib/supabase/client";
 import { r1 } from "@/lib/draftpunk/calc";
 import { FERMENTABLES, HOPS, MISCS, YEASTS } from "@/lib/draftpunk/library";
@@ -49,8 +50,9 @@ export default function Inventory({ userId }: { userId: string }) {
     setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, data } : x)));
     await createClient().from("dp_ingredients").update({ data }).eq("id", it.id);
   };
-  const yearOf = (i: Item) => Number((i.data as { year?: number }).year) || 9999;
-  const shelf = useMemo(() => [...items].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name) || yearOf(a) - yearOf(b)), [items]);
+  // grouped like a recipe reads: grains (base, specialty, crystal…), hops (bittering, noble…), yeast, misc
+  const groups = useMemo(() => (["fermentable", "hop", "yeast", "misc"] as const).flatMap((k) => groupShelf(items.filter((i) => i.kind === k))), [items]);
+  const shelf = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const add = async (kind: Item["kind"], key: string, custom?: string) => {
     const lib = (LIB[kind] as unknown as { id: string; name: string }[]).find((x) => x.id === key);
     const name = custom || lib?.name || "Item";
@@ -95,7 +97,7 @@ export default function Inventory({ userId }: { userId: string }) {
           <table className="dp-tbl" data-nofit>
             <thead><tr><th>Item</th><th>Kind</th><th className="dp-num">Have</th><th className="dp-num">Year</th><th className="dp-num">Lot AA%</th><th /></tr></thead>
             <tbody>
-              {shelf.map((i) => (
+              {groups.map(({ group, items: gi }) => [<tr key={`g-${group}`} className="dp-shelf-grp"><td colSpan={6}>{group}</td></tr>, ...gi.map((i) => (
                 <tr key={i.id}>
                   <td><div className="dp-namecell">{i.name}{(i.data.supplier || i.data.lab || i.data.origin) ? <span className="dp-sub">{String(i.data.supplier || i.data.lab || i.data.origin)}</span> : null}</div></td><td className="dp-dim">{i.kind}</td>
                   <td className="dp-num"><Num value={i.in_stock ?? 0} onChange={(n) => setStock(i, n)} /> {UNIT[i.kind]}</td>
@@ -103,7 +105,7 @@ export default function Inventory({ userId }: { userId: string }) {
                   <td className="dp-num">{i.kind === "hop" ? <Num value={(i.data as { lotAlpha?: number }).lotAlpha} title="Alpha acid % on this package (recipes adjust to it on brew day)" onChange={(n) => setLot(i, n)} /> : null}</td>
                   <td className="dp-num"><button className="dp-btn dp-x" onClick={() => remove(i)}>X</button></td>
                 </tr>
-              ))}
+              ))])}
             </tbody>
           </table>
           {!items.length && <p className="dp-dim">Nothing on the shelf yet.</p>}
