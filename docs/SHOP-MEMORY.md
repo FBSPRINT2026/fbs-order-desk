@@ -59,6 +59,11 @@ facts win; old ones are replaced, not left beside them). Built from the long "Ni
 - **Maria Guzman** — embroidery (embroidery@fbsprint.com).
 - **Linda McCoy** — contractor, own check layout ($15/hr + mileage car $0.50 / truck $0.70 + tolls).
 - Shop computers: FBS-REC (receiving), FBS-SHIP (outbound/shipping by the door), FBS-PRESS, FBS-PO (work orders).
+- **Claude's own workstations (from Dec 5 2026):** two computers on Nick's desk, one working for Nick and one for
+  Amanda, each with the Claude desktop app and computer use on. Nick and Amanda talk to it remotely through the chat;
+  Claude works on that computer like a person: Chrome (portal, QuickBooks, Printavo links), Illustrator, Outlook,
+  Dropbox. **Default to doing the work on that computer the way staff would**, not by changing the site's code or
+  writing to the database directly. Nick and Amanda sign in to everything themselves.
 
 **Outside people who come up**
 - **Jake Istnick — Ice Bro Promos LLC** (QuickBooks vendor 22309): gets **commission on Arcis heat-press
