@@ -76,17 +76,17 @@ function full(c: ChamberCard) {
   return `<rect x="1" y="1" width="${W - 2}" height="${CARD_H - 2}" rx="16" fill="var(--dp-card,#fff)" stroke="var(--dp-line,#d6dce1)" stroke-width="1.5"/>
  <text x="${P}" y="30" ${F} font-size="13" font-weight="800" letter-spacing="1.4" fill="currentColor">${esc(c.name.toUpperCase())}</text>
  <text x="${W - P}" y="38" ${F} text-anchor="end" font-size="30" font-weight="800" fill="${c.temp != null && c.set != null && Math.abs(c.temp - c.set) > 2 ? "#d93025" : "currentColor"}">${t1(c.temp)}°</text>
- ${c.set != null ? `<rect x="${W - P - 62}" y="45" width="62" height="20" rx="10" fill="#f0ede8"/><text x="${W - P - 31}" y="59" ${F} text-anchor="middle" font-size="11.5" font-weight="800" fill="#6f685e">SET ${Math.round(c.set)}°</text>` : ""}
+ ${c.set != null ? `<g data-set="1" style="cursor:pointer"><rect x="${W - P - 72}" y="45" width="72" height="22" rx="11" fill="#f0ede8"/><text x="${W - P - 36}" y="60" ${F} text-anchor="middle" font-size="11.5" font-weight="800" fill="#6f685e">SET ${Math.round(c.set)}° ✎</text></g>` : ""}
  <g transform="translate(12 62) scale(.9)"><g transform="translate(${cx} ${by}) scale(${k}) translate(${-cx} ${-by})">${DRAW[c.vessel](b.color, b.level, b.busy)}</g></g>
  <g transform="translate(212 90)"><rect x="0" y="-14" width="14" height="14" rx="4" fill="${b.color}" stroke="#0002"/>
  <text x="22" y="0" ${F} font-size="26" font-weight="800" fill="currentColor">${esc(b.name.length > 15 ? b.name.slice(0, 14) + "…" : b.name)}</text>
  <text x="0" y="22" ${F} font-size="13" fill="#6f685e">Day ${b.day} of ${b.of}</text></g>
  ${arcs}
  <text x="${cx0}" y="${cy0 - 4}" ${F} text-anchor="middle" font-size="9.5" font-weight="800" letter-spacing="1" fill="#6f685e">STAGE ${b.stage + 1}/${segs}</text>
- <text x="${cx0}" y="${cy0 + 13}" ${F} text-anchor="middle" font-size="13" font-weight="800" fill="currentColor">${esc(b.now.length > 13 ? b.now.slice(0, 12) + "…" : b.now)}</text>
+ <text x="${cx0}" y="${cy0 + 13}" ${F} text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">${esc(b.now.length > 13 ? b.now.slice(0, 12) + "…" : b.now)}</text>
  <g transform="translate(212 150)">
  <text x="0" y="0" ${F} font-size="10.5" font-weight="800" letter-spacing="1.2" fill="#2f7d5a">NOW</text>
- <text x="0" y="18" ${F} font-size="13" fill="currentColor">${esc(b.nowSub)}</text>
+ <text x="0" y="18" ${F} font-size="13" fill="currentColor">${esc(b.nowSub.length > 19 ? b.nowSub.slice(0, 18) + "…" : b.nowSub)}</text>
  <text x="0" y="46" ${F} font-size="10.5" font-weight="800" letter-spacing="1.2" fill="#c9690a">NEXT</text>
  <text x="0" y="64" ${F} font-size="13" font-weight="800" fill="currentColor">${esc(b.next)}</text>
  <text x="0" y="81" ${F} font-size="12" fill="#6f685e">${esc(b.nextSub)}</text></g>`;

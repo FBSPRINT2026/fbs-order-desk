@@ -7,6 +7,7 @@ import { normalize } from "@/lib/draftpunk/defaults";
 import { isFermenting } from "@/lib/draftpunk/fermenting";
 import { chambersSvg, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
 import type { Recipe } from "@/lib/draftpunk/types";
+import { setChamberTemp } from "@/app/draftpunk/actions";
 
 /**
  * The DraftPunk dashboard (Nick, Dec 3 2026, approved from mockups): the next brew day across the top (or, with none
@@ -14,7 +15,7 @@ import type { Recipe } from "@/lib/draftpunk/types";
  * beer's color and a ring of its fermentation steps (an empty one folds to a row with its temperature); on the right
  * what's on tap, the inventory (Grains / Hops / Yeast) and competitions coming up.
  */
-type Ch = { id: string; name: string; kind: string; vessel: Vessel; sort: number };
+type Ch = { id: string; name: string; kind: string; vessel: Vessel; sort: number; device_id: string | null };
 type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: string; plan: { label?: string } | null; recipe_snapshot: Recipe; measured: { og?: number; fg?: number; chamberId?: string; vessel?: Vessel; autopilot?: { on: boolean; stage: number } } };
 type Keg = { id: string; beer: string; color: string; size_gal: number; left_gal: number; status: string };
 type Ing = { id: string; kind: string; name: string; in_stock: number | null; data: Record<string, unknown> };
@@ -37,13 +38,14 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
   const [tab, setTab] = useState<"fermentable" | "hop" | "yeast">("fermentable");
   const [ii, setIi] = useState(0);
   const [medals, setMedals] = useState(0);
+  const [edit, setEdit] = useState<number | null>(null);
 
   useEffect(() => {
     const load = async () => {
       const sb = createClient();
       const today = new Date().toISOString().slice(0, 10);
       const [c, r, b, k, i, e, rc] = await Promise.all([
-        sb.from("dp_chambers").select("id, name, kind, vessel, sort").eq("owner_id", userId).order("sort").order("name"),
+        sb.from("dp_chambers").select("id, name, kind, vessel, sort, device_id").eq("owner_id", userId).order("sort").order("name"),
         sb.from("dp_readings").select("chamber_id, temp_f, set_f, read_at").eq("owner_id", userId).eq("source", "inkbird").gte("read_at", new Date(Date.now() - 6 * 3600000).toISOString()).order("read_at", { ascending: false }).limit(300),
         sb.from("dp_brews").select("id, recipe_id, brewed_on, status, plan, recipe_snapshot, measured").eq("owner_id", userId).order("brewed_on", { ascending: false }).limit(400),
         sb.from("dp_kegs").select("id, beer, color, size_gal, left_gal, status").eq("owner_id", userId).eq("status", "serving").order("slot"),
@@ -114,6 +116,8 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
 
   return (
     <div className="dp-dash">
+      {edit != null && ch?.[edit] && <SetTemp chamber={ch[edit]} card={cards[edit]} brew={live.find((x) => x.measured?.chamberId === ch[edit].id)} onClose={() => setEdit(null)}
+        onDone={(set, temp) => { setReads((r) => [{ chamber_id: ch[edit].id, temp_f: temp ?? cards[edit].temp, set_f: set ?? null }, ...r]); setEdit(null); }} />}
       <div className="dp-dash-hi"><h1 className="dp-h1">{hello}, {name.split(" ")[0]}</h1><span className="dp-dim">{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
       <div className="dp-dash-ban">
         <span className="dp-dash-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>
@@ -130,10 +134,10 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
           {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link> and they show up here.</p></section>}
           {/* a chamber with beer in it is its drawn card; an empty one is a short row with its temperature */}
           {cards.map((c, i) => c.beer
-            ? <div key={i} className="dp-dash-ch" dangerouslySetInnerHTML={{ __html: chambersSvg([c]) }} />
+            ? <div key={i} className="dp-dash-ch" onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ch?.[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chambersSvg([c]) }} />
             : <div key={i} className="dp-dash-empty"><div><b>{c.name}</b><span>Empty{c.set != null ? " · holding" : ""}</span></div>
                 <Link className="dp-btn" href="/draftpunk?tab=mine">+ Start a brew</Link>
-                <div className="dp-dash-et">{c.temp != null ? <b>{c.temp.toFixed(1)}°</b> : <b className="dp-dim">—</b>}<span>{c.set != null ? `Set ${Math.round(c.set)}°` : c.temp == null ? <Link href="/draftpunk/brewery">Link its Inkbird</Link> : "Controller off"}</span></div></div>)}
+                <div className="dp-dash-et">{c.temp != null ? <b>{c.temp.toFixed(1)}°</b> : <b className="dp-dim">—</b>}<span>{c.set != null ? (ch?.[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}° ✎</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link its Inkbird</Link> : "Controller off"}</span></div></div>)}
         </div>
         <div>
           <section className="dp-card dp-dash-c">
@@ -163,6 +167,37 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
             ); })}
           </section>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** change a chamber's Inkbird set point from its card (tap SET) */
+function SetTemp({ chamber, card, brew, onClose, onDone }: { chamber: Ch; card: ChamberCard; brew?: Brew; onClose: () => void; onDone: (set?: number, temp?: number) => void }) {
+  const [v, setV] = useState(card.set != null ? Math.round(card.set) : 65);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const steps = (brew?.recipe_snapshot?.ferment || []).filter((s) => s && s.name);
+  const auto = brew?.measured?.autopilot?.on ? steps[Math.min(steps.length - 1, Math.max(0, brew.measured.autopilot.stage))] : undefined;
+  const go = async () => {
+    setBusy(true); setErr("");
+    const r = await setChamberTemp(chamber.id, v);
+    setBusy(false);
+    if (r.ok) onDone(r.set, r.temp); else setErr(r.msg || "Couldn't set it");
+  };
+  return (
+    <div className="dp-modal" onClick={onClose}>
+      <div className="dp-card dp-settemp" onClick={(e) => e.stopPropagation()}>
+        <div className="dp-settemp-h"><b>{chamber.name}</b><span className="dp-dim">Now {card.temp != null ? `${card.temp.toFixed(1)}°` : "—"} · set {card.set != null ? `${Math.round(card.set)}°` : "—"}</span></div>
+        <div className="dp-settemp-v">
+          <button className="dp-btn" onClick={() => setV((x) => x - 1)} aria-label="Colder">−</button>
+          <input type="number" inputMode="decimal" value={v} onChange={(e) => setV(Number(e.target.value))} />
+          <span>°F</span>
+          <button className="dp-btn" onClick={() => setV((x) => x + 1)} aria-label="Warmer">+</button>
+        </div>
+        {auto && auto.tempF != null && Math.abs(auto.tempF - v) > 1 && <p className="dp-dim" style={{ margin: 0 }}>Autopilot has {auto.name} at {auto.tempF}°. This holds {v}° until the next step changes it.</p>}
+        {err && <p style={{ margin: 0, color: "#d93025" }}>{err}</p>}
+        <div className="dp-settemp-b"><button className="dp-btn" onClick={onClose}>Cancel</button><button className="dp-btn dp-go" disabled={busy} onClick={go}>{busy ? "Setting…" : `Set to ${v}°`}</button></div>
       </div>
     </div>
   );

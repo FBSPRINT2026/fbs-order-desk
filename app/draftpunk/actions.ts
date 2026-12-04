@@ -130,3 +130,27 @@ export async function setAwardMajor(id: string, major: boolean): Promise<{ ok: b
   const { error } = await createAdminClient().from("dp_awards").update({ major }).eq("id", id);
   return error ? { ok: false, msg: error.message } : { ok: true };
 }
+
+/**
+ * Set a chamber's Inkbird from the site (Nick, Dec 3 2026: "how can we adjust temp through the site"): tap SET on the
+ * chamber's card. Only the chamber's owner; sent to the controller through Tuya, then read back and logged so the card
+ * shows what the controller really holds.
+ */
+export async function setChamberTemp(chamberId: string, f: number): Promise<{ ok: boolean; msg?: string; set?: number; temp?: number }> {
+  const me = await getBrewer();
+  if (!me.brewer) return { ok: false, msg: "Sign in first" };
+  if (!Number.isFinite(f) || f < 28 || f > 100) return { ok: false, msg: "Pick a temperature between 28° and 100°" };
+  const { inkbirdSet, inkbirdStatus, tuyaReady } = await import("@/lib/draftpunk/tuya");
+  if (!tuyaReady()) return { ok: false, msg: "The Inkbird link isn't set up on the server yet" };
+  const admin = createAdminClient();
+  const { data: ch } = await admin.from("dp_chambers").select("id, owner_id, name, device_id").eq("id", chamberId).maybeSingle();
+  if (!ch || ch.owner_id !== me.userId) return { ok: false, msg: "That chamber isn't yours" };
+  if (!ch.device_id) return { ok: false, msg: `${ch.name} has no Inkbird linked` };
+  try {
+    await inkbirdSet(ch.device_id as string, f);
+    const s = await inkbirdStatus(ch.device_id as string);
+    const set = s.setF != null ? Math.round(s.setF * 10) / 10 : undefined, temp = s.tempF != null ? Math.round(s.tempF * 10) / 10 : undefined;
+    if (temp != null) await admin.from("dp_readings").insert({ owner_id: ch.owner_id, chamber_id: ch.id, source: "inkbird", color: ch.name, temp_f: temp, set_f: set ?? null });
+    return { ok: true, set, temp };
+  } catch (e) { return { ok: false, msg: (e as Error).message }; }
+}
