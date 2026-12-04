@@ -591,3 +591,11 @@
   .dp-tc-top img { width: 120px; height: 120px; }
   .dp-tc-top b { font-size: 21px; }
 }
+/* the phone bar's name and menu in white (the links' own color was winning) */
+@media (max-width: 760px) {
+  .dp-app .dp-phonebar-name, .dp-app .dp-phonebar-name:hover { color: #fff; }
+  .dp-app .dp-phonebar-menu, .dp-app .dp-phonebar-menu svg { color: #fff; }
+  .dp-phonebar { padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 12px; }
+  .dp-dash-empty { padding: 12px 14px; gap: 8px 12px; }
+  .dp-dash-empty .dp-btn { padding: 8px; }
+}
