@@ -496,6 +496,16 @@ export class Pusher {
     if (charge && (oldInv || !(p.order_id && (await this.link("invoice", p.order_id))))) return this.chargePayment(row, p);
     if (oldInv) {
       const { data: a } = await this.admin.from("archived_orders").select("visual_id").eq("id", oldInv).maybeSingle();
+      // a credit applied to an old Printavo invoice (Nick, Dec 4 2026, Visible Dialogue #34635): its QuickBooks invoice is
+      // found by its number and the credit applied there like any other
+      if (pid0.startsWith("credit:")) {
+        if (r2(+p.amount) < 0) return { status: "skipped", reason: `The other half of a credit moved to another invoice (${(p as { note?: string }).note || ""}); see that invoice's payment.` };
+        if (await this.link("payment", p.id)) return { status: "done", reason: "Already applied in QuickBooks." };
+        if (!this.qbo) return { status: "pending", reason: `Not connected: would apply ${r2(+p.amount).toFixed(2)} of the customer's credit to QuickBooks invoice #${a?.visual_id}.` };
+        const found = await this.qbo.with({ entity: "invoice", localId: p.id }).query<Rec>("Invoice", `WHERE DocNumber = '${esc(String(a?.visual_id || ""))}'`, 5);
+        if (!found.length) return { status: "needs_review", reason: `Old Printavo invoice #${a?.visual_id} isn't in QuickBooks, so the credit can't be applied there.` };
+        return this.creditOn(row, p, +(a?.visual_id || 0), found[0].Id);
+      }
       if (String((p as { processor_id?: string | null }).processor_id || "").startsWith("achoff:")) return { status: "needs_review", reason: `Paid by ACH in the portal: the credit card surcharge (${r2(+p.amount).toFixed(2)}) on old Printavo invoice #${a?.visual_id || "?"} was taken off. In QuickBooks, take that surcharge off the invoice (or credit it), then Skip.` };
       return { status: "needs_review", reason: `Paid in the portal on old Printavo invoice #${a?.visual_id || "?"}: record ${r2(+p.amount).toFixed(2)} on that invoice in QuickBooks, then Skip.` };
     }
@@ -669,11 +679,20 @@ export class Pusher {
       if (row.attempts >= 12) return { status: "needs_review", reason: `Invoice #${n} isn't in QuickBooks yet, so the credit can't be applied. See the invoice's row.` };
       return { status: "pending", reason: `Waiting for invoice #${n} to be in QuickBooks.`, retryMin: 15 };
     }
+    return this.creditOn(row, p, n, inv.qbo_id);
+  }
+
+  /** the credit applied to one QuickBooks invoice (ours, or an old Printavo one found by its number) */
+  private async creditOn(row: QRow, p: OurPayment, n: number, invQboId: string): Promise<Outcome> {
+    const amt = r2(+p.amount);
+    const pid = String((p as { processor_id?: string | null }).processor_id || "");
+    void row;
+    const inv = { qbo_id: invQboId };
     const preview = { action: "apply credit", invoiceQboId: inv.qbo_id, amount: amt };
     if (!this.qbo) return { status: "pending", reason: `Not connected: would apply ${amt.toFixed(2)} of the customer's credit to QuickBooks invoice #${n}.`, preview };
     if (!this.live) return { status: "pending", reason: `Preview: would apply ${amt.toFixed(2)} of the customer's credit to QuickBooks invoice #${n}.`, preview };
     const q = this.qbo.with({ entity: "payment", localId: p.id });
-    const invRec = await this.qbo.with({ entity: "invoice", localId: o.id, qboId: inv.qbo_id }).read<Rec & { Balance?: number; CustomerRef?: { value: string } }>("Invoice", inv.qbo_id);
+    const invRec = await this.qbo.with({ entity: "invoice", localId: p.id, qboId: inv.qbo_id }).read<Rec & { Balance?: number; CustomerRef?: { value: string } }>("Invoice", inv.qbo_id);
     if (!invRec) return { status: "needs_review", reason: `QuickBooks invoice #${n} is gone.`, preview };
     // already paid there (applied by hand): nothing to do
     if (r2(+(invRec.Balance || 0)) < 0.005) {
