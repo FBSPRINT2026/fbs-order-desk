@@ -2,7 +2,7 @@
  * The brew day sheet: a recipe turned into step-by-step instructions with the numbers filled in (water, temperatures,
  * hop times), the way BeerSmith prints them. The brew day page runs a timer on the steps that have minutes.
  */
-import { calcRecipe, co2Harvest, infusionQt, isMashed, kegPsi, primingOz, r1, sgFmt, SALT_LABEL, spundPlan, waterSplit } from "./calc";
+import { calcRecipe, co2Harvest, fullVolume, infusionQt, isMashed, kegPsi, primingOz, r1, sgFmt, SALT_LABEL, spundPlan, waterSplit } from "./calc";
 import type { Recipe } from "./types";
 
 export type BrewStep = { id: string; phase: "prep" | "mash" | "boil" | "chill" | "ferment" | "package"; title: string; detail?: string; min?: number; /** boil timer: minutes left in the boil when this happens */ at?: number };
@@ -38,7 +38,7 @@ export function brewSteps(r: Recipe): BrewStep[] {
     add({ phase: "mash", title: lodo ? `Underlet: pump the water up through ${amt(c.totalGrainLb, "lb")} of grain` : `Mash in ${amt(c.totalGrainLb, "lb")} of grain`, detail: `Aim for ${first ? first.tempF : 152}°F · expected mash pH ${r1(c.mashPh, 2)}${lodo ? " · mash cap on, recirculate gently below the surface" : ""}` });
     let waterQt = r.mash.ratio * c.totalGrainLb;
     r.mash.steps.forEach((s, i) => {
-      if (i > 0 && s.kind === "infusion") {
+      if (i > 0 && s.kind === "infusion" && !fullVolume(r)) {
         const q = s.addQt ?? infusionQt(r.mash.steps[i - 1].tempF, s.tempF, c.totalGrainLb, waterQt);
         waterQt += q;
         add({ phase: "mash", title: `Add ${amt(q, "qt")} of boiling water to reach ${s.tempF}°F` });

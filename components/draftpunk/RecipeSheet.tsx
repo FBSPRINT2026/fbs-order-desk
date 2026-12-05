@@ -14,7 +14,7 @@ import Icon from "./icons";
  * like a printed one. The full editor is one tap away (Edit). Layout (Nick, Dec 5 2026, the fourth mockup): the name on
  * its own line, ✦ (the ask box, a sheet from the bottom), Edit and ⋯ under it; a recap card (OG, FG, ABV, IBU and the
  * color block at the right, each against the style's range when there is one, then mash, ferment, yeast, water); the
- * recipe; the checks folded at the bottom. Wide screen: the recap and the recipe side by side.
+ * recipe with the 2.5 / 5 / 10 switch right above the grain; the checks folded at the bottom. Wide screen: the recap and the recipe side by side.
  */
 type Turn = { q: string; a: string; changes: string[]; before: Recipe | null; undone?: boolean; err?: boolean };
 type Sys = { e: Equipment };
@@ -97,7 +97,6 @@ export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, 
   const outLine = outs.map((o) => word[o.x.key][o.s!.low ? 0 : 1]);
   const mashLine = [steps.map((x) => `${x.tempF}° ${x.min} min`).join(", "), r.mash.sparge === "none" ? "no-sparge" : `${r.mash.sparge} sparge`].filter(Boolean).join(" · ");
   const yeastLine = r.yeasts.map((y) => [y.code, y.name].filter(Boolean).join(" ")).join(", ") + (r.starter?.liters ? ` · ${r.starter.liters} L starter` : r.yeasts[0] ? ` · ${r.yeasts[0].packs} pack${r.yeasts[0].packs === 1 ? "" : "s"}` : "");
-  const sizeMenu = ro ? [] : sizes.filter((x) => !onSize(x.batchGal)).map((x) => ({ label: `Make it ${x.label}`, icon: "scale", on: () => apply(runActions(structuredClone(r), [{ kind: "size", gal: x.batchGal }], equip)) }));
 
   return (
     <div className="dp-rs">
@@ -111,7 +110,7 @@ export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, 
             <button type="button" className="dp-rs-ib" aria-label="More" aria-expanded={more} onClick={() => setMore((v) => !v)}><Icon name="more" /></button>
             {more && (
               <span className="dp-rs-menu" role="menu">
-                {[...sizeMenu, ...menu].map((m) => <button key={m.label} type="button" role="menuitem" onClick={() => { setMore(false); m.on(); }}><Icon name={m.icon} />{m.label}</button>)}
+                {menu.map((m) => <button key={m.label} type="button" role="menuitem" onClick={() => { setMore(false); m.on(); }}><Icon name={m.icon} />{m.label}</button>)}
               </span>
             )}
           </span>
@@ -136,6 +135,14 @@ export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, 
       </section>
 
       <section className="dp-rs-card dp-rs-list">
+        {sizes.length > 0 && (
+          <div className="dp-rs-seg" role="group" aria-label="Batch size" style={{ gridTemplateColumns: `repeat(${sizes.length},minmax(0,1fr))` }}>
+            {sizes.map((x) => (
+              <button key={x.label} type="button" className={onSize(x.batchGal) ? "on" : ""} disabled={ro && !onSize(x.batchGal)}
+                onClick={() => !onSize(x.batchGal) && !ro && apply(runActions(structuredClone(r), [{ kind: "size", gal: x.batchGal }], equip))}>{x.label}</button>
+            ))}
+          </div>
+        )}
         <h2>Grain<small>{amt(totalLb)} lb</small></h2>
         {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
         {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{amt(f.lb)} lb {f.name}</span><span>mash aid</span></div>)}

@@ -209,6 +209,9 @@ export const strikeTemp = (ratioQtLb: number, grainF: number, targetF: number) =
 /** quarts of near-boiling water to raise the mash from one rest to the next */
 export const infusionQt = (fromF: number, toF: number, grainLb: number, waterQt: number, hotF = 210) => ((toF - fromF) * (0.2 * grainLb + waterQt)) / Math.max(1, hotF - toF);
 
+/** a full-volume mash (no-sparge, BIAB): all the water is in from the start, so a later step is heated, never infused
+ *  (Dec 5 2026: a no-sparge 5 gal batch read 15.2 gal of water, the 168° mash-out "infused" with 5 gal of boiling water) */
+export const fullVolume = (r: Pick<Recipe, "type" | "mash">) => r.type === "biab" || r.mash.sparge === "none";
 export function mashWater(r: Recipe, preBoilGal: number) {
   const e = r.equipment;
   const lb = r.ferms.filter((f) => isMashed(f) && !f.late).reduce((a, f) => a + f.lb, 0);
@@ -218,12 +221,12 @@ export function mashWater(r: Recipe, preBoilGal: number) {
   const steps = r.mash.steps;
   const first = steps[0];
   let mashQt = (r.mash.ratio || 1.5) * lb;
-  if (r.type === "biab" || r.mash.sparge === "none") mashQt = total * 4;
+  if (fullVolume(r)) mashQt = total * 4;
   const strike = first ? strikeTemp(mashQt / Math.max(lb, 0.01), r.mash.grainTempF, first.tempF) : 0;
   let water = mashQt;
   for (let i = 1; i < steps.length; i++) {
     const s = steps[i];
-    if (s.kind === "infusion") water += s.addQt ?? infusionQt(steps[i - 1].tempF, s.tempF, lb, water);
+    if (s.kind === "infusion" && !fullVolume(r)) water += s.addQt ?? infusionQt(steps[i - 1].tempF, s.tempF, lb, water);
   }
   const mashGal = water / 4;
   return { grainLb: lb, totalGal: total, mashGal, strikeGal: mashQt / 4, spargeGal: Math.max(0, total - mashGal), strikeF: strike };

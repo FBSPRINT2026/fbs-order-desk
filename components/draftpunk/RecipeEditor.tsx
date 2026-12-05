@@ -247,9 +247,17 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
       { label: "BeerXML", icon: "export", on: exportXml },
       ...(owner ? [{ label: "Duplicate", icon: "copy", on: copyToMine }, { label: visibility === "club" ? "Make private" : "Share with the club", icon: "share", on: shareIt }] : []),
     ];
+    // the sheet's version line: one slim row, not the editor's big box (Nick, Dec 5 2026: "I don't like that banner")
+    const slim = !editing ? null : lastVer ? (
+      <div className="dp-rs-ver"><span>{pending.length ? `${pending.length} change${pending.length === 1 ? "" : "s"} to v${lastVer.num}` : `Editing v${lastVer.num}`}</span>
+        {pending.length > 0 && <button type="button" className="dp-linkbtn" onClick={lockIn}>Save as v{lastVer.num + 1}</button>}
+        <button type="button" className="dp-linkbtn dp-rs-ver-x" onClick={pending.length ? discard : () => { setEditMode(false); setPlanAfter(null); }}>{pending.length ? "Discard" : "Done"}</button></div>
+    ) : (
+      <div className="dp-rs-ver"><span>Not locked in yet</span><button type="button" className="dp-linkbtn" onClick={lockIn}>Lock it in as v1</button></div>
+    );
     return (
       <>
-        <RecipeSheet r={r} c={c} style={style} equip={equip} ro={!owner} sub={sub} goal={goal} banner={editBar}
+        <RecipeSheet r={r} c={c} style={style} equip={equip} ro={!owner} sub={sub} goal={goal} banner={slim}
           apply={(next) => { if (locked) setEditMode(true); set(() => next); }} restore={(prev) => set(() => prev)}
           onEdit={owner ? () => { if (locked) setEditMode(true); openEditor("Ingredients"); } : undefined}
           onBrewDay={() => openEditor("Brew day")} menu={menu} />
