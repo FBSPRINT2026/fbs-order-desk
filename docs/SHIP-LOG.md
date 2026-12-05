@@ -902,3 +902,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 4 12:53pm · 1.3.1157 · Nick · Shop memory: how to buy blanks and DTF transfers for an order
 - Dec 4 4:07pm · 1.3.1159 · Amanda · Separations: vector art no longer cut off. The printing part of the art's frame is measured only on a picture drawn in the frame in use; a stale picture of the older frame was cutting the art again each round (#50227 Roulettes front came out 13 x 10.8 with the bottom cut)
 - Dec 4 6:49pm · 1.3.1160 · Nick · DraftPunk: Blog (write, edit, take down; link a post to a brew), in the menu under Brewing
+- Dec 4 7:56pm · 1.3.1161 · Nick · DraftPunk: recipe opens as a readable sheet (numbers on one line, recipe as a short list) with an ask box that changes the recipe (gravity keeping percentages, IBU, size, swaps, water) with Undo; full editor under Edit

@@ -14,10 +14,15 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 export type AssistantReply = { answer: string; proposal?: Proposal; changes?: string[] };
+/** a change to one recipe, done by the app's own math so the numbers come out exact (Nick, Dec 4 2026: "get the recipe
+ *  to 1060… keep the percentages all the same… and it just do it") */
+export type RecipeAction = { kind: "gravity"; og: number; keepIbu?: boolean } | { kind: "ibu"; ibu: number } | { kind: "size"; gal: number } | { kind: "recipe"; proposal: Proposal };
+export type EditReply = { answer: string; changes?: string[]; actions?: RecipeAction[] };
 type Body =
   | { mode: "ask"; question: string; recipe?: Recipe; styleId?: string; goal?: "house" | "competition" }
   | { mode: "next"; recipeId: string; recipe: Recipe; question?: string }
-  | { mode: "bfe"; styleId: string; kind: "competition" | "house"; refresh?: boolean };
+  | { mode: "bfe"; styleId: string; kind: "competition" | "house"; refresh?: boolean }
+  | { mode: "edit"; question: string; recipe: Recipe; sizes?: number[]; goal?: "house" | "competition"; history?: { q: string; a: string }[] };
 
 const SYSTEM = `You are DraftPunk's brewing assistant for the Draft Punk Homebrew Club: Nick McCoy and Jeff Poirot, award-winning competition homebrewers (2017 Ninkasi Award). They brew all-grain, no-sparge, low-oxygen (LODO), in BrewBuilt kettles with RIMS/HERMS, from 100% RO water built up with salts, ferment under pressure in Fermzillas with closed transfers.
 How you work:
@@ -82,6 +87,35 @@ In "answer", say in a few short lines what makes this the one: the key choices (
       prompt: `Recipe "${rec.name}", working copy:\n${JSON.stringify(asProposal(body.recipe))}\n\nVersions:\n${history || "(none)"}\n\nCompetition results and scoresheets:\n${results || "(none yet)"}\n\nBrew notes:\n${brewNotes || "(none)"}\n${ctx}\n${body.question ? `The brewer asks: ${body.question}\n` : ""}
 What should the next version change? Read what the judges kept saying across sheets (repeated comments count most), connect each to a recipe or process cause, and propose the next version. In "answer": the pattern you see, then each change with its reason, short. "changes": one line per change. "proposal": the whole next version.`,
       tool: { name: "next_version", description: "What to change and the next version", input_schema: { type: "object", required: ["answer", "changes", "proposal"], properties: { answer: { type: "string" }, changes: { type: "array", items: { type: "string" } }, proposal: { ...PROPOSAL_SCHEMA } } } },
+    });
+    return r.ok ? NextResponse.json(r.data) : NextResponse.json({ error: r.error }, { status: 502 });
+  }
+
+  // ---------- the ask box on a recipe: a change is made, a question answered ----------
+  if (body.mode === "edit") {
+    const ctx = body.recipe.styleId ? await styleContext(admin, me.userId, body.recipe.styleId, body.goal || "house") : "";
+    const c = calcRecipe(body.recipe);
+    const past = (body.history || []).slice(-4).map((h) => `Brewer: ${h.q}\nYou: ${h.a}`).join("\n");
+    const r = await askClaude<EditReply>({
+      task: "draftpunk_recipe_edit", model, system: SYSTEM, temperature: 0.2, maxTokens: 4000, timeoutMs: 110_000,
+      prompt: `The brewer is looking at this recipe and typed into its ask box. Do what they ask.
+Recipe (as brewed now, ${body.recipe.equipment.batchGal} gal into the fermenter on ${body.recipe.equipment.name}):
+${JSON.stringify(asProposal(body.recipe))}
+Now: OG ${c.og.toFixed(3)}, FG ${c.fg.toFixed(3)}, ${r1(c.ibu, 0)} IBU, SRM ${r1(c.srm, 1)}, mash pH ${c.mashPh ? r1(c.mashPh, 2) : "?"}.
+Sizes this system brews: ${(body.sizes || []).join(", ") || "only this one"} gal.
+${ctx}${past ? `Earlier in this conversation:\n${past}\n` : ""}
+The brewer says: ${body.question}
+
+How to answer:
+- A change to the recipe goes in "actions"; the app does the math. Use the simple kinds whenever they cover it:
+  "gravity" (new og; keeps every grain's percent; keepIbu false only if they say to keep the hop amounts instead of the bitterness), "ibu" (new total IBU, the boil hops scaled together), "size" (gal, one of the sizes). Several can go in order.
+- Anything else (swap or add an ingredient, change percents, hop schedule, yeast, mash, fermentation, water target) is one "recipe" action with the WHOLE recipe as it should be after the change: copy everything unchanged from the recipe above, change only what they asked.
+- A question with no change asked: no actions, just the answer.
+- "answer": one or two short sentences, plain words, what you did or the answer. "changes": one short line per change (e.g. "Saaz 3.25 → 3.5 oz"). Never ask them to confirm; they can undo.`,
+      tool: { name: "recipe_edit", description: "The answer and the changes to make", input_schema: { type: "object", required: ["answer"], properties: {
+        answer: { type: "string" }, changes: { type: "array", items: { type: "string" } },
+        actions: { type: "array", items: { type: "object", required: ["kind"], properties: { kind: { type: "string", enum: ["gravity", "ibu", "size", "recipe"] }, og: { type: "number" }, keepIbu: { type: "boolean" }, ibu: { type: "number" }, gal: { type: "number" }, proposal: { ...PROPOSAL_SCHEMA } } } },
+      } } },
     });
     return r.ok ? NextResponse.json(r.data) : NextResponse.json({ error: r.error }, { status: 502 });
   }

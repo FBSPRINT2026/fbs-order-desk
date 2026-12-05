@@ -21,6 +21,8 @@ import Overview, { type PlannedBrew } from "./Overview";
 import BrewIt from "./BrewIt";
 import { applyProposal, type Proposal } from "@/lib/draftpunk/proposal";
 import { saveVersion, versionsOf } from "@/lib/draftpunk/recipeStore";
+import RecipeSheet from "./RecipeSheet";
+import { useSticky } from "@/lib/useSticky";
 import { diffRecipes, recipeChanges } from "@/lib/draftpunk/versions";
 import { bitternessAdvice, gravityAdvice, styleTarget, type Point } from "@/lib/draftpunk/targets";
 import { entryScore, type Sheet } from "@/lib/draftpunk/judging";
@@ -67,6 +69,8 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
   const [asstOpen, setAsstOpen] = useState(false);
   const [verKey, setVerKey] = useState(0);
   const [points, setPoints] = useState<Point[]>([]);
+  // the recipe as you read it (the sheet, with its ask box) or the full editor (Nick, Dec 4 2026)
+  const [view, setView] = useSticky<"sheet" | "edit">("dp.recipeView", "sheet");
 
   // load (or make) the recipe, the brewer's equipment and their own ingredients
   useEffect(() => {
@@ -212,11 +216,54 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
     </div>
   );
   const sg = (x: number) => x.toFixed(3);
+  // locking in a new recipe / saving the changes as the next version: on the sheet and in the editor alike
+  const editBar = editing ? (
+            <div className="dp-edit">
+              {lastVer ? <>
+                <div><b>Making changes to v{lastVer.num}</b>{planAfter ? <span className="dp-dim"> · then plan the brew</span> : null}</div>
+                {pending.length ? <ul className="dp-list">{pending.map((l) => <li key={l}>{l}</li>)}</ul> : <p className="dp-dim" style={{ margin: "4px 0" }}>Change the ingredients, mash, water or fermentation below.</p>}
+                <div className="dp-row" style={{ gap: 8 }}>
+                  <input value={verNote} onChange={(e) => setVerNote(e.target.value)} placeholder="Why (optional): more oats for body" aria-label="Why this version" style={{ flex: "1 1 220px" }} />
+                  <button className="dp-btn dp-go" disabled={!pending.length} onClick={lockIn}>Save as v{lastVer.num + 1}</button>
+                  <button className="dp-btn" onClick={pending.length ? discard : () => { setEditMode(false); setPlanAfter(null); }}>{pending.length ? "Discard changes" : "Done"}</button>
+                </div>
+              </> : <>
+                <div><b>New recipe</b><span className="dp-dim"> · add the ingredients, then lock it in</span></div>
+                <div className="dp-row" style={{ gap: 8, marginTop: 6 }}><button className="dp-btn dp-go" onClick={lockIn}>Lock it in as v1</button></div>
+              </>}
+            </div>
+  ) : null;
+  const shareIt = () => { const v = visibility === "club" ? "private" : "club"; setVisibility(v); save(r, v).then(() => toast(v === "club" ? "Shared with the club" : "Private again")); };
+  const openEditor = (t: Tab) => { setView("edit"); setTab(t); };
+
+  if (view === "sheet" && !archive && r.ferms.length > 0) {
+    const sub = [style ? styleLabel(style) : "No style", !owner ? "club recipe" : locked ? `v${lastVer!.num}` : lastVer ? `changes to v${lastVer.num}` : "not locked in yet",
+      planned[0] ? `brewing ${new Date(planned[0].brewed_on + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : ""].filter(Boolean).join(" · ");
+    const menu = [
+      ...(owner ? [{ label: "Plan a brew", icon: "brews", on: () => { setView("edit"); startBrew(); } }] : [{ label: "Copy to mine", icon: "copy", on: copyToMine }]),
+      { label: "Versions", icon: "archive", on: () => openEditor("Versions") },
+      { label: "Notes", icon: "recipes", on: () => openEditor("Notes") },
+      { label: "Print", icon: "print", on: () => window.print() },
+      { label: "BeerXML", icon: "export", on: exportXml },
+      ...(owner ? [{ label: "Duplicate", icon: "copy", on: copyToMine }, { label: visibility === "club" ? "Make private" : "Share with the club", icon: "share", on: shareIt }] : []),
+    ];
+    return (
+      <>
+        <RecipeSheet r={r} c={c} equip={equip} ro={!owner} sub={sub} goal={goal} banner={editBar}
+          apply={(next) => { if (locked) setEditMode(true); set(() => next); }} restore={(prev) => set(() => prev)}
+          onEdit={owner ? () => { if (locked) setEditMode(true); openEditor("Ingredients"); } : undefined}
+          onBrewDay={() => openEditor("Brew day")} menu={menu} />
+        <p className="dp-dim dp-noprint" style={{ marginTop: 18 }}><Link href="/draftpunk">← All recipes</Link></p>
+        {toastNode}
+      </>
+    );
+  }
 
   return (
     <>
       {/* the toolbar, like BeerSmith's ribbon */}
       <div className="dp-toolbar dp-noprint" role="toolbar" aria-label="Recipe">
+        {!archive && r.ferms.length > 0 && <button className="dp-tool" onClick={() => setView("sheet")}><Icon name="recipes" />Recipe</button>}
         {archive ? (
           <button className={`dp-tool dp-tool-go${bringOpen ? " on" : ""}`} onClick={() => setBringOpen((v) => !v)}><Icon name="import" />Bring into DraftPunk</button>
         ) : !owner ? (
@@ -311,22 +358,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
               <Assistant recipe={r} goal={goal} onApply={!owner || archive ? undefined : applyP} />
             </Win>
           )}
-          {editing && (
-            <div className="dp-edit">
-              {lastVer ? <>
-                <div><b>Making changes to v{lastVer.num}</b>{planAfter ? <span className="dp-dim"> · then plan the brew</span> : null}</div>
-                {pending.length ? <ul className="dp-list">{pending.map((l) => <li key={l}>{l}</li>)}</ul> : <p className="dp-dim" style={{ margin: "4px 0" }}>Change the ingredients, mash, water or fermentation below.</p>}
-                <div className="dp-row" style={{ gap: 8 }}>
-                  <input value={verNote} onChange={(e) => setVerNote(e.target.value)} placeholder="Why (optional): more oats for body" aria-label="Why this version" style={{ flex: "1 1 220px" }} />
-                  <button className="dp-btn dp-go" disabled={!pending.length} onClick={lockIn}>Save as v{lastVer.num + 1}</button>
-                  <button className="dp-btn" onClick={pending.length ? discard : () => { setEditMode(false); setPlanAfter(null); }}>{pending.length ? "Discard changes" : "Done"}</button>
-                </div>
-              </> : <>
-                <div><b>New recipe</b><span className="dp-dim"> · add the ingredients, then lock it in</span></div>
-                <div className="dp-row" style={{ gap: 8, marginTop: 6 }}><button className="dp-btn dp-go" onClick={lockIn}>Lock it in as v1</button></div>
-              </>}
-            </div>
-          )}
+          {editBar}
           <div className="dp-tabs" role="tablist">
             {TABS.filter((t) => !(archive && t === "Versions")).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}</button>)}
           </div>
