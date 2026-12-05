@@ -154,3 +154,34 @@ export async function setChamberTemp(chamberId: string, f: number): Promise<{ ok
     return { ok: true, set, temp };
   } catch (e) { return { ok: false, msg: (e as Error).message }; }
 }
+
+/* ---- the club's blog (Nick, Dec 4 2026: "just to keep track of what we did and what's going on") ---- */
+export async function addPost(title: string, body: string, brewId?: string | null): Promise<{ ok: boolean; msg?: string; id?: string }> {
+  const me = await getBrewer();
+  if (!me.brewer) return { ok: false, msg: "Sign in first" };
+  const t = title.trim().slice(0, 160), b = body.trim().slice(0, 20000);
+  if (!t && !b) return { ok: false, msg: "Write something first" };
+  const { data, error } = await createAdminClient().from("dp_posts").insert({ author_id: me.userId, title: t, body: b, brew_id: brewId || null }).select("id").single();
+  return error ? { ok: false, msg: error.message } : { ok: true, id: data.id };
+}
+
+export async function editPost(id: string, title: string, body: string): Promise<{ ok: boolean; msg?: string }> {
+  const me = await getBrewer();
+  if (!me.brewer) return { ok: false, msg: "Sign in first" };
+  const db = createAdminClient();
+  const { data: p } = await db.from("dp_posts").select("author_id").eq("id", id).maybeSingle();
+  if (!p || (p.author_id !== me.userId && me.brewer.club_role !== "admin")) return { ok: false, msg: "Only the writer can change this post" };
+  const { error } = await db.from("dp_posts").update({ title: title.trim().slice(0, 160), body: body.trim().slice(0, 20000), updated_at: new Date().toISOString() }).eq("id", id);
+  return error ? { ok: false, msg: error.message } : { ok: true };
+}
+
+/** takes a post down (hidden, kept) */
+export async function removePost(id: string): Promise<{ ok: boolean; msg?: string }> {
+  const me = await getBrewer();
+  if (!me.brewer) return { ok: false, msg: "Sign in first" };
+  const db = createAdminClient();
+  const { data: p } = await db.from("dp_posts").select("author_id").eq("id", id).maybeSingle();
+  if (!p || (p.author_id !== me.userId && me.brewer.club_role !== "admin")) return { ok: false, msg: "Only the writer can take this post down" };
+  const { error } = await db.from("dp_posts").update({ removed_at: new Date().toISOString() }).eq("id", id);
+  return error ? { ok: false, msg: error.message } : { ok: true };
+}

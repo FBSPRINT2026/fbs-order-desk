@@ -662,3 +662,19 @@
 .dp-dash-tabs button { font-weight: 600 !important; }
 .dp-dash-kz b { font-weight: 600 !important; font-size: 18px !important; }
 .dp-dash-kz span:first-child { font-weight: 700 !important; }
+
+/* the blog (Dec 4 2026): readable, plain text, not much bold */
+.dp-blog { max-width: 760px; }
+.dp-blog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dp-blog-new { display: grid; gap: 10px; }
+.dp-blog-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dp-blog-row > select, .dp-blog-row > span:first-child { flex: 1 1 200px; min-width: 0; }
+.dp-blog-post { display: grid; gap: 8px; }
+.dp-blog-meta { font-size: 12.5px; color: var(--dp-mute); }
+.dp-blog-t { margin: 0; font-size: 20px; font-weight: 650; line-height: 1.25; }
+.dp-blog-b { font-size: 15.5px; line-height: 1.6; font-weight: 400; }
+.dp-blog-b p { margin: 0 0 .8em; white-space: pre-wrap; }
+.dp-blog-b p:last-child { margin-bottom: 0; }
+.dp-blog-foot { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.dp-blog-foot a { color: var(--dp-acc); }
+.dp-blog-acts { display: flex; gap: 14px; }

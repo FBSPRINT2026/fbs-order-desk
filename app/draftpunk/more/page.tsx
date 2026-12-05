@@ -11,6 +11,7 @@ export default async function More() {
   const items: [string, string, string, string][] = [
     ["/draftpunk/assistant", "Assistant", "spark", "Design a beer, ask anything about brewing it"],
     ["/draftpunk/best", "Best ever", "star", "The club's best recipe for every style"],
+    ["/draftpunk/blog", "Blog", "blog", "What we brewed and what's going on"],
     ["/draftpunk/competitions", "Competitions", "medal", "Entries, scoresheets and medals"],
     ["/draftpunk/inventory", "Ingredients", "stock", "What's on the shelf, and shopping lists"],
     ["/draftpunk/equipment", "Equipment", "equip", "Your systems, chambers and Inkbirds"],
