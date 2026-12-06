@@ -1,4 +1,5 @@
 "use client";
+import { startBrewDay } from "@/lib/draftpunk/brewDayState";
 import { shrinkPhoto } from "@/lib/draftpunk/photo";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -172,12 +173,9 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
     window.dispatchEvent(new Event("dp-brewday-changed"));
   };
   const startDay = async () => {
-    if (row.status === "planned" || row.brewed_on !== td0) {
-      const { error } = await createClient().from("dp_brews").update({ status: "brewed", brewed_on: td0 }).eq("id", id);
-      if (error) { toast(error.message); return; }
-      setRow({ ...row, status: "brewed", brewed_on: td0 });
-    }
-    await markDay({ startedAt: new Date().toISOString() }, "Started brew day");
+    const e = await startBrewDay(id);
+    if (e) { toast(e); return; }
+    setRow({ ...row, status: "brewed", brewed_on: td0 });
     window.scrollTo({ top: 0 });
   };
   const steps = brewSteps(r);

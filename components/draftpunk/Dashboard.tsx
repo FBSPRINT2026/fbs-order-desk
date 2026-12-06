@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { startBrewDay, todayLocal } from "@/lib/draftpunk/brewDayState";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { calcRecipe, sgFmt } from "@/lib/draftpunk/calc";
@@ -19,7 +21,7 @@ import { setChamberTemp } from "@/app/draftpunk/actions";
  * what's on tap, the inventory (Grains / Hops / Yeast) and competitions coming up.
  */
 type Ch = { id: string; name: string; kind: string; vessel: Vessel; sort: number; device_id: string | null };
-type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: string; plan: { label?: string } | null; recipe_snapshot: Recipe; measured: { og?: number; fg?: number; chamberId?: string; vessel?: Vessel; autopilot?: { on: boolean; stage: number } } };
+type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: string; plan: { label?: string } | null; recipe_snapshot: Recipe; measured: { day?: { startedAt?: string; finishedAt?: string }; og?: number; fg?: number; chamberId?: string; vessel?: Vessel; autopilot?: { on: boolean; stage: number } } };
 type Keg = { id: string; beer: string; color: string; size_gal: number; left_gal: number; status: string };
 type Ing = { id: string; kind: string; name: string; in_stock: number | null; data: Record<string, unknown> };
 type Entry = { id: string; competition: string; held_on: string | null; entry_name: string };
@@ -146,6 +148,10 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   }), [ferm, reads, live, tilts]);
 
   // the banner's ideas when nothing is planned: empty chambers, a keg running low, a recipe not brewed in a while
+  const router = useRouter();
+  const [going, setGoing] = useState(false);
+  const today = useMemo(() => { const td = todayLocal(); return brews.find((b) => !b.measured?.day?.startedAt && !b.measured?.day?.finishedAt && (b.status === "planned" ? b.brewed_on <= td : b.brewed_on === td)); }, [brews]);
+  const todayCalc = useMemo(() => { if (!today) return null; try { return calcRecipe(normalize(today.recipe_snapshot)); } catch { return null; } }, [today]);
   const ideas = useMemo(() => {
     const out: { text: string; btn: string; href: string }[] = [];
     const empty = cards.filter((c) => !c.beer).map((c) => c.name);
@@ -274,6 +280,23 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
       ); })}
     </section>
   );
+  // today's brew day leads the dashboard, big (Nick, Dec 6 2026: "bold fun, today's brew day, let's get started… that's
+  // what starts the whole day"): a brew set for today (planned for today or earlier, or made for today) not started yet
+  const hero = today ? (
+    <section className="dp-dbh">
+      <span className="dp-dbh-glass" style={{ background: todayCalc?.color || "#b8571a" }} aria-hidden="true" />
+      <div className="dp-dbh-k">Today&apos;s brew day</div>
+      <h2>{today.recipe_snapshot?.name || "Brew"}<br />Let&apos;s brew.</h2>
+      <p>{today.recipe_snapshot?.equipment?.batchGal ? `${today.recipe_snapshot.equipment.batchGal} gal into the fermenter` : ""}{today.plan?.label ? ` · ${today.plan.label}` : ""}</p>
+      {todayCalc && <div className="dp-dbh-n">
+        <div><b>{sgFmt(todayCalc.og)}</b><span>OG</span></div>
+        <div><b>{(Math.round((todayCalc.mashWaterGal + todayCalc.spargeWaterGal) * 10) / 10)}</b><span>gal water</span></div>
+        <div><b>{(Math.round(todayCalc.abv * 10) / 10)}%</b><span>ABV</span></div>
+        <div><b>{Math.round(todayCalc.ibu)}</b><span>IBU</span></div>
+      </div>}
+      <button type="button" className="dp-dbh-go" disabled={going} onClick={async () => { setGoing(true); const e = await startBrewDay(today.id); if (e) { setGoing(false); alert(e); return; } router.push(`/draftpunk/brews/${today.id}`); }}>{going ? "Starting…" : "Get started"}</button>
+    </section>
+  ) : null;
   const banner = (
     <div className="dp-dash-ban">
       <span className="dp-dash-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>
@@ -293,7 +316,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
       <div className="dp-dash-hi"><h1 className="dp-h1">{hello}, {name.split(" ")[0]}</h1><span className="dp-dim">{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
       <div className="dp-db-lay">
         <div className="dp-db-main">
-          {banner}
+          {hero || banner}
           <section className="dp-card dp-dash-c">
             <div className="dp-dash-h">Fermenting<span>{cards.filter((c) => c.beer).length} of {cards.length} working</span></div>
             {ch && !ch.length && <p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/equipment">Equipment</Link>.</p>}
@@ -344,7 +367,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
     <div className="dp-dash">
       {setTempNode}
       <div className="dp-dash-hi"><h1 className="dp-h1">{hello}, {name.split(" ")[0]}</h1><span className="dp-dim">{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
-      {banner}
+      {hero || banner}
       <div className="dp-dash-lay">
         <div>
           {chamberBlock}

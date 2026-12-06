@@ -41,12 +41,12 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
   const [askErr, setAskErr] = useState("");
   if (!where) return (
     <section className="dp-card dp-bdp-first">
-      <div className="dp-bdp-k">Before the first step</div>
-      <h2>Brewing outside today?</h2>
-      <p className="dp-dim">Outside takes the weather right where you are: temperature, humidity, wind and the barometer. It sets the boil-off, and so how much water goes in.</p>
+      <div className="dp-bdp-k">Step 1</div>
+      <h2>Where are you brewing today?</h2>
+      <p className="dp-dim">Outside takes the weather right where you are (temperature, humidity, wind and the barometer); wind and dry air raise the boil-off, so the water follows.</p>
       <div className="dp-row" style={{ gap: 10 }}>
-        <button type="button" className="dp-btn dp-go dp-bdp-big" disabled={wBusy} onClick={async () => { setWBusy(true); setAskErr(""); try { const w = await weatherNow(place); const e = await setBrewPlace(brewId, true, w); if (e) setAskErr(e); } catch { setAskErr("Couldn't get the weather. Try again, or brew it as inside."); } setWBusy(false); }}>{wBusy ? "Taking the weather…" : "Outside: take the weather"}</button>
-        <button type="button" className="dp-btn dp-bdp-big" disabled={wBusy} onClick={() => setBrewPlace(brewId, false)}>Inside</button>
+        <button type="button" className="dp-btn dp-go dp-bdp-big" disabled={wBusy} onClick={async () => { setWBusy(true); setAskErr(""); try { const w = await weatherNow(place); const e = await setBrewPlace(brewId, true, w); if (e) setAskErr(e); } catch { setAskErr("Couldn't get the weather. Try again, or brew it as inside."); } setWBusy(false); }}>{wBusy ? "Taking the weather…" : <>Outside<small>in the garage</small></>}</button>
+        <button type="button" className="dp-btn dp-bdp-big" disabled={wBusy} onClick={() => setBrewPlace(brewId, false)}>Inside<small>no weather</small></button>
       </div>
       {askErr && <p className="dp-red">{askErr}</p>}
     </section>

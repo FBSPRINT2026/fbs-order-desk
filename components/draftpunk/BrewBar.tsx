@@ -8,7 +8,7 @@ import { calcRecipe, r1, sgFmt } from "@/lib/draftpunk/calc";
 import { shrinkPhoto } from "@/lib/draftpunk/photo";
 import type { Recipe } from "@/lib/draftpunk/types";
 import type { BrewStep } from "@/lib/draftpunk/steps";
-import { wxText, advise, alarm, dayKey, daySteps, leftOf, logToBrew, mmss, notify, readings, suggestFor, useDayState, type DayState, type ReadKey, type Reading } from "@/lib/draftpunk/brewDayState";
+import { setBrewPlace, weatherNow, wxText, advise, alarm, dayKey, daySteps, leftOf, logToBrew, mmss, notify, readings, suggestFor, useDayState, type DayState, type ReadKey, type Reading } from "@/lib/draftpunk/brewDayState";
 
 /** the recipe pages: my recipes, a recipe, BeerSmith's, the Workshop, importing */
 const onRecipes = (p: string) => p === "/draftpunk" || /^\/draftpunk\/(r|archive|workshop|import)(\/|$)/.test(p);
@@ -59,6 +59,7 @@ export default function BrewBar() {
   const path = usePathname() || "";
   const { steps, adds } = useMemo(() => (brew ? daySteps(brew.r) : { steps: [] as BrewStep[], adds: [] as BrewStep[] }), [brew]);
   const [s, update] = useDayState(brew ? dayKey(brew.id) : null);
+  const [wBusy, setWBusy] = useState(false);
   const sig = steps.map((x) => x.title).join("|");
   useEffect(() => { if (brew && steps.length && s.sig !== sig) update((x) => ({ ...x, sig, cur: x.sig ? Math.min(x.cur, steps.length - 1) : 0, done: x.sig ? x.done : {} })); }, [brew, sig, s.sig, steps.length, update]);
   const [now, setNow] = useState(Date.now());
@@ -111,9 +112,12 @@ export default function BrewBar() {
   // not over the recipes (Nick, Dec 6 2026: "when you're in My Recipes… you shouldn't get this thing on the top. That's
   // for brew days"): the timers still run and ring; the bar is back on any other page
   if (onRecipes(path)) return null;
+  const where = (brew.measured.day as { place?: string } | undefined)?.place;
+  // the whole day's clock, small (Nick, Dec 6 2026: "a total brew day time… a very minor part")
+  const t0 = Date.parse(((brew.measured.day as { startedAt?: string } | undefined)?.startedAt) || "");
+  const started = t0 ? (() => { const mins = Math.max(0, Math.floor((now - t0) / 60000)); return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}`; })() : "";
   const cur = steps[s.cur];
   // first: outside or inside? Outside takes the weather right now (it sets the boil-off, and so the water)
-  const where = (brew.measured.day as { place?: string } | undefined)?.place;
   const allDone = steps.length > 0 && steps.every((x) => s.done[x.id]);
   const start = (st: BrewStep) => {
     try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch { /* fine */ }
@@ -162,6 +166,17 @@ export default function BrewBar() {
         </span>
       </button>
     );
+  } else if (!where) {
+    // step 1 is where (Nick, Dec 6 2026: "ask, you brewing inside or outside in the garage, as the very first part of step 1")
+    block = (
+      <div className="dp-bb-blk dp-bb-idle">
+        <span className="dp-bb-st"><span className="dp-bb-k">STEP 1 · NOW</span><b>Where are you brewing today?</b></span>
+        <span className="dp-bb-where">
+          <button type="button" className="dp-bb-go" disabled={wBusy} onClick={async () => { setWBusy(true); try { await setBrewPlace(brew.id, true, await weatherNow(brew.r.equipment.place)); } catch { /* inside still works */ } setWBusy(false); }}>{wBusy ? "Weather…" : "Outside"}</button>
+          <button type="button" className="dp-bb-go dp-bb-in" disabled={wBusy} onClick={() => setBrewPlace(brew.id, false)}>Inside</button>
+        </span>
+      </div>
+    );
   } else if (allDone) {
     block = <div className="dp-bb-blk dp-bb-idle"><span className="dp-bb-st"><span className="dp-bb-k">ALL STEPS DONE</span><b>Finish the brew day</b></span><Link className="dp-bb-go" href={`/draftpunk/brews/${brew.id}`}>Finish</Link></div>;
   } else if (cur) {
@@ -176,7 +191,7 @@ export default function BrewBar() {
   return (
     <div className="dp-bb dp-noprint" ref={ref}>
       <div className="dp-bb-top">
-        <Link href={`/draftpunk/brews/${brew.id}`} className="dp-bb-name"><b>{brew.r.name}{brew.label ? ` · ${brew.label}` : ""}</b><span> · step {Math.min(s.cur + 1, steps.length)} of {steps.length}</span></Link>
+        <Link href={`/draftpunk/brews/${brew.id}`} className="dp-bb-name"><b>{brew.r.name}{brew.label ? ` · ${brew.label}` : ""}</b><span> · step {where ? Math.min(s.cur + 2, steps.length + 1) : 1} of {steps.length + 1}</span>{started && <span className="dp-bb-el" title="Brew day so far"> · {started}</span>}</Link>
         <button type="button" className="dp-bb-ic" aria-label="Record" title="Record" onClick={() => setSheet("rec")}>+</button>
         <button type="button" className="dp-bb-ic" aria-label="The recipe" title="The recipe" onClick={() => setSheet("recipe")}><svg viewBox="0 0 20 24" width="13" height="16" aria-hidden="true"><path d="M3 2h14l-2 20H5z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /><path d="M4.2 8h11.6" stroke="currentColor" strokeWidth="2" /></svg></button>
       </div>

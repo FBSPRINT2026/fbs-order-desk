@@ -239,3 +239,27 @@ export async function setUsed(brewId: string, kind: "ferm" | "hop", i: number, q
   window.dispatchEvent(new CustomEvent("dp-brew-recipe", { detail: { id: brewId, recipe: snap } }));
   window.dispatchEvent(new Event("dp-brewday-changed"));
 }
+
+/** today, on this phone's clock, as YYYY-MM-DD */
+export const todayLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/**
+ * Start the brew day (Nick, Dec 6 2026: the dashboard's "Get started" "starts the whole day"; the brew page's Start brew
+ * day too): a planned brew becomes today's, the start is written and logged, and the bar on every page is told.
+ */
+export async function startBrewDay(brewId: string) {
+  const sb = createClient();
+  const { data } = await sb.from("dp_brews").select("status, brewed_on, measured").eq("id", brewId).maybeSingle();
+  if (!data) return "Brew not found";
+  const td = todayLocal();
+  const m = (data.measured || {}) as Record<string, unknown> & { day?: { log?: DayEvent[]; startedAt?: string } };
+  const at = new Date().toISOString();
+  const measured = { ...m, day: { ...(m.day || {}), startedAt: at, log: [...(m.day?.log || []), { at, text: "Started brew day" }] } };
+  const patch: Record<string, unknown> = { measured };
+  if (data.status === "planned" || data.brewed_on !== td) { patch.status = "brewed"; patch.brewed_on = td; }
+  const { error } = await sb.from("dp_brews").update(patch).eq("id", brewId);
+  if (error) return error.message;
+  // a fresh day starts at step 1 with no timers left from before
+  try { localStorage.removeItem(dayKey(brewId)); } catch { /* private mode */ }
+  window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: brewId, measured } }));
+  window.dispatchEvent(new Event("dp-brewday-changed"));
+}

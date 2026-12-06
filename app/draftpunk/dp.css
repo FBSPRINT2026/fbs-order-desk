@@ -1357,3 +1357,19 @@
 .dp-rw-sck i, .dp-rw-sck u { display: inline-block; vertical-align: -1px; margin-right: 3px; }
 .dp-rw-sck i { width: 10px; height: 10px; border-radius: 3px; background: var(--dp-acc); }
 .dp-rw-sck u { width: 2px; height: 11px; background: var(--dp-text); margin-left: 8px; }
+.dp-bb-where { display: flex; gap: 6px; flex-shrink: 0; }
+.dp-bb-in { background: transparent !important; border: 1px solid #5a524a !important; color: #e9e2d6 !important; }
+.dp-bdp-first .dp-btn small { display: block; font-size: 12px; font-weight: 400; opacity: .8; }
+/* today's brew day, the dashboard's lead (Nick, Dec 6 2026) */
+.dp-dbh { position: relative; overflow: hidden; background: #1b1916; color: #fff; border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+.dp-dbh-k { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #f0a03c; font-weight: 700; }
+.dp-dbh h2 { font-family: var(--dp-display, inherit); font-size: 28px; line-height: 1.1; margin: 6px 70px 4px 0; color: #fff; }
+.dp-dbh p { margin: 0; color: #cfc8bd; font-size: 14px; }
+.dp-dbh-glass { position: absolute; right: 18px; top: 22px; width: 50px; height: 66px; border-radius: 4px 4px 12px 12px; border: 2px solid #e9e2d6; }
+.dp-dbh-glass::before { content: ""; position: absolute; left: -3px; right: -3px; top: -12px; height: 14px; background: #fff; border-radius: 9px 9px 3px 3px; }
+.dp-dbh-n { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
+.dp-dbh-n div { background: #2a2622; border-radius: 12px; padding: 9px 4px; text-align: center; }
+.dp-dbh-n b { display: block; font-size: 18px; color: #fff; white-space: nowrap; }
+.dp-dbh-n span { font-size: 11px; color: #a79f93; }
+.dp-dbh-go { width: 100%; border: 0; border-radius: 14px; padding: 15px; font-size: 18px; font-weight: 700; background: var(--dp-acc); color: #fff; cursor: pointer; }
+.dp-bb-el { color: var(--dp-mute); font-weight: 400; font-variant-numeric: tabular-nums; }
