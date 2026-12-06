@@ -243,7 +243,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
     <section className="dp-rs-card dp-rs-list">
       {sizeSwitch}
       <h2>Grain<b className="dp-rs-tot">{amt(totalLb)} lb</b></h2>
-      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{onHand("fermentable", f.name)}{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""}</span><span className="dp-rs-lov"><span>{r1(f.color || 0, f.color < 10 ? 1 : 0)}°L</span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
+      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{onHand("fermentable", f.name)}{amt(f.lb)} lb {f.name}<small className="dp-rs-lov">{r1(f.color || 0, f.color < 10 ? 1 : 0)}°L</small>{f.late ? " · late boil" : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
       {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{onHand("fermentable", f.name)}{amt(f.lb)} lb {f.name}</span><span>mash aid</span></div>)}
       <h2>Hops<b className="dp-rs-tot">{amt(hopOz)} oz · {r1(c.ibu, 0)} IBU</b></h2>
       {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{onHand("hop", h.name)}{amt(h.oz)} oz {h.name} {h.alpha}% · {when(h)}</span><span>{h.use === "dry_hop" ? "" : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}

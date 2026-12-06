@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Recipe, Weather } from "@/lib/draftpunk/types";
 import { calcRecipe, r1 } from "@/lib/draftpunk/calc";
 import type { BrewStep } from "@/lib/draftpunk/steps";
-import { weatherNow, dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDayState } from "@/lib/draftpunk/brewDayState";
+import { setUsed, setBrewPlace, wxText, weatherNow, dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDayState } from "@/lib/draftpunk/brewDayState";
 
 /**
  * A brew's page while it's being brewed (Nick, Dec 6 2026): the step you're on, the tasks done while the timers run
@@ -11,11 +11,13 @@ import { weatherNow, dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDay
  * additions, and every step to jump to. The bar on top runs the timers and moves the day on; this page and the bar
  * share one state, and everything done here is written to the brew's record.
  */
-export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather }: { brewId: string; r: Recipe; stepExtra?: (st: BrewStep) => ReactNode; endExtra?: ReactNode; onWeather?: (w: Weather) => void }) {
+export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather, place: where }: { brewId: string; r: Recipe; stepExtra?: (st: BrewStep) => ReactNode; endExtra?: ReactNode; onWeather?: (w: Weather) => void; /** answered at the start: "outside" / "inside" */ place?: string }) {
   const { steps, adds } = useMemo(() => daySteps(r), [r]);
   const tasks = useMemo(() => dayTasks(r), [r]);
   const [s, update] = useDayState(dayKey(brewId));
   const [open, setOpen] = useState("");
+  const [fix, setFix] = useState("");
+  const [fixV, setFixV] = useState("");
   const [now, setNow] = useState(Date.now());
   const boilT = s.timers.find((t) => t.boil);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), boilT?.endsAt ? 1000 : 10000); return () => clearInterval(t); }, [boilT?.endsAt]);
@@ -34,6 +36,21 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather 
   const getWeather = () => { if (!onWeather) return; setWBusy(true); weatherNow(place).then(onWeather).catch(() => {}).finally(() => setWBusy(false)); };
   const boilOff = useMemo(() => calcRecipe(r).boilOffGal, [r]);
 
+  // starting the day (Nick, Dec 6 2026): outside or inside first; outside takes the weather right now (it sets the
+  // boil-off, so the water)
+  const [askErr, setAskErr] = useState("");
+  if (!where) return (
+    <section className="dp-card dp-bdp-first">
+      <div className="dp-bdp-k">Before the first step</div>
+      <h2>Brewing outside today?</h2>
+      <p className="dp-dim">Outside takes the weather right where you are: temperature, humidity, wind and the barometer. It sets the boil-off, and so how much water goes in.</p>
+      <div className="dp-row" style={{ gap: 10 }}>
+        <button type="button" className="dp-btn dp-go dp-bdp-big" disabled={wBusy} onClick={async () => { setWBusy(true); setAskErr(""); try { const w = await weatherNow(place); const e = await setBrewPlace(brewId, true, w); if (e) setAskErr(e); } catch { setAskErr("Couldn't get the weather. Try again, or brew it as inside."); } setWBusy(false); }}>{wBusy ? "Taking the weather…" : "Outside: take the weather"}</button>
+        <button type="button" className="dp-btn dp-bdp-big" disabled={wBusy} onClick={() => setBrewPlace(brewId, false)}>Inside</button>
+      </div>
+      {askErr && <p className="dp-red">{askErr}</p>}
+    </section>
+  );
   return (
     <div className="dp-bdp">
       {task ? (
@@ -41,8 +58,16 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather 
           <button type="button" className="dp-bdp-back" onClick={() => setOpen("")}>‹ Tasks</button>
           <h2>{task.title}</h2>
           {task.items.map((it) => (
-            <label key={it.id} className="dp-bdp-ck"><input type="checkbox" checked={!!s.tasks?.[task.id]?.[it.id]} onChange={(e) => tick(task.id, it.id, e.target.checked)} /><span>{it.name}{it.note ? <small> · {it.note}</small> : null}</span><b>{it.amount}</b></label>
+            <div key={it.id} className="dp-bdp-ck">
+              <input type="checkbox" checked={!!s.tasks?.[task.id]?.[it.id]} onChange={(e) => tick(task.id, it.id, e.target.checked)} aria-label={it.name} />
+              <span>{it.name}{it.note ? <small> · {it.note}</small> : null}</span>
+              {it.ref && fix === it.id ? (
+                <span className="dp-bdp-fix"><input autoFocus inputMode="decimal" value={fixV} onChange={(e) => setFixV(e.target.value)} aria-label={`${it.name} used`} /><small>{it.ref.unit}</small>
+                  <button type="button" className="dp-btn dp-go" onClick={async () => { const ref = it.ref!; await setUsed(brewId, ref.kind, ref.i, Math.max(0, Number(fixV) || 0)); setFix(""); }}>Save</button></span>
+              ) : it.ref ? <button type="button" className="dp-bdp-amt" title="Used a different amount? Tap to change it (0 if you didn't have it)" onClick={() => { setFix(it.id); setFixV(String(it.ref!.qty)); }}>{it.amount}</button> : <b>{it.amount}</b>}
+            </div>
           ))}
+          {task.items.some((x) => x.ref) && <p className="dp-dim" style={{ margin: "8px 0 0" }}>Used something different, or didn&apos;t have it? Tap its amount (0 if you didn&apos;t have it). The water, strike and gravity follow.</p>}
           <button type="button" className="dp-btn dp-go dp-bdp-big" onClick={() => finishTask(task.id, task.title)}>Done</button>
         </section>
       ) : (
@@ -59,7 +84,7 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather 
             </section>
           )}
           {!r.equipment.indoors && (
-            <div className="dp-bdp-wx"><span>{r.weather ? <>Outside: <b>{r.weather.tempF}°F · {r.weather.rh}% · {r.weather.windMph} mph{r.weather.pressureIn ? ` · ${r.weather.pressureIn} inHg` : ""}</b> · boil-off {r1(boilOff, 2)} gal/hr</> : "Outside or inside? Answer it in the bar on top."}</span>{r.weather && onWeather && <button type="button" className="dp-linkbtn" disabled={wBusy} onClick={getWeather}>{wBusy ? "…" : "Update"}</button>}</div>
+            <div className="dp-bdp-wx"><span>{r.weather ? <>Outside: <b>{wxText(r.weather)}</b> · boil-off {r1(boilOff, 2)} gal/hr</> : "Outside"}</span>{r.weather && onWeather && <button type="button" className="dp-linkbtn" disabled={wBusy} onClick={getWeather}>{wBusy ? "…" : "Update"}</button>}</div>
           )}
           {!!tasks.length && (
             <section className="dp-card dp-bdp-tasks">

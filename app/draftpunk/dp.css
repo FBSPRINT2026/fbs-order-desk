@@ -1315,11 +1315,15 @@
 .dp-bdp-wx b { color: var(--dp-text); }
 
 /* each grain's color in Lovibond beside its share (Nick, Dec 6 2026) */
-.dp-rs-lov { display: inline-flex; gap: 14px; white-space: nowrap; }
-.dp-rs-lov span { color: var(--dp-mute); min-width: 42px; text-align: right; }
+.dp-rs-lov { font-size: 11.5px; color: var(--dp-mute); margin-left: 6px; white-space: nowrap; }
 .dp-bb-go2 { background: #3a322a; margin-left: 6px; }
 .dp-bb-wx { font-size: 12px; color: var(--dp-mute); margin-top: 6px; }
 .dp-in-bin { display: inline-flex; gap: 6px; align-items: center; }
 .dp-in-bin input { width: 72px; }
 .dp-in-tare { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--dp-mute); margin: -4px 0 12px; }
 .dp-in-tare input { width: 64px; }
+.dp-bdp-first h2 { font-size: 24px; margin: 4px 0 6px; }
+.dp-bdp-first .dp-bdp-big { flex: 1 1 200px; }
+.dp-bdp-amt { all: unset; cursor: pointer; font-size: 17px; font-weight: 800; white-space: nowrap; border-bottom: 2px dotted var(--dp-acc, #c9690a); }
+.dp-bdp-fix { display: inline-flex; gap: 6px; align-items: center; }
+.dp-bdp-fix input { width: 70px; font-size: 16px; }

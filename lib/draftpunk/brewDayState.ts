@@ -12,7 +12,7 @@ import { calcRecipe, isMashed, r1, SALT_LABEL, sgFmt, waterSplit } from "./calc"
 import type { Recipe, Weather } from "./types";
 
 export type DayTimer = { id: string; title: string; total: number; endsAt: number | null; left: number; boil: boolean };
-export type DayState = { cur: number; done: Record<string, boolean>; timers: DayTimer[]; called: Record<string, boolean>; tasks?: Record<string, Record<string, boolean>>; ack?: Record<string, boolean> };
+export type DayState = { cur: number; done: Record<string, boolean>; timers: DayTimer[]; called: Record<string, boolean>; tasks?: Record<string, Record<string, boolean>>; ack?: Record<string, boolean>; /** the steps it was saved with */ sig?: string };
 export const EMPTY: DayState = { cur: 0, done: {}, timers: [], called: {} };
 export const dayKey = (brewId: string) => `dp:brewday:brew:${brewId}`;
 const EV = "dp-brewday-state";
@@ -58,7 +58,7 @@ export function alarm(times = 3) {
 export function notify(text: string) { try { if ("Notification" in window && Notification.permission === "granted") new Notification("DraftPunk", { body: text }); } catch { /* fine */ } }
 
 // ---------------- the day's plan: steps in order, and the tasks done while the timers run ----------------
-export type Task = { id: string; title: string; sub: string; items: { id: string; name: string; amount: string; note?: string }[] };
+export type Task = { id: string; title: string; sub: string; items: { id: string; name: string; amount: string; note?: string; /** what it is on the recipe, to change what was really used */ ref?: { kind: "ferm" | "hop"; i: number; qty: number; unit: string } }[] };
 /**
  * The steps the bar walks through: the recipe's brew-day steps from the water to pitching, without the ones that
  * became tasks (weighing ingredients) and without the boil additions (the boil's timer calls those out).
@@ -78,7 +78,7 @@ export function dayTasks(r: Recipe): Task[] {
   const c = calcRecipe(r), out: Task[] = [];
   const grains = r.ferms.filter((f) => f.lb > 0 && !f.late);
   if (grains.length) out.push({ id: "grains", title: "Measure & mill the grains", sub: `${grains.length} items · ${amt(grains.reduce((a, f) => a + f.lb, 0), "lb")}`,
-    items: grains.map((f, i) => ({ id: `g${i}`, name: f.name, amount: amt(f.lb, "lb"), note: isMashed(f) && !/hull/i.test(f.name) ? undefined : "don't mill" })) });
+    items: grains.map((f, i) => ({ id: `g${i}`, name: f.name, amount: amt(f.lb, "lb"), note: isMashed(f) && !/hull/i.test(f.name) ? undefined : "don't mill", ref: { kind: "ferm" as const, i: r.ferms.indexOf(f), qty: f.lb, unit: "lb" } })) });
   const split = waterSplit(r, c);
   const salts = [...Object.entries(split.mash), ...Object.entries(split.sparge).map(([k, v]) => [`sparge ${k}`, v] as [string, number])].filter(([, v]) => v >= 0.05);
   const acid: [string, string][] = [];
@@ -88,7 +88,7 @@ export function dayTasks(r: Recipe): Task[] {
     items: [...salts.map(([k, v], i) => ({ id: `s${i}`, name: `${SALT_LABEL[k.replace(/^sparge /, "") as keyof typeof SALT_LABEL] || k}${k.startsWith("sparge ") ? " (sparge)" : ""}`, amount: `${r1(v, 1)} g` })), ...acid.map(([k, v], i) => ({ id: `a${i}`, name: k, amount: v }))] });
   const hops = r.hops.filter((h) => h.oz > 0);
   if (hops.length) out.push({ id: "hops", title: "Measure the hops", sub: hops.map((h) => `${h.name} ${r1(h.oz, 2)} oz`).slice(0, 3).join(" + "),
-    items: hops.map((h, i) => ({ id: `h${i}`, name: `${h.name}${h.use === "boil" ? ` · ${h.min} min` : h.use === "dry_hop" ? " · dry hop" : h.use === "whirlpool" ? " · whirlpool" : ""}`, amount: amt(h.oz, "oz") })) });
+    items: hops.map((h, i) => ({ id: `h${i}`, name: `${h.name}${h.use === "boil" ? ` · ${h.min} min` : h.use === "dry_hop" ? " · dry hop" : h.use === "whirlpool" ? " · whirlpool" : ""}`, amount: amt(h.oz, "oz"), ref: { kind: "hop" as const, i: r.hops.indexOf(h), qty: h.oz, unit: "oz" } })) });
   out.push({ id: "sanitize", title: "Sanitize the fermenter", sub: r.equipment.fermenterName || "", items: [] });
   return out;
 }
@@ -204,6 +204,35 @@ export async function setBrewPlace(brewId: string, outside: boolean, w?: Weather
   const at = new Date().toISOString();
   const day = { ...(m.day || {}), place: outside ? "outside" : "inside", log: [...(m.day?.log || []), { at, text: outside && w ? `Brewing outside: ${wxText(w)}` : "Brewing inside" }] };
   const measured = { ...m, weather: outside ? w : undefined, day };
+  const { error } = await sb.from("dp_brews").update({ recipe_snapshot: snap, measured }).eq("id", brewId);
+  if (error) return error.message;
+  window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: brewId, measured } }));
+  window.dispatchEvent(new CustomEvent("dp-brew-recipe", { detail: { id: brewId, recipe: snap } }));
+  window.dispatchEvent(new Event("dp-brewday-changed"));
+}
+
+/**
+ * What was really used (Nick, Dec 6 2026: "tell someone… on the brew day, hey, I didn't have rice hulls. That should affect
+ * the water"): the brew's own recipe takes the amount (0 takes it out), so the water, strike and gravity follow; the
+ * recipe itself never changes, and the brew's record says what changed.
+ */
+export async function setUsed(brewId: string, kind: "ferm" | "hop", i: number, qty: number) {
+  const sb = createClient();
+  const { data } = await sb.from("dp_brews").select("recipe_snapshot, measured").eq("id", brewId).maybeSingle();
+  if (!data) return "Brew not found";
+  const snap = { ...(data.recipe_snapshot as Recipe) };
+  let text = "";
+  if (kind === "ferm") {
+    const f = snap.ferms[i]; if (!f) return "Not on the brew";
+    text = qty > 0 ? `Used ${r1(qty, 2)} lb ${f.name} (planned ${r1(f.lb, 2)})` : `Didn't use ${f.name} (planned ${r1(f.lb, 2)} lb)`;
+    snap.ferms = qty > 0 ? snap.ferms.map((x, k) => (k === i ? { ...x, lb: qty } : x)) : snap.ferms.filter((_, k) => k !== i);
+  } else {
+    const h = snap.hops[i]; if (!h) return "Not on the brew";
+    text = qty > 0 ? `Used ${r1(qty, 2)} oz ${h.name} (planned ${r1(h.oz, 2)})` : `Didn't use ${h.name} (planned ${r1(h.oz, 2)} oz)`;
+    snap.hops = qty > 0 ? snap.hops.map((x, k) => (k === i ? { ...x, oz: qty } : x)) : snap.hops.filter((_, k) => k !== i);
+  }
+  const m = (data.measured || {}) as Record<string, unknown> & { day?: { log?: DayEvent[] } };
+  const measured = { ...m, day: { ...(m.day || {}), log: [...(m.day?.log || []), { at: new Date().toISOString(), text }] } };
   const { error } = await sb.from("dp_brews").update({ recipe_snapshot: snap, measured }).eq("id", brewId);
   if (error) return error.message;
   window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: brewId, measured } }));
