@@ -28,8 +28,8 @@ export default function Overview({ r, equip, planned, onBrew, canBrew }: { r: Re
   }, [r, gal, sys]);
   const c = useMemo(() => calcRecipe(shown), [shown]);
   const grains = shown.ferms.filter((f) => !isAid(f)), aids = shown.ferms.filter((f) => isAid(f));
-  const salts = Object.entries(shown.water.salts).filter(([k, v]) => SALT[k] && (v || 0) > 0.05);
-  const acid = (shown.water.salts.lacticMl || 0) + (shown.water.salts.phosphoricMl || 0);
+  const salts = Object.entries({ ...c.waterPlan.salts, smb: c.waterPlan.smbG }).filter(([k, v]) => SALT[k] && (v || 0) > 0.05);
+  const acid = c.waterPlan.acidMl;
 
   return (
     <div className="dp-ov">
@@ -93,7 +93,7 @@ export default function Overview({ r, equip, planned, onBrew, canBrew }: { r: Re
           <div className="dp-dim" style={{ marginBottom: 6 }}>Ca {r1(c.water.ca, 0)} · Mg {r1(c.water.mg, 0)} · Na {r1(c.water.na, 0)} · SO₄ {r1(c.water.so4, 0)} · Cl {r1(c.water.cl, 0)} · mash pH {c.mashPh ? r1(c.mashPh, 2).toFixed(2) : "-"}</div>
           <table className="dp-tbl"><tbody>
             {salts.map(([k, v]) => <tr key={k}><td>{SALT[k]}</td><td className="dp-num"><b>{r1(v as number, 1)} g</b></td></tr>)}
-            {acid > 0 && <tr><td>Acid in the mash</td><td className="dp-num"><b>{r1(acid, 1)} ml</b></td></tr>}
+            {acid > 0 && <tr><td>{c.waterPlan.acid === "lactic" ? "Lactic" : "Phosphoric"} acid ({c.waterPlan.acidStrength}%)</td><td className="dp-num"><b>{r1(acid, 1)} ml</b></td></tr>}
             {!salts.length && !acid && <tr><td className="dp-dim">No salts</td></tr>}
           </tbody></table>
         </Win>

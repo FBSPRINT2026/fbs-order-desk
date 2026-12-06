@@ -5,6 +5,9 @@
  */
 import type { Calc, Equipment, Fermentable, IbuMethod, Recipe, RFerm, RHop, Salts, WaterProfile, Weather } from "./types";
 import { GEAR_KEYS } from "./types";
+import type { WaterPlan } from "./types";
+import { BRUN_PROFILES, BRUN_RO, brunMash, brunSalts, brunToPh, grainKind, pickPh, pickProfile, waterFlags, ACID_DEFAULT_STRENGTH } from "./brunwater";
+import { styleById } from "./styles";
 export type { Salts };
 
 export const r1 = (n: number, d = 1) => { const p = 10 ** d; return Math.round((Number.isFinite(n) ? n : 0) * p) / p; };
@@ -376,10 +379,9 @@ export function calcRecipe(r: Recipe): Calc {
 
   const srm = moreySrm(mcu);
   const mw = mashWater(r, v.preBoil);
-  const waterGal = r.water.spargeSalts === false ? mw.mashGal : mw.mashGal + mw.spargeGal;
-  const saltsUsed = r.water.lodo?.on ? { ...r.water.salts, smb: smbGrams(r.water.lodo.smbMgL, waterGal) } : { ...r.water.salts, smb: r.water.salts.smb || 0 };
-  const treated = treatWater(r.water.source, saltsUsed, waterGal);
-  const ph = mashPh(r.ferms, treated, mw.mashGal, r.water.salts);
+  const waterPlan = planWater(r, mw, { srm, buGu: ogPts ? ibu / ogPts : 0, ibu });
+  const ph = waterPlan.ph;
+  const treated: WaterProfile = { ...waterPlan.source, ...brunWaterOf(r, waterPlan), name: `${waterPlan.source.name} + salts` };
 
   if (e.kettleGal && v.preBoil > e.kettleGal) notes.push(`The pre-boil volume (${r1(v.preBoil, 2)} gal) is more than the kettle holds (${e.kettleGal} gal).`);
   const maxPsi = e.fermenterMaxPsi;
@@ -387,7 +389,7 @@ export function calcRecipe(r: Recipe): Calc {
   const stepPsi = Math.max(0, ...r.ferment.map((s) => s.psi || 0));
   if (maxPsi && Math.max(spundPsi, stepPsi) > maxPsi * 0.85) notes.push(`${r1(Math.max(spundPsi, stepPsi), 0)} PSI is close to or over the ${e.fermenterName || "fermenter"}'s ${maxPsi} PSI rating; carbonate the rest in the keg.`);
   if (e.fermenterGal && e.batchGal > e.fermenterGal * 0.85) notes.push(`The batch leaves little headspace in a ${e.fermenterGal} gal fermenter.`);
-  if (ph && (ph < 5.2 || ph > 5.6) && r.type !== "extract") notes.push(`Mash pH ${r1(ph, 2)} is outside 5.2–5.6; adjust salts or acid on the Water tab.`);
+  if (r.type !== "extract") notes.push(...waterPlan.flags);
   if (r.type === "biab" || r.mash.sparge === "none") { /* full-volume mash: no sparge */ }
 
   return {
@@ -396,6 +398,7 @@ export function calcRecipe(r: Recipe): Calc {
     totalGrainLb: mw.grainLb, mashWaterGal: mw.mashGal, spargeWaterGal: mw.spargeGal, strikeTempF: mw.strikeF,
     mashPh: ph, water: treated, color: srmColor(srm), hopIbus: ibus, fermPct, attenuation: effAtt * 100,
     brewhouseEff: clamp(brewhouseEff, 0, 100), boilOffGal: v.boilOff, intoFermGal: v.intoFerm, packagedGal: v.bottled, postBoilColdGal: v.postBoilCold, notes,
+    waterPlan,
   };
 }
 
@@ -560,11 +563,62 @@ export function saltsFor(target: WaterProfile, gal: number, src: WaterProfile = 
   return out;
 }
 
-/** how the recipe's salts and acid split between the mash water and the sparge water */
+/** how the recipe's salts and acid split between the mash water and the sparge water (the water plan's amounts) */
 export function waterSplit(r: Recipe, c: Calc) {
+  const p = c.waterPlan;
   const total = c.mashWaterGal + c.spargeWaterGal;
   const share = r.water.spargeSalts === false || !total ? 1 : c.mashWaterGal / total;
-  const salts = r.water.salts;
-  const part = (k: number) => Object.fromEntries(Object.entries(salts).filter(([key]) => !/Ml$/.test(key)).map(([key, g]) => [key, (g || 0) * k])) as Record<string, number>;
-  return { mash: part(share), sparge: part(1 - share), mashGal: c.mashWaterGal, spargeGal: c.spargeWaterGal, lacticMl: salts.lacticMl || 0, phosphoricMl: salts.phosphoricMl || 0 };
+  const salts: Record<string, number> = { ...p.salts, smb: p.smbG };
+  const part = (k: number) => Object.fromEntries(Object.entries(salts).map(([key, g]) => [key, (g || 0) * k])) as Record<string, number>;
+  return { mash: part(share), sparge: part(1 - share), mashGal: c.mashWaterGal, spargeGal: c.spargeWaterGal,
+    lacticMl: p.acid === "lactic" ? p.acidMl : 0, phosphoricMl: p.acid === "phosphoric" ? p.acidMl : 0, acidStrength: p.acidStrength };
 }
+
+// ---------- the water plan (Bru'n Water's math, lib/draftpunk/brunwater.ts) ----------
+/** the source water: RO / distilled with nothing in it reads as Bru'n's RO (a little sodium and bicarbonate) */
+const sourceOf = (r: Recipe): WaterProfile => {
+  const s = r.water.source;
+  const empty = !s || (s.ca + s.mg + s.na + s.so4 + s.cl + s.hco3 === 0);
+  return empty && (!s || /\bro\b|reverse|distilled/i.test(s.name || "RO")) ? { ...BRUN_RO } : s;
+};
+const mashedGrist = (r: Recipe) => r.ferms.filter((f) => isMashed(f) && !f.late && f.lb > 0 && !isAid(f));
+function brunInputs(r: Recipe, p: Pick<WaterPlan, "source" | "salts" | "acid" | "acidStrength" | "acidMl" | "smbPpm" | "cacl2Form" | "mashGal" | "waterGal">) {
+  return { ferms: mashedGrist(r), mashGal: p.mashGal, waterGal: p.waterGal, source: p.source, salts: p.salts, acid: p.acid, acidStrength: p.acidStrength, acidMl: p.acidMl, smbPpm: p.smbPpm, cacl2Form: p.cacl2Form };
+}
+/** the mash water's ions after salts, SMB and acid */
+export const brunWaterOf = (r: Recipe, p: WaterPlan) => brunMash(brunInputs(r, p)).water;
+/**
+ * The water plan: a profile (picked by hand, else the one that suits the beer), a target mash pH (same), the salts that
+ * reach the profile, and the acid or baking soda that brings the mash to the target pH, all with Bru'n Water's math.
+ * With auto off, the salts and acid are the ones typed in, and the pH is what they give.
+ */
+export function planWater(r: Recipe, mw: { mashGal: number; spargeGal: number }, beer: { srm: number; buGu: number; ibu: number }): WaterPlan {
+  const style = styleById(r.styleId);
+  const b = { ...beer, style: style ? `${style.name} ${style.cat}` : r.name };
+  const auto = r.water.auto !== false;
+  const byName = r.water.profile ? BRUN_PROFILES.find((x) => x.name === r.water.profile) : undefined;
+  const profile: WaterProfile = byName || (r.water.profile && r.water.target ? r.water.target : pickProfile(b));
+  const targetPh = r.water.targetPh || pickPh(b);
+  const source = sourceOf(r);
+  const mashGal = mw.mashGal, waterGal = r.water.spargeSalts === false ? mw.mashGal : mw.mashGal + mw.spargeGal;
+  const smbPpm = r.water.lodo?.on ? r.water.lodo.smbMgL : r.water.salts.smb ? (r.water.salts.smb * 1000) / Math.max(waterGal * 3.785, 0.01) : 0;
+  const smbG = smbGrams(smbPpm, waterGal);
+  const acid = r.water.acid || (r.water.salts.lacticMl && !r.water.salts.phosphoricMl ? "lactic" : "phosphoric");
+  const acidStrength = r.water.acidStrength || ACID_DEFAULT_STRENGTH[acid];
+  const cacl2Form = r.water.cacl2Form || "anhydrous";
+  const base = { source, mashGal, waterGal, smbPpm, acid, acidStrength, cacl2Form } as const;
+  let salts: WaterPlan["salts"], acidMl: number;
+  if (auto && mashedGrist(r).length) {
+    const s = brunSalts(profile, source, waterGal, smbPpm, cacl2Form);
+    const fix = brunToPh(brunInputs(r, { ...base, salts: { ...s, bakingSoda: 0 }, acidMl: 0 }), targetPh);
+    salts = { ...s, bakingSoda: fix.bakingSoda }; acidMl = fix.acidMl;
+  } else {
+    const x = r.water.salts;
+    salts = { gypsum: x.gypsum || 0, cacl2: x.cacl2 || 0, epsom: x.epsom || 0, bakingSoda: x.bakingSoda || 0 };
+    acidMl = acid === "lactic" ? x.lacticMl || 0 : x.phosphoricMl || 0;
+  }
+  const res = brunMash(brunInputs(r, { ...base, salts, acidMl }));
+  const flags = mashedGrist(r).length ? waterFlags(res.water, b, res.ph, targetPh) : [];
+  return { auto, profile, pickedProfile: !r.water.profile, targetPh, pickedPh: !r.water.targetPh, ph: res.ph, salts, acid, acidStrength, acidMl, smbG, smbPpm, cacl2Form, waterGal, mashGal, source, flags };
+}
+export { grainKind };

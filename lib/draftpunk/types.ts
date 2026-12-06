@@ -201,7 +201,11 @@ export type Recipe = {
   mash: Mash;
   water: { source: WaterProfile; target?: WaterProfile; salts: Salts; spargeSalts?: boolean; spargeAcidMl?: number;
     /** low-oxygen brewing (Nick and Jeff, Nov 23 2026): sodium metabisulfite in the brewing water, mg per liter */
-    lodo?: { on: boolean; smbMgL: number } };
+    lodo?: { on: boolean; smbMgL: number };
+    /** Bru'n Water (Dec 6 2026): the profile picked by name; blank = the app picks one for the beer */ profile?: string;
+    /** salts and acid worked out to the profile and target pH (the default), or typed by hand (false) */ auto?: boolean;
+    /** the mash pH to aim for; blank = the app picks one for the beer */ targetPh?: number;
+    acid?: "lactic" | "phosphoric"; /** % strength */ acidStrength?: number; cacl2Form?: "dihydrate" | "anhydrous" };
   ferment: FermStep[];
   carb: Carb;
   /** the weather expected on brew day (moves the boil-off and the water amounts) */
@@ -226,4 +230,14 @@ export type Calc = {
   intoFermGal: number; packagedGal: number; postBoilColdGal: number;
   /** warnings a brewer should see (grain over its max %, kettle too small…) */
   notes: string[];
+  /** the brewing water, Bru'n Water's way: profile, target pH, salts, acid and what the mash comes out to */
+  waterPlan: WaterPlan;
+};
+export type WaterPlan = {
+  auto: boolean; profile: WaterProfile; /** the app picked the profile (none picked by hand) */ pickedProfile: boolean;
+  targetPh: number; pickedPh: boolean; ph: number;
+  /** grams for all the water */ salts: { gypsum: number; cacl2: number; epsom: number; bakingSoda: number };
+  acid: "lactic" | "phosphoric"; acidStrength: number; /** ml, into the mash */ acidMl: number;
+  smbG: number; smbPpm: number; cacl2Form: "dihydrate" | "anhydrous";
+  waterGal: number; mashGal: number; source: WaterProfile; flags: string[];
 };

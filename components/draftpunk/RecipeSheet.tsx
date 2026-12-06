@@ -6,6 +6,9 @@ import type { Calc, Equipment, Recipe } from "@/lib/draftpunk/types";
 import type { Style } from "@/lib/draftpunk/styles";
 import type { EditReply, RecipeAction } from "@/app/api/draftpunk/assistant/route";
 import Icon from "./icons";
+import RecipeMash from "./RecipeMash";
+import RecipeWater from "./RecipeWater";
+import { useSticky } from "@/lib/useSticky";
 
 /**
  * A recipe as you read it (Nick, Dec 4 2026: "the recipe view on the phone and on the main screen are very poor…
@@ -48,6 +51,8 @@ export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, 
   const [more, setMore] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [checks, setChecks] = useState(false);
+  // Recipe / Mash / Water (Nick, Dec 6 2026, option 6), remembered like every view switch
+  const [tab, setTab] = useSticky<"recipe" | "mash" | "water">("dp.recipeTab", "recipe");
   const box = useRef<HTMLTextAreaElement>(null);
   const sys = equip.find((x) => x.e.name === r.equipment.name && x.e.sizes?.length) || equip.find((x) => x.e.sizes?.length);
   const sizes = sys?.e.sizes || [];
@@ -104,20 +109,24 @@ export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, 
         <h1>{r.name || "Untitled"}</h1>
         <div className="dp-rs-line">
           <span className="dp-rs-sub">{sub}</span>
-          <button type="button" className="dp-rs-ib dp-rs-ai" aria-label="Ask about this recipe" onClick={() => { setAskOpen(true); setTimeout(() => box.current?.focus(), 50); }}><Icon name="spark" /></button>
-          {onEdit && <button type="button" className="dp-rs-ib" onClick={onEdit}>Edit</button>}
           <span className="dp-rs-more">
             <button type="button" className="dp-rs-ib" aria-label="More" aria-expanded={more} onClick={() => setMore((v) => !v)}><Icon name="more" /></button>
             {more && (
               <span className="dp-rs-menu" role="menu">
-                {menu.map((m) => <button key={m.label} type="button" role="menuitem" onClick={() => { setMore(false); m.on(); }}><Icon name={m.icon} />{m.label}</button>)}
+                {[...(onEdit ? [{ label: "Edit", icon: "recipes", on: onEdit }] : []), { label: "Brew day plan", icon: "brewday", on: onBrewDay }, ...menu].map((m) => <button key={m.label} type="button" role="menuitem" onClick={() => { setMore(false); m.on(); }}><Icon name={m.icon} />{m.label}</button>)}
               </span>
             )}
           </span>
         </div>
+        <div className="dp-rs-seg dp-rs-tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+          {(["recipe", "mash", "water"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
+        </div>
       </header>
       {banner}
 
+      {tab === "mash" && <div className="dp-rs-full"><RecipeMash r={r} c={c} /></div>}
+      {tab === "water" && <div className="dp-rs-full"><RecipeWater r={r} c={c} ro={ro} apply={apply} /></div>}
+      {tab === "recipe" && <>
       <section className="dp-rs-card dp-rs-recap">
         <div className="dp-rs-kv">
           {cols.map((x) => { const s = stat(x.key, x.v); return (
@@ -161,6 +170,9 @@ export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, 
         <button type="button" className="dp-btn dp-go dp-rs-plan" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>
       </div>
 
+      </>}
+
+      <button type="button" className="dp-rs-fab" aria-label="Ask about this recipe" onClick={() => { setAskOpen(true); setTimeout(() => box.current?.focus(), 50); }}><Icon name="spark" /></button>
       {askOpen && (
         <div className="dp-rs-sheet-bg" onClick={(e) => { if (e.target === e.currentTarget) setAskOpen(false); }}>
           <div className="dp-rs-sheet" role="dialog" aria-label="Ask about this recipe">

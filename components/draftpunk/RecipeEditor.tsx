@@ -22,6 +22,7 @@ import BrewIt from "./BrewIt";
 import { applyProposal, type Proposal } from "@/lib/draftpunk/proposal";
 import { saveVersion, versionsOf } from "@/lib/draftpunk/recipeStore";
 import RecipeSheet from "./RecipeSheet";
+import RecipeWater from "./RecipeWater";
 import { useSticky } from "@/lib/useSticky";
 import { diffRecipes, recipeChanges } from "@/lib/draftpunk/versions";
 import { bitternessAdvice, gravityAdvice, styleTarget, type Point } from "@/lib/draftpunk/targets";
@@ -376,7 +377,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
             {tab === "Overview" && <Overview r={r} equip={equip} planned={planned} canBrew={owner && !archive && brewAt == null && !editing} onBrew={(g) => startBrew(g)} />}
             {tab === "Ingredients" && <DesignTab r={r} c={c} set={set} mine={mine} />}
             {tab === "Mash" && <MashTab r={r} c={c} set={set} />}
-            {tab === "Water" && <WaterTab r={r} c={c} set={set} />}
+            {tab === "Water" && <RecipeWater r={r} c={c} ro={!owner} apply={(next) => set(() => next)} />}
             {tab === "Fermentation" && <FermentTab r={r} c={c} set={set} />}
             {tab === "Brew day" && <BrewDay r={r} storeKey={id} set={ro ? undefined : set} mine={mine} onStartLog={() => startBrew()} onWeather={(w) => set((x) => ({ ...x, weather: w }))} />}
             {tab === "Versions" && <Versions recipeId={id} userId={userId} r={r} owner={owner} status={status} goal={goal} refreshKey={verKey} onStatus={(s) => setMeta({ status: s })} onGoal={(g) => setMeta({ goal: g })} onRestore={restore} onApply={applyP} />}

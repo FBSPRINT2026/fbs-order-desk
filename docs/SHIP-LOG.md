@@ -907,3 +907,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 5 8:34am · 1.3.1163 · Nick · DraftPunk: full-volume (no-sparge/BIAB) mashes no longer add infusion water for later steps (5 gal read 15.2 gal of water; mash-out is heated); recipe sheet: slim version line instead of the big banner, 2.5/5/10 switch right above the grain
 - Dec 5 10:00pm · 1.3.1164 · Nick · Shop memory: fbs-home-pc is Claude's computer for Nick
 - Dec 5 10:18pm · 1.3.1165 · Nick · Shop memory: Nick's Claude computer is nm-ai-pc
+- Dec 6 9:18am · 1.3.1166 · Nick · DraftPunk water: Bru'n Water 5.5's math built in (grain acidity by type, salt ppm, RA, acid strength, mash pH), checked against 5 of Nick's saved sheets (pH within 0.01); the app picks the profile and target pH for the beer, works out gypsum/CaCl2/Epsom/baking soda and phosphoric or lactic, flags water that works against the style; recipe page gets Recipe / Mash / Water tabs and a floating ask button
