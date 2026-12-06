@@ -53,6 +53,15 @@ export function brewSteps(r: Recipe): BrewStep[] {
     const ext = r.ferms.filter((f) => !isMashed(f) && !f.late);
     if (ext.length) add({ phase: "boil", title: "Off the heat, stir in the extract", detail: ext.map((f) => `${amt(f.lb, "lb")} ${f.name}`).join(" · ") });
   }
+  // the house additions (Nick, Dec 6 2026: Whirlfloc "on any beer we want to clear… in with the wort chiller", Brewtan B
+  // "when I put in the copper wort chiller", Fermcap-S "at the start of the boil to keep the boil-overs from happening"),
+  // timed and dosed from the makers: Fermcap-S as it comes to a boil, about a drop a gallon (up to 2) of what's in the
+  // kettle; an immersion chiller in at 15 min to sanitize, Brewtan B (2–5 g/hL, dissolved) a minute before it, since
+  // copper in hot wort feeds oxidation on a low-oxygen brew; Whirlfloc at 10 min (any longer and it loses its punch),
+  // ½ tablet per 5 gal, skipped on a black beer. A recipe that lists one of them itself keeps its own.
+  const has = (re: RegExp) => r.miscs.some((m) => re.test(m.name));
+  const plateChiller = /plate|counter-?flow|\bcfc\b/i.test(`${e.notes || ""} ${e.name || ""}`);
+  if (!has(/ferm ?cap|anti-?foam|foam control/i)) add({ phase: "boil", title: `As it comes up to a boil, add Fermcap-S: ${Math.max(2, Math.round(c.preBoilGal))} drops`, detail: "About a drop a gallon of what's in the kettle (up to 2 a gallon if it still foams); keeps the hot break from boiling over" });
   add({ phase: "boil", title: `Boil for ${e.boilMin} minutes`, min: e.boilMin, detail: `${lodo ? "Gentle boil · " : ""}boil-off about ${r1(c.boilOffGal, 2)} gal/hr${r.weather ? ` for ${r.weather.tempF}°F, ${r.weather.rh}% humidity, ${r.weather.windMph} mph wind` : ""}` });
   // boil additions by time left
   const boilAdds: { at: number; text: string }[] = [];
@@ -61,6 +70,10 @@ export function brewSteps(r: Recipe): BrewStep[] {
     else if (h.use === "boil") boilAdds.push({ at: Math.min(h.min, e.boilMin), text: `${amt(h.oz, "oz")} ${h.name} (${r1(c.hopIbus[h.lid] || 0, 0)} IBU)` });
   }
   for (const m of r.miscs.filter((m) => m.use === "boil")) boilAdds.push({ at: m.min ?? 15, text: `${r1(m.amount, 2)} ${m.unit} ${m.name}` });
+  const boilAt = (m: number) => Math.min(m, e.boilMin);
+  if (!plateChiller) boilAdds.push({ at: boilAt(15), text: "the wort chiller (to sanitize it)" });
+  if (lodo && !plateChiller && !has(/brew ?tan|tanal/i)) boilAdds.push({ at: boilAt(16), text: `Brewtan B ${r1(Math.max(0.3, c.postBoilGal * 3.785 * 0.03), 1)} g, dissolved in a little warm water (a minute before the copper chiller goes in)` });
+  if (c.srm < 30 && !has(/whirl ?floc|irish moss|protafloc|kettle fin/i)) boilAdds.push({ at: boilAt(10), text: `Whirlfloc ${wfTab(e.batchGal)} (for clear beer)` });
   for (const f of r.ferms.filter((f) => f.late)) boilAdds.push({ at: 15, text: `${amt(f.lb, "lb")} ${f.name} (late addition)` });
   for (const at of [...new Set(boilAdds.map((b) => b.at))].sort((a, b) => b - a)) add({ phase: "boil", title: at === 0 ? "At flameout, add" : `With ${at} min left, add`, detail: boilAdds.filter((b) => b.at === at).map((b) => b.text).join(" · "), at });
   const wp = r.hops.filter((h) => h.use === "whirlpool");
@@ -88,4 +101,11 @@ export function brewSteps(r: Recipe): BrewStep[] {
   else if (r.carb.method === "keg") add({ phase: "package", title: `Keg and carbonate at ${r1(kegPsi(r.carb.vols, r.carb.tempF), 1)} PSI at ${r.carb.tempF}°F`, detail: `${r.carb.vols} volumes of CO2` });
   else add({ phase: "package", title: `Bottle with ${r1(primingOz(c.packagedGal, r.carb.vols, warm, r.carb.method), 1)} oz of ${r.carb.method.replace("_", " ")}`, detail: `${r.carb.vols} volumes of CO2 for ${amt(c.packagedGal, "gal")}` });
   return out;
+}
+
+/** Whirlfloc: half a tablet per 5 gal, to the nearest quarter */
+function wfTab(gal: number) {
+  const q = Math.max(1, Math.round((gal / 10) * 4));
+  const whole = Math.floor(q / 4), part = ["", "¼", "½", "¾"][q % 4];
+  return `${whole ? whole : ""}${whole && part ? " " : ""}${part} tablet${q > 4 ? "s" : ""}`;
 }
