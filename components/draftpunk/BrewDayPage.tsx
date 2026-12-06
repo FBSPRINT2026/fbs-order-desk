@@ -82,10 +82,10 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
           {stockAsk ? (
             <div className="dp-bdp-stock">
               <b>Everything here, measured as listed?</b>
-              <span className="dp-dim">Take {task.items.filter((x) => x.ref).map((x) => `${x.amount} ${x.name.replace(/ · .*$/, "")}`).join(", ")} out of the inventory.</span>
+              <span className="dp-dim">Take {task.items.filter((x) => x.ref).map((x) => `${x.amount} ${x.name.replace(/ · .*$/, "").replace(/ [\d.]+% AA$/, "")}`).join(", ")} out of the inventory.</span>
               <div className="dp-row" style={{ gap: 8 }}>
                 <button type="button" className="dp-btn dp-go" onClick={async () => {
-                  const res = await takeFromStock(brewId, task.items.filter((x) => x.ref).map((x) => ({ kind: x.ref!.kind === "hop" ? "hop" : "fermentable", name: x.name.replace(/ · .*$/, ""), qty: x.ref!.qty, unit: x.ref!.unit })));
+                  const res = await takeFromStock(brewId, task.items.filter((x) => x.ref).map((x) => ({ kind: x.ref!.kind === "hop" ? "hop" : "fermentable", name: x.name.replace(/ · .*$/, "").replace(/ [\d.]+% AA$/, ""), qty: x.ref!.qty, unit: x.ref!.unit })));
                   if ("error" in res && res.error) { setStockMsg(res.error); return; }
                   update((x) => ({ ...x, tasks: { ...(x.tasks || {}), [task.id]: { ...(x.tasks?.[task.id] || {}), _stock: true } } }));
                   setStockMsg(res.missing?.length ? `Not in the inventory: ${res.missing.join(", ")}` : ""); setStockAsk(false); finishTask(task.id, task.title);

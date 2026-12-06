@@ -88,7 +88,7 @@ export function dayTasks(r: Recipe): Task[] {
     items: [...salts.map(([k, v], i) => ({ id: `s${i}`, name: `${SALT_LABEL[k.replace(/^sparge /, "") as keyof typeof SALT_LABEL] || k}${k.startsWith("sparge ") ? " (sparge)" : ""}`, amount: `${r1(v, 1)} g` })), ...acid.map(([k, v], i) => ({ id: `a${i}`, name: k, amount: v }))] });
   const hops = r.hops.filter((h) => h.oz > 0);
   if (hops.length) out.push({ id: "hops", title: "Measure the hops", sub: hops.map((h) => `${h.name} ${r1(h.oz, 2)} oz`).slice(0, 3).join(" + "),
-    items: hops.map((h, i) => ({ id: `h${i}`, name: `${h.name}${h.use === "boil" ? ` · ${h.min} min` : h.use === "dry_hop" ? " · dry hop" : h.use === "whirlpool" ? " · whirlpool" : ""}`, amount: amt(h.oz, "oz"), ref: { kind: "hop" as const, i: r.hops.indexOf(h), qty: h.oz, unit: "oz" } })) });
+    items: hops.map((h, i) => ({ id: `h${i}`, name: `${h.name} ${r1(h.alpha, 1)}% AA${h.use === "boil" ? ` · ${h.min} min` : h.use === "dry_hop" ? " · dry hop" : h.use === "whirlpool" ? " · whirlpool" : ""}`, amount: amt(h.oz, "oz"), ref: { kind: "hop" as const, i: r.hops.indexOf(h), qty: h.oz, unit: "oz" } })) });
   out.push({ id: "sanitize", title: "Sanitize the fermenter", sub: r.equipment.fermenterName || "", items: [] });
   return out;
 }

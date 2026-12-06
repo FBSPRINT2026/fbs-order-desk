@@ -69,8 +69,8 @@ export function brewSteps(r: Recipe): BrewStep[] {
   // boil additions by time left
   const boilAdds: { at: number; text: string }[] = [];
   for (const h of r.hops) {
-    if (h.use === "first_wort") add({ phase: "boil", title: `First wort hops: ${amt(h.oz, "oz")} ${h.name} as the wort collects` });
-    else if (h.use === "boil") boilAdds.push({ at: Math.min(h.min, e.boilMin), text: `${amt(h.oz, "oz")} ${h.name} (${r1(c.hopIbus[h.lid] || 0, 0)} IBU)` });
+    if (h.use === "first_wort") add({ phase: "boil", title: `First wort hops: ${amt(h.oz, "oz")} ${h.name} ${r1(h.alpha, 1)}% AA as the wort collects` });
+    else if (h.use === "boil") boilAdds.push({ at: Math.min(h.min, e.boilMin), text: `${amt(h.oz, "oz")} ${h.name} ${r1(h.alpha, 1)}% AA (${r1(c.hopIbus[h.lid] || 0, 0)} IBU)` });
   }
   for (const m of r.miscs.filter((m) => m.use === "boil")) boilAdds.push({ at: m.min ?? 15, text: `${r1(m.amount, 2)} ${m.unit} ${m.name}` });
   const boilAt = (m: number) => Math.min(m, e.boilMin);
@@ -80,13 +80,13 @@ export function brewSteps(r: Recipe): BrewStep[] {
   for (const f of r.ferms.filter((f) => f.late)) boilAdds.push({ at: 15, text: `${amt(f.lb, "lb")} ${f.name} (late addition)` });
   for (const at of [...new Set(boilAdds.map((b) => b.at))].sort((a, b) => b - a)) add({ phase: "boil", title: at === 0 ? "At flameout, add" : `With ${at} min left, add`, detail: boilAdds.filter((b) => b.at === at).map((b) => b.text).join(" · "), at });
   const wp = r.hops.filter((h) => h.use === "whirlpool");
-  if (wp.length) add({ phase: "chill", title: `Whirlpool at ${wp[0].tempF || 180}°F`, detail: wp.map((h) => `${amt(h.oz, "oz")} ${h.name} for ${h.min} min`).join(" · "), min: Math.max(...wp.map((h) => h.min)) });
+  if (wp.length) add({ phase: "chill", title: `Whirlpool at ${wp[0].tempF || 180}°F`, detail: wp.map((h) => `${amt(h.oz, "oz")} ${h.name} ${r1(h.alpha, 1)}% AA for ${h.min} min`).join(" · "), min: Math.max(...wp.map((h) => h.min)) });
   const ft = r.ferment[0]?.tempF || r.yeasts[0]?.tempLow || 66;
   add({ phase: "chill", title: `Chill to ${ft}°F and transfer ${amt(e.batchGal, "gal")} to the fermenter`, detail: `Measured in the fermenter${e.trubGal ? ` · about ${amt(e.trubGal, "gal")} of trub and hops stays in the kettle` : ""} · OG should be ${sgFmt(c.og)}${lodo ? " · closed transfer, no splashing" : ""}` });
   add({ phase: "chill", title: "Aerate and pitch the yeast", detail: r.yeasts.map((y) => `${y.packs} × ${y.lab ? y.lab + " " : ""}${y.name}`).join(" · ") });
   for (const s of r.ferment) add({ phase: "ferment", title: `${s.name}: ${s.tempF}°F${s.psi ? ` at ${s.psi} PSI on the spunding valve` : ""}`, detail: !s.until || s.until === "days" ? `${s.days} days` : undefined });
   const closed = !!(lodo || e.fermenterMaxPsi);
-  for (const h of r.hops.filter((h) => h.use === "dry_hop")) add({ phase: "ferment", title: `Dry hop ${amt(h.oz, "oz")} ${h.name}${closed ? " (oxygen-free)" : ""}`, detail: closed ? `${h.days || 3} days · load the hop jar, purge it with CO2 3 times, then open the valve into the fermenter under pressure` : `${h.days || 3} days` });
+  for (const h of r.hops.filter((h) => h.use === "dry_hop")) add({ phase: "ferment", title: `Dry hop ${amt(h.oz, "oz")} ${h.name} ${r1(h.alpha, 1)}% AA${closed ? " (oxygen-free)" : ""}`, detail: closed ? `${h.days || 3} days · load the hop jar, purge it with CO2 3 times, then open the valve into the fermenter under pressure` : `${h.days || 3} days` });
   for (const m of r.miscs.filter((m) => m.use === "primary" || m.use === "secondary")) add({ phase: "ferment", title: `Add ${r1(m.amount, 2)} ${m.unit} ${m.name} (${m.use})` });
   const warm = Math.max(...r.ferment.map((s) => s.tempF), ft);
   if (r.carb.harvest) {
