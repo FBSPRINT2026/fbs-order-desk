@@ -103,7 +103,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   const [more, setMore] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [checks, setChecks] = useState(false);
-  const [wideWater, setWideWater] = useState(false);
+  const [waterEdit, setWaterEdit] = useState(false);
   // Recipe / Mash / Water (Nick, Dec 6 2026, option 6), remembered like every view switch
   const [tab, setTab] = useSticky<"recipe" | "mash" | "water">("dp.recipeTab", "recipe");
   const box = useRef<HTMLTextAreaElement>(null);
@@ -250,12 +250,26 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   );
   const wp = c.waterPlan;
   // what goes in the water and when (Nick, Dec 6 2026: "additions, list them out… and when they go")
-  const heatWord = r.equipment.deox === "boil" ? "in the water, after the boil and chill" : "in the water, before heating";
+  const heatWord = r.equipment.deox === "boil" ? "after boiling the water" : "before heating";
   const adds: [string, string][] = [
     ...(([["gypsum", "Gypsum"], ["cacl2", "Calcium chloride"], ["epsom", "Epsom salt"], ["bakingSoda", "Baking soda"]] as const).filter(([k]) => wp.salts[k] > 0).map(([k, n]) => [`${n} ${r1(wp.salts[k], 1)} g`, heatWord] as [string, string])),
-    ...(wp.smbG > 0 ? [[`SMB ${r1(wp.smbG, 1)} g`, "right before mash in"] as [string, string]] : []),
-    ...(wp.acidMl > 0 ? [[`${wp.acid === "lactic" ? "Lactic" : "Phosphoric"} acid ${wp.acidStrength}% · ${r1(wp.acidMl, 1)} ml`, "at mash in"] as [string, string]] : []),
+    ...(wp.smbG > 0 ? [[`SMB ${r1(wp.smbG, 1)} g`, "just before mash in"] as [string, string]] : []),
+    ...(wp.acidMl > 0 ? [[`${wp.acid === "lactic" ? "Lactic" : "Phosphoric"} ${wp.acidStrength}% · ${r1(wp.acidMl, 1)} ml`, "at mash in"] as [string, string]] : []),
   ];
+  // the water at a glance, phone and browser alike (Nick, Dec 6 2026): what we aim for, where it lands, what goes in when
+  const waterCard = (
+    <section className="dp-rs-card">
+                  <h2 className="dp-rw-h"><span>Water</span>{!ro && <button type="button" className="dp-linkbtn" onClick={() => setWaterEdit(true)}>Change</button>}</h2>
+                  <div className="dp-rd-tgt">
+                    <div><small>Target profile</small><b>{wp.profile.name}</b></div>
+                    <div><small>Target pH</small><b>{wp.targetPh.toFixed(2)} <span className={Math.abs(wp.ph - wp.targetPh) > 0.05 ? "dp-rw-warn" : "dp-rd-okc"}>· mash {wp.ph ? wp.ph.toFixed(2) : "-"}{Math.abs(wp.ph - wp.targetPh) > 0.05 ? "" : " ✓"}</span></b></div>
+                  </div>
+                  <WaterIons c={c} />
+                  {wp.flags.length > 0 && <ul className="dp-rw-flags">{wp.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
+                  <h2 className="dp-rw-h dp-rd-sec"><span>Additions</span><small>{r1(c.mashWaterGal + c.spargeWaterGal, 1)} gal {wp.source.name}{c.spargeWaterGal > 0.05 ? "" : " · no sparge"}</small></h2>
+                  {adds.length ? adds.map((x) => <div key={x[0]} className="dp-rs-row"><span>{x[0]}</span><span>{x[1]}</span></div>) : <p className="dp-rw-note">No additions</p>}
+                </section>
+  );
   const openAsk = () => { setAskOpen(true); setTimeout(() => box.current?.focus(), 50); };
 
   return (
@@ -302,17 +316,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                 {steps.map((x, i) => <div key={i} className="dp-rs-row"><span>{i === 0 ? "Rest" : "Then"} {x.tempF}°</span><span>{x.min} min</span></div>)}
                 <div className="dp-rs-row"><span>Mash pH {wp.ph ? wp.ph.toFixed(2) : "-"}</span><span className={Math.abs(wp.ph - wp.targetPh) > 0.05 ? "dp-rw-warn" : ""}>aim {wp.targetPh.toFixed(2)}</span></div>
               </section>
-              <section className="dp-rs-card">
-                <h2 className="dp-rw-h"><span>Water</span>{!ro && <button type="button" className="dp-linkbtn" onClick={() => setWideWater(true)}>Change</button>}</h2>
-                <div className="dp-rd-tgt">
-                  <div><small>Target profile</small><b>{wp.profile.name}</b></div>
-                  <div><small>Target pH</small><b>{wp.targetPh.toFixed(2)} <span className={Math.abs(wp.ph - wp.targetPh) > 0.05 ? "dp-rw-warn" : "dp-rd-okc"}>· mash {wp.ph ? wp.ph.toFixed(2) : "-"}{Math.abs(wp.ph - wp.targetPh) > 0.05 ? "" : " ✓"}</span></b></div>
-                </div>
-                <WaterIons c={c} />
-                {wp.flags.length > 0 && <ul className="dp-rw-flags">{wp.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
-                <h2 className="dp-rw-h dp-rd-sec"><span>Additions</span><small>{r1(c.mashWaterGal + c.spargeWaterGal, 1)} gal {wp.source.name}{c.spargeWaterGal > 0.05 ? "" : " · no sparge"}</small></h2>
-                {adds.length ? adds.map((x) => <div key={x[0]} className="dp-rs-row"><span>{x[0]}</span><span>{x[1]}</span></div>) : <p className="dp-rw-note">No additions</p>}
-              </section>
+              {waterCard}
             </div>
             {foot}
           </div>
@@ -353,7 +357,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
         </div>
       ) : <>
       {tab === "mash" && <div className="dp-rs-full"><RecipeMash r={r} c={c} /></div>}
-      {tab === "water" && <div className="dp-rs-full"><RecipeWater r={r} c={c} ro={ro} apply={apply} /></div>}
+      {tab === "water" && <div className="dp-rs-full dp-rw">{waterCard}<RecipeWater r={r} c={c} ro={ro} apply={apply} part="flow" /></div>}
       {tab === "recipe" && <>
       <section className="dp-rs-card dp-rs-recap">
         {nums}
@@ -370,11 +374,11 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
       </>}
       </>}
 
-      {wideWater && wide && (
-        <div className="dp-rs-sheet-bg dp-rs-side" onClick={(e) => { if (e.target === e.currentTarget) setWideWater(false); }}>
-          <div className="dp-rs-sheet" role="dialog" aria-label="Water">
-            <div className="dp-rs-sheet-h"><span>Water</span><button type="button" className="dp-linkbtn" onClick={() => setWideWater(false)}>Done</button></div>
-            <div className="dp-rs-turns"><RecipeWater r={r} c={c} ro={ro} apply={apply} /></div>
+      {waterEdit && (
+        <div className={`dp-rs-sheet-bg${wide ? " dp-rs-side" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setWaterEdit(false); }}>
+          <div className="dp-rs-sheet dp-rw-sheet" role="dialog" aria-label="Change the water">
+            <div className="dp-rs-sheet-h"><span>Change the water</span><button type="button" className="dp-linkbtn" onClick={() => setWaterEdit(false)}>Done</button></div>
+            <div className="dp-rs-turns"><RecipeWater r={r} c={c} ro={ro} apply={apply} part="edit" /></div>
           </div>
         </div>
       )}

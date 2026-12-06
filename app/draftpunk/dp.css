@@ -898,3 +898,8 @@
 .dp-inv-key { margin-right: 6px; }
 .dp-inv-key .dp-inv { margin: 0 5px 0 10px; }
 .dp-inv-key b { font-weight: 400; margin-left: 6px; }
+/* the water summary card on the phone too: same heading look as the browser; the Change panel is a single column */
+.dp-rs-full.dp-rw { grid-template-columns: minmax(0, 1fr); }
+.dp-rs-full .dp-rw-h .dp-linkbtn { color: var(--dp-acc); font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.dp-rw-sheet .dp-rw { grid-template-columns: minmax(0, 1fr); }
+.dp-rw-sheet { max-height: 88vh; }

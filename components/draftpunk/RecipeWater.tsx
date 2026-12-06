@@ -29,7 +29,9 @@ export function WaterIons({ c }: { c: Calc }) {
   })}</>;
 }
 
-export default function RecipeWater({ r, c, ro, apply }: { r: Recipe; c: Calc; ro: boolean; apply: (next: Recipe) => void }) {
+export default function RecipeWater({ r, c, ro, apply, part }: { r: Recipe; c: Calc; ro: boolean; apply: (next: Recipe) => void;
+  /** only the controls (the Change panel) or only where the water goes (under the summary card) */ part?: "edit" | "flow" }) {
+  const edit = part !== "flow", flow = part !== "edit";
   const p = c.waterPlan;
   const setW = (w: Partial<Recipe["water"]>) => !ro && apply({ ...r, water: { ...r.water, ...w } });
   const name = p.profile.name;
@@ -50,6 +52,7 @@ export default function RecipeWater({ r, c, ro, apply }: { r: Recipe; c: Calc; r
 
   return (
     <div className="dp-rw">
+      {edit && <>
       <section className="dp-rs-card">
         <h2 className="dp-rw-h"><span>Target profile</span><small>Bru&apos;n Water</small></h2>
         {p.pickedProfile && <p className="dp-rw-note">Picked for this beer: {c.srm < 6.5 ? "pale" : `${r1(c.srm, 0)} SRM`}{p.profile.notes ? ` · ${p.profile.notes}` : ""}</p>}
@@ -102,12 +105,16 @@ export default function RecipeWater({ r, c, ro, apply }: { r: Recipe; c: Calc; r
           <span><select value={p.cacl2Form} disabled={ro} onChange={(ev) => setW({ cacl2Form: ev.target.value as "dihydrate" | "anhydrous" })} aria-label="Calcium chloride form"><option value="anhydrous">anhydrous</option><option value="dihydrate">dihydrate</option></select></span></div>
       </section>
 
+      </>}
+      {!part && <>
       <section className="dp-rs-card">
         <h2 className="dp-rw-h"><span>Mash water vs {p.profile.name}</span><small>SO₄:Cl {ratio ? r1(ratio, 1) : "-"}</small></h2>
         <WaterIons c={c} />
         {p.flags.length > 0 && <ul className="dp-rw-flags">{p.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
       </section>
 
+      </>}
+      {flow && <>
       <section className="dp-rs-card">
         <h2 className="dp-rw-h"><span>Where the water goes</span><small>{p.source.name}</small></h2>
         <div className="dp-rw-v"><b>Kettle, heat</b><span>{r1(kettle, 1)} gal</span></div>
@@ -122,6 +129,7 @@ export default function RecipeWater({ r, c, ro, apply }: { r: Recipe; c: Calc; r
         <div className="dp-rw-loss"><span>yeast cake</span><span>−{r1(fermLoss, 1)}</span></div>
         <div className="dp-rw-v"><b>Keg</b><span>{r1(c.packagedGal, 1)} gal</span></div>
       </section>
+      </>}
     </div>
   );
 }
