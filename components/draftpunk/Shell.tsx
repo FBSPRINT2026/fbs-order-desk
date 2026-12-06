@@ -112,8 +112,16 @@ export default function Shell({ name, children }: { name: string; children: Reac
       if (typing()) return;
       if (el.classList.contains("dp-kb")) { el.classList.remove("dp-kb"); requestAnimationFrame(() => window.scrollTo(window.scrollX, window.scrollY)); }
     }, 300);
+    // where the screen really ends (Nick, Dec 6 2026: "it should just stick to the bottom"): iPhone Safari moves the
+    // bottom of a fixed bar when its own bars collapse or the page bounces, so the menu is placed from the top at the
+    // visible screen's bottom edge, measured on every scroll and resize
+    const vv = window.visualViewport;
+    let raf = 0;
+    const place = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const b = vv ? vv.offsetTop + vv.height : window.innerHeight; el.style.setProperty("--dp-vvb", `${Math.round(b)}px`); }); };
+    place();
+    vv?.addEventListener("resize", place); vv?.addEventListener("scroll", place); window.addEventListener("scroll", place, { passive: true }); window.addEventListener("resize", place);
     window.addEventListener("focusin", on); window.addEventListener("focusout", off);
-    return () => { window.removeEventListener("focusin", on); window.removeEventListener("focusout", off); el.classList.remove("dp-kb"); };
+    return () => { window.removeEventListener("focusin", on); window.removeEventListener("focusout", off); el.classList.remove("dp-kb"); vv?.removeEventListener("resize", place); vv?.removeEventListener("scroll", place); window.removeEventListener("scroll", place); window.removeEventListener("resize", place); cancelAnimationFrame(raf); };
   }, []);
   useEffect(() => { const el = document.querySelector<HTMLElement>(".dp-app"); if (el) el.dataset.theme = theme; try { localStorage.setItem("dp:theme", theme); } catch { /* fine */ } }, [theme]);
   // the club's top award (its picture as the club was given it, from the trophy case) under the name on every page

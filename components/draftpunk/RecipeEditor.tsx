@@ -283,7 +283,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
           onBrewIt={owner ? () => startBrew() : undefined}
           onBrewDay={() => openEditor("Brew day")} menu={menu} />
         <p className="dp-dim dp-noprint" style={{ marginTop: 18 }}><Link href="/draftpunk">← All recipes</Link></p>
-        {editOpen && owner && <RecipeEditPanel r={r} set={set} mine={mine} wide={wide} verNum={lastVer ? lastVer.num : null}
+        {editOpen && owner && <RecipeEditPanel r={r} set={set} mine={mine} wide={wide} style={style} equip={equip} verNum={lastVer ? lastVer.num : null}
           onClose={() => setEditOpen(false)} onUndo={(back) => set(() => back)}
           onSave={async (as) => { if (as === "current" && lastVer) await saveToCurrent(); else await lockIn(); setEditOpen(false); }} />}
         {brewAt != null && owner && <BrewIt recipeId={id} userId={userId} r={r} equip={equip} shelf={mine} gal0={brewAt} when0={brewWhen} wide={wide} onClose={() => { setBrewAt(null); setBrewWhen(undefined); }} />}

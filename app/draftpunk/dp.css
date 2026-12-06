@@ -1004,3 +1004,40 @@
 .dp-fl-lab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dp-fl-lab span:last-child { text-align: right; }
 .dp-fl-lab b { color: var(--dp-text); font-weight: 600; }
+/* the recipe card's totals, bigger (Dec 6 2026); the numbers card */
+.dp-rs-list h2 .dp-rs-tot, .dp-rs-wide .dp-rs-list h2 .dp-rs-tot { font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--dp-text); }
+.dp-rd-fit { font-size: 14px; color: var(--dp-grn); }
+.dp-rd-fit.out { color: #b7740f; }
+.dp-rd-big { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; text-align: center; margin: 12px 0 4px; }
+.dp-rd-big b { display: block; font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.dp-rd-big small { font-size: 11px; color: var(--dp-mute); letter-spacing: .05em; }
+/* the phone's bottom menu and ✦ sit at the visible screen's bottom edge, measured (Shell's --dp-vvb), not "bottom: 0"
+   (iPhone Safari moves that when its bars collapse) */
+@media (max-width: 760px) {
+  .dp-app .dp-bottom { top: var(--dp-vvb, 100dvh); bottom: auto; transform: translateY(-100%); }
+  .dp-app .dp-rs-fab { top: calc(var(--dp-vvb, 100dvh) - 142px - env(safe-area-inset-bottom)); bottom: auto; }
+}
+/* Edit panel v2 (Dec 6 2026): Scale it, grain by percent, hops by IBU, reference */
+.dp-ep-box { border: 1px solid var(--dp-line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.dp-ep-line { display: flex; align-items: center; gap: 8px; font-size: 14.5px; margin: 0; }
+.dp-ep-line > span:first-child { flex: 1; }
+.dp-app .dp-ep-in { width: 84px; height: 34px; padding: 0 8px; text-align: right; font-size: 15px; }
+.dp-ep-chk { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.dp-ep-chk input { width: 16px; height: 16px; margin: 0; accent-color: var(--dp-acc); }
+.dp-ep-g { display: grid; grid-template-columns: minmax(0, 1fr) 70px 26px auto; gap: 6px 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--dp-line) 60%, transparent); font-size: 14.5px; }
+.dp-ep-h4 { grid-template-columns: minmax(0, 1fr) 104px 70px 26px auto; }
+.dp-ep-g .dp-ep-num { width: 100%; }
+.dp-app .dp-ep-sel { height: 32px; width: 100%; padding: 0 6px; font-size: 13.5px; }
+.dp-ep-links { display: flex; gap: 10px; justify-content: flex-end; }
+.dp-ep-links button { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--dp-acc); cursor: pointer; white-space: nowrap; }
+.dp-ep-links button:last-child { color: var(--dp-mute); }
+.dp-ep-ref { background: color-mix(in srgb, var(--dp-sunk) 55%, var(--dp-card)); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--dp-mute); display: grid; gap: 2px; }
+.dp-ep-sty { display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 13px; }
+.dp-ep-sty b { font-weight: 600; color: var(--dp-text); }
+.dp-ep-sty .dp-rs-bar { grid-column: 1 / -1; margin: 4px 0 6px; }
+.dp-ep-tips { display: grid; gap: 1px; margin-top: 6px; line-height: 1.5; }
+.dp-ep-tips b { color: var(--dp-text); font-weight: 600; }
+@media (max-width: 520px) { .dp-ep-g, .dp-ep-h4 { grid-template-columns: minmax(0, 1fr) 70px 26px; grid-auto-flow: row dense; } .dp-ep-h4 .dp-ep-sel { grid-column: 1 / -1; } .dp-ep-links { grid-column: 1 / -1; justify-content: flex-start; } }
+/* the numbers card stays inside its column when a panel squeezes the page */
+.dp-main:has(.dp-rs-dock) .dp-rd-big b, .dp-app.dp-docked .dp-rd-big b { font-size: 16px; }
+.dp-rd-side .dp-rs-card { min-width: 0; overflow: hidden; }

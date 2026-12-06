@@ -45,6 +45,8 @@ export function useAddIngredient(r: Recipe, set: Set, mine: MineItem[]) {
   const [pick, setPick] = useState<"" | "ferm" | "hop" | "yeast" | "misc">("");
   // swapping one: the picked item takes its place and keeps its amount, share and timing
   const [swapAt, setSwapAt] = useState<number | null>(null);
+  // a hop added for a job (bittering, flavor, whirlpool, dry hop) comes in with that timing
+  const [preset, setPreset] = useState<{ use: HopUse; min: number; days?: number } | null>(null);
   const club = useClubLib(!!pick);
   // the club library's items a built-in one doesn't already cover (same name)
   // (a maker's own malt, "Ireks Pilsner Malt", always shows: it isn't the generic one of the same name)
@@ -73,10 +75,10 @@ export function useAddIngredient(r: Recipe, set: Set, mine: MineItem[]) {
     const dat = (lib: { id: string }[]) => (m ? ({ ...m.data, name: m.name } as never) : (lib.find((x) => x.id === key) as never));
     const at = swapAt;
     if (pick === "ferm") set((x) => { const o = at != null ? x.ferms[at] : null; const nf = o ? { ...asFerm(dat(FERMENTABLES), o.lb), lid: o.lid, pct: o.pct, late: o.late } : { ...asFerm(dat(FERMENTABLES), 1), pct: x.byPercent?.on ? 5 : undefined }; const ferms = [...x.ferms]; if (o) ferms[at!] = nf; else ferms.push(nf); return { ...x, ferms }; });
-    if (pick === "hop") set((x) => { const o = at != null ? x.hops[at] : null; const nh = o ? { ...asHop(dat(HOPS), o.oz, o.use, o.min), lid: o.lid, days: o.days, tempF: o.tempF } : asHop(dat(HOPS), 1, "boil", x.hops.length ? 10 : 60); const hops = [...x.hops]; if (o) hops[at!] = nh; else hops.push(nh); return { ...x, hops }; });
+    if (pick === "hop") set((x) => { const o = at != null ? x.hops[at] : null; const nh = o ? { ...asHop(dat(HOPS), o.oz, o.use, o.min), lid: o.lid, days: o.days, tempF: o.tempF } : null; const ph = preset ? { ...asHop(dat(HOPS), 1, preset.use, preset.min), days: preset.days, tempF: preset.use === "whirlpool" ? 180 : undefined } : asHop(dat(HOPS), 1, "boil", x.hops.length ? 10 : 60); const hops = [...x.hops]; if (o && nh) hops[at!] = nh; else hops.push(ph); return { ...x, hops }; });
     if (pick === "yeast") set((x) => { const o = at != null ? x.yeasts[at] : null; const ny = o ? { ...asYeast(dat(YEASTS)), lid: o.lid } : asYeast(dat(YEASTS)); const yeasts = [...x.yeasts]; if (o) yeasts[at!] = ny; else yeasts.push(ny); return { ...x, yeasts }; });
     if (pick === "misc") set((x) => ({ ...x, miscs: [...x.miscs, asMisc(dat(MISCS))] }));
-    setPick(""); setSwapAt(null);
+    setPick(""); setSwapAt(null); setPreset(null);
   };
   const onCustom = (name: string) => {
     if (pick === "ferm") set((x) => ({ ...x, ferms: [...x.ferms, asFerm({ name, type: "grain", potential: 1.035, color: 3 }, 1)] }));
@@ -85,7 +87,7 @@ export function useAddIngredient(r: Recipe, set: Set, mine: MineItem[]) {
     if (pick === "misc") set((x) => ({ ...x, miscs: [...x.miscs, asMisc({ name, type: "other", use: "boil" } as Misc)] }));
     setPick("");
   };
-  const open = (k: "ferm" | "hop" | "yeast" | "misc", at?: number) => { setSwapAt(at ?? null); setPick(k); };
+  const open = (k: "ferm" | "hop" | "yeast" | "misc", at?: number, hopAs?: { use: HopUse; min: number; days?: number }) => { setSwapAt(at ?? null); setPreset(hopAs || null); setPick(k); };
   const node = pick ? <Picker {...pickers[pick]} title={swapAt != null ? pickers[pick].title.replace("Add", "Swap in") : pickers[pick].title} onPick={onPick} onCustom={onCustom} onClose={() => { setPick(""); setSwapAt(null); }} /> : null;
   return { open, node };
 }

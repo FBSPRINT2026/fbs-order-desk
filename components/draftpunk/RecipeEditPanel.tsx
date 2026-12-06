@@ -1,7 +1,10 @@
 "use client";
-import { panelBg, useDock } from "./RecipeSheet";
+import { panelBg, runActions, useDock } from "./RecipeSheet";
 import { useMemo, useState } from "react";
 import { calcRecipe, fromPercents, isAid, r1, scaleGravity, sgFmt, toPercents } from "@/lib/draftpunk/calc";
+import { hitIbu } from "@/lib/draftpunk/proposal";
+import type { Style } from "@/lib/draftpunk/styles";
+import type { Equipment } from "@/lib/draftpunk/types";
 import type { HopUse, Recipe } from "@/lib/draftpunk/types";
 import { useSticky } from "@/lib/useSticky";
 import { useAddIngredient, type MineItem } from "./RecipeTabs";
@@ -9,7 +12,7 @@ import RecipeWater from "./RecipeWater";
 import { Num } from "./ui";
 
 type Set = (fn: (x: Recipe) => Recipe) => void;
-const USES: [HopUse, string][] = [["boil", "Boil"], ["first_wort", "First wort"], ["whirlpool", "Whirlpool"], ["dry_hop", "Dry hop"], ["mash", "Mash"]];
+const WHEN: [string, string][] = [["first_wort", "First wort"], ["b:90", "90 min"], ["b:60", "60 min"], ["b:45", "45 min"], ["b:30", "30 min"], ["b:20", "20 min"], ["b:15", "15 min"], ["b:10", "10 min"], ["b:5", "5 min"], ["b:0", "Flameout"], ["whirlpool", "Whirlpool"], ["dry_hop", "Dry hop"]];
 
 /**
  * Edit, as a panel beside the recipe (Nick, Dec 6 2026: "when you click edit… a right panel… edit version 1… make a new
@@ -18,8 +21,8 @@ const USES: [HopUse, string][] = [["boil", "Boil"], ["first_wort", "First wort"]
  * or keep it and make the next one; then Grain / Hops / Yeast / Mash / Water. Every change shows on the recipe behind it
  * as it's made; Undo puts back what was there when the panel opened.
  */
-export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave, onUndo, wide }: {
-  r: Recipe; set: Set; mine: MineItem[];
+export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave, onUndo, wide, style, equip }: {
+  r: Recipe; set: Set; mine: MineItem[]; style?: Style | null; equip: { e: Equipment }[];
   /** the version being edited (null: never locked in) */ verNum: number | null;
   onClose: () => void;
   /** keep the changes: on this version, or as the next one */ onSave: (as: "current" | "new") => Promise<void> | void;
@@ -32,6 +35,8 @@ export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave,
   const [tab, setTab] = useSticky<"grain" | "hops" | "yeast" | "mash" | "water">("dp.editTab", "grain");
   const [busy, setBusy] = useState(false);
   const [og, setOg] = useState("");
+  const [ibuT, setIbuT] = useState("");
+  const [keepIbu, setKeepIbu] = useState(true);
   const { open, node } = useAddIngredient(r, set, mine);
   const c = useMemo(() => calcRecipe(r), [r]);
   const c0 = useMemo(() => calcRecipe(start), [start]);
@@ -42,6 +47,14 @@ export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave,
   const del = (k: "ferms" | "hops" | "yeasts", i: number) => set((x) => { (x[k] as unknown[]).splice(i, 1); return x; });
   const setPct = (on: boolean) => set((x) => (on ? fromPercents({ ...toPercents(x), byPercent: { on: true, targetOg: x.byPercent?.targetOg || r1(c.og, 3) || 1.05 } }) : { ...x, byPercent: x.byPercent ? { ...x.byPercent, on: false } : undefined }));
   const steps = r.mash.steps || [];
+  const sys = equip.find((q) => q.e.name === r.equipment.name && q.e.sizes?.length) || equip.find((q) => q.e.sizes?.length);
+  const sizes = sys?.e.sizes || [];
+  const pctSum = pct ? r.ferms.filter((f) => !isAid(f)).reduce((a, f) => a + (f.pct || 0), 0) : r.ferms.filter((f) => !isAid(f)).reduce((a, f) => a + (c.fermPct[f.lid] || 0), 0);
+  // the grain bill is set by percent (Nick, Dec 6 2026: "I just think in percentages"): the first change turns the bill
+  // to percents at today's OG, then the pounds follow
+  const setFermPct = (i: number, n: number) => set((x) => { const y = x.byPercent?.on ? x : fromPercents({ ...toPercents(x), byPercent: { on: true, targetOg: r1(c.og, 3) } }); y.ferms[i] = { ...y.ferms[i], pct: n }; return y; });
+  const whenKey = (h: Recipe["hops"][number]) => (h.use === "boil" ? `b:${h.min}` : h.use);
+  const setWhen = (i: number, k: string) => { if (k.startsWith("b:")) up("hops", i, { use: "boil", min: Number(k.slice(2)) }); else { const use = k as HopUse; up("hops", i, { use, min: use === "whirlpool" ? 20 : use === "dry_hop" ? 0 : r.hops[i].min, days: use === "dry_hop" ? r.hops[i].days || 4 : r.hops[i].days, tempF: use === "whirlpool" ? r.hops[i].tempF || 180 : r.hops[i].tempF }); } };
   const upStep = (i: number, patch: Partial<Recipe["mash"]["steps"][number]>) => set((x) => { x.mash.steps[i] = { ...x.mash.steps[i], ...patch }; return x; });
   const save = async () => { setBusy(true); try { await onSave(verNum == null ? "new" : as); } finally { setBusy(false); } };
   const saveLabel = verNum == null ? "Lock it in as v1" : as === "current" ? `Save to v${verNum}` : `Save as v${verNum + 1}`;
@@ -52,52 +65,68 @@ export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave,
         <div className="dp-ep-h"><b>{verNum == null ? "Edit the draft" : `Edit v${verNum}`}</b><button type="button" className="dp-linkbtn" onClick={onClose}>Done</button></div>
         <div className="dp-ep-body">
           {verNum != null && (
-            <div className="dp-ep-rad" role="radiogroup" aria-label="Where the changes go">
-              <label className={as === "current" ? "on" : ""}><input type="radio" checked={as === "current"} onChange={() => setAs("current")} /><span><b>Edit the current version</b><small>A small fix, it stays v{verNum}</small></span></label>
-              <label className={as === "new" ? "on" : ""}><input type="radio" checked={as === "new"} onChange={() => setAs("new")} /><span><b>Make v{verNum + 1}</b><small>v{verNum} stays as it was</small></span></label>
+            <div className="dp-rs-seg" role="group" aria-label="Where the changes go" style={{ gridTemplateColumns: "repeat(2,minmax(0,1fr))" }}>
+              <button type="button" className={as === "current" ? "on" : ""} onClick={() => setAs("current")}>Edit v{verNum} (small fix)</button>
+              <button type="button" className={as === "new" ? "on" : ""} onClick={() => setAs("new")}>Make v{verNum + 1}</button>
             </div>
           )}
+          <h3 className="dp-rw-h"><span>Scale it</span></h3>
+          <div className="dp-ep-box">
+            {sizes.length > 0 && <div className="dp-ep-line"><span>Batch size</span>
+              <div className="dp-rs-seg" style={{ gridTemplateColumns: `repeat(${sizes.length},minmax(0,1fr))`, width: 230, margin: 0 }}>
+                {sizes.map((x) => <button key={x.label} type="button" className={Math.abs(r.equipment.batchGal - x.batchGal) < 0.05 && sys?.e.name === r.equipment.name ? "on" : ""} onClick={() => set((y) => runActions(y, [{ kind: "size", gal: x.batchGal }], equip))}>{x.label}</button>)}
+              </div></div>}
+            <form className="dp-ep-line" onSubmit={(e) => { e.preventDefault(); const n = parseFloat(og); if (n > 1 && n < 1.2) { set((x) => scaleGravity(x, n, keepIbu)); setOg(""); } }}>
+              <span>Hit an OG</span><input className="dp-ep-in" inputMode="decimal" placeholder={sgFmt(c.og)} value={og} onChange={(e) => setOg(e.target.value)} aria-label="Hit an OG" /><button type="submit" className="dp-rs-ib">Apply</button></form>
+            <label className="dp-ep-chk"><input type="checkbox" checked={keepIbu} onChange={(e) => setKeepIbu(e.target.checked)} />Keep the bitterness the same ({r1(c.ibu, 0)} IBU)</label>
+            <form className="dp-ep-line" onSubmit={(e) => { e.preventDefault(); const n = parseFloat(ibuT); if (n > 0 && n < 200) { set((x) => hitIbu(x, n)); setIbuT(""); } }}>
+              <span>Hit an IBU</span><input className="dp-ep-in" inputMode="decimal" placeholder={String(r1(c.ibu, 0))} value={ibuT} onChange={(e) => setIbuT(e.target.value)} aria-label="Hit an IBU" /><button type="submit" className="dp-rs-ib">Apply</button></form>
+            <p className="dp-rw-note" style={{ margin: 0 }}>Grain keeps its percentages; hops keep their timing.</p>
+          </div>
           <div className="dp-rs-seg dp-ep-tabs" role="tablist" style={{ gridTemplateColumns: "repeat(5,minmax(0,1fr))" }}>
             {(["grain", "hops", "yeast", "mash", "water"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
           </div>
 
           {tab === "grain" && <>
-            <h3 className="dp-rw-h"><span>Grain</span>
-              <span className="dp-ep-mode"><button type="button" className={!pct ? "on" : ""} onClick={() => setPct(false)}>lb</button><button type="button" className={pct ? "on" : ""} onClick={() => setPct(true)}>%</button></span></h3>
+            <h3 className="dp-rw-h"><span>Grain · by percent</span><small>OG {sgFmt(c.og)} · {r1(c.totalGrainLb, 2)} lb</small></h3>
             {r.ferms.map((f, i) => (
-              <div key={f.lid} className="dp-ep-row">
-                <span className="dp-ep-n">{f.name}{f.late ? <small>late</small> : isAid(f) ? <small>mash aid</small> : null}</span>
-                {pct && !isAid(f) ? <><Num className="dp-ep-num" value={f.pct} digits={1} onChange={(n) => up("ferms", i, { pct: n })} /><span className="dp-ep-u">% · {r1(f.lb, 2)} lb</span></>
-                  : <><Num className="dp-ep-num" value={f.lb} digits={2} onChange={(n) => up("ferms", i, { lb: n })} /><span className="dp-ep-u">lb{isAid(f) ? "" : ` · ${r1(c.fermPct[f.lid] || 0, 0)}%`}</span></>}
-                <button type="button" className="dp-ep-ic" title="Swap for another" aria-label={`Swap ${f.name}`} onClick={() => open("ferm", i)}>⇄</button>
-                <button type="button" className="dp-ep-ic" aria-label={`Take out ${f.name}`} onClick={() => del("ferms", i)}>✕</button>
+              <div key={f.lid} className="dp-ep-g">
+                <span className="dp-ep-n">{f.name}{f.late ? " · late" : ""}<small>{r1(f.lb, 2)} lb{isAid(f) ? " · mash aid" : ""}</small></span>
+                {isAid(f) ? <><Num className="dp-ep-num" value={f.lb} digits={2} onChange={(n) => up("ferms", i, { lb: n })} /><span className="dp-ep-u">lb</span></>
+                  : <><Num className="dp-ep-num" value={pct ? f.pct : r1(c.fermPct[f.lid] || 0, 1)} digits={1} onChange={(n) => setFermPct(i, n)} /><span className="dp-ep-u">%</span></>}
+                <span className="dp-ep-links">{!isAid(f) && <button type="button" onClick={() => open("ferm", i)}>Swap</button>}<button type="button" onClick={() => del("ferms", i)}>Remove</button></span>
               </div>
             ))}
-            <div className="dp-ep-acts">
-              <button type="button" onClick={() => open("ferm")}>+ Add a grain</button>
-              <form onSubmit={(e) => { e.preventDefault(); const n = parseFloat(og); if (n > 1 && n < 1.2) { set((x) => scaleGravity(x, n, true)); setOg(""); } }}>
-                <input className="dp-ep-og" inputMode="decimal" placeholder={`Hit an OG · ${sgFmt(c.og)}`} value={og} onChange={(e) => setOg(e.target.value)} aria-label="Hit an OG" />
-              </form>
-            </div>
-            {pct && <p className="dp-rw-note">By percent: target OG {sgFmt(r.byPercent?.targetOg || c.og)}; the pounds follow.</p>}
+            <div className="dp-ep-acts"><button type="button" onClick={() => open("ferm")}>+ Add a grain</button>
+              <span className={Math.abs(pctSum - 100) > 0.05 ? "dp-rw-warn" : "dp-rd-okc"} style={{ marginLeft: "auto", fontSize: 13 }}>Total {r1(pctSum, 1)}%</span></div>
           </>}
 
           {tab === "hops" && <>
-            <h3 className="dp-rw-h"><span>Hops</span><small>{r1(c.ibu, 0)} IBU</small></h3>
-            {r.hops.map((h, i) => (
-              <div key={h.lid} className="dp-ep-row dp-ep-hop">
-                <span className="dp-ep-n">{h.name}<small>{h.alpha}% · {r1(c.hopIbus[h.lid] || 0, 0)} IBU</small></span>
-                <Num className="dp-ep-num" value={h.oz} digits={2} onChange={(n) => up("hops", i, { oz: n })} /><span className="dp-ep-u">oz</span>
-                <button type="button" className="dp-ep-ic" title="Swap for another" aria-label={`Swap ${h.name}`} onClick={() => open("hop", i)}>⇄</button>
-                <button type="button" className="dp-ep-ic" aria-label={`Take out ${h.name}`} onClick={() => del("hops", i)}>✕</button>
-                <span className="dp-ep-when">
-                  <select value={h.use} aria-label="When" onChange={(e) => { const use = e.target.value as HopUse; up("hops", i, { use, min: use === "whirlpool" ? 20 : use === "dry_hop" ? 0 : h.min, days: use === "dry_hop" ? h.days || 4 : h.days, tempF: use === "whirlpool" ? h.tempF || 180 : h.tempF }); }}>{USES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                  {h.use === "dry_hop" ? <><Num className="dp-ep-num" value={h.days} onChange={(n) => up("hops", i, { days: n })} /><span className="dp-ep-u">days</span></>
-                    : h.use === "boil" || h.use === "whirlpool" ? <><Num className="dp-ep-num" value={h.min} onChange={(n) => up("hops", i, { min: n })} /><span className="dp-ep-u">min</span></> : null}
-                </span>
-              </div>
-            ))}
-            <div className="dp-ep-acts"><button type="button" onClick={() => open("hop")}>+ Add hops</button></div>
+            <h3 className="dp-rw-h"><span>Hops</span><small>{r1(c.ibu, 0)} IBU · BU:GU {r1(c.buGu, 2)}</small></h3>
+            {r.hops.map((h, i) => {
+              const ibu = c.hopIbus[h.lid] || 0;
+              const bitter = h.use === "boil" || h.use === "first_wort" || h.use === "whirlpool";
+              return (
+                <div key={h.lid} className="dp-ep-g dp-ep-h4">
+                  <span className="dp-ep-n">{h.name} {h.alpha}%<small>{r1(h.oz, 2)} oz</small></span>
+                  <select className="dp-ep-sel" aria-label="When" value={whenKey(h)} onChange={(e) => setWhen(i, e.target.value)}>
+                    {WHEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    {!WHEN.some(([k]) => k === whenKey(h)) && <option value={whenKey(h)}>{h.min} min</option>}
+                  </select>
+                  {bitter && ibu > 0.05
+                    ? <><Num className="dp-ep-num" value={r1(ibu, 1)} digits={1} onChange={(n) => n > 0 && up("hops", i, { oz: (h.oz * n) / ibu })} /><span className="dp-ep-u">IBU</span></>
+                    : <><Num className="dp-ep-num" value={h.oz} digits={2} onChange={(n) => up("hops", i, { oz: n })} /><span className="dp-ep-u">oz</span></>}
+                  <span className="dp-ep-links"><button type="button" onClick={() => open("hop", i)}>Swap</button><button type="button" onClick={() => del("hops", i)}>Remove</button></span>
+                </div>
+              );
+            })}
+            <p className="dp-rw-note" style={{ margin: 0 }}>Type the IBUs you want; the ounces follow. Dry hops are by the ounce.</p>
+            <div className="dp-ep-acts">
+              <button type="button" onClick={() => open("hop", undefined, { use: "boil", min: 60 })}>+ Bittering</button>
+              <button type="button" onClick={() => open("hop", undefined, { use: "boil", min: 15 })}>+ Flavor</button>
+              <button type="button" onClick={() => open("hop", undefined, { use: "whirlpool", min: 20 })}>+ Whirlpool</button>
+              <button type="button" onClick={() => open("hop", undefined, { use: "dry_hop", min: 0, days: 4 })}>+ Dry hop</button>
+            </div>
           </>}
 
           {tab === "yeast" && <>
@@ -134,6 +163,20 @@ export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave,
           </>}
 
           {tab === "water" && <RecipeWater r={r} c={c} ro={false} apply={(next) => set(() => next)} part="edit" />}
+
+          <h3 className="dp-rw-h"><span>Reference{style ? ` · ${style.name}` : ""}</span></h3>
+          <div className="dp-ep-ref">
+            {style ? ([["OG", c.og, style.og, 3], ["FG", c.fg, style.fg, 3], ["IBU", c.ibu, style.ibu, 0], ["SRM", c.srm, style.srm, 0], ["ABV", c.abv, style.abv, 1]] as [string, number, [number, number], number][]).map(([k, v, rg, d]) => {
+              const pad = (rg[1] - rg[0]) * 0.6 || 1, lo = rg[0] - pad, hi = rg[1] + pad, at = (x: number) => Math.max(0, Math.min(100, ((x - lo) / (hi - lo)) * 100));
+              const out = v < rg[0] - 1e-9 || v > rg[1] + 1e-9, f = (x: number) => (d === 3 ? x.toFixed(3) : String(r1(x, d)));
+              return <div key={k} className="dp-ep-sty"><span className={out ? "dp-rw-warn" : ""}><b>{k}</b> {f(v)}</span><small>{f(rg[0])}–{f(rg[1])}</small><span className={`dp-rs-bar${out ? " out" : ""}`}><i style={{ left: `${at(rg[0])}%`, right: `${100 - at(rg[1])}%` }} /><u style={{ left: `${at(v)}%` }} /></span></div>;
+            }) : <p style={{ margin: 0 }}>No style picked: pick one under ⋯ → Full editor to see its ranges here.</p>}
+            {(tab === "hops" || tab === "grain") && <div className="dp-ep-tips">
+              {tab === "hops" ? <><b>Hop timing</b><span>60 min · bitterness, little flavor</span><span>15–20 min · flavor, some bitterness</span><span>0–5 min, flameout · aroma</span><span>Whirlpool 170–180° · aroma, smooth bitterness</span><span>Dry hop · aroma only, 3–5 days</span></>
+                : <><b>Grain</b><span>Base malt carries the beer; specialty malts are usually 3–15%</span><span>Crystal adds sweetness and color; roast adds dryness and color fast</span><span>Sugar (candi, dextrose) in the boil dries it out and lifts the ABV</span></>}
+            </div>}
+            {style?.guide && <p style={{ margin: "6px 0 0" }}>{style.guide}</p>}
+          </div>
         </div>
         <div className="dp-ep-foot">
           <span>{changed ? (moved.length ? moved.join(" · ") : "Changed") : "No changes yet"}</span>
