@@ -1339,3 +1339,5 @@
 .dp-rw-th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dp-mute); padding-top: 0; }
 .dp-rw-ratio { border-bottom: 0; color: var(--dp-mute); }
 .dp-rw-ratio b { color: var(--dp-ink, inherit); }
+.dp-rd-noacid { margin: 8px 0 0; font-size: 13.5px; color: var(--dp-mute); }
+.dp-rd-noacid:not(.dp-rw-warn)::first-letter { color: var(--dp-ok, #2e7d32); }

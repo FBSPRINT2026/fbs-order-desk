@@ -1,5 +1,5 @@
 "use client";
-import { phInBand } from "@/lib/draftpunk/brunwater";
+import { phInBand, PH_BAND } from "@/lib/draftpunk/brunwater";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { atSize, calcRecipe, isAid, r1, scaleGravity, scaleRecipe, sgFmt } from "@/lib/draftpunk/calc";
 import { normalize } from "@/lib/draftpunk/defaults";
@@ -284,6 +284,10 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                   {wp.flags.length > 0 && <ul className="dp-rw-flags">{wp.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
                   <h2 className="dp-rw-h dp-rd-sec"><span>Additions</span><small>{r1(c.mashWaterGal + c.spargeWaterGal, 1)} gal {wp.source.name}{c.spargeWaterGal > 0.05 ? "" : " · no sparge"}</small></h2>
                   {adds.length ? adds.map((x) => <div key={x[0]} className="dp-rd-add"><span>{x[0]}</span><b>{x[1]}</b><span>{x[2]}</span></div>) : <p className="dp-rw-note">No additions</p>}
+                  {/* acid or not, said outright (Nick, Dec 6 2026: "let me know… no acid needed… if there is acid, have it below") */}
+                  {wp.ph > 0 && wp.acidMl <= 0 && !(wp.salts.bakingSoda > 0) && (phInBand(wp.ph, wp.targetPh)
+                    ? <p className="dp-rd-noacid">✓ No acid needed: the mash should land at {wp.ph.toFixed(2)}, inside {(wp.targetPh - PH_BAND).toFixed(2)}–{(wp.targetPh + PH_BAND).toFixed(2)}.</p>
+                    : <p className="dp-rd-noacid dp-rw-warn">Mash pH {wp.ph.toFixed(2)} is outside {(wp.targetPh - PH_BAND).toFixed(2)}–{(wp.targetPh + PH_BAND).toFixed(2)}; turn on Work it out under Change for the acid.</p>)}
                 </section>
   );
   // the browser's top (Nick, Dec 6 2026): the name big, the tools in one row just over the recipe card, the right

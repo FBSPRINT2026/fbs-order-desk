@@ -938,3 +938,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 6 12:18pm · 1.3.1194 · Nick · DraftPunk: no acid or baking soda when the mash pH is already inside Bru'n's green range (target ±0.1), and pH shows ✓ anywhere in it; recipe percentages round to the nearest half percent; the brew day bar stays off the recipe pages (timers still run and ring)
 - Dec 6 12:19pm · 1.3.1195 · Nick · DraftPunk recipe water: additions in three columns (what, how much, when) with the amounts lined up down the middle
 - Dec 6 12:20pm · 1.3.1196 · Nick · DraftPunk recipe water: the mineral bars with tick marks are now a plain table (mineral, target, yours, a check or how far off) with sulfate to chloride under it
+- Dec 6 12:20pm · 1.3.1197 · Nick · DraftPunk recipe water: under the additions it says outright when no acid is needed (the mash pH and the green range it's inside); when acid is needed it's an addition row with its amount
