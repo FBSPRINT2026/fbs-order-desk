@@ -259,7 +259,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
     return (
       <>
         <RecipeSheet r={r} c={c} style={style} equip={equip} ro={!owner} sub={sub} goal={goal} banner={slim}
-          recipeId={id} verKey={verKey} onLock={lockIn} onPutBack={restore}
+          recipeId={id} verKey={verKey} shelf={owner ? mine : undefined} onLock={lockIn} onPutBack={restore}
           ver={owner ? { num: lastVer ? lastVer.num : null, pending: pending.length, locked } : undefined}
           verActs={!owner ? [] : !lastVer ? [{ label: "Lock it in as v1", on: lockIn }]
             : locked ? [{ label: "Unlock to change it", on: () => setEditMode(true) }, { label: "Edit the full recipe", on: () => { setEditMode(true); openEditor("Ingredients"); } }]

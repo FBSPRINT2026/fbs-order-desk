@@ -11,6 +11,7 @@ import Icon from "./icons";
 import RecipeMash, { MashLine } from "./RecipeMash";
 import RecipeWater, { WaterIons } from "./RecipeWater";
 import { useVersions, VerChip, VerList, type VerState } from "./RecipeVersions";
+import { shoppingList, type ShelfItem } from "@/lib/draftpunk/brewPlan";
 import { useSticky } from "@/lib/useSticky";
 
 /**
@@ -58,7 +59,24 @@ function useWide() {
   return w;
 }
 
-export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, sub, goal, apply, restore, onEdit, onBrewDay, menu, banner, recipeId, ver, verKey, onLock, onPutBack, verActs }: {
+/** the ferment schedule as a line, like the mash (each step's temperature for its days) */
+function FermentLine({ steps }: { steps: { tempF: number; days: number }[] }) {
+  const total = Math.max(1, steps.reduce((a, s) => a + (s.days || 0), 0));
+  const temps = steps.map((s) => s.tempF), lo = Math.min(...temps) - 4, hi = Math.max(...temps) + 4;
+  const W = 1100, H = 70, x = (d: number) => (d / total) * W, y = (f: number) => 14 + (1 - (f - lo) / (hi - lo || 1)) * (H - 24);
+  const pts: string[] = []; let d = 0;
+  steps.forEach((s, i) => { pts.push(`${x(d) + (i ? 8 : 0)},${y(s.tempF)}`); d += s.days || 0; pts.push(`${x(d)},${y(s.tempF)}`); });
+  let at = 0;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" className="dp-rm-chart">
+      <title>Fermentation temperatures over time</title>
+      <polyline points={pts.join(" ")} fill="none" stroke="#5b8fc2" strokeWidth={2} strokeLinejoin="round" />
+      {steps.map((s, i) => { const x0 = x(at); at += s.days || 0; return <text key={i} x={x0 + 4} y={y(s.tempF) - 5} className="dp-rm-t">{s.tempF}° · {s.days} d</text>; })}
+    </svg>
+  );
+}
+
+export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, sub, goal, apply, restore, onEdit, onBrewDay, menu, banner, recipeId, ver, verKey, onLock, onPutBack, verActs, shelf }: {
   r: Recipe; c: Calc; style?: Style | null; equip: Sys[]; ro: boolean; sub: string; goal: "house" | "competition";
   /** put a changed recipe on the working copy */ apply: (next: Recipe) => void;
   /** put an earlier recipe back (Undo) */ restore: (prev: Recipe) => void;
@@ -66,6 +84,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   /** the recipe's versions (owner only): where it stands, reload key, lock in, put an old one back */
   recipeId?: string; ver?: VerState; verKey?: unknown; onLock?: () => void; onPutBack?: (data: Recipe, num: number) => void;
   /** what the version chip offers right now (unlock, lock in as v2, discard…); All versions is added */ verActs?: { label: string; on: () => void }[];
+  /** the brewer's own ingredients, for what's on hand beside each line (browser page) */ shelf?: ShelfItem[];
 }) {
   const wide = useWide();
   const { vers, brews } = useVersions(ver ? recipeId : undefined, verKey);
@@ -114,6 +133,13 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   const totalLb = grain.reduce((a, f) => a + (f.lb || 0), 0);
   const hopOz = r.hops.reduce((a, h) => a + (h.oz || 0), 0);
   const ferment = r.ferment || [];
+  // what's on the shelf for each line (Nick, Dec 6 2026, layout B): ✓ have it, or how much is short
+  const shop = useMemo(() => (shelf && wide && !viewing ? shoppingList(r, shelf) : null), [shelf, wide, viewing, r]);
+  const onHand = (kind: string, name: string) => {
+    const l = shop?.find((x) => x.kind === kind && x.name.toLowerCase() === name.toLowerCase());
+    if (!l) return null;
+    return l.buy > 0 ? <span className="dp-rd-short">✗ {l.have > 0 ? `short ${r1(l.buy, 2)} ${l.unit}` : "none on hand"}</span> : <span className="dp-rd-have">✓ have {r1(l.have, 2)} {l.unit}</span>;
+  };
   const steps = r.mash.steps || [];
 
   // each number against the style's range: where the range sits on a bar a bit wider than it, and a tick for the recipe
@@ -190,12 +216,12 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
     <section className="dp-rs-card dp-rs-list">
       {sizeSwitch}
       <h2>Grain<small>{amt(totalLb)} lb</small></h2>
-      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
-      {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{amt(f.lb)} lb {f.name}</span><span>mash aid</span></div>)}
+      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""} {onHand("fermentable", f.name)}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
+      {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{amt(f.lb)} lb {f.name} {onHand("fermentable", f.name)}</span><span>mash aid</span></div>)}
       <h2>Hops<small>{amt(hopOz)} oz</small></h2>
-      {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{amt(h.oz)} oz {h.name} {h.alpha}% · {when(h)}</span><span>{h.use === "dry_hop" ? "" : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
+      {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{amt(h.oz)} oz {h.name} {h.alpha}% · {when(h)} {onHand("hop", h.name)}</span><span>{h.use === "dry_hop" ? "" : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
       {r.miscs.length > 0 && <><h2>Other</h2>{r.miscs.map((m) => <div key={m.lid} className="dp-rs-row"><span>{amt(m.amount)} {m.unit} {m.name}</span><span>{m.use}{m.min ? ` ${m.min} min` : ""}</span></div>)}</>}
-      {wide && r.yeasts.length > 0 && <><h2>Yeast</h2><div className="dp-rs-row"><span>{yeastLine}</span><span>{ferment.length ? `${ferment[0].tempF}°${ferment.length > 1 ? ` → ${Math.max(...ferment.map((x) => x.tempF))}°` : ""}` : ""}</span></div></>}
+      {wide && r.yeasts.length > 0 && <><h2>Yeast</h2><div className="dp-rs-row"><span>{yeastLine} {r.yeasts[0] && onHand("yeast", r.yeasts[0].name)}</span><span>{ferment.length ? `${ferment[0].tempF}°${ferment.length > 1 ? ` → ${Math.max(...ferment.map((x) => x.tempF))}°` : ""}` : ""}</span></div></>}
     </section>
   );
   const foot = (
@@ -248,7 +274,6 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
       {wide ? (
         <div className="dp-rd">
           <div className="dp-rd-col">
-            <section className="dp-rs-card dp-rd-nums">{nums}</section>
             {list}
             <div className="dp-rd-two">
               <section className="dp-rs-card">
@@ -266,10 +291,30 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                 <div className="dp-rs-row"><span>Pre-boil {r1(c.preBoilGal, 1)} gal at {sgFmt(c.preBoilGravity)}</span><span>{r1(c.intoFermGal, 1)} into the fermenter</span></div>
               </section>
             </div>
-            {ferment.length > 0 && <section className="dp-rs-card"><div className="dp-rs-row"><span><span className="dp-rd-k">Ferment</span>{ferment.map((x) => `${x.tempF}° ${x.days} days`).join(" → ")}</span><span /></div></section>}
+            {ferment.length > 0 && (
+              <section className="dp-rs-card">
+                <h2 className="dp-rw-h"><span>Ferment</span><small>{ferment.reduce((x, f) => x + (f.days || 0), 0)} days</small></h2>
+                <FermentLine steps={ferment} />
+                <div className="dp-rs-row"><span>{ferment.map((x) => `${x.tempF}° ${x.days} days`).join(" → ")}</span><span>{r.carb?.vols ? `${r1(r.carb.vols, 1)} vol${r.carb.method ? ` · ${r.carb.method}` : ""}` : ""}</span></div>
+              </section>
+            )}
             {foot}
           </div>
           <aside className="dp-rd-side">
+            <section className="dp-rs-card dp-rd-glass">
+              <div className="dp-rd-gtop">
+                <span className="dp-rd-pint" style={{ background: c.color }} aria-label={`Color ${r1(c.srm, 0)} SRM`} />
+                <div>
+                  <div className="dp-rd-og">{sgFmt(c.og)} <small>→ {sgFmt(c.fg)}</small></div>
+                  <div className="dp-rs-sub">{r1(c.abv, 1)}% ABV · {r1(c.ibu, 0)} IBU · {r1(c.srm, 0)} SRM</div>
+                </div>
+              </div>
+              <div className="dp-rs-row"><span>Pre-boil</span><span>{r1(c.preBoilGal, 1)} gal at {sgFmt(c.preBoilGravity)}</span></div>
+              <div className="dp-rs-row"><span>Into the fermenter</span><span>{r1(c.intoFermGal, 1)} gal</span></div>
+              <div className="dp-rs-row"><span>Boil · efficiency</span><span>{r.equipment.boilMin} min · {r1(c.brewhouseEff, 0)}%</span></div>
+              <div className="dp-rs-row"><span>BU:GU · calories</span><span>{r1(c.buGu, 2)} · {r1(c.calories, 0)} / 12 oz</span></div>
+              {r.carb?.vols ? <div className="dp-rs-row"><span>Carbonation</span><span>{r1(r.carb.vols, 1)} vol{r.carb.method ? ` · ${r.carb.method}` : ""}</span></div> : null}
+            </section>
             <section className="dp-rs-card">
               <h2 className="dp-rw-h"><span>{style ? `Style · ${style.name}` : "Style"}</span></h2>
               {style ? (["og", "fg", "ibu", "srm", "abv"] as const).map((k) => {

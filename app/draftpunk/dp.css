@@ -856,3 +856,12 @@
 .dp-rs-head-ph h1 { font-size: clamp(22px, 6.8vw, 30px); hyphens: none; overflow-wrap: normal; line-height: 1.15; letter-spacing: -.01em; }
 .dp-rs > .dp-rs-tabs { grid-column: 1 / -1; margin-top: 0; }
 .dp-vc-say { padding: 6px 10px 4px; font-size: 12.5px; color: var(--dp-mute); }
+/* layout B's right column (Nick, Dec 6 2026): the beer's glass and its numbers on top; on-hand beside each line */
+.dp-rd-gtop { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; }
+.dp-rd-pint { flex: none; width: 52px; height: 74px; border-radius: 4px 4px 12px 12px; border: 2px solid var(--dp-line); box-shadow: inset 0 12px 0 #f4ead9; }
+.dp-rd-og { font-size: 30px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dp-rd-og small { font-size: 16px; font-weight: 400; color: var(--dp-mute); }
+.dp-rd-glass .dp-rs-row { font-size: 14px; }
+.dp-rd-have, .dp-rd-short { margin-left: 6px; font-size: 12.5px; white-space: nowrap; }
+.dp-rd-have { color: var(--dp-mute); }
+.dp-rd-short { color: #b7740f; }
