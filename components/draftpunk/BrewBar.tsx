@@ -167,7 +167,15 @@ export default function BrewBar() {
 
   // the dark block: a countdown, or the step and its button
   let block;
-  if (t && (t.endsAt || leftOf(t, now) > 0)) {
+  if (t && t.boil && !t.endsAt && leftOf(t, now) > 0) {
+    // a paused boil (the chiller went in): one big Resume once it's rolling again
+    block = (
+      <div className="dp-bb-blk dp-bb-idle">
+        <span className="dp-bb-st"><span className="dp-bb-k">BOIL PAUSED · {mmss(leftOf(t, now))} LEFT</span><b>Back to a rolling boil?</b><span className="dp-bb-br">The clock waits while the chiller heats up</span></span>
+        <button type="button" className="dp-bb-go" onClick={() => { update((x) => ({ ...x, timers: x.timers.map((y) => (y.id === t.id ? { ...y, endsAt: Date.now() + y.left * 1000 } : y)) })); log("Boil back on: clock running again"); }}>It&apos;s boiling · resume</button>
+      </div>
+    );
+  } else if (t && (t.endsAt || leftOf(t, now) > 0)) {
     const left = leftOf(t, now);
     let label = `${t.title.toUpperCase()} ENDS IN`, big = left, total = t.total, totalLeft = left, marks: number[] = [], nxt = steps[steps.findIndex((x) => x.id === t.id) + 1]?.title || "", phase = t.title;
     if (t.boil) {
@@ -241,7 +249,12 @@ export default function BrewBar() {
         </div>
       )}
       {due.map((a) => (
-        <div key={a.id} className="dp-bb-due"><span>Add now: {a.detail}</span><button type="button" onClick={() => { update((x) => ({ ...x, ack: { ...(x.ack || {}), [a.id]: true } })); log(`Added: ${a.detail}`); }}>Added</button></div>
+        <div key={a.id} className="dp-bb-due"><span>Add now: {a.detail}</span><button type="button" onClick={() => {
+          // the chiller going in knocks the boil down: the boil clock waits until it's boiling again (Nick, Dec 6 2026)
+          const chill = /chiller/i.test(a.detail || "");
+          update((x) => ({ ...x, ack: { ...(x.ack || {}), [a.id]: true }, timers: chill ? x.timers.map((y) => (y.boil && y.endsAt ? { ...y, left: Math.max(0, (y.endsAt - Date.now()) / 1000), endsAt: null } : y)) : x.timers }));
+          log(`Added: ${a.detail}${chill ? " · boil clock paused until it boils again" : ""}`);
+        }}>Added</button></div>
       ))}
       {sheet === "rec" && <RecordSheet brew={brew} cur={cur} steps={steps} onClose={() => setSheet("")} />}
       {sheet === "recipe" && <RecipeSheet brew={brew} onClose={() => setSheet("")} />}
