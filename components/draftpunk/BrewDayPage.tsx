@@ -1,4 +1,5 @@
 "use client";
+import { dpPushKey, dpSavePushSub } from "@/app/draftpunk/actions";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Recipe, Weather } from "@/lib/draftpunk/types";
 import { calcRecipe, r1 } from "@/lib/draftpunk/calc";
@@ -55,6 +56,7 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
   );
   return (
     <div className="dp-bdp">
+      <PhoneAlerts />
       {task ? (
         <section className="dp-card dp-bdp-task">
           <button type="button" className="dp-bdp-back" onClick={() => setOpen("")}>‹ Tasks</button>
@@ -130,5 +132,50 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Timer alerts on this phone (Nick, Dec 6 2026): one tap turns them on for the home-screen app; then every timer and
+ * boil addition buzzes the phone when it's due, even with Draft Punk closed. Hidden once on.
+ */
+function PhoneAlerts() {
+  const [st, setSt] = useState<"" | "on" | "off" | "blocked" | "no">("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  useEffect(() => {
+    (async () => {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setSt("no");
+      if (Notification.permission === "denied") return setSt("blocked");
+      const reg = await navigator.serviceWorker.getRegistration("/").catch(() => undefined);
+      const sub = await reg?.pushManager.getSubscription().catch(() => null);
+      setSt(sub && Notification.permission === "granted" ? "on" : "off");
+    })();
+  }, []);
+  if (st === "" || st === "on") return null;
+  const turnOn = async () => {
+    setBusy(true); setErr("");
+    try {
+      const k = await dpPushKey();
+      if (!k.ok) throw new Error(k.error);
+      const p = await Notification.requestPermission();
+      if (p !== "granted") { setSt(p === "denied" ? "blocked" : "off"); setBusy(false); return; }
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+      const b64 = k.key.replace(/-/g, "+").replace(/_/g, "/"), raw = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+      const key = new Uint8Array([...raw].map((c) => c.charCodeAt(0)));
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+      const r = await dpSavePushSub(sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }, /iPhone/.test(navigator.userAgent) ? "iPhone (Draft Punk)" : "Draft Punk");
+      if (!r.ok) throw new Error(r.error);
+      setSt("on");
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setBusy(false);
+  };
+  return (
+    <section className="dp-card dp-bdp-alerts">
+      <b>Timer alerts on this phone</b>
+      <span className="dp-dim">{st === "no" ? "Open Draft Punk from its Home Screen icon, then turn them on here: Safari tabs can't get alerts." : st === "blocked" ? "Alerts are blocked for Draft Punk: turn them on in the phone's Settings → Notifications → Draft Punk." : "Every timer and boil addition buzzes the phone when it's due, even when you're in another app."}</span>
+      {st === "off" && <button type="button" className="dp-btn dp-go" disabled={busy} onClick={turnOn}>{busy ? "Turning on…" : "Turn on alerts"}</button>}
+      {err && <span className="dp-red">{err}</span>}
+    </section>
   );
 }

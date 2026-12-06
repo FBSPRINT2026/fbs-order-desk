@@ -185,3 +185,40 @@ export async function removePost(id: string): Promise<{ ok: boolean; msg?: strin
   const { error } = await db.from("dp_posts").update({ removed_at: new Date().toISOString() }).eq("id", id);
   return error ? { ok: false, msg: error.message } : { ok: true };
 }
+
+// ---------- brew-day timer alerts on the phone (Nick, Dec 6 2026: "show the brew day timer if you navigate outside") ----------
+/** the push key, to turn alerts on in this phone's home-screen app */
+export async function dpPushKey() {
+  const { vapidKeys } = await import("@/lib/push");
+  const me = await getBrewer();
+  if (!me.userId) return { ok: false as const, error: "Sign in first" };
+  return { ok: true as const, key: (await vapidKeys(createAdminClient())).publicKey };
+}
+/** this phone gets the brewer's alerts */
+export async function dpSavePushSub(sub: { endpoint: string; keys: { p256dh: string; auth: string } }, device: string) {
+  const me = await getBrewer();
+  if (!me.userId || !me.email) return { ok: false as const, error: "Sign in first" };
+  if (!/^https:\/\//.test(sub?.endpoint || "") || !sub.keys?.p256dh || !sub.keys?.auth) return { ok: false as const, error: "That browser didn't give a usable subscription." };
+  const admin = createAdminClient();
+  const { error } = await admin.from("push_subs").upsert({ email: me.email.toLowerCase(), endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, device: device.slice(0, 80), last_error: null }, { onConflict: "endpoint" });
+  if (error) return { ok: false as const, error: error.message };
+  const { pushTo } = await import("@/lib/push");
+  await pushTo(admin, me.email, { title: "Draft Punk", body: "Timer alerts are on for this phone.", url: "/draftpunk", tag: "dp-test" });
+  return { ok: true as const };
+}
+/** the brew's timers as they stand now: what's due and when; anything not listed (paused, done, ended) is dropped */
+export async function dpSyncTimerAlerts(brewId: string, alerts: { key: string; fireAt: number; title: string; body: string }[]) {
+  const me = await getBrewer();
+  if (!me.userId || !me.email) return { ok: false as const };
+  const admin = createAdminClient();
+  const { data: b } = await admin.from("dp_brews").select("id").eq("id", brewId).eq("owner_id", me.userId).maybeSingle();
+  if (!b) return { ok: false as const };
+  // the key carries the time it fires: a timer moved (+5 min, paused and resumed) is a new alert and the old one goes;
+  // one already sent is never sent again
+  const keep = alerts.filter((a) => a.fireAt > Date.now() - 30000).slice(0, 40).map((a) => ({ ...a, key: `${a.key}@${Math.round(a.fireAt / 1000)}` }));
+  const { data: open } = await admin.from("dp_timer_alerts").select("key").eq("brew_id", brewId).is("sent_at", null);
+  const drop = (open || []).map((x) => x.key as string).filter((k) => !keep.some((a) => a.key === k));
+  if (drop.length) await admin.from("dp_timer_alerts").delete().eq("brew_id", brewId).is("sent_at", null).in("key", drop);
+  if (keep.length) await admin.from("dp_timer_alerts").upsert(keep.map((a) => ({ owner_id: me.userId, email: me.email.toLowerCase(), brew_id: brewId, key: a.key, fire_at: new Date(a.fireAt).toISOString(), title: a.title.slice(0, 120), body: a.body.slice(0, 300), url: `/draftpunk/brews/${brewId}`, })), { onConflict: "brew_id,key", ignoreDuplicates: true });
+  return { ok: true as const };
+}

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { normalize } from "@/lib/draftpunk/defaults";
 import { calcRecipe, r1, sgFmt } from "@/lib/draftpunk/calc";
 import { shrinkPhoto } from "@/lib/draftpunk/photo";
+import { dpSyncTimerAlerts } from "@/app/draftpunk/actions";
 import type { Recipe } from "@/lib/draftpunk/types";
 import type { BrewStep } from "@/lib/draftpunk/steps";
 import { setBrewPlace, weatherNow, wxText, advise, alarm, dayKey, daySteps, leftOf, logToBrew, mmss, notify, readings, suggestFor, useDayState, type DayState, type ReadKey, type Reading } from "@/lib/draftpunk/brewDayState";
@@ -107,6 +108,27 @@ export default function BrewBar() {
       ...(advance ? { done: { ...x.done, [advance.id]: true }, cur: Math.min(steps.length - 1, x.cur + 1), ack: { ...(x.ack || {}), timerDone: true } } : {}) }));
     if (advance) log(`Done: ${advance.title}`, undefined, advance);
   }, [now, s.timers, s.called, s.cur, boilT, adds, steps, brew, update, log]);
+
+  // the phone is told about every running timer and boil addition, so it buzzes even outside the app (Nick, Dec 6 2026:
+  // "I was just on Amazon and I lost track of time"): sent whenever they change, the server pushes each when it's due
+  const alertList = useMemo(() => {
+    if (!brew) return [];
+    const out: { key: string; fireAt: number; title: string; body: string }[] = [];
+    for (const t of s.timers) {
+      if (!t.endsAt) continue;
+      const i = steps.findIndex((x) => x.id === t.id), nx = steps[i + 1];
+      out.push({ key: `t:${t.id}`, fireAt: t.endsAt, title: `${t.boil ? "Boil" : t.title} is done`, body: nx ? `Next: ${short(nx.title)}${nx.brief ? ` · ${nx.brief}` : ""}` : "Open Draft Punk for the next step" });
+      if (t.boil) for (const a of adds) if (a.at != null && !s.called[`add:${a.id}`] && a.at > 0) out.push({ key: `add:${a.id}`, fireAt: t.endsAt - a.at * 60000, title: `${a.at} min left: add now`, body: a.detail || a.title });
+    }
+    return out;
+  }, [brew, s.timers, s.called, steps, adds]);
+  const alertSig = JSON.stringify(alertList.map((a) => [a.key, a.fireAt]));
+  useEffect(() => {
+    if (!brew) return;
+    const t = setTimeout(() => { dpSyncTimerAlerts(brew.id, alertList).catch(() => {}); }, 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brew?.id, alertSig]);
 
   if (!brew) return null;
   // not over the recipes (Nick, Dec 6 2026: "when you're in My Recipes… you shouldn't get this thing on the top. That's
