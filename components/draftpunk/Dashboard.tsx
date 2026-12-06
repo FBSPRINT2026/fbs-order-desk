@@ -151,6 +151,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   const router = useRouter();
   const [going, setGoing] = useState(false);
   const today = useMemo(() => { const td = todayLocal(); return brews.find((b) => !b.measured?.day?.startedAt && !b.measured?.day?.finishedAt && (b.status === "planned" ? b.brewed_on <= td : b.brewed_on === td)); }, [brews]);
+  const brewing = useMemo(() => brews.find((b) => b.measured?.day?.startedAt && !b.measured?.day?.finishedAt && daysSince(b.brewed_on) <= 2), [brews]);
   const todayCalc = useMemo(() => { if (!today) return null; try { return calcRecipe(normalize(today.recipe_snapshot)); } catch { return null; } }, [today]);
   const ideas = useMemo(() => {
     const out: { text: string; btn: string; href: string }[] = [];
@@ -282,7 +283,14 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   );
   // today's brew day leads the dashboard, big (Nick, Dec 6 2026: "bold fun, today's brew day, let's get started… that's
   // what starts the whole day"): a brew set for today (planned for today or earlier, or made for today) not started yet
-  const hero = today ? (
+  const hero = !today && brewing ? (
+    <section className="dp-dbh">
+      <div className="dp-dbh-k">Brewing now</div>
+      <h2>{brewing.recipe_snapshot?.name || "Brew"}</h2>
+      <p>Started {new Date(brewing.measured!.day!.startedAt!).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>
+      <Link className="dp-dbh-go" style={{ display: "block", textAlign: "center", marginTop: 14, textDecoration: "none" }} href={`/draftpunk/brews/${brewing.id}`}>Back to the brew day</Link>
+    </section>
+  ) : today ? (
     <section className="dp-dbh">
       <span className="dp-dbh-glass" style={{ background: todayCalc?.color || "#b8571a" }} aria-hidden="true" />
       <div className="dp-dbh-k">Today&apos;s brew day</div>

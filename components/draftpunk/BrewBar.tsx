@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { normalize } from "@/lib/draftpunk/defaults";
@@ -58,6 +58,7 @@ const nextName = (st?: BrewStep) => (!st ? "NEXT STEP" : /mash ?out/i.test(st.ti
 export default function BrewBar() {
   const brew = useActiveBrew();
   const path = usePathname() || "";
+  const router = useRouter();
   const { steps, adds } = useMemo(() => (brew ? daySteps(brew.r) : { steps: [] as BrewStep[], adds: [] as BrewStep[] }), [brew]);
   const [s, update] = useDayState(brew ? dayKey(brew.id) : null);
   const [wBusy, setWBusy] = useState(false);
@@ -102,9 +103,14 @@ export default function BrewBar() {
       const k = `add:${a.id}`;
       if (a.at! * 60 < boilT.total && leftOf(boilT, now) <= a.at! * 60 && !called[k]) { called[k] = true; fire.push(`Add now: ${a.detail}`); }
     }
-    if (!fire.length) return;
-    alarm(fire.length > 1 ? 5 : 3); fire.forEach(notify);
-    update((x) => ({ ...x, called, timers: x.timers.map((t) => (t.endsAt && (t.endsAt - Date.now()) / 1000 <= 0 ? { ...t, endsAt: null, left: 0 } : t)),
+    // a timer that's run out is always put away, even if it rang before (Nick, Dec 6 2026: stuck on "TIME'S UP 0:00"
+    // after the yeast scavenge): its step moves on once
+    const stale = s.timers.filter((t) => t.endsAt && leftOf(t, now) <= 0);
+    if (!fire.length && !stale.length) return;
+    if (!advance) for (const t of stale) { const st = steps.find((x) => x.id === t.id); if (st && steps[s.cur]?.id === st.id && !s.done[st.id]) advance = st; }
+    if (fire.length) { alarm(fire.length > 1 ? 5 : 3); fire.forEach(notify); }
+    const gone = new Set(stale.map((t) => t.id));
+    update((x) => ({ ...x, called, timers: x.timers.map((t) => (t.endsAt && (gone.has(t.id) || t.endsAt <= Date.now()) ? { ...t, endsAt: null, left: 0 } : t)),
       ...(advance ? { done: { ...x.done, [advance.id]: true }, cur: Math.min(steps.length - 1, x.cur + 1), ack: { ...(x.ack || {}), timerDone: true } } : {}) }));
     if (advance) log(`Done: ${advance.title}`, undefined, advance);
   }, [now, s.timers, s.called, s.cur, boilT, adds, steps, brew, update, log]);
@@ -134,6 +140,9 @@ export default function BrewBar() {
   // not over the recipes (Nick, Dec 6 2026: "when you're in My Recipes… you shouldn't get this thing on the top. That's
   // for brew days"): the timers still run and ring; the bar is back on any other page
   if (onRecipes(path)) return null;
+  // the bar takes you back into the brew from anywhere (Nick, Dec 6 2026: "click it at the top, it should take you back
+  // into the recipe and go to the next steps"); on the brew page it opens the timer's controls
+  const onBrew = path.startsWith(`/draftpunk/brews/${brew.id}`);
   const where = (brew.measured.day as { place?: string } | undefined)?.place;
   // the whole day's clock, small (Nick, Dec 6 2026: "a total brew day time… a very minor part")
   const t0 = Date.parse(((brew.measured.day as { startedAt?: string } | undefined)?.startedAt) || "");
@@ -179,7 +188,7 @@ export default function BrewBar() {
     }
     const pct = Math.max(0, Math.min(100, ((total - totalLeft) / Math.max(total, 1)) * 100));
     block = (
-      <button type="button" className="dp-bb-blk dp-bb-run" onClick={() => setCtl((v) => !v)}>
+      <button type="button" className="dp-bb-blk dp-bb-run" onClick={() => (onBrew ? setCtl((v) => !v) : router.push(`/draftpunk/brews/${brew.id}`))}>
         <span className="dp-bb-cd"><span className="dp-bb-k">{left <= 0 ? "TIME'S UP" : label}</span><b>{mmss(big)}</b></span>
         <span className="dp-bb-tr">
           <span className="dp-bb-tl"><span>{phase}</span><span><b>{mmss(totalLeft)}</b> left of {mmss(total)}</span></span>
@@ -205,7 +214,7 @@ export default function BrewBar() {
   } else if (cur) {
     block = (
       <div className="dp-bb-blk dp-bb-idle">
-        <span className="dp-bb-st"><span className="dp-bb-k">{s.ack?.timerDone ? "TIMER DONE · NEXT STEP" : `STEP ${s.cur + 1} · NOW`}</span><b>{short(cur.title)}{cur.min ? ` · ${cur.min} min` : ""}</b>{cur.brief && <span className="dp-bb-br">{cur.brief}</span>}</span>
+        <span className="dp-bb-st" role={onBrew ? undefined : "link"} onClick={onBrew ? undefined : () => router.push(`/draftpunk/brews/${brew.id}`)} style={onBrew ? undefined : { cursor: "pointer" }}><span className="dp-bb-k">{s.ack?.timerDone ? "TIMER DONE · NEXT STEP" : `STEP ${s.cur + 1} · NOW`}</span><b>{short(cur.title)}{cur.min ? ` · ${cur.min} min` : ""}</b>{cur.brief && <span className="dp-bb-br">{cur.brief}</span>}</span>
         {cur.min ? <button type="button" className="dp-bb-go" onClick={() => start(cur)}>Start</button> : <button type="button" className="dp-bb-go" onClick={() => doneStep(cur)}>Done</button>}
       </div>
     );
