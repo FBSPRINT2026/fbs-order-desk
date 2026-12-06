@@ -219,8 +219,8 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
             {!list.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on the shelf here. <Link href="/draftpunk/inventory">Ingredients</Link></p>}
             <div className="dp-dash-inv">
               {groupShelf(list).map(({ group, items: gi }) => <div key={group}><div className="dp-dash-grp">{group}</div>{gi.map((i) => { const n = Number(i.in_stock || 0), key = `${i.kind}|${lc(i.name)}`, need = needs.get(key) || 0, low = need > 0 && (haveAll.get(key) || 0) < need; const aa = i.data?.alpha ?? i.data?.aa; return (
-                <div key={i.id} className="dp-dash-it"><span className="dp-dash-in">{i.name}{i.kind === "hop" && i.data?.year ? <em> {String(i.data.year)}</em> : null}</span><span className="dp-dash-iq" style={low ? { color: "#d97706" } : undefined}>{Math.round(n * 100) / 100} {i.kind === "misc" ? String(i.data?.unit || "") : UNIT[i.kind]}{low ? " · low" : ""}</span>
-                  {i.kind === "fermentable" && need > 0 ? <span className="dp-dash-bar" title={need ? `One batch uses ${Math.round(need * 100) / 100} lb` : "No recipe uses this yet"}><i style={{ width: `${need ? Math.min(100, (n / (need * 3)) * 100) : 0}%`, background: low ? "#d97706" : "#d9b25e" }} /></span> : aa != null ? <span className="dp-dim" style={{ fontSize: 12 }}>{String(aa)}% AA</span> : null}</div>
+                <div key={i.id} className="dp-dash-it"><span className="dp-dash-in">{i.name}{i.kind === "hop" && i.data?.year ? <em> {String(i.data.year)}</em> : null}</span><span className="dp-dash-iq">{Math.round(n * 100) / 100} {i.kind === "misc" ? String(i.data?.unit || "") : UNIT[i.kind]}</span>
+                  {aa != null ? <span className="dp-dim" style={{ fontSize: 12 }}>{String(aa)}% AA</span> : null}</div>
               ); })}</div>)}
             </div>
           </section>

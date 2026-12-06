@@ -144,3 +144,8 @@ export function chamberTileSvg(c: ChamberCard) {
  <g transform="translate(${(W - 200 * 0.95) / 2} 86) scale(.95)" ${b ? "" : `opacity=".55"`}><g transform="translate(${cx} ${by}) scale(${k}) translate(${-cx} ${-by})">${DRAW[c.vessel](b ? b.color : null, b ? b.level : 0, !!b?.busy)}</g></g>
  ${body}</svg>`;
 }
+
+/** Just the fermenter drawing, in a 200×200 box, for small chamber cards. */
+export function vesselArt(v: Vessel, color: string | null, level = 0, busy = false) {
+  return `<g transform="translate(${cx} ${by}) scale(${GROW[v]}) translate(${-cx} ${-by})">${DRAW[v](color, level, busy)}</g>`;
+}
