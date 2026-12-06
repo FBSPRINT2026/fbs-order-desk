@@ -149,3 +149,23 @@ export function chamberTileSvg(c: ChamberCard) {
 export function vesselArt(v: Vessel, color: string | null, level = 0, busy = false) {
   return `<g transform="translate(${cx} ${by}) scale(${GROW[v]}) translate(${-cx} ${-by})">${DRAW[v](color, level, busy)}</g>`;
 }
+
+/**
+ * One chamber as a wide card, the same size full or empty (Nick, Dec 6 2026: the Fermenting page shows the four
+ * chambers two to a row): a chamber with beer is the dashboard's drawn card; an empty one keeps its fermenter, faded,
+ * with its temperature and + Start a brew.
+ */
+export function chamberCardSvg(c: ChamberCard) {
+  if (c.beer) return `<svg viewBox="0 0 ${CARD_W} ${CARD_H}" width="100%" style="display:block;height:auto">${full(c)}</svg>`;
+  const P = 18, W = CARD_W, k = GROW[c.vessel];
+  return `<svg viewBox="0 0 ${W} ${CARD_H}" width="100%" style="display:block;height:auto">
+ <rect x="1" y="1" width="${W - 2}" height="${CARD_H - 2}" rx="16" fill="var(--dp-card,#fff)" stroke="var(--dp-line,#d6dce1)" stroke-width="1.5" stroke-dasharray="6 5"/>
+ <text x="${P}" y="30" ${F} font-size="13" font-weight="800" letter-spacing="1.4" fill="currentColor">${esc(c.name.toUpperCase())}</text>
+ <text x="${W - P}" y="38" ${F} text-anchor="end" font-size="30" font-weight="800" fill="#8a8378">${t1(c.temp)}°</text>
+ ${c.set != null ? `<g data-set="1" style="cursor:pointer"><rect x="${W - P - 72}" y="45" width="72" height="22" rx="11" fill="#f0ede8"/><text x="${W - P - 36}" y="60" ${F} text-anchor="middle" font-size="11.5" font-weight="800" fill="#6f685e">SET ${Math.round(c.set)}° ✎</text></g>` : ""}
+ <g transform="translate(12 62) scale(.9)" opacity=".5"><g transform="translate(${cx} ${by}) scale(${k}) translate(${-cx} ${-by})">${DRAW[c.vessel](null, 0, false)}</g></g>
+ <text x="212" y="110" ${F} font-size="26" font-weight="800" fill="#8a8378">Empty</text>
+ <text x="212" y="134" ${F} font-size="13" fill="#6f685e">${c.set != null ? `Holding ${Math.round(c.set)}°` : c.temp != null ? "Room temp" : "No Inkbird yet"}</text>
+ <a href="/draftpunk/r/new"><rect x="212" y="160" width="136" height="36" rx="9" fill="none" stroke="#c9690a" stroke-width="1.5"/><text x="280" y="183" ${F} text-anchor="middle" font-size="14" font-weight="800" fill="#c9690a">+ Start a brew</text></a>
+</svg>`;
+}
