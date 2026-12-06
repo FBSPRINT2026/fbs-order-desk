@@ -1311,3 +1311,5 @@
 .dp-bdp-all li.cur button { color: var(--dp-acc, #c9690a); font-weight: 800; }
 .dp-bdp-all small { color: var(--dp-mute); }
 .dp-bl-logph { display: block; width: 120px; border-radius: 8px; margin-top: 4px; }
+.dp-bdp-wx { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; color: var(--dp-mute); padding: 0 4px; }
+.dp-bdp-wx b { color: var(--dp-text); }

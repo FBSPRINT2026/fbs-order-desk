@@ -230,7 +230,13 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
           <button type="button" className="dp-btn dp-go dp-big-btn" onClick={startDay}>▶ Start brew day</button>
         </section>
       )}
-      {walking && <BrewDayPage brewId={id} r={r} stepExtra={stepExtra} endExtra={finishCard} />}
+      {walking && <BrewDayPage brewId={id} r={r} stepExtra={stepExtra} endExtra={finishCard} onWeather={async (w) => {
+        // the weather goes on the brew's recipe (it sets the boil-off and so the volumes) and in what was measured
+        const next = { ...r, weather: w };
+        setR(next); setMv({ weather: w });
+        await createClient().from("dp_brews").update({ recipe_snapshot: next }).eq("id", id);
+        window.dispatchEvent(new Event("dp-brewday-changed"));
+      }} />}
       {day.finishedAt && (
         <Win title={`🔒 Brewed ${fmtDate(row.brewed_on)}`} note={`started ${clock(day.startedAt)} · finished ${clock(day.finishedAt)}`}>
           {/* exactly what happened, in order (the bar's record); older brews show their step times and notes */}

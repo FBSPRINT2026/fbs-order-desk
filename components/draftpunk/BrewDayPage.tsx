@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Recipe } from "@/lib/draftpunk/types";
+import type { Recipe, Weather } from "@/lib/draftpunk/types";
+import { calcRecipe, r1 } from "@/lib/draftpunk/calc";
 import type { BrewStep } from "@/lib/draftpunk/steps";
 import { dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDayState } from "@/lib/draftpunk/brewDayState";
 
@@ -10,7 +11,14 @@ import { dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDayState } from
  * additions, and every step to jump to. The bar on top runs the timers and moves the day on; this page and the bar
  * share one state, and everything done here is written to the brew's record.
  */
-export default function BrewDayPage({ brewId, r, stepExtra, endExtra }: { brewId: string; r: Recipe; stepExtra?: (st: BrewStep) => ReactNode; endExtra?: ReactNode }) {
+/** the weather where the brewing happens (Open-Meteo: free, no key) */
+async function fetchWeather(place: { lat: number; lon: number }): Promise<Weather> {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(3)}&longitude=${place.lon.toFixed(3)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+  const j = await (await fetch(u)).json();
+  return { tempF: Math.round(j.current.temperature_2m), rh: Math.round(j.current.relative_humidity_2m), windMph: Math.round(j.current.wind_speed_10m) };
+}
+
+export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather }: { brewId: string; r: Recipe; stepExtra?: (st: BrewStep) => ReactNode; endExtra?: ReactNode; onWeather?: (w: Weather) => void }) {
   const { steps, adds } = useMemo(() => daySteps(r), [r]);
   const tasks = useMemo(() => dayTasks(r), [r]);
   const [s, update] = useDayState(dayKey(brewId));
@@ -26,6 +34,13 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra }: { brewId
   const tick = (tid: string, iid: string, v: boolean) => update((x) => ({ ...x, tasks: { ...(x.tasks || {}), [tid]: { ...(x.tasks?.[tid] || {}), [iid]: v } } }));
   const task = tasks.find((t) => t.id === open);
   const boilLeft = boilT ? leftOf(boilT, now) : undefined;
+  // today's weather sets the boil-off outside (Nick, Dec 6 2026: "you can see the temperature from today… include all that"):
+  // read once when the day starts, again with Update before the boil
+  const place = r.equipment.place;
+  const [wBusy, setWBusy] = useState(false);
+  const getWeather = () => { if (!place || !onWeather) return; setWBusy(true); fetchWeather(place).then(onWeather).catch(() => {}).finally(() => setWBusy(false)); };
+  useEffect(() => { if (!r.weather && !r.equipment.indoors) getWeather(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const boilOff = useMemo(() => calcRecipe(r).boilOffGal, [r]);
 
   return (
     <div className="dp-bdp">
@@ -50,6 +65,9 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra }: { brewId
               )}
               {stepExtra?.(cur)}
             </section>
+          )}
+          {!r.equipment.indoors && (
+            <div className="dp-bdp-wx"><span>{r.weather ? <>Outside{place ? ` in ${place.name.split(",")[0]}` : ""}: <b>{r.weather.tempF}°F · {r.weather.rh}% · {r.weather.windMph} mph</b> · boil-off {r1(boilOff, 2)} gal/hr</> : "Getting today's weather…"}</span>{place && onWeather && <button type="button" className="dp-linkbtn" disabled={wBusy} onClick={getWeather}>{wBusy ? "…" : "Update"}</button>}</div>
           )}
           {!!tasks.length && (
             <section className="dp-card dp-bdp-tasks">
