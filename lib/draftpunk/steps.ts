@@ -5,7 +5,8 @@
 import { calcRecipe, co2Harvest, fullVolume, infusionQt, isMashed, kegPsi, primingOz, r1, sgFmt, SALT_LABEL, spundPlan, waterSplit } from "./calc";
 import type { Recipe } from "./types";
 
-export type BrewStep = { id: string; phase: "prep" | "mash" | "boil" | "chill" | "ferment" | "package"; title: string; detail?: string; min?: number; /** boil timer: minutes left in the boil when this happens */ at?: number };
+export type BrewStep = { id: string; phase: "prep" | "mash" | "boil" | "chill" | "ferment" | "package"; title: string; detail?: string; min?: number; /** boil timer: minutes left in the boil when this happens */ at?: number;
+  /** what to put in or do, short, for the brew-day bar (Nick, Dec 6 2026: "add that to the brew timer") */ brief?: string };
 
 const amt = (n: number, unit: string) => `${r1(n, n < 1 ? 2 : 1)} ${unit}`;
 
@@ -31,11 +32,12 @@ export function brewSteps(r: Recipe): BrewStep[] {
     // the pot, hoses, pump or RIMS tube on the way to the mash (Nick, Dec 2 2026)
     const intoMash = r.mash.sparge === "none" || r.type === "biab" ? c.mashWaterGal : (r.mash.ratio * c.totalGrainLb) / 4;
     const lost = e.transferGal || 0, fill = intoMash + lost, pot = e.heatPot || "pot";
-    if (lodo && e.deox === "yeast") add({ phase: "mash", title: `LODO: fill the ${pot} with ${amt(fill, "gal")} of water (measured in the ${pot}) and warm it to 95–100°F`, detail: `Add ${Math.round(fill * 2)} g bread yeast (2 g a gallon, the low-oxygen brewers' dose for a 30-minute scavenge; the same weight of sugar, if you use any, gets it working faster), stir gently and rest 30 minutes: the yeast eats the oxygen. Then heat it without splashing (the heat kills the yeast)`, min: 30 });
+    if (lodo && e.deox === "yeast") add({ phase: "mash", title: `LODO: fill the ${pot} with ${amt(fill, "gal")} of water (measured in the ${pot}) and warm it to 95–100°F`, brief: `Add ${Math.round(fill * 2)} g bread yeast, stir gently, lid on`, detail: `Add ${Math.round(fill * 2)} g bread yeast (2 g a gallon, the low-oxygen brewers' dose for a 30-minute scavenge; the same weight of sugar, if you use any, gets it working faster), stir gently and rest 30 minutes: the yeast eats the oxygen. Then heat it without splashing (the heat kills the yeast)`, min: 30 });
     else if (lodo) add({ phase: "mash", title: `LODO: boil the ${amt(fill, "gal")} of strike water 5 minutes to drive out oxygen, then chill it to strike temperature`, detail: "Add the metabisulfite (and salts) once it's cooled; stir gently, no splashing" });
     add({ phase: "mash", title: `Heat ${amt(fill, "gal")} of strike water in the ${pot} to ${r1(c.strikeTempF, 0)}°F`,
+      brief: [...saltList(split.mash), split.lacticMl ? `${r1(split.lacticMl, 1)} ml lactic` : "", split.phosphoricMl ? `${r1(split.phosphoricMl, 1)} ml phosphoric` : "", lodo && c.waterPlan.smbG > 0 ? `${r1(c.waterPlan.smbG, 1)} g SMB last` : ""].filter(Boolean).join(" · ") || undefined,
       detail: [`measured in the ${pot}`, lost ? `about ${amt(lost, "gal")} stays in the ${pot}, hoses and pump on the way, so ${amt(intoMash, "gal")} reaches the mash` : "", r.water.source.name, ...saltList(split.mash), split.lacticMl ? `${r1(split.lacticMl, 1)} ml lactic acid (${split.acidStrength}%)` : "", split.phosphoricMl ? `${r1(split.phosphoricMl, 1)} ml phosphoric acid (${split.acidStrength}%)` : "", lodo ? "metabisulfite last, right before it goes in" : ""].filter(Boolean).join(" · ") });
-    add({ phase: "mash", title: lodo ? `Underlet: pump the water up through ${amt(c.totalGrainLb, "lb")} of grain` : `Mash in ${amt(c.totalGrainLb, "lb")} of grain`, detail: `Aim for ${first ? first.tempF : 152}°F · expected mash pH ${r1(c.mashPh, 2)}${lodo ? " · mash cap on, recirculate gently below the surface" : ""}` });
+    add({ phase: "mash", title: lodo ? `Underlet: pump the water up through ${amt(c.totalGrainLb, "lb")} of grain` : `Mash in ${amt(c.totalGrainLb, "lb")} of grain`, brief: `Aim for ${first ? first.tempF : 152}°F`, detail: `Aim for ${first ? first.tempF : 152}°F · expected mash pH ${r1(c.mashPh, 2)}${lodo ? " · mash cap on, recirculate gently below the surface" : ""}` });
     let waterQt = r.mash.ratio * c.totalGrainLb;
     r.mash.steps.forEach((s, i) => {
       if (i > 0 && s.kind === "infusion" && !fullVolume(r)) {

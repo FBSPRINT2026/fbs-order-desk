@@ -162,6 +162,7 @@ export default function BrewBar() {
         <span className="dp-bb-tr">
           <span className="dp-bb-tl"><span>{phase}</span><span><b>{mmss(totalLeft)}</b> left of {mmss(total)}</span></span>
           <span className="dp-bb-track"><i style={{ width: `${pct}%` }} />{marks.map((m, k) => <u key={k} style={{ left: `${m}%` }} />)}</span>
+          {(() => { const ts = steps.find((x) => x.id === t.id); return ts?.brief && !t.boil ? <span className="dp-bb-nx">{ts.brief}</span> : null; })()}
           {nxt && <span className="dp-bb-nx">Next: <b>{nxt}</b></span>}
         </span>
       </button>
@@ -182,7 +183,7 @@ export default function BrewBar() {
   } else if (cur) {
     block = (
       <div className="dp-bb-blk dp-bb-idle">
-        <span className="dp-bb-st"><span className="dp-bb-k">{s.ack?.timerDone ? "TIMER DONE · NEXT STEP" : `STEP ${s.cur + 1} · NOW`}</span><b>{short(cur.title)}{cur.min ? ` · ${cur.min} min` : ""}</b></span>
+        <span className="dp-bb-st"><span className="dp-bb-k">{s.ack?.timerDone ? "TIMER DONE · NEXT STEP" : `STEP ${s.cur + 1} · NOW`}</span><b>{short(cur.title)}{cur.min ? ` · ${cur.min} min` : ""}</b>{cur.brief && <span className="dp-bb-br">{cur.brief}</span>}</span>
         {cur.min ? <button type="button" className="dp-bb-go" onClick={() => start(cur)}>Start</button> : <button type="button" className="dp-bb-go" onClick={() => doneStep(cur)}>Done</button>}
       </div>
     );
@@ -191,7 +192,7 @@ export default function BrewBar() {
   return (
     <div className="dp-bb dp-noprint" ref={ref}>
       <div className="dp-bb-top">
-        <Link href={`/draftpunk/brews/${brew.id}`} className="dp-bb-name"><b>{brew.r.name}{brew.label ? ` · ${brew.label}` : ""}</b><span> · step {where ? Math.min(s.cur + 2, steps.length + 1) : 1} of {steps.length + 1}</span>{started && <span className="dp-bb-el" title="Brew day so far"> · {started}</span>}</Link>
+        <Link href={`/draftpunk/brews/${brew.id}`} className="dp-bb-name"><b>{brew.r.name}{brew.label ? ` · ${brew.label}` : ""}</b><span> · step {Math.min(s.cur + 1, steps.length)} of {steps.length}</span>{started && <span className="dp-bb-el" title="Brew day so far"> · {started}</span>}</Link>
         <button type="button" className="dp-bb-ic" aria-label="Record" title="Record" onClick={() => setSheet("rec")}>+</button>
         <button type="button" className="dp-bb-ic" aria-label="The recipe" title="The recipe" onClick={() => setSheet("recipe")}><svg viewBox="0 0 20 24" width="13" height="16" aria-hidden="true"><path d="M3 2h14l-2 20H5z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /><path d="M4.2 8h11.6" stroke="currentColor" strokeWidth="2" /></svg></button>
       </div>
