@@ -243,7 +243,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
     <section className="dp-rs-card dp-rs-list">
       {sizeSwitch}
       <h2>Grain<b className="dp-rs-tot">{amt(totalLb)} lb</b></h2>
-      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{onHand("fermentable", f.name)}{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
+      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{onHand("fermentable", f.name)}{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""}</span><span className="dp-rs-lov"><span>{r1(f.color || 0, f.color < 10 ? 1 : 0)}°L</span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
       {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{onHand("fermentable", f.name)}{amt(f.lb)} lb {f.name}</span><span>mash aid</span></div>)}
       <h2>Hops<b className="dp-rs-tot">{amt(hopOz)} oz · {r1(c.ibu, 0)} IBU</b></h2>
       {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{onHand("hop", h.name)}{amt(h.oz)} oz {h.name} {h.alpha}% · {when(h)}</span><span>{h.use === "dry_hop" ? "" : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
@@ -294,7 +294,6 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
       </div>
       <div className="dp-rd-acts">
         {chip}
-        <button type="button" className="dp-rs-ib" onClick={() => openAsk()}><Icon name="spark" />&nbsp;Ask</button>
         {onEdit && !viewing && <button type="button" className="dp-rs-ib" onClick={onEdit}>Edit</button>}
         {onBrewIt && !viewing ? <button type="button" className="dp-btn dp-go" onClick={onBrewIt}><Icon name="brews" />Brew it</button>
           : <button type="button" className="dp-btn dp-go" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>}
@@ -422,7 +421,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
         </div>
       )}
 
-      {!wide && <button type="button" className="dp-rs-fab" aria-label="Ask about this recipe" onClick={openAsk}><Icon name="spark" /></button>}
+      {/* no Ask on the recipe (Nick, Dec 6 2026: "that's part of the workshop") */}
       {askOpen && (
         <div className="dp-rs-sheet-bg" onClick={(e) => { if (e.target === e.currentTarget) setAskOpen(false); }}>
           <div className="dp-rs-sheet" role="dialog" aria-label="Ask about this recipe">

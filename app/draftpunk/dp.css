@@ -1313,3 +1313,9 @@
 .dp-bl-logph { display: block; width: 120px; border-radius: 8px; margin-top: 4px; }
 .dp-bdp-wx { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; color: var(--dp-mute); padding: 0 4px; }
 .dp-bdp-wx b { color: var(--dp-text); }
+
+/* each grain's color in Lovibond beside its share (Nick, Dec 6 2026) */
+.dp-rs-lov { display: inline-flex; gap: 14px; white-space: nowrap; }
+.dp-rs-lov span { color: var(--dp-mute); min-width: 42px; text-align: right; }
+.dp-bb-go2 { background: #3a322a; margin-left: 6px; }
+.dp-bb-wx { font-size: 12px; color: var(--dp-mute); margin-top: 6px; }

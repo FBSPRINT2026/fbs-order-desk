@@ -51,7 +51,7 @@ export default function Overview({ r, equip, planned, onBrew, canBrew }: { r: Re
       <div className="dp-grid">
         <Win title="Grains" note={`${r1(grains.reduce((a, f) => a + f.lb, 0), 2)} lb`}>
           <table className="dp-tbl"><tbody>
-            {grains.map((f) => <tr key={f.lid}><td>{f.name}{f.supplier ? <span className="dp-dim"> · {f.supplier}</span> : null}</td><td className="dp-num dp-dim">{r1(c.fermPct[f.lid] || 0, 1)}%</td><td className="dp-num"><b>{r1(f.lb, 2)} lb</b></td></tr>)}
+            {grains.map((f) => <tr key={f.lid}><td>{f.name}{f.supplier ? <span className="dp-dim"> · {f.supplier}</span> : null}</td><td className="dp-num dp-dim">{r1(f.color || 0, f.color < 10 ? 1 : 0)}°L</td><td className="dp-num dp-dim">{r1(c.fermPct[f.lid] || 0, 1)}%</td><td className="dp-num"><b>{r1(f.lb, 2)} lb</b></td></tr>)}
             {aids.map((f) => <tr key={f.lid} className="dp-dim"><td>{f.name} (aid)</td><td /><td className="dp-num">{r1(f.lb, 2)} lb</td></tr>)}
           </tbody></table>
         </Win>

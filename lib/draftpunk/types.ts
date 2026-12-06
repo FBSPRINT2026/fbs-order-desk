@@ -174,7 +174,7 @@ export type Equipment = {
  * Brew-day weather (Nick, Nov 23 2026: "we brew outside so boil off rate can be affected by cool dry weather or humid hot
  * temps"). The equipment's boil-off is for a calm 70°F, 50% humidity day; this moves it for the day's weather.
  */
-export type Weather = { tempF: number; rh: number; windMph: number };
+export type Weather = { tempF: number; rh: number; windMph: number; /** barometer, inHg (kept with the brew; the boil-off reads temp, humidity and wind) */ pressureIn?: number; at?: string };
 
 /**
  * keg: force carbonate; spund: cap the fermenter with a spunding valve near the end of fermentation (Nick and Jeff,

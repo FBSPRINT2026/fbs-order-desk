@@ -7,7 +7,7 @@ import { calcRecipe, r1, sgFmt } from "@/lib/draftpunk/calc";
 import { shrinkPhoto } from "@/lib/draftpunk/photo";
 import type { Recipe } from "@/lib/draftpunk/types";
 import type { BrewStep } from "@/lib/draftpunk/steps";
-import { advise, alarm, dayKey, daySteps, leftOf, logToBrew, mmss, notify, readings, suggestFor, useDayState, type DayState, type ReadKey, type Reading } from "@/lib/draftpunk/brewDayState";
+import { setBrewPlace, weatherNow, wxText, advise, alarm, dayKey, daySteps, leftOf, logToBrew, mmss, notify, readings, suggestFor, useDayState, type DayState, type ReadKey, type Reading } from "@/lib/draftpunk/brewDayState";
 
 type Active = { id: string; recipeId: string | null; label: string; r: Recipe; measured: Record<string, unknown> };
 
@@ -58,6 +58,7 @@ export default function BrewBar() {
   const [now, setNow] = useState(Date.now());
   const [ctl, setCtl] = useState(false);
   const [sheet, setSheet] = useState<"" | "rec" | "recipe">("");
+  const [wxBusy, setWxBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const running = s.timers.some((t) => t.endsAt);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), running ? 250 : 5000); return () => clearInterval(t); }, [running]);
@@ -103,6 +104,8 @@ export default function BrewBar() {
 
   if (!brew) return null;
   const cur = steps[s.cur];
+  // first: outside or inside? Outside takes the weather right now (it sets the boil-off, and so the water)
+  const where = (brew.measured.day as { place?: string } | undefined)?.place;
   const allDone = steps.length > 0 && steps.every((x) => s.done[x.id]);
   const start = (st: BrewStep) => {
     try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch { /* fine */ }
@@ -118,7 +121,15 @@ export default function BrewBar() {
 
   // the dark block: a countdown, or the step and its button
   let block;
-  if (t && (t.endsAt || leftOf(t, now) > 0)) {
+  if (!where) {
+    block = (
+      <div className="dp-bb-blk dp-bb-idle">
+        <span className="dp-bb-st"><span className="dp-bb-k">FIRST</span><b>{wxBusy ? "Taking the weather…" : "Brewing outside today?"}</b></span>
+        <button type="button" className="dp-bb-go" disabled={wxBusy} onClick={async () => { setWxBusy(true); try { const w = await weatherNow(brew.r.equipment.place); const e = await setBrewPlace(brew.id, true, w); if (e) alert(e); } catch { alert("Couldn't get the weather. Try again, or brew it as inside."); } setWxBusy(false); }}>Outside</button>
+        <button type="button" className="dp-bb-go dp-bb-go2" disabled={wxBusy} onClick={() => setBrewPlace(brew.id, false)}>Inside</button>
+      </div>
+    );
+  } else if (t && (t.endsAt || leftOf(t, now) > 0)) {
     const left = leftOf(t, now);
     let label = `${t.title.toUpperCase()} ENDS IN`, big = left, total = t.total, totalLeft = left, marks: number[] = [], nxt = steps[steps.findIndex((x) => x.id === t.id) + 1]?.title || "", phase = t.title;
     if (t.boil) {
@@ -170,6 +181,7 @@ export default function BrewBar() {
         <button type="button" className="dp-bb-ic" aria-label="The recipe" title="The recipe" onClick={() => setSheet("recipe")}><svg viewBox="0 0 20 24" width="13" height="16" aria-hidden="true"><path d="M3 2h14l-2 20H5z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /><path d="M4.2 8h11.6" stroke="currentColor" strokeWidth="2" /></svg></button>
       </div>
       {block}
+      {where === "outside" && brew.r.weather && !t?.endsAt && s.cur < 2 && <div className="dp-bb-wx">Outside: {wxText(brew.r.weather)} · water {r1(calcRecipe(brew.r).mashWaterGal + calcRecipe(brew.r).spargeWaterGal, 1)} gal</div>}
       {ctl && t && (
         <div className="dp-bb-ctl">
           <button type="button" onClick={() => update((x) => ({ ...x, timers: x.timers.map((y) => (y.id === t.id ? (y.endsAt ? { ...y, endsAt: y.endsAt + 300000 } : { ...y, left: y.left + 300 }) : y)) }))}>+5 min</button>

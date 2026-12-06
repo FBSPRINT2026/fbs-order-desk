@@ -73,7 +73,9 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
   }, [id]);
   useEffect(() => {
     const on = (e: Event) => { const d = (e as CustomEvent).detail as { id: string; measured: Measured }; if (d.id === id) setM((x) => ({ ...x, ...d.measured })); };
-    window.addEventListener("dp-brew-measured", on); return () => window.removeEventListener("dp-brew-measured", on);
+    const rec = (e: Event) => { const d = (e as CustomEvent).detail as { id: string; recipe: Recipe }; if (d.id === id) setR(normalize(d.recipe)); };
+    window.addEventListener("dp-brew-measured", on); window.addEventListener("dp-brew-recipe", rec);
+    return () => { window.removeEventListener("dp-brew-measured", on); window.removeEventListener("dp-brew-recipe", rec); };
   }, [id]);
   const c = useMemo(() => (r ? calcRecipe(r) : null), [r]);
   const [autoTouched, setAutoTouched] = useState(false);

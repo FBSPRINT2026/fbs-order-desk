@@ -215,11 +215,17 @@ export function brunMash(x: BrunInputs): BrunResult {
  * Grams for all the water, to 0.1 g.
  */
 export function brunSalts(target: MashWaterIn, source: MashWaterIn, waterGal: number, smbPpm: number, form: CaCl2Form = "dihydrate"): Record<"gypsum" | "cacl2" | "epsom", number> {
+  // Nick's rule (Dec 6 2026: "always preference gypsum and calcium chloride first, and then Epsom and baking soda"):
+  // calcium chloride for the chloride, gypsum for the sulfate (at least half of what's needed, so it's always in a mash
+  // that wants sulfate), Epsom only for the magnesium and only as far as the sulfate has room, baking soda (brunToPh)
+  // only if the mash pH needs raising. The metabisulfite's own sulfate counts.
   const ppm = brunSaltPpm(form);
   const need = (ion: "mg" | "so4" | "cl", have: number) => Math.max(0, target[ion] - have);
-  const epsom = need("mg", source.mg) / ppm.epsom.mg!;
   const cacl2 = need("cl", source.cl) / ppm.cacl2.cl!;
-  let gypsum = Math.max(0, target.so4 - source.so4 - smbPpm * 1.01 - epsom * ppm.epsom.so4!) / ppm.gypsum.so4!;
+  const so4 = Math.max(0, target.so4 - source.so4 - smbPpm * 1.01);
+  const gypMin = (so4 * 0.5) / ppm.gypsum.so4!;
+  const epsom = Math.min(need("mg", source.mg) / ppm.epsom.mg!, Math.max(0, so4 - gypMin * ppm.gypsum.so4!) / ppm.epsom.so4!);
+  let gypsum = Math.max(gypMin, (so4 - epsom * ppm.epsom.so4!) / ppm.gypsum.so4!);
   let cacl2b = cacl2;
   const ca = source.ca + gypsum * ppm.gypsum.ca! + cacl2 * ppm.cacl2.ca!;
   const caFloor = Math.min(40, target.ca);

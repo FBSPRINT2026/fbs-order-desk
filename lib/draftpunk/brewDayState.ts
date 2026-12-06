@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { brewSteps, type BrewStep } from "./steps";
 import { calcRecipe, isMashed, r1, SALT_LABEL, sgFmt, waterSplit } from "./calc";
-import type { Recipe } from "./types";
+import type { Recipe, Weather } from "./types";
 
 export type DayTimer = { id: string; title: string; total: number; endsAt: number | null; left: number; boil: boolean };
 export type DayState = { cur: number; done: Record<string, boolean>; timers: DayTimer[]; called: Record<string, boolean>; tasks?: Record<string, Record<string, boolean>>; ack?: Record<string, boolean> };
@@ -178,4 +178,35 @@ export async function logToBrew(brewId: string, ev: Omit<DayEvent, "at">, set?: 
   const { error } = await sb.from("dp_brews").update({ measured: next }).eq("id", brewId);
   if (!error) window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: brewId, measured: next } }));
   return error?.message;
+}
+
+// ---------------- where it's brewed today: outside takes the weather right now (it sets the boil-off, so the water) ----------------
+/** the weather right where you are (the phone's location, else the equipment's brewing place): Open-Meteo, free, no key */
+export async function weatherNow(place?: { lat: number; lon: number }): Promise<Weather> {
+  const at = await new Promise<{ lat: number; lon: number }>((res) => {
+    if (!("geolocation" in navigator)) return place ? res(place) : res({ lat: 0, lon: 0 });
+    navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude }), () => res(place || { lat: 0, lon: 0 }), { timeout: 8000, maximumAge: 600000 });
+  });
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${at.lat.toFixed(3)}&longitude=${at.lon.toFixed(3)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+  const j = await (await fetch(u)).json();
+  return { tempF: Math.round(j.current.temperature_2m), rh: Math.round(j.current.relative_humidity_2m), windMph: Math.round(j.current.wind_speed_10m), pressureIn: Math.round(j.current.surface_pressure * 0.02953 * 100) / 100, at: new Date().toISOString() };
+}
+export const wxText = (w: Weather) => `${w.tempF}°F · ${w.rh}% humidity · ${w.windMph} mph wind${w.pressureIn ? ` · ${w.pressureIn} inHg` : ""}`;
+/** the first thing on brew day (Nick, Dec 6 2026: "are you brewing outside? Yes, take the weather… so that you know how much water to go in") */
+export async function setBrewPlace(brewId: string, outside: boolean, w?: Weather) {
+  const sb = createClient();
+  const { data } = await sb.from("dp_brews").select("recipe_snapshot, measured").eq("id", brewId).maybeSingle();
+  if (!data) return "Brew not found";
+  const snap = { ...(data.recipe_snapshot as Recipe) };
+  if (outside && w) { snap.weather = w; snap.equipment = { ...snap.equipment, indoors: false }; }
+  else { delete snap.weather; snap.equipment = { ...snap.equipment, indoors: true }; }
+  const m = (data.measured || {}) as Record<string, unknown> & { day?: { log?: DayEvent[] } };
+  const at = new Date().toISOString();
+  const day = { ...(m.day || {}), place: outside ? "outside" : "inside", log: [...(m.day?.log || []), { at, text: outside && w ? `Brewing outside: ${wxText(w)}` : "Brewing inside" }] };
+  const measured = { ...m, weather: outside ? w : undefined, day };
+  const { error } = await sb.from("dp_brews").update({ recipe_snapshot: snap, measured }).eq("id", brewId);
+  if (error) return error.message;
+  window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: brewId, measured } }));
+  window.dispatchEvent(new CustomEvent("dp-brew-recipe", { detail: { id: brewId, recipe: snap } }));
+  window.dispatchEvent(new Event("dp-brewday-changed"));
 }
