@@ -238,7 +238,7 @@ function RecordSheet({ brew, cur, steps, onClose }: { brew: Active; cur?: BrewSt
     if (e) setErr(e); else onClose();
   };
   const pick = (r: Reading) => { setRd(r); setKind(r.kind); setVal(m[r.key] != null ? String(m[r.key]) : ""); };
-  const photoIn = <label className="dp-bb-b2">📷 {photo ? "Change photo" : "Add photo"}<input type="file" accept="image/*" capture="environment" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) try { setPhoto(await shrinkPhoto(f)); } catch { setErr("Couldn't read that photo"); } }} /></label>;
+  const photoIn = <label className="dp-bb-b2">📷 {photo ? "Change photo" : "Add photo"}<input type="file" accept="image/*" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) try { setPhoto(await shrinkPhoto(f)); } catch { setErr("Couldn't read that photo"); } }} /></label>;
   return (
     <div className="dp-bb-sbg" onClick={onClose}>
       <div className="dp-bb-sheet" onClick={(e) => e.stopPropagation()}>

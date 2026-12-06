@@ -74,7 +74,7 @@ export default function HopAdjust({ r, set, mine = [], onDone }: { r: Recipe; se
   const camera = (lid?: string, label = "📷") => (
     <label className={`dp-btn ${lid ? "dp-sm" : "dp-go"}`} style={{ cursor: "pointer" }} aria-label={lid ? "Photo of this package" : "Scan a hop package"}>
       {busy === (lid || "any") ? "Reading…" : label}
-      <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { scan(e.target.files?.[0], lid); e.target.value = ""; }} />
+      <input type="file" accept="image/*" hidden onChange={(e) => { scan(e.target.files?.[0], lid); e.target.value = ""; }} />
     </label>
   );
   // substitutes the library suggests for a hop, then everything else

@@ -202,7 +202,7 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
         {mine.map((n, i) => <div key={i} className="dp-bl-note">{n.photo && <img src={n.photo} alt="" />}{n.text && <span>{n.text}</span>}<small>{clock(n.at)}</small></div>)}
         <form className="dp-bl-add" onSubmit={(ev) => { ev.preventDefault(); addNote(st.title, noteTxt); setNoteTxt(""); }}>
           <input value={noteTxt} onChange={(ev) => setNoteTxt(ev.target.value)} placeholder="A note for this step…" aria-label="Note" />
-          <label className="dp-bl-cam" title="Add a photo">📷<input type="file" accept="image/*" capture="environment" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (!f) return; try { addNote(st.title, noteTxt, await shrinkPhoto(f)); setNoteTxt(""); } catch { toast("Couldn't read that photo"); } }} /></label>
+          <label className="dp-bl-cam" title="Add a photo">📷<input type="file" accept="image/*" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (!f) return; try { addNote(st.title, noteTxt, await shrinkPhoto(f)); setNoteTxt(""); } catch { toast("Couldn't read that photo"); } }} /></label>
           <button type="submit" className="dp-btn" disabled={!noteTxt.trim()}>Add</button>
         </form>
       </div>

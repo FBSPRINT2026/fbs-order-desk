@@ -236,7 +236,7 @@ function PhotoImport({ userId }: { userId: string }) {
     <Win title="From photos of a recipe" note="a book you own, a printout, a recipe card">
       <div className="dp-row">
         <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="Where it's from (e.g. Brewing Classic Styles, p. 74)" style={{ flex: "1 1 260px" }} aria-label="Where the recipe is from" />
-        <label className="dp-btn dp-go">{busy ? "Reading…" : "Take or pick photos"}<input type="file" accept="image/*" capture="environment" multiple hidden disabled={busy} onChange={(e) => read(e.target.files)} /></label>
+        <label className="dp-btn dp-go">{busy ? "Reading…" : "Take or pick photos"}<input type="file" accept="image/*" multiple hidden disabled={busy} onChange={(e) => read(e.target.files)} /></label>
       </div>
       <p className="dp-dim">Up to 4 photos for a recipe that runs over pages. It reads only what&apos;s printed, works the grain out as percents, and builds it on your equipment. It stays private to you.</p>
       {err && <p className="dp-red">{err}</p>}
