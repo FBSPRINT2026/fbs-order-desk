@@ -1210,3 +1210,13 @@
 .dp-in-ed { display: flex; gap: 10px; align-items: center; white-space: nowrap; font-size: 13px; }
 .dp-in-ed label { display: inline-flex; gap: 4px; align-items: center; color: var(--dp-mute); }
 .dp-in-ed input { width: 72px; }
+
+/* phone-only and computer-only pieces (Dec 6 2026): the recipe list's top, Inventory's name and shopping list */
+.dp-rl-ph, .dp-rl-phi { display: none; }
+@media (max-width: 760px) {
+  .dp-rl-pc, .dp-rl-pci { display: none !important; }
+  .dp-rl-phi { display: inline; }
+  .dp-rl-ph { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .dp-in-bar .dp-dash-tabs { flex: 1 1 100%; }
+  .dp-in-tot { margin-left: 0; }
+}

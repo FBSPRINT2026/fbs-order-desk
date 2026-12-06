@@ -103,7 +103,7 @@ export default function Inventory({ userId }: { userId: string }) {
   const fmt = (n: number) => String(Math.round(n * 100) / 100);
   return (
     <>
-      <div className="dp-eq-top"><h1 className="dp-h1">Ingredients</h1>
+      <div className="dp-eq-top"><h1 className="dp-h1"><span className="dp-rl-pci">Ingredients</span><span className="dp-rl-phi">Inventory</span></h1>
         <span className="dp-in-acts"><button className={`dp-btn${editing ? " on" : ""}`} onClick={() => setEditing((v) => !v)}>{editing ? "Done" : "✎ Edit"}</button><button className="dp-btn dp-go" onClick={() => setAdding((v) => !v)}>+ Add</button></span></div>
       {adding && (
         <div className="dp-in-add">
@@ -147,7 +147,7 @@ export default function Inventory({ userId }: { userId: string }) {
             ))}
           </div>
         </section>
-        <section className="dp-card dp-eq-sec">
+        <section className="dp-card dp-eq-sec dp-rl-pc">
           <div className="dp-eq-h"><h2>Shopping list</h2><span className="dp-dim">for a recipe</span></div>
           <select value={rid} onChange={(e) => setRid(e.target.value)}>
             <option value="">Pick a recipe</option>

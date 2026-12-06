@@ -67,13 +67,18 @@ export default function RecipeList({ userId }: { userId: string }) {
   const pickView = (v: "cards" | "list") => { setView(v); try { localStorage.setItem("dp:recipes-view", v); } catch { /* fine */ } };
   return (
     <>
-      <div className="dp-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+      {/* a phone shows only Workshop, Cards / List, the two lists with their search and the cards (Nick, Dec 6 2026) */}
+      <div className="dp-row dp-rl-pc" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <h1 className="dp-h1" style={{ margin: 0 }}>Recipes</h1>
         <div className="dp-row" style={{ alignItems: "center" }}>
           <Link href="/draftpunk/import" className="dp-btn">Import</Link>
           <Link href="/draftpunk/workshop" className="dp-btn">Workshop</Link>
           <Link href="/draftpunk/r/new" className="dp-btn dp-go">+ New recipe</Link>
         </div>
+      </div>
+      <div className="dp-rl-ph">
+        <Link href="/draftpunk/workshop" className="dp-btn">Workshop</Link>
+        <span className="dp-seg"><button className={view === "cards" ? "on" : ""} onClick={() => pickView("cards")}>Cards</button><button className={view === "list" ? "on" : ""} onClick={() => pickView("list")}>List</button></span>
       </div>
       <div className="dp-tabs" role="tablist" style={{ marginTop: 0 }}>
         <button role="tab" aria-selected={src === "mine"} className={src === "mine" ? "on" : ""} onClick={() => pickSrc("mine")}>My recipes{rows ? ` (${rows.length})` : ""}</button>
@@ -82,9 +87,9 @@ export default function RecipeList({ userId }: { userId: string }) {
       {src === "beersmith" ? <BeerSmithList userId={userId} /> : <>
       <div className="dp-row" style={{ alignItems: "center", marginBottom: 16 }}>
         <input style={{ flex: "1 1 260px", maxWidth: 420 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or style" aria-label="Search recipes" />
-        <span className="dp-seg" role="group" aria-label="Which recipes">{([["active", "Active"], ["dialed", "Dialed in"], ["retired", "Retired"], ["all", "All"]] as const).map(([k, l]) => <button key={k} className={st === k ? "on" : ""} onClick={() => setSt(k)}>{l}</button>)}</span>
-        <span className="dp-seg"><button className={view === "cards" ? "on" : ""} onClick={() => pickView("cards")}>Cards</button><button className={view === "list" ? "on" : ""} onClick={() => pickView("list")}>List</button></span>
-        {rows && <span className="dp-dim" style={{ fontSize: 13 }}>{shown.length} of {rows.length}</span>}
+        <span className="dp-seg dp-rl-pc" role="group" aria-label="Which recipes">{([["active", "Active"], ["dialed", "Dialed in"], ["retired", "Retired"], ["all", "All"]] as const).map(([k, l]) => <button key={k} className={st === k ? "on" : ""} onClick={() => setSt(k)}>{l}</button>)}</span>
+        <span className="dp-seg dp-rl-pc"><button className={view === "cards" ? "on" : ""} onClick={() => pickView("cards")}>Cards</button><button className={view === "list" ? "on" : ""} onClick={() => pickView("list")}>List</button></span>
+        {rows && <span className="dp-dim dp-rl-pc" style={{ fontSize: 13 }}>{shown.length} of {rows.length}</span>}
       </div>
       {!rows ? <p className="dp-dim">Loading…</p> : !rows.length ? (
         <section className="dp-card dp-empty">

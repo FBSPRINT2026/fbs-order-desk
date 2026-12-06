@@ -196,7 +196,7 @@ export default function Shell({ name, children }: { name: string; children: Reac
         <Link href="/draftpunk?tab=mine" className={on("/draftpunk?tab=mine") ? "on" : ""}><Icon name="recipes" />Recipes</Link>
         <Link href="/draftpunk/brews" className={path.startsWith("/draftpunk/brews") ? "on" : ""}><Icon name="calendar" />Brew days</Link>
         <Link href="/draftpunk/dashboard" className={`dp-bottom-dash ${path.startsWith("/draftpunk/dashboard") ? "on" : ""}`}><span><Icon name="dash" /></span>Dashboard</Link>
-        <Link href="/draftpunk/inventory" className={path.startsWith("/draftpunk/inventory") ? "on" : ""}><Icon name="stock" />Ingredients</Link>
+        <Link href="/draftpunk/inventory" className={path.startsWith("/draftpunk/inventory") ? "on" : ""}><Icon name="stock" />Inventory</Link>
         <Link href="/draftpunk/tools" className={path.startsWith("/draftpunk/tools") ? "on" : ""}><Icon name="tools" />Tools</Link>
       </nav>
     </div>
