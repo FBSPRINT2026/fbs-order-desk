@@ -261,6 +261,10 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
         <RecipeSheet r={r} c={c} style={style} equip={equip} ro={!owner} sub={sub} goal={goal} banner={slim}
           recipeId={id} verKey={verKey} onLock={lockIn} onPutBack={restore}
           ver={owner ? { num: lastVer ? lastVer.num : null, pending: pending.length, locked } : undefined}
+          verActs={!owner ? [] : !lastVer ? [{ label: "Lock it in as v1", on: lockIn }]
+            : locked ? [{ label: "Unlock to change it", on: () => setEditMode(true) }, { label: "Edit the full recipe", on: () => { setEditMode(true); openEditor("Ingredients"); } }]
+            : pending.length ? [{ label: `Lock it in as v${lastVer.num + 1}`, on: lockIn }, { label: `Discard, back to v${lastVer.num}`, on: discard }]
+            : [{ label: `Lock it again as v${lastVer.num}`, on: () => { setEditMode(false); setPlanAfter(null); } }]}
           apply={(next) => { if (locked) setEditMode(true); set(() => next); }} restore={(prev) => set(() => prev)}
           onEdit={owner ? () => { if (locked) setEditMode(true); openEditor("Ingredients"); } : undefined}
           onBrewDay={() => openEditor("Brew day")} menu={menu} />

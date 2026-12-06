@@ -58,19 +58,21 @@ function useWide() {
   return w;
 }
 
-export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, sub, goal, apply, restore, onEdit, onBrewDay, menu, banner, recipeId, ver, verKey, onLock, onPutBack }: {
+export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, sub, goal, apply, restore, onEdit, onBrewDay, menu, banner, recipeId, ver, verKey, onLock, onPutBack, verActs }: {
   r: Recipe; c: Calc; style?: Style | null; equip: Sys[]; ro: boolean; sub: string; goal: "house" | "competition";
   /** put a changed recipe on the working copy */ apply: (next: Recipe) => void;
   /** put an earlier recipe back (Undo) */ restore: (prev: Recipe) => void;
   onEdit?: () => void; onBrewDay: () => void; menu: { label: string; icon: string; on: () => void }[]; banner?: ReactNode;
   /** the recipe's versions (owner only): where it stands, reload key, lock in, put an old one back */
   recipeId?: string; ver?: VerState; verKey?: unknown; onLock?: () => void; onPutBack?: (data: Recipe, num: number) => void;
+  /** what the version chip offers right now (unlock, lock in as v2, discard…); All versions is added */ verActs?: { label: string; on: () => void }[];
 }) {
   const wide = useWide();
   const { vers, brews } = useVersions(ver ? recipeId : undefined, verKey);
   // looking at an older version: the page shows it, read only, until you go back or put it back
   const [viewing, setViewing] = useState<Version | null>(null);
   const [verOpen, setVerOpen] = useState(false);
+  const [verMenu, setVerMenu] = useState(false);
   const r = useMemo(() => (viewing ? normalize(viewing.data) : cur), [viewing, cur]);
   const c = useMemo(() => (viewing ? calcRecipe(r) : curC), [viewing, r, curC]);
   const ro = roCur || !!viewing;
@@ -145,7 +147,20 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
       )}
     </span>
   );
-  const chip = ver ? <VerChip st={ver} viewing={viewing} onClick={() => setVerOpen(true)} /> : null;
+  // the chip: tap for what you can do with this version (Nick, Dec 6 2026: "unlock or make new version or edit")
+  const chipActs = viewing ? [{ label: "Back to the recipe", on: () => setViewing(null) }] : verActs || [];
+  const chip = ver ? (
+    <span className="dp-rs-more">
+      <VerChip st={ver} viewing={viewing} onClick={() => setVerMenu((v) => !v)} />
+      {verMenu && (
+        <span className="dp-rs-menu" role="menu">
+          <span className="dp-vc-say">{viewing ? `Looking at v${viewing.num}` : ver.num == null ? "Not locked in yet" : ver.locked ? `v${ver.num} is locked` : ver.pending ? `${ver.pending} change${ver.pending === 1 ? "" : "s"} to v${ver.num}` : `v${ver.num}, unlocked`}</span>
+          {chipActs.map((m) => <button key={m.label} type="button" role="menuitem" onClick={() => { setVerMenu(false); m.on(); }}>{m.label}</button>)}
+          <button type="button" role="menuitem" onClick={() => { setVerMenu(false); setVerOpen(true); }}>All versions</button>
+        </span>
+      )}
+    </span>
+  ) : null;
   const verList = ver ? <VerList vers={vers} brews={brews} st={ver} viewing={viewing} onPick={pick} onLock={!viewing && onLock && !ver.locked ? onLock : undefined} /> : null;
   const viewBar = viewing && (
     <div className="dp-rs-viewing">
@@ -214,19 +229,21 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
           </div>
         </header>
       ) : (
-        <header className="dp-rs-head">
+        <header className="dp-rs-head dp-rs-head-ph">
           <h1>{r.name || "Untitled"}</h1>
           <div className="dp-rs-line">
             <span className="dp-rs-sub">{sub}</span>
             {chip}
             {moreMenu}
           </div>
-          <div className="dp-rs-seg dp-rs-tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
-            {(["recipe", "mash", "water"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
-          </div>
         </header>
       )}
-      {viewBar || banner}
+      {viewBar || (ver ? null : banner)}
+      {!wide && (
+        <div className="dp-rs-seg dp-rs-tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+          {(["recipe", "mash", "water"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
+        </div>
+      )}
 
       {wide ? (
         <div className="dp-rd">

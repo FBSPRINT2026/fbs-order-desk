@@ -36,7 +36,7 @@ export function useVersions(recipeId: string | undefined, key: unknown) {
 const day = (d: string) => new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: new Date(d.slice(0, 10)).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 
 export function VerChip({ st, viewing, onClick }: { st: VerState; viewing: Version | null; onClick: () => void }) {
-  const label = viewing ? `v${viewing.num}` : st.num == null ? "Draft" : st.locked ? `v${st.num}` : `v${st.num + 1} draft`;
+  const label = viewing ? `v${viewing.num}` : st.num == null ? "Draft" : `v${st.num}`;
   const lockedLook = viewing || st.locked;
   return (
     <button type="button" className={`dp-vc${lockedLook ? " on" : ""}`} onClick={onClick} aria-label={`Versions: ${label}`}>
