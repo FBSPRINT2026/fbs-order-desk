@@ -8,6 +8,7 @@ import { isFermenting } from "@/lib/draftpunk/fermenting";
 import { groupShelf } from "@/lib/draftpunk/shelfGroups";
 import { chambersSvg, chamberCardSvg, vesselArt, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
 import { useWide } from "@/components/draftpunk/RecipeSheet";
+import { readAll } from "@/lib/readAll";
 import type { Recipe } from "@/lib/draftpunk/types";
 import { setChamberTemp } from "@/app/draftpunk/actions";
 
@@ -22,8 +23,12 @@ type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: s
 type Keg = { id: string; beer: string; color: string; size_gal: number; left_gal: number; status: string };
 type Ing = { id: string; kind: string; name: string; in_stock: number | null; data: Record<string, unknown> };
 type Entry = { id: string; competition: string; held_on: string | null; entry_name: string };
-type Medal = Entry & { place: string; year: number | null };
-const MEDAL: Record<string, [string, string]> = { gold: ["G", "#d4a72c"], silver: ["S", "#9aa3ab"], bronze: ["B", "#b07040"], bos: ["BOS", "#2f7d5a"], ninkasi: ["N", "#7a3fa0"] };
+type Old = { id: string; name: string; brewed_on: string | null; calc: { color?: string } | null };
+type Aw = { id: string; title: string; year: number | null; place: string; image: string; major: boolean | null };
+/** one beer however its versions are named: "Cankles II", "Cankles (BBO 2025)", "AMAMBER 3.0" and "Amamber v2" are the same beer */
+export const beerFamily = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
+  .replace(/(\s*\(.*?\)|\s+(v\s?\d+(\.\d+)?|\d+(\.\d+)?|i{2,3}|iv|rebirth|#\d+))+$/, "").trim();
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 const day0 = (iso: string) => new Date(iso + "T12:00:00").getTime();
 const daysSince = (iso: string) => Math.floor((Date.now() - day0(iso)) / 86400000);
 const fmtDay = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -68,7 +73,8 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   const [tab, setTab] = useState<"fermentable" | "hop" | "yeast" | "misc">("fermentable");
   const [ii, setIi] = useState(0);
   const [medals, setMedals] = useState(0);
-  const [awards, setAwards] = useState<Medal[]>([]);
+  const [old, setOld] = useState<Old[]>([]);
+  const [aw, setAw] = useState<Aw[]>([]);
   const wide = useWide();
   const [edit, setEdit] = useState<number | null>(null);
 
@@ -86,7 +92,9 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
         sb.from("dp_recipes").select("id, name, data").eq("owner_id", userId).order("updated_at", { ascending: false }).limit(200),
       ]);
       sb.from("dp_entries").select("id", { count: "exact", head: true }).eq("owner_id", userId).in("place", ["gold", "silver", "bronze", "bos", "ninkasi"]).then(({ count }) => setMedals(count || 0));
-      sb.from("dp_entries").select("id, competition, held_on, entry_name, place, year").eq("owner_id", userId).in("place", ["gold", "silver", "bronze", "bos", "ninkasi"]).order("held_on", { ascending: false, nullsFirst: false }).limit(5).then(({ data }) => setAwards((data || []) as Medal[]));
+      // every brew in BeerSmith counts toward Brewed most (Nick, Dec 6 2026), and the trophy case gives the awards overview
+      readAll<Old>((a, z) => sb.from("dp_archive").select("id, name, brewed_on, calc").eq("owner_id", userId).order("id").range(a, z)).then(setOld, () => setOld([]));
+      sb.from("dp_awards").select("id, title, year, place, image, major").order("year").then(({ data }) => setAw((data || []) as Aw[]));
       setCh((c.data || []) as Ch[]); setReads((r.data || []) as typeof reads); setBrews((b.data || []) as Brew[]);
       setKegs((k.data || []) as Keg[]); setIngs((i.data || []) as Ing[]); setEntries((e.data || []) as Entry[]); setRecipes((rc.data || []) as { id: string; name: string; data?: Partial<Recipe> }[]);
       const live = ((b.data || []) as Brew[]).filter((x) => x.status !== "planned" && isFermenting({ ...x, ferment: x.recipe_snapshot?.ferment })).map((x) => x.id);
@@ -186,16 +194,38 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   // the computer's dashboard (Nick, Dec 6 2026, option B3): the beers you brew most, the inventory, what's coming up
   // and your medals in the middle; the chambers as a short list, on tap and competitions on the right
   const most = (() => {
-    const since = Date.now() - 730 * 86400000, m = new Map<string, { id: string | null; name: string; n: number; color: string }>();
-    for (const b of brews) {
-      if (b.status === "planned" || day0(b.brewed_on) < since) continue;
-      const name = b.recipe_snapshot?.name || "Brew", k = b.recipe_id || name;
+    const m = new Map<string, { href: string | null; name: string; n: number; color: string; last: string }>();
+    const add = (name: string, on: string, color: string, href: string | null) => {
+      const k = beerFamily(name);
+      if (!k || /^untitled/.test(k)) return;
       const cur = m.get(k);
-      if (cur) { cur.n++; continue; }
+      if (!cur) { m.set(k, { href, name: titleCase(k), n: 1, color, last: on }); return; }
+      cur.n++;
+      if (on > cur.last) Object.assign(cur, { last: on, color, href: href || cur.href });
+    };
+    for (const o of old) add(o.name, o.brewed_on || "", o.calc?.color || "#E8A33A", `/draftpunk/archive/${o.id}`);
+    for (const b of brews) {
+      if (b.status === "planned") continue;
       let color = "#E8A33A"; try { color = calcRecipe(normalize(b.recipe_snapshot)).color; } catch { /* old snapshot */ }
-      m.set(k, { id: b.recipe_id, name, n: 1, color });
+      add(b.recipe_snapshot?.name || "", b.brewed_on, color, b.recipe_id ? `/draftpunk/r/${b.recipe_id}` : null);
     }
-    return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 5);
+    return [...m.values()].sort((x, y) => y.n - x.n || y.last.localeCompare(x.last)).slice(0, 5);
+  })();
+  const brewCount = old.length + brews.filter((b) => b.status !== "planned").length;
+  // the awards at a glance, worked out from the trophy case's titles like the case itself: the Ninkasi, each other major
+  // award with how many times and which years, each competition's steins, and each competition's medals counted
+  const glance = (() => {
+    const medalOf = (a: Aw) => /^(gold|silver|bronze)\s\u00b7\s/i.exec(a.title)?.[1].toLowerCase();
+    const top = aw.find((a) => a.place === "ninkasi");
+    const big = new Map<string, number[]>(), shelves = new Map<string, number[]>(), med = new Map<string, Record<string, number>>();
+    for (const a of aw) {
+      if (a === top) continue;
+      const m = medalOf(a), stein = /^(.+?) stein \u00b7 /i.exec(a.title)?.[1];
+      if (m) { const k = a.title.split(" \u00b7 ").slice(1).join(" \u00b7 "); const r = med.get(k) || { gold: 0, silver: 0, bronze: 0 }; r[m]++; med.set(k, r); }
+      else if (stein) shelves.set(stein, [...(shelves.get(stein) || []), a.year || 0]);
+      else if (a.major) big.set(a.title, [...(big.get(a.title) || []), a.year || 0]);
+    }
+    return { top, big: [...big].sort((x, y) => y[1].length - x[1].length), shelves: [...shelves], med: [...med] };
   })();
   const coming = (() => {
     const out: { at: string; text: string; href?: string }[] = [];
@@ -256,6 +286,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
       {planned ? <Link className="dp-btn dp-go" href={`/draftpunk/brews/${planned.id}`}>Open the plan</Link> : <Link className="dp-btn dp-go" href={idea.href}>{idea.btn}</Link>}
     </div>
   );
+  const setBtn = (c: ChamberCard, i: number) => c.set == null ? null : ferm[i]?.device_id ? <button onClick={() => setEdit(i)}>set {Math.round(c.set)}° ✎</button> : <small>set {Math.round(c.set)}°</small>;
   if (wide) return (
     <div className="dp-dash dp-db">
       {setTempNode}
@@ -264,11 +295,21 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
         <div className="dp-db-main">
           {banner}
           <section className="dp-card dp-dash-c">
-            <div className="dp-dash-h">Brewed most<span>last 2 years</span></div>
-            {!most.length && <p className="dp-dim" style={{ margin: 0 }}>Your most-brewed beers show here once you&apos;ve brewed a few.</p>}
-            <div className="dp-db-most">{most.map((m) => (
-              <div key={m.name} className="dp-db-beer"><span className="dp-db-glass" style={{ background: m.color }} /><b>{m.name}</b><span className="dp-dim">{m.n}× brewed</span>{m.id && <Link href={`/draftpunk/r/${m.id}`}>Brew again</Link>}</div>
-            ))}</div>
+            <div className="dp-dash-h">Fermenting<span>{cards.filter((c) => c.beer).length} of {cards.length} working</span></div>
+            {ch && !ch.length && <p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link>.</p>}
+            <div className="dp-db-ferm">{cards.map((c, i) => { const b = c.beer; const brew = live.find((x) => x.measured?.chamberId === ferm[i].id); return (
+              <div key={i} className={`dp-db-ft${b ? "" : " empty"}`}>
+                <svg viewBox="0 0 200 200" width="68" height="68" style={b ? undefined : { opacity: 0.45 }} dangerouslySetInnerHTML={{ __html: vesselArt(c.vessel, b ? b.color : null, b ? b.level : 0, !!b?.busy) }} />
+                <div className="dp-db-ftt">
+                  <div className="dp-db-cap">{c.name}</div>
+                  <div className="dp-db-tp">{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</div>
+                  <div className="dp-db-set">{setBtn(c, i)}</div>
+                  {b ? <>{brew ? <Link href={`/draftpunk/brews/${brew.id}`}><b>{b.name}</b></Link> : <b>{b.name}</b>}<div className="dp-dim">Day {b.day} of {b.of} · {b.now}</div>
+                    <span className="dp-db-stg">{b.steps.map((_, k) => <i key={k} style={{ background: k < b.stage ? "#2f7d5a" : k === b.stage ? "#86c29e" : "#ece8e1" }} />)}</span></>
+                    : <><div className="dp-dim">Empty</div><Link className="dp-db-go" href="/draftpunk/r/new">+ Start a brew</Link></>}
+                </div>
+              </div>
+            ); })}</div>
           </section>
           {invCard}
           <div className="dp-db-two">
@@ -278,27 +319,20 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
               {coming.map((c, i) => <Link key={i} href={c.href || "#"} className="dp-db-cu"><span>{c.text}</span><b>{when(c.at)}</b></Link>)}
             </section>
             <section className="dp-card dp-dash-c">
-              <div className="dp-dash-h">Awards<span>{medals} medal{medals === 1 ? "" : "s"}</span></div>
-              {!awards.length && <p className="dp-dim" style={{ margin: 0 }}>Medals you enter on <Link href="/draftpunk/competitions">Competitions</Link> show here.</p>}
-              {awards.map((a) => { const [l, c] = MEDAL[a.place] || ["", "#999"]; return (
-                <div key={a.id} className="dp-db-aw"><span className="dp-db-med" style={{ background: c }}>{l}</span><div><b>{a.entry_name || "Entry"}</b><div className="dp-dim">{a.competition}{a.year || a.held_on ? ` ${a.year || a.held_on!.slice(0, 4)}` : ""}</div></div></div>
-              ); })}
+              <div className="dp-dash-h">Awards<Link className="dp-db-go" href="/draftpunk/competitions">Trophy case →</Link></div>
+              {!aw.length && <p className="dp-dim" style={{ margin: 0 }}>Add your awards on <Link href="/draftpunk/competitions">Competitions</Link>.</p>}
+              {glance.top && <div className="dp-db-nk">{glance.top.image ? <img src={glance.top.image} alt="" /> : null}<div><b>{glance.top.title}</b><div className="dp-dim">{glance.top.year}</div></div></div>}
+              {glance.big.map(([t, ys]) => { const [nm, ...w] = t.split(" \u00b7 "); return <div key={t} className="dp-db-aw"><span className="dp-db-med" style={{ background: /show/i.test(nm) ? "#c9690a" : "#2f5fb3" }}>★</span><div style={{ flex: 1 }}><b>{nm}</b><div className="dp-dim">{[w.join(" · "), ys.join(", ")].filter(Boolean).join(" · ")}</div></div><b className="dp-db-n">{ys.length > 1 ? `${ys.length}×` : ys.length}</b></div>; })}
+              {glance.shelves.map(([nm, ys]) => <div key={nm} className="dp-db-aw"><svg viewBox="0 0 40 52" width="22" height="29" aria-hidden="true"><path d="M14 2h8l2 6h-12z" fill="currentColor" /><rect x="6" y="8" width="24" height="42" rx="3" fill="currentColor" /><path d="M30 16h5a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-5" fill="none" stroke="currentColor" strokeWidth="4" /></svg><div style={{ flex: 1 }}><b>{nm.replace(/ brew-off$/i, "")} steins</b><div className="dp-dim">first places, {Math.min(...ys)}–{Math.max(...ys)}</div></div><b className="dp-db-n">{ys.length}</b></div>)}
+              {glance.med.map(([comp, r]) => <div key={comp} className="dp-db-aw dp-db-medals">{(["gold", "silver", "bronze"] as const).map((k) => <span key={k}><span className="dp-db-med" style={{ background: { gold: "#d4a72c", silver: "#a9b1b8", bronze: "#b07040" }[k] }}>★</span><b>{r[k]}</b></span>)}<span className="dp-dim">{/national homebrew/i.test(comp) ? "NHC final round" : comp}</span></div>)}
             </section>
           </div>
         </div>
         <div className="dp-db-side">
           <section className="dp-card dp-dash-c">
-            <div className="dp-dash-h">Fermenting<span>{cards.filter((c) => c.beer).length} of {cards.length} working</span></div>
-            {ch && !ch.length && <p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link>.</p>}
-            {cards.map((c, i) => { const b = c.beer; const brew = live.find((x) => x.measured?.chamberId === ferm[i].id); return (
-              <div key={i} className="dp-db-ch">
-                <svg viewBox="0 0 200 200" width="54" height="54" style={b ? undefined : { opacity: 0.45 }} dangerouslySetInnerHTML={{ __html: vesselArt(c.vessel, b ? b.color : null, b ? b.level : 0, !!b?.busy) }} />
-                <div className="dp-db-cht">{brew ? <Link href={`/draftpunk/brews/${brew.id}`}><b>{c.name}</b></Link> : <b>{c.name}</b>}
-                  <div className="dp-dim">{b ? `${b.name} · Day ${b.day} of ${b.of}` : "Empty"}</div>
-                  {b && <span className="dp-db-stg">{b.steps.map((_, k) => <i key={k} style={{ background: k < b.stage ? "#2f7d5a" : k === b.stage ? "#86c29e" : "#ece8e1" }} />)}</span>}</div>
-                <div className="dp-db-t"><b>{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</b>{c.set != null && (ferm[i]?.device_id ? <button onClick={() => setEdit(i)}>set {Math.round(c.set)}° ✎</button> : <small>set {Math.round(c.set)}°</small>)}</div>
-              </div>
-            ); })}
+            <div className="dp-dash-h">Brewed most<span>all time · {brewCount} brews</span></div>
+            {!most.length && <p className="dp-dim" style={{ margin: 0 }}>Your most-brewed beers show here once you&apos;ve brewed a few.</p>}
+            {most.map((m) => <div key={m.name} className="dp-db-mrow"><span className="dp-db-glass" style={{ background: m.color }} /><div style={{ flex: 1, minWidth: 0 }}><b>{m.name}</b><div className="dp-dim">{m.n}× brewed</div></div>{m.href && <Link className="dp-db-go" href={m.href}>Brew again</Link>}</div>)}
           </section>
           {tapCard}
           {compCard}
