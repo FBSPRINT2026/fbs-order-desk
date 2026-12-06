@@ -24,7 +24,14 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
   const [now, setNow] = useState(Date.now());
   const boilT = s.timers.find((t) => t.boil);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), boilT?.endsAt ? 1000 : 10000); return () => clearInterval(t); }, [boilT?.endsAt]);
-  const cur = steps[s.cur];
+  // the step on screen: the one you're on, or one swiped to (Nick, Dec 6 2026: "swipe left or right… what's step three…
+  // there's no action to move to the next step… or start the timer")
+  const [view, setView] = useState<number | null>(null);
+  const vi = view == null ? s.cur : Math.max(0, Math.min(steps.length - 1, view));
+  const cur = steps[vi];
+  const onCur = vi === s.cur;
+  const [x0, setX0] = useState<number | null>(null);
+  const swipe = (dx: number) => { if (Math.abs(dx) < 50) return; setView(Math.max(0, Math.min(steps.length - 1, vi + (dx < 0 ? 1 : -1)))); };
   const log = (text: string, done?: BrewStep) => logToBrew(brewId, { text, step: cur?.title }, undefined, done ? { id: done.id, title: done.title } : undefined);
   const taskDone = (id: string) => !!s.tasks?.[id]?._done;
   const doneTasks = tasks.filter((t) => taskDone(t.id)).length;
@@ -92,14 +99,38 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
       ) : (
         <>
           {cur && (
-            <section className="dp-card dp-bdp-now">
-              <div className="dp-bdp-k">Step {s.cur + 1} of {steps.length}{s.done[cur.id] ? " · done" : ""}</div>
+            <section className="dp-card dp-bdp-now" onTouchStart={(e) => setX0(e.touches[0].clientX)} onTouchEnd={(e) => { if (x0 != null) swipe(e.changedTouches[0].clientX - x0); setX0(null); }}>
+              <div className="dp-bdp-nav">
+                <button type="button" aria-label="Step before" disabled={vi === 0} onClick={() => setView(vi - 1)}>‹</button>
+                <div className="dp-bdp-k">Step {vi + 1} of {steps.length}{s.done[cur.id] ? " · done" : onCur ? " · now" : ""}</div>
+                <button type="button" aria-label="Next step" disabled={vi === steps.length - 1} onClick={() => setView(vi + 1)}>›</button>
+              </div>
               <h2>{cur.title}</h2>
               {cur.detail && (cur.detail.includes(" · ") && cur.detail.length > 60 ? <ul>{cur.detail.split(" · ").map((d) => <li key={d}>{d}</li>)}</ul> : <p>{cur.detail}</p>)}
               {/^Boil/.test(cur.title) && !!adds.length && (
                 <ol className="dp-bdp-adds">{adds.map((a) => { const due = boilLeft != null ? boilLeft - a.at! * 60 : undefined; const passed = s.ack?.[a.id] || (due != null && due <= 0); return <li key={a.id} className={passed ? "passed" : ""}><b>{a.at === 0 ? "Flameout" : `${a.at} min`}</b><span>{a.detail}</span><em>{passed ? "added" : due != null ? `in ${mmss(due)}` : ""}</em></li>; })}</ol>
               )}
               {stepExtra?.(cur)}
+              <div className="dp-bdp-act">
+                {!onCur ? <>
+                  <button type="button" className="dp-btn dp-go dp-bdp-big" onClick={() => { update((x) => ({ ...x, cur: vi, ack: { ...(x.ack || {}), timerDone: false } })); setView(null); }}>Make this the step I&apos;m on</button>
+                  <button type="button" className="dp-btn" onClick={() => setView(null)}>Back to step {s.cur + 1}</button>
+                </> : (() => {
+                  const tm = s.timers.find((t) => t.id === cur.id);
+                  const going = !!tm && (tm.endsAt ? tm.endsAt > now : tm.left > 0);
+                  const startT = () => {
+                    try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch { /* fine */ }
+                    update((x) => ({ ...x, ack: { ...(x.ack || {}), timerDone: false }, timers: [...x.timers.filter((t) => t.id !== cur.id), { id: cur.id, title: /^Boil/.test(cur.title) ? "Boil" : cur.title.replace(/:.*$/, "").replace(/ \(.*?\)/g, ""), total: cur.min! * 60, endsAt: Date.now() + cur.min! * 60000, left: cur.min! * 60, boil: cur.phase === "boil" && /^Boil/.test(cur.title) }] }));
+                    log(`Started: ${cur.title} · ${cur.min} min`);
+                  };
+                  const next = () => { update((x) => ({ ...x, done: { ...x.done, [cur.id]: true }, timers: x.timers.map((t) => (t.id === cur.id ? { ...t, endsAt: null, left: 0 } : t)), cur: Math.min(steps.length - 1, s.cur + 1), ack: { ...(x.ack || {}), timerDone: false } })); log(`Done: ${cur.title}`, cur); window.scrollTo({ top: 0 }); };
+                  return <>
+                    {cur.min && !going && !s.done[cur.id] && <button type="button" className="dp-btn dp-go dp-bdp-big" onClick={startT}>Start the {cur.min} min timer</button>}
+                    {going && <p className="dp-dim" style={{ margin: 0 }}>Timer running · {mmss(leftOf(tm!, now))} left</p>}
+                    <button type="button" className={`dp-btn dp-bdp-big${cur.min && !going ? "" : " dp-go"}`} onClick={next}>{s.cur >= steps.length - 1 ? "Done" : `Done · next: ${steps[s.cur + 1].title.replace(/ \(.*?\)/g, "").slice(0, 48)}${steps[s.cur + 1].title.length > 48 ? "…" : ""}`}</button>
+                  </>;
+                })()}
+              </div>
             </section>
           )}
           {!r.equipment.indoors && (

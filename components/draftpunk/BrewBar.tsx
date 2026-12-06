@@ -39,11 +39,14 @@ function useActiveBrew() {
 }
 
 /** the timer the bar shows: the boil's, else a mash rest's, else whichever is running */
-function mainTimer(s: DayState, steps: BrewStep[]) {
-  const boil = s.timers.find((t) => t.boil);
+function mainTimer(s: DayState, steps: BrewStep[], now = Date.now()) {
+  // only timers still going (or paused with time left): one that's run out never holds the bar (Nick, Dec 6 2026: stuck
+  // on "TIME'S UP 0:00" after the yeast scavenge, and it would have hidden the mash timer behind it)
+  const live = s.timers.filter((t) => (t.endsAt ? t.endsAt > now : t.left > 0));
+  const boil = live.find((t) => t.boil);
   if (boil) return boil;
   const holds = new Set(steps.filter((x) => x.phase === "mash" && x.min).map((x) => x.id));
-  return s.timers.find((t) => holds.has(t.id)) || s.timers.find((t) => t.endsAt) || s.timers[0];
+  return live.find((t) => holds.has(t.id)) || live.find((t) => t.endsAt) || live[0];
 }
 const short = (t: string) => t.replace(/ \(.*?\)/g, "").replace(/^With \d+ min left, add/, "Add").replace(/^At flameout, add/, "At flameout");
 const nextName = (st?: BrewStep) => (!st ? "NEXT STEP" : /mash ?out/i.test(st.title) ? "MASH OUT" : /^Collect|sparge/i.test(st.title) ? "RUN OFF" : /^Boil/i.test(st.title) ? "BOIL" : /^Chill/i.test(st.title) ? "CHILL" : /^Heat the mash|boiling water/i.test(st.title) ? "NEXT REST" : "NEXT STEP");
@@ -159,7 +162,7 @@ export default function BrewBar() {
     update((x) => ({ ...x, done: { ...x.done, [st.id]: true }, cur: Math.min(steps.length - 1, steps.indexOf(st) + 1), ack: { ...(x.ack || {}), timerDone: false } }));
     log(`Done: ${st.title}`, undefined, st);
   };
-  const t = mainTimer(s, steps);
+  const t = mainTimer(s, steps, now);
   const due = boilT ? adds.filter((a) => s.called[`add:${a.id}`] && !s.ack?.[a.id]) : [];
 
   // the dark block: a countdown, or the step and its button
