@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import { r1 } from "@/lib/draftpunk/calc";
 import type { Calc, Recipe } from "@/lib/draftpunk/types";
 
@@ -11,7 +12,22 @@ const RAMP = 10; // minutes the RIMS / HERMS takes between rests, for the drawin
 const DOT = ["#C8680A", "#E0952B", "#D85A30", "#993C1D"];
 
 /** the mash line alone (the browser page's Mash card draws it too) */
+/** a chart's own width in pixels, so it draws to its box instead of stretching (text and dots stay their size) */
+export function useWidth(fallback: number) {
+  const ref = useRef<SVGSVGElement>(null);
+  const [w, setW] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current?.parentElement;
+    if (!el) return;
+    const ro = new ResizeObserver(() => { const cs = getComputedStyle(el); setW(Math.max(160, Math.floor(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)))); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
 export function MashLine({ r, c }: { r: Recipe; c: Calc }) {
+  const [ref, W] = useWidth(340);
   const steps = r.mash.steps || [];
   const pts: [number, number][] = [];
   let t = 0;
@@ -24,9 +40,9 @@ export function MashLine({ r, c }: { r: Recipe; c: Calc }) {
   const total = Math.max(t, 1);
   const temps = pts.map((p) => p[1]);
   const lo = Math.min(...temps, 145) - 3, hi = Math.max(...temps, 155) + 3;
-  const W = 340, H = 104, x = (m: number) => (m / total) * W, y = (f: number) => 8 + (1 - (f - lo) / (hi - lo)) * (H - 22);
+  const H = 104, P = 6, x = (m: number) => P + (m / total) * (W - 2 * P), y = (f: number) => 8 + (1 - (f - lo) / (hi - lo)) * (H - 22);
   return (
-    <svg viewBox={`0 0 ${W} ${H + 14}`} width="100%" role="img" className="dp-rm-chart">
+    <svg ref={ref} viewBox={`0 0 ${W} ${H + 14}`} width={W} height={H + 14} role="img" className="dp-rm-chart">
       <title>Mash temperatures over time</title>
       <line x1={0} y1={H - 4} x2={W} y2={H - 4} className="dp-rm-axis" />
       <polyline points={pts.map(([m, f]) => `${x(m)},${y(f)}`).join(" ")} fill="none" stroke="#C8680A" strokeWidth={2} strokeLinejoin="round" />

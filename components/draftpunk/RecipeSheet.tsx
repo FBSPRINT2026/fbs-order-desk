@@ -8,7 +8,7 @@ import type { Calc, Equipment, Recipe } from "@/lib/draftpunk/types";
 import type { Style } from "@/lib/draftpunk/styles";
 import type { EditReply, RecipeAction } from "@/app/api/draftpunk/assistant/route";
 import Icon from "./icons";
-import RecipeMash, { MashLine } from "./RecipeMash";
+import RecipeMash, { MashLine, useWidth } from "./RecipeMash";
 import RecipeWater, { WaterIons } from "./RecipeWater";
 import { useVersions, VerChip, VerList, type VerState } from "./RecipeVersions";
 import { shoppingList, type ShelfItem } from "@/lib/draftpunk/brewPlan";
@@ -63,15 +63,16 @@ function useWide() {
 function FermentLine({ steps }: { steps: { tempF: number; days: number }[] }) {
   const total = Math.max(1, steps.reduce((a, s) => a + (s.days || 0), 0));
   const temps = steps.map((s) => s.tempF), lo = Math.min(...temps) - 4, hi = Math.max(...temps) + 4;
-  const W = 1100, H = 70, x = (d: number) => (d / total) * W, y = (f: number) => 14 + (1 - (f - lo) / (hi - lo || 1)) * (H - 24);
+  const [ref, W] = useWidth(340);
+  const H = 76, x = (d: number) => (d / total) * W, y = (f: number) => 14 + (1 - (f - lo) / (hi - lo || 1)) * (H - 24);
   const pts: string[] = []; let d = 0;
   steps.forEach((s, i) => { pts.push(`${x(d) + (i ? 8 : 0)},${y(s.tempF)}`); d += s.days || 0; pts.push(`${x(d)},${y(s.tempF)}`); });
   let at = 0;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" className="dp-rm-chart">
+    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" className="dp-rm-chart">
       <title>Fermentation temperatures over time</title>
       <polyline points={pts.join(" ")} fill="none" stroke="#5b8fc2" strokeWidth={2} strokeLinejoin="round" />
-      {steps.map((s, i) => { const x0 = x(at); at += s.days || 0; return <text key={i} x={x0 + 4} y={y(s.tempF) - 5} className="dp-rm-t">{s.tempF}° · {s.days} d</text>; })}
+      {steps.map((s, i) => { const x0 = x(at); at += s.days || 0; return <text key={i} x={Math.min(x0 + 4, W - 52)} y={y(s.tempF) - 6} className="dp-rm-t">{s.tempF}° · {s.days} d</text>; })}
     </svg>
   );
 }
@@ -135,10 +136,15 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   const ferment = r.ferment || [];
   // what's on the shelf for each line (Nick, Dec 6 2026, layout B): ✓ have it, or how much is short
   const shop = useMemo(() => (shelf && wide && !viewing ? shoppingList(r, shelf) : null), [shelf, wide, viewing, r]);
+  const [shortOpen, setShortOpen] = useState(false);
+  const short = shop?.filter((l) => l.buy > 0) || [];
+  // a dot in front of each line (Nick, Dec 6 2026: "just put a little symbol"): green have it, amber short, hollow none
   const onHand = (kind: string, name: string) => {
     const l = shop?.find((x) => x.kind === kind && x.name.toLowerCase() === name.toLowerCase());
     if (!l) return null;
-    return l.buy > 0 ? <span className="dp-rd-short">✗ {l.have > 0 ? `short ${r1(l.buy, 2)} ${l.unit}` : "none on hand"}</span> : <span className="dp-rd-have">✓ have {r1(l.have, 2)} {l.unit}</span>;
+    const st = l.buy <= 0 ? "ok" : l.have > 0 ? "sh" : "no";
+    const say = st === "ok" ? `Have ${r1(l.have, 2)} ${l.unit}` : st === "sh" ? `Have ${r1(l.have, 2)} ${l.unit}, short ${r1(l.buy, 2)}` : "None on hand";
+    return <i className={`dp-inv ${st}`} title={say} aria-label={say} />;
   };
   const steps = r.mash.steps || [];
 
@@ -214,14 +220,21 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   );
   const list = (
     <section className="dp-rs-card dp-rs-list">
-      {sizeSwitch}
-      <h2>Grain<small>{amt(totalLb)} lb</small></h2>
-      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""} {onHand("fermentable", f.name)}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
-      {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{amt(f.lb)} lb {f.name} {onHand("fermentable", f.name)}</span><span>mash aid</span></div>)}
+      {shop ? (
+        <div className="dp-rd-sizes">
+          {sizeSwitch}
+          {short.length > 0 ? <button type="button" className="dp-inv-pill" onClick={() => setShortOpen((v) => !v)} aria-expanded={shortOpen}><i className="dp-inv sh" />{short.length} short · shopping list</button>
+            : <span className="dp-inv-pill ok"><i className="dp-inv ok" />Everything's on hand</span>}
+        </div>
+      ) : sizeSwitch}
+      {shortOpen && short.length > 0 && <div className="dp-inv-list">{short.map((l) => <div key={l.kind + l.name} className="dp-rs-row"><span>{l.name}</span><span>buy {r1(l.buy, 2)} {l.unit}{l.have > 0 ? ` (have ${r1(l.have, 2)})` : ""}</span></div>)}</div>}
+      <h2>Grain<small>{shop && <span className="dp-inv-key"><i className="dp-inv ok" />have it<i className="dp-inv sh" />short<i className="dp-inv no" />none on hand<b>·</b></span>}{amt(totalLb)} lb</small></h2>
+      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{onHand("fermentable", f.name)}{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
+      {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{onHand("fermentable", f.name)}{amt(f.lb)} lb {f.name}</span><span>mash aid</span></div>)}
       <h2>Hops<small>{amt(hopOz)} oz</small></h2>
-      {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{amt(h.oz)} oz {h.name} {h.alpha}% · {when(h)} {onHand("hop", h.name)}</span><span>{h.use === "dry_hop" ? "" : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
+      {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{onHand("hop", h.name)}{amt(h.oz)} oz {h.name} {h.alpha}% · {when(h)}</span><span>{h.use === "dry_hop" ? "" : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
       {r.miscs.length > 0 && <><h2>Other</h2>{r.miscs.map((m) => <div key={m.lid} className="dp-rs-row"><span>{amt(m.amount)} {m.unit} {m.name}</span><span>{m.use}{m.min ? ` ${m.min} min` : ""}</span></div>)}</>}
-      {wide && r.yeasts.length > 0 && <><h2>Yeast</h2><div className="dp-rs-row"><span>{yeastLine} {r.yeasts[0] && onHand("yeast", r.yeasts[0].name)}</span><span>{ferment.length ? `${ferment[0].tempF}°${ferment.length > 1 ? ` → ${Math.max(...ferment.map((x) => x.tempF))}°` : ""}` : ""}</span></div></>}
+      {wide && r.yeasts.length > 0 && <><h2>Yeast</h2><div className="dp-rs-row"><span>{r.yeasts[0] && onHand("yeast", r.yeasts[0].name)}{yeastLine}</span><span>{ferment.length ? `${ferment[0].tempF}°${ferment.length > 1 ? ` → ${Math.max(...ferment.map((x) => x.tempF))}°` : ""}` : ""}</span></div></>}
     </section>
   );
   const foot = (
@@ -236,7 +249,13 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
     </div>
   );
   const wp = c.waterPlan;
-  const saltLine = ([["gypsum", "Gypsum"], ["cacl2", "CaCl₂"], ["epsom", "Epsom"], ["bakingSoda", "Baking soda"]] as const).filter(([k]) => wp.salts[k] > 0).map(([k, n]) => `${n} ${r1(wp.salts[k], 1)} g`).join(" · ");
+  // what goes in the water and when (Nick, Dec 6 2026: "additions, list them out… and when they go")
+  const heatWord = r.equipment.deox === "boil" ? "in the water, after the boil and chill" : "in the water, before heating";
+  const adds: [string, string][] = [
+    ...(([["gypsum", "Gypsum"], ["cacl2", "Calcium chloride"], ["epsom", "Epsom salt"], ["bakingSoda", "Baking soda"]] as const).filter(([k]) => wp.salts[k] > 0).map(([k, n]) => [`${n} ${r1(wp.salts[k], 1)} g`, heatWord] as [string, string])),
+    ...(wp.smbG > 0 ? [[`SMB ${r1(wp.smbG, 1)} g`, "right before mash in"] as [string, string]] : []),
+    ...(wp.acidMl > 0 ? [[`${wp.acid === "lactic" ? "Lactic" : "Phosphoric"} acid ${wp.acidStrength}% · ${r1(wp.acidMl, 1)} ml`, "at mash in"] as [string, string]] : []),
+  ];
   const openAsk = () => { setAskOpen(true); setTimeout(() => box.current?.focus(), 50); };
 
   return (
@@ -284,20 +303,17 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                 <div className="dp-rs-row"><span>Mash pH {wp.ph ? wp.ph.toFixed(2) : "-"}</span><span className={Math.abs(wp.ph - wp.targetPh) > 0.05 ? "dp-rw-warn" : ""}>aim {wp.targetPh.toFixed(2)}</span></div>
               </section>
               <section className="dp-rs-card">
-                <h2 className="dp-rw-h"><span>Water · {wp.profile.name}</span>{!ro && <button type="button" className="dp-linkbtn" onClick={() => setWideWater(true)}>Change</button>}</h2>
-                <div className="dp-rs-row"><span>{saltLine || "No salts"}</span><span /></div>
-                <div className="dp-rs-row"><span>{wp.acidMl > 0 ? `${wp.acid === "lactic" ? "Lactic" : "Phosphoric"} ${wp.acidStrength}% · ${r1(wp.acidMl, 1)} ml` : "No acid"}</span><span>{wp.smbG ? `SMB ${r1(wp.smbG, 1)} g` : ""}</span></div>
-                <div className="dp-rs-row"><span>Mash {r1(c.mashWaterGal, 1)} · sparge {r1(c.spargeWaterGal, 1)} gal</span><span>{r1(c.mashWaterGal + c.spargeWaterGal, 1)} gal</span></div>
-                <div className="dp-rs-row"><span>Pre-boil {r1(c.preBoilGal, 1)} gal at {sgFmt(c.preBoilGravity)}</span><span>{r1(c.intoFermGal, 1)} into the fermenter</span></div>
+                <h2 className="dp-rw-h"><span>Water</span>{!ro && <button type="button" className="dp-linkbtn" onClick={() => setWideWater(true)}>Change</button>}</h2>
+                <div className="dp-rd-tgt">
+                  <div><small>Target profile</small><b>{wp.profile.name}</b></div>
+                  <div><small>Target pH</small><b>{wp.targetPh.toFixed(2)} <span className={Math.abs(wp.ph - wp.targetPh) > 0.05 ? "dp-rw-warn" : "dp-rd-okc"}>· mash {wp.ph ? wp.ph.toFixed(2) : "-"}{Math.abs(wp.ph - wp.targetPh) > 0.05 ? "" : " ✓"}</span></b></div>
+                </div>
+                <WaterIons c={c} />
+                {wp.flags.length > 0 && <ul className="dp-rw-flags">{wp.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
+                <h2 className="dp-rw-h dp-rd-sec"><span>Additions</span><small>{r1(c.mashWaterGal + c.spargeWaterGal, 1)} gal {wp.source.name}{c.spargeWaterGal > 0.05 ? "" : " · no sparge"}</small></h2>
+                {adds.length ? adds.map((x) => <div key={x[0]} className="dp-rs-row"><span>{x[0]}</span><span>{x[1]}</span></div>) : <p className="dp-rw-note">No additions</p>}
               </section>
             </div>
-            {ferment.length > 0 && (
-              <section className="dp-rs-card">
-                <h2 className="dp-rw-h"><span>Ferment</span><small>{ferment.reduce((x, f) => x + (f.days || 0), 0)} days</small></h2>
-                <FermentLine steps={ferment} />
-                <div className="dp-rs-row"><span>{ferment.map((x) => `${x.tempF}° ${x.days} days`).join(" → ")}</span><span>{r.carb?.vols ? `${r1(r.carb.vols, 1)} vol${r.carb.method ? ` · ${r.carb.method}` : ""}` : ""}</span></div>
-              </section>
-            )}
             {foot}
           </div>
           <aside className="dp-rd-side">
@@ -326,11 +342,12 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
               }) : <p className="dp-rw-note">No style picked{onEdit ? " · Edit to pick one" : ""}</p>}
               {style && <div className={`dp-rs-fit${outLine.length ? " out" : ""}`}>{outLine.length ? outLine.join(" and ") : "In range"}</div>}
             </section>
-            <section className="dp-rs-card">
-              <h2 className="dp-rw-h"><span>Water profile</span><small>pH {wp.ph ? wp.ph.toFixed(2) : "-"}</small></h2>
-              <WaterIons c={c} />
-              {wp.flags.length > 0 && <ul className="dp-rw-flags">{wp.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
-            </section>
+            {ferment.length > 0 && (
+              <section className="dp-rs-card">
+                <h2 className="dp-rw-h"><span>Ferment</span><small>{ferment.reduce((x, f) => x + (f.days || 0), 0)} days{r.carb?.vols ? ` · ${r1(r.carb.vols, 1)} vol` : ""}</small></h2>
+                <FermentLine steps={ferment} />
+              </section>
+            )}
             {verList && <section className="dp-rs-card"><h2 className="dp-rw-h"><span>Versions</span></h2>{verList}</section>}
           </aside>
         </div>
