@@ -1,4 +1,5 @@
 "use client";
+import { panelBg, useDock } from "./RecipeSheet";
 import { useMemo, useState } from "react";
 import { calcRecipe, fromPercents, isAid, r1, scaleGravity, sgFmt, toPercents } from "@/lib/draftpunk/calc";
 import type { HopUse, Recipe } from "@/lib/draftpunk/types";
@@ -25,6 +26,7 @@ export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave,
   /** put the recipe back the way it was when the panel opened */ onUndo: (back: Recipe) => void;
   wide: boolean;
 }) {
+  useDock(!!wide);
   const [start] = useState(() => structuredClone(r));
   const [as, setAs] = useState<"current" | "new">("current");
   const [tab, setTab] = useSticky<"grain" | "hops" | "yeast" | "mash" | "water">("dp.editTab", "grain");
@@ -45,7 +47,7 @@ export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave,
   const saveLabel = verNum == null ? "Lock it in as v1" : as === "current" ? `Save to v${verNum}` : `Save as v${verNum + 1}`;
 
   return (
-    <div className={`dp-rs-sheet-bg${wide ? " dp-rs-side" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={panelBg(!!wide)} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="dp-rs-sheet dp-ep" role="dialog" aria-label="Edit the recipe">
         <div className="dp-ep-h"><b>{verNum == null ? "Edit the draft" : `Edit v${verNum}`}</b><button type="button" className="dp-linkbtn" onClick={onClose}>Done</button></div>
         <div className="dp-ep-body">

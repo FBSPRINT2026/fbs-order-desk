@@ -47,6 +47,19 @@ const when = (h: Recipe["hops"][number]) =>
   h.use === "dry_hop" ? `dry hop${h.days ? ` ${h.days} d` : ""}` : h.use === "whirlpool" ? `whirlpool ${h.min} min${h.tempF ? ` at ${h.tempF}°` : ""}` : h.use === "first_wort" ? "first wort" : h.use === "mash" ? "mash" : `${h.min} min`;
 const amt = (n: number, d = 2) => String(r1(n, d));
 
+/** a panel docked at the right on a computer (Nick, Dec 6 2026: "everything should push to the right… I should still
+ * see everything"): while it's open the page squeezes over for it instead of being covered */
+export function useDock(on: boolean) {
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>(".dp-app");
+    if (!el || !on) return;
+    el.classList.add("dp-docked");
+    return () => el.classList.remove("dp-docked");
+  }, [on]);
+}
+/** the overlay class for a panel: from the bottom on a phone, docked beside the page on a computer */
+export const panelBg = (wide: boolean) => `dp-rs-sheet-bg${wide ? " dp-rs-side dp-rs-dock" : ""}`;
+
 /** a computer screen wide enough for the one-page layout (the left menu takes 264px of it) */
 export function useWide() {
   const [w, setW] = useState(false);
@@ -104,6 +117,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   const [askOpen, setAskOpen] = useState(false);
   const [checks, setChecks] = useState(false);
   const [waterEdit, setWaterEdit] = useState(false);
+  useDock(wide && (waterEdit || verOpen));
   // Recipe / Mash / Water (Nick, Dec 6 2026, option 6), remembered like every view switch
   const [tab, setTab] = useSticky<"recipe" | "mash" | "water">("dp.recipeTab", "recipe");
   const box = useRef<HTMLTextAreaElement>(null);
@@ -310,10 +324,10 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
       )}
 
       {wide ? (
+        <>
+        <div className="dp-rd dp-rd-top"><div className="dp-rd-col">{wideHead}{viewBar || (ver ? null : banner)}</div><div /></div>
         <div className="dp-rd">
           <div className="dp-rd-col">
-            {wideHead}
-            {viewBar || (ver ? null : banner)}
             {list}
             <div className="dp-rd-two">
               <section className="dp-rs-card">
@@ -362,6 +376,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
             {verList && <section className="dp-rs-card"><h2 className="dp-rw-h"><span>Versions</span></h2>{verList}</section>}
           </aside>
         </div>
+        </>
       ) : <>
       {tab === "mash" && <div className="dp-rs-full"><RecipeMash r={r} c={c} /></div>}
       {tab === "water" && <div className="dp-rs-full dp-rw">{waterCard}<RecipeWater r={r} c={c} ro={ro} apply={apply} part="flow" /></div>}
@@ -382,7 +397,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
       </>}
 
       {waterEdit && (
-        <div className={`dp-rs-sheet-bg${wide ? " dp-rs-side" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setWaterEdit(false); }}>
+        <div className={panelBg(wide)} onClick={(e) => { if (e.target === e.currentTarget) setWaterEdit(false); }}>
           <div className="dp-rs-sheet dp-rw-sheet" role="dialog" aria-label="Change the water">
             <div className="dp-rs-sheet-h"><span>Change the water</span><button type="button" className="dp-linkbtn" onClick={() => setWaterEdit(false)}>Done</button></div>
             <div className="dp-rs-turns"><RecipeWater r={r} c={c} ro={ro} apply={apply} part="edit" /></div>
@@ -390,7 +405,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
         </div>
       )}
       {verOpen && (
-        <div className={`dp-rs-sheet-bg${wide ? " dp-rs-side" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setVerOpen(false); }}>
+        <div className={panelBg(wide)} onClick={(e) => { if (e.target === e.currentTarget) setVerOpen(false); }}>
           <div className="dp-rs-sheet" role="dialog" aria-label="Versions">
             <div className="dp-rs-sheet-h"><span><Icon name="lock" /> Versions</span><button type="button" className="dp-linkbtn" onClick={() => setVerOpen(false)}>Done</button></div>
             <div className="dp-rs-turns">{verList}</div>

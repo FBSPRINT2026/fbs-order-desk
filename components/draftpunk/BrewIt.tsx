@@ -1,4 +1,5 @@
 "use client";
+import { panelBg, useDock } from "./RecipeSheet";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -36,6 +37,7 @@ function Rows<T extends string>({ name, value, opts, onPick }: { name: string; v
  * brew. Brewing today opens the brew log. Every way to start a brew opens this.
  */
 export default function BrewIt({ recipeId, userId, r, equip, shelf, gal0, when0, onClose, wide }: { recipeId: string; userId: string; r: Recipe; equip: { e: Equipment }[]; shelf: ShelfItem[]; gal0?: number; when0?: string; onClose: () => void; wide?: boolean }) {
+  useDock(!!wide);
   const router = useRouter();
   const sys = equip.find((q) => q.e.name === r.equipment.name && q.e.sizes?.length) || equip.find((q) => q.e.sizes?.length);
   const today = iso(new Date());
@@ -118,7 +120,7 @@ export default function BrewIt({ recipeId, userId, r, equip, shelf, gal0, when0,
   const picking = !dayOpts.some((o) => o.v === when);
 
   return (
-    <div className={`dp-rs-sheet-bg${wide ? " dp-rs-side" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={panelBg(!!wide)} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="dp-rs-sheet dp-ep dp-bi2" role="dialog" aria-label="Brew it">
         <div className="dp-ep-h"><b>Brew it</b><button type="button" className="dp-linkbtn" onClick={onClose}>Close</button></div>
         <div className="dp-ep-body">

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { calcRecipe, r1, sgFmt, weatherFactor } from "@/lib/draftpunk/calc";
 import { brewSteps, type BrewStep } from "@/lib/draftpunk/steps";
 import type { Recipe, Weather } from "@/lib/draftpunk/types";
@@ -48,7 +48,10 @@ async function fetchWeather(place?: { lat: number; lon: number }): Promise<Weath
   return { tempF: Math.round(j.current.temperature_2m), rh: Math.round(j.current.relative_humidity_2m), windMph: Math.round(j.current.wind_speed_10m) };
 }
 
-export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine }: { r: Recipe; storeKey?: string; onStartLog: () => void; onWeather?: (w: Weather | undefined) => void; set?: (fn: (x: Recipe) => Recipe) => void; mine?: MineItem[] }) {
+export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine, stepExtra, onStepDone, endExtra }: { r: Recipe; storeKey?: string; onStartLog?: () => void; onWeather?: (w: Weather | undefined) => void; set?: (fn: (x: Recipe) => Recipe) => void; mine?: MineItem[];
+  /** on a brew (Dec 6 2026): what goes under the step you're on (a reading to type, a note or photo) */ stepExtra?: (st: BrewStep) => ReactNode;
+  /** a step marked done (the brew keeps when each one happened) */ onStepDone?: (st: BrewStep) => void;
+  /** under the step card: Finish brew day */ endExtra?: ReactNode }) {
   const steps = useMemo(() => brewSteps(r), [r]);
   const c = useMemo(() => calcRecipe(r), [r]);
   const key = `dp:brewday:${storeKey || r.name}`;
@@ -109,8 +112,8 @@ export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine 
     return { ...x, timers: x.timers.filter((t) => t.id !== id), called: Object.fromEntries(Object.entries(x.called).filter(([k]) => k !== `end:${id}` && !(wasBoil && k.startsWith("add:")))) };
   });
   const go = (i: number) => setS((x) => ({ ...x, cur: Math.max(0, Math.min(steps.length - 1, i)) }));
-  const doneAndNext = () => setS((x) => ({ ...x, done: { ...x.done, [steps[x.cur].id]: true }, cur: Math.min(steps.length - 1, x.cur + 1) }));
-  const toggle = (id: string, v: boolean) => setS((x) => ({ ...x, done: { ...x.done, [id]: v } }));
+  const doneAndNext = () => { onStepDone?.(steps[s.cur]); setS((x) => ({ ...x, done: { ...x.done, [steps[x.cur].id]: true }, cur: Math.min(steps.length - 1, x.cur + 1) })); };
+  const toggle = (id: string, v: boolean) => { if (v) { const st = steps.find((x) => x.id === id); if (st) onStepDone?.(st); } setS((x) => ({ ...x, done: { ...x.done, [id]: v } })); };
   const restart = () => { if (confirm("Start brew day over? Timers and checkmarks clear.")) { setS({ cur: 0, done: {}, timers: [], called: {} }); setBanner([]); } };
 
   const cur = steps[s.cur];
@@ -193,6 +196,7 @@ export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine 
                   })}
                 </ol>
               )}
+              {stepExtra?.(cur)}
               <div className="dp-row" style={{ marginTop: 16, gap: 8 }}>
                 <button className="dp-btn" onClick={() => go(s.cur - 1)} disabled={s.cur === 0}>← Back</button>
                 <button className="dp-btn dp-go dp-big-btn" style={{ flex: 1 }} onClick={doneAndNext}>{s.cur === steps.length - 1 ? "Done" : "Done, next step →"}</button>
@@ -200,6 +204,7 @@ export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine 
               {steps[s.cur + 1] && <p className="dp-dim" style={{ margin: "12px 0 0" }}>Up next: {steps[s.cur + 1].title}</p>}
             </section>
           )}
+          {endExtra}
 
           {r.equipment.indoors ? <Win title="Brew day weather" className="dp-noprint" note="brewed indoors"><p className="dp-dim" style={{ margin: 0 }}>{r.equipment.gear || r.equipment.name} is brewed indoors, so the weather doesn&apos;t change its boil-off ({r1(r.equipment.boilOffGal, 2)} gal/hr).</p></Win> :
           <Win title="Brew day weather" className="dp-noprint" note={`boil-off ${r1(c.boilOffGal, 2)} gal/hr${w ? ` (${weatherFactor(w) >= 1 ? "+" : ""}${r1((weatherFactor(w) - 1) * 100, 0)}% for the weather)` : ""}`}>
@@ -225,7 +230,7 @@ export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine 
             ))}
           </ol>
           <div className="dp-row dp-noprint" style={{ marginTop: 14 }}>
-            <button className="dp-btn dp-go" onClick={onStartLog}>Start a brew log</button>
+            {onStartLog && <button className="dp-btn dp-go" onClick={onStartLog}>Start a brew log</button>}
             <button className="dp-btn" onClick={() => window.print()}>Print sheet</button>
             <button className="dp-btn dp-x" onClick={restart}>Start over</button>
           </div>

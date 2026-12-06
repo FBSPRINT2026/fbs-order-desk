@@ -961,3 +961,37 @@
 .dp-bi2-plan b { font-weight: 600; }
 .dp-rs-sheet.dp-ep { max-height: 90vh; }
 .dp-rs-side .dp-rs-sheet.dp-ep { max-height: none; }
+/* docked panels on a computer (Dec 6 2026): beside the page, not over it; the page squeezes over for them */
+.dp-rs-dock { background: none; pointer-events: none; left: auto; width: min(480px, 100vw); }
+.dp-rs-dock > * { pointer-events: auto; }
+.dp-rs-dock .dp-rs-sheet { width: 100%; box-shadow: -1px 0 0 var(--dp-line), -12px 0 30px rgba(0,0,0,.08); }
+.dp-app.dp-docked .dp-main { padding-right: calc(480px + 24px); }
+.dp-app.dp-docked .dp-rd { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); }
+@media (max-width: 1750px) { .dp-app.dp-docked .dp-rd-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1500px) { .dp-app.dp-docked .dp-rd { grid-template-columns: minmax(0, 1fr); } }
+/* the header row lines up with the main column; the right column starts level with the recipe card */
+.dp-rd-top { margin-bottom: 0; }
+.dp-rs-wide > .dp-rd-top + .dp-rd { margin-top: 0; }
+/* brew day (Dec 6 2026): today's big start, the readings and notes under each step, finish, the locked record */
+.dp-bl-today, .dp-bl-start, .dp-bl-finish { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 2px solid var(--dp-acc); margin-bottom: 18px; text-decoration: none; color: inherit; }
+.dp-bl-today > div, .dp-bl-start > div { display: grid; gap: 2px; }
+.dp-bl-today b, .dp-bl-start b { font-size: 18px; font-weight: 650; }
+.dp-bl-k { font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--dp-acc); }
+.dp-bl-today:hover { text-decoration: none; }
+@media (max-width: 760px) { .dp-bl-today .dp-btn, .dp-bl-start .dp-btn, .dp-bl-finish .dp-btn { width: 100%; justify-content: center; } }
+.dp-bl-finish { border-width: 1px; margin-top: 12px; }
+.dp-bl-extra { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--dp-line); }
+.dp-bl-read { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.dp-bl-read span { display: grid; }
+.dp-bl-read small { font-size: 12.5px; color: var(--dp-mute); }
+.dp-app .dp-bl-num { width: 110px; height: 44px; font-size: 20px; text-align: right; }
+.dp-bl-add { display: flex; gap: 8px; align-items: center; }
+.dp-app .dp-bl-add input:not([type=file]) { flex: 1; min-width: 0; height: 40px; }
+.dp-bl-cam { font-size: 22px; cursor: pointer; padding: 0 4px; }
+.dp-bl-note { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.dp-bl-note img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+.dp-bl-note small { margin-left: auto; color: var(--dp-mute); font-size: 12px; white-space: nowrap; }
+.dp-bl-tl { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 2px; }
+.dp-bl-tl li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--dp-line) 60%, transparent); }
+.dp-bl-tl small { color: var(--dp-mute); white-space: nowrap; }
+.dp-bl-notes { display: grid; gap: 8px; }
