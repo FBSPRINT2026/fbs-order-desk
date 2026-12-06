@@ -1385,3 +1385,8 @@
 .dp-bdp-nav button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--dp-line); background: var(--dp-card); font-size: 22px; line-height: 1; color: var(--dp-text); cursor: pointer; }
 .dp-bdp-nav button:disabled { opacity: .3; }
 .dp-bdp-act { display: grid; gap: 8px; margin-top: 14px; }
+/* the step's button under its words, full width, never squeezing them (Nick, Dec 6 2026) */
+.dp-bb-idle { flex-direction: column; align-items: stretch; }
+.dp-bb-idle .dp-bb-go, .dp-bb-idle .dp-bb-where { width: 100%; }
+.dp-bb-idle .dp-bb-go { padding: 13px 14px; font-size: 16px; text-align: center; }
+.dp-bb-idle .dp-bb-where .dp-bb-go { flex: 1; }
