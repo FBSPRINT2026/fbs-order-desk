@@ -1098,3 +1098,24 @@
 .dp-ws-bfe .dp-dim { grid-column: 1; font-size: 13px; }
 .dp-ws-bfe .dp-btn { grid-column: 2; grid-row: 1 / span 2; }
 .dp-ws .dp-asst textarea { min-height: 64px; }
+/* Trophy case (Nick, Dec 6 2026): major awards left (the Ninkasi big, the rest as equal cards), medal counts and the
+   stein shelves right */
+@media (min-width: 761px) { .dp-tc { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; } }
+@media (max-width: 760px) { .dp-tc { gap: 22px; } .dp-tc-top img { width: 96px !important; height: 96px !important; } .dp-tc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dp-tc-cnt b { font-size: 28px; } .dp-tc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dp-tc-grid img { width: 44px; height: 70px; } }
+.dp-tc-top figcaption small { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dp-mute); }
+.dp-tc-top figcaption em, .dp-tc-card figcaption em { display: block; font-style: normal; font-size: 22px; font-weight: 800; margin-top: 4px; }
+.dp-tc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.dp-tc-card { margin: 0; border: 1px solid var(--dp-line); border-radius: 14px; padding: 16px 12px; text-align: center; }
+.dp-tc-card img { width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto 8px; }
+.dp-tc-card b { display: block; font-size: 16.5px; line-height: 1.25; }
+.dp-tc-card span { display: block; font-size: 12.5px; color: var(--dp-mute); }
+.dp-tc-sec + .dp-tc-sec { margin-top: 22px; }
+.dp-tc-medals { border: 1px solid var(--dp-line); border-radius: 14px; padding: 14px 16px; }
+.dp-tc-cnt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dp-tc-cnt > div { display: flex; gap: 10px; align-items: center; }
+.dp-tc-cnt span { font-size: 12.5px; color: var(--dp-mute); }
+.dp-tc-cnt b { display: block; font-size: 34px; line-height: 1; color: var(--dp-text); }
+.dp-tc-ml { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--dp-line); font-size: 12.5px; color: var(--dp-mute); }
+.dp-tc-ml i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.dp-tc-ml b { color: var(--dp-text); }
+.dp-tc-grid figcaption span { display: block; font-size: 11.5px; color: var(--dp-mute); }
