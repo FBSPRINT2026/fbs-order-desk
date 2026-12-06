@@ -45,6 +45,16 @@ export async function saveVersion(recipeId: string, userId: string, data: Recipe
   return { version: v as Version };
 }
 
+/** a small fix kept on the version itself (Nick, Dec 6 2026: "edit the current version"): its recipe is replaced, its number stays */
+export async function updateVersion(versionId: string, recipeId: string, data: Recipe): Promise<{ error?: string }> {
+  const sb = createClient();
+  const calc = calcSummary(calcRecipe(data));
+  const { error } = await sb.from("dp_recipe_versions").update({ data, calc }).eq("id", versionId);
+  if (error) return { error: error.message };
+  await sb.from("dp_recipes").update({ data, name: data.name, style_id: data.styleId || null, calc, updated_at: new Date().toISOString() }).eq("id", recipeId);
+  return {};
+}
+
 /** the brewer's own first equipment profile, else the starter one (what a new recipe is built on) */
 export async function myEquipment(userId: string) {
   const { DEFAULT_EQUIPMENT } = await import("./library");

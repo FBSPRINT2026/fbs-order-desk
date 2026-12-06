@@ -20,8 +20,9 @@ import BringIn from "./BringIn";
 import Overview, { type PlannedBrew } from "./Overview";
 import BrewIt from "./BrewIt";
 import { applyProposal, type Proposal } from "@/lib/draftpunk/proposal";
-import { saveVersion, versionsOf } from "@/lib/draftpunk/recipeStore";
-import RecipeSheet from "./RecipeSheet";
+import { saveVersion, updateVersion, versionsOf } from "@/lib/draftpunk/recipeStore";
+import RecipeSheet, { useWide } from "./RecipeSheet";
+import RecipeEditPanel from "./RecipeEditPanel";
 import RecipeWater from "./RecipeWater";
 import { useSticky } from "@/lib/useSticky";
 import { diffRecipes, recipeChanges } from "@/lib/draftpunk/versions";
@@ -51,6 +52,8 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
   const [tab, setTab] = useState<Tab>("Overview");
   // Brew it (the planner) and this recipe's planned brews
   const [brewAt, setBrewAt] = useState<number | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const wide = useWide();
   const [brewWhen, setBrewWhen] = useState<string | undefined>(undefined);
   // a recipe is locked once it has a version (Nick, Nov 24 2026: "you enter the ingredients and then you lock it… make
   // it as is or make changes… we're gonna save this as version two, and here's the changes"): Make changes opens it,
@@ -205,6 +208,15 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
     toast(lastVer ? `Saved as v${res.version.num}` : `Locked in as v${res.version.num}`);
     if (planAfter) { setBrewWhen(planAfter.when); setBrewAt(planAfter.gal); setPlanAfter(null); }
   };
+  const saveToCurrent = async () => {
+    if (!r || !lastVer) return;
+    await save();
+    const res = await updateVersion(lastVer.id, id, r);
+    if (res.error) { toast(res.error); return; }
+    setLastVer({ ...lastVer, data: structuredClone(r) });
+    setEditMode(false); setVerKey((k) => k + 1);
+    toast(`Saved to v${lastVer.num}`);
+  };
   const discard = () => { if (!lastVer) return; setR(lastVer.data); setDirty(true); setEditMode(false); setPlanAfter(null); toast(`Back to v${lastVer.num}`); };
   if (!r || !c) return <p className="dp-dim">Loading recipe…{toastNode}</p>;
   const ro = !owner || locked;
@@ -243,6 +255,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
     const menu = [
       ...(owner ? [{ label: "Plan a brew", icon: "brews", on: () => { setView("edit"); startBrew(); } }] : [{ label: "Copy to mine", icon: "copy", on: copyToMine }]),
       { label: "Versions", icon: "archive", on: () => openEditor("Versions") },
+      ...(owner ? [{ label: "Full editor", icon: "recipes", on: () => { if (locked) setEditMode(true); openEditor("Ingredients"); } }] : []),
       { label: "Notes", icon: "recipes", on: () => openEditor("Notes") },
       { label: "Print", icon: "print", on: () => window.print() },
       { label: "BeerXML", icon: "export", on: exportXml },
@@ -262,13 +275,18 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
           recipeId={id} verKey={verKey} shelf={owner ? mine : undefined} onLock={lockIn} onPutBack={restore}
           ver={owner ? { num: lastVer ? lastVer.num : null, pending: pending.length, locked } : undefined}
           verActs={!owner ? [] : !lastVer ? [{ label: "Lock it in as v1", on: lockIn }]
-            : locked ? [{ label: "Unlock to change it", on: () => setEditMode(true) }, { label: "Edit the full recipe", on: () => { setEditMode(true); openEditor("Ingredients"); } }]
+            : locked ? [{ label: "Unlock to change it", on: () => setEditMode(true) }, { label: "Edit", on: () => { setEditMode(true); setEditOpen(true); } }]
             : pending.length ? [{ label: `Lock it in as v${lastVer.num + 1}`, on: lockIn }, { label: `Discard, back to v${lastVer.num}`, on: discard }]
             : [{ label: `Lock it again as v${lastVer.num}`, on: () => { setEditMode(false); setPlanAfter(null); } }]}
           apply={(next) => { if (locked) setEditMode(true); set(() => next); }} restore={(prev) => set(() => prev)}
-          onEdit={owner ? () => { if (locked) setEditMode(true); openEditor("Ingredients"); } : undefined}
+          onEdit={owner ? () => { if (locked) setEditMode(true); setEditOpen(true); } : undefined}
+          onBrewIt={owner ? () => startBrew() : undefined}
           onBrewDay={() => openEditor("Brew day")} menu={menu} />
         <p className="dp-dim dp-noprint" style={{ marginTop: 18 }}><Link href="/draftpunk">← All recipes</Link></p>
+        {editOpen && owner && <RecipeEditPanel r={r} set={set} mine={mine} wide={wide} verNum={lastVer ? lastVer.num : null}
+          onClose={() => setEditOpen(false)} onUndo={(back) => set(() => back)}
+          onSave={async (as) => { if (as === "current" && lastVer) await saveToCurrent(); else await lockIn(); setEditOpen(false); }} />}
+        {brewAt != null && owner && <BrewIt recipeId={id} userId={userId} r={r} equip={equip} shelf={mine} gal0={brewAt} when0={brewWhen} wide={wide} onClose={() => { setBrewAt(null); setBrewWhen(undefined); }} />}
         {toastNode}
       </>
     );
@@ -379,7 +397,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
           </div>
           <fieldset disabled={(!owner && tab !== "Brew day" && tab !== "Overview") || (locked && !["Brew day", "Overview", "Versions", "Notes"].includes(tab))} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             {tab === "Overview" && brewAt != null && owner && <BrewIt recipeId={id} userId={userId} r={r} equip={equip} shelf={mine} gal0={brewAt} when0={brewWhen} onClose={() => { setBrewAt(null); setBrewWhen(undefined); }}
-              onChangeFirst={(when, gal) => { setPlanAfter({ when, gal }); setBrewAt(null); setEditMode(true); setTab("Ingredients"); }} />}
+ wide={wide} />}
             {tab === "Overview" && <Overview r={r} equip={equip} planned={planned} canBrew={owner && !archive && brewAt == null && !editing} onBrew={(g) => startBrew(g)} />}
             {tab === "Ingredients" && <DesignTab r={r} c={c} set={set} mine={mine} />}
             {tab === "Mash" && <MashTab r={r} c={c} set={set} />}

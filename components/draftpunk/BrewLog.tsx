@@ -81,10 +81,10 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
     const base = row.plan.base || r;
     const sb = createClient();
     let label = row.plan.label || (ver ? `v${ver.num}` : "");
-    if (ver && next.length && !/ sub /.test(label)) {
+    if (ver && next.length && !/ sub |· Brew /.test(label)) {
       const { data: others } = await sb.from("dp_brews").select("id, plan").eq("version_id", ver.id).neq("id", id);
       label = planLabel(ver.num, next, ((others || []) as { plan: BrewPlan }[]).filter((b) => b.plan?.subs?.length).length);
-    } else if (ver && !next.length) label = `v${ver.num}`;
+    } else if (ver && !next.length && !/· Brew /.test(label)) label = `v${ver.num}`;
     const snap = { ...fromPercents(applySubs(base, next, shelf)), name: r.name };
     const plan: BrewPlan = { ...row.plan, base, subs: next, label };
     const { error } = await sb.from("dp_brews").update({ plan, recipe_snapshot: snap }).eq("id", id);

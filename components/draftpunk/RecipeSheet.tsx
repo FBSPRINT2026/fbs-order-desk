@@ -48,7 +48,7 @@ const when = (h: Recipe["hops"][number]) =>
 const amt = (n: number, d = 2) => String(r1(n, d));
 
 /** a computer screen wide enough for the one-page layout (the left menu takes 264px of it) */
-function useWide() {
+export function useWide() {
   const [w, setW] = useState(false);
   useEffect(() => {
     const m = window.matchMedia("(min-width: 1180px)");
@@ -77,11 +77,11 @@ function FermentLine({ steps }: { steps: { tempF: number; days: number }[] }) {
   );
 }
 
-export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, sub, goal, apply, restore, onEdit, onBrewDay, menu, banner, recipeId, ver, verKey, onLock, onPutBack, verActs, shelf }: {
+export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, sub, goal, apply, restore, onEdit, onBrewDay, menu, banner, recipeId, ver, verKey, onLock, onPutBack, verActs, shelf, onBrewIt }: {
   r: Recipe; c: Calc; style?: Style | null; equip: Sys[]; ro: boolean; sub: string; goal: "house" | "competition";
   /** put a changed recipe on the working copy */ apply: (next: Recipe) => void;
   /** put an earlier recipe back (Undo) */ restore: (prev: Recipe) => void;
-  onEdit?: () => void; onBrewDay: () => void; menu: { label: string; icon: string; on: () => void }[]; banner?: ReactNode;
+  onEdit?: () => void; onBrewDay: () => void; /** plan or start a brew (the Brew it panel) */ onBrewIt?: () => void; menu: { label: string; icon: string; on: () => void }[]; banner?: ReactNode;
   /** the recipe's versions (owner only): where it stands, reload key, lock in, put an old one back */
   recipeId?: string; ver?: VerState; verKey?: unknown; onLock?: () => void; onPutBack?: (data: Recipe, num: number) => void;
   /** what the version chip offers right now (unlock, lock in as v2, discard…); All versions is added */ verActs?: { label: string; on: () => void }[];
@@ -168,7 +168,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   const mashLine = [steps.map((x) => `${x.tempF}° ${x.min} min`).join(", "), r.mash.sparge === "none" ? "no-sparge" : `${r.mash.sparge} sparge`].filter(Boolean).join(" · ");
   const yeastLine = r.yeasts.map((y) => [y.code, y.name].filter(Boolean).join(" ")).join(", ") + (r.starter?.liters ? ` · ${r.starter.liters} L starter` : r.yeasts[0] ? ` · ${r.yeasts[0].packs} pack${r.yeasts[0].packs === 1 ? "" : "s"}` : "");
 
-  const menuItems = [...(onEdit && !viewing ? [{ label: "Edit", icon: "recipes", on: onEdit }] : []), { label: "Brew day plan", icon: "brewday", on: onBrewDay }, ...menu];
+  const menuItems = [...(onEdit && !viewing && !wide ? [{ label: "Edit", icon: "recipes", on: onEdit }] : []), ...(onBrewIt && !wide ? [{ label: "Brew it", icon: "brews", on: onBrewIt }] : []), { label: "Brew day plan", icon: "brewday", on: onBrewDay }, ...menu];
   const moreMenu = (
     <span className="dp-rs-more">
       <button type="button" className="dp-rs-ib" aria-label="More" aria-expanded={more} onClick={() => setMore((v) => !v)}><Icon name="more" /></button>
@@ -245,7 +245,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
           {checks && <ul>{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         </div>
       )}
-      {!wide && <button type="button" className="dp-btn dp-go dp-rs-plan" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>}
+      {!wide && (onBrewIt && !viewing ? <button type="button" className="dp-btn dp-go dp-rs-plan" onClick={onBrewIt}><Icon name="brews" />Brew it</button> : <button type="button" className="dp-btn dp-go dp-rs-plan" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>)}
     </div>
   );
   const wp = c.waterPlan;
@@ -270,24 +270,29 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                   {adds.length ? adds.map((x) => <div key={x[0]} className="dp-rs-row"><span>{x[0]}</span><span>{x[1]}</span></div>) : <p className="dp-rw-note">No additions</p>}
                 </section>
   );
+  // the browser's top (Nick, Dec 6 2026): the name big, the tools in one row just over the recipe card, the right
+  // column starting level with the name
+  const wideHead = (
+    <header className="dp-rs-head dp-rd-head">
+      <div className="dp-rd-title">
+        <h1>{r.name || "Untitled"}</h1>
+        <span className="dp-rs-sub">{sub}</span>
+      </div>
+      <div className="dp-rd-acts">
+        {chip}
+        <button type="button" className="dp-rs-ib" onClick={() => openAsk()}><Icon name="spark" />&nbsp;Ask</button>
+        {onEdit && !viewing && <button type="button" className="dp-rs-ib" onClick={onEdit}>Edit</button>}
+        {onBrewIt && !viewing ? <button type="button" className="dp-btn dp-go" onClick={onBrewIt}><Icon name="brews" />Brew it</button>
+          : <button type="button" className="dp-btn dp-go" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>}
+        {moreMenu}
+      </div>
+    </header>
+  );
   const openAsk = () => { setAskOpen(true); setTimeout(() => box.current?.focus(), 50); };
 
   return (
     <div className={`dp-rs${wide ? " dp-rs-wide" : ""}`}>
-      {wide ? (
-        <header className="dp-rs-head dp-rd-head">
-          <div className="dp-rd-title">
-            <div className="dp-rd-name"><h1>{r.name || "Untitled"}</h1>{chip}</div>
-            <span className="dp-rs-sub">{sub}</span>
-          </div>
-          <div className="dp-rd-acts">
-            <button type="button" className="dp-rs-ib" onClick={openAsk}><Icon name="spark" />&nbsp;Ask</button>
-            {onEdit && !viewing && <button type="button" className="dp-rs-ib" onClick={onEdit}>Edit</button>}
-            <button type="button" className="dp-btn dp-go" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>
-            {moreMenu}
-          </div>
-        </header>
-      ) : (
+      {!wide && (
         <header className="dp-rs-head dp-rs-head-ph">
           <h1>{r.name || "Untitled"}</h1>
           <div className="dp-rs-line">
@@ -297,7 +302,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
           </div>
         </header>
       )}
-      {viewBar || (ver ? null : banner)}
+      {!wide && (viewBar || (ver ? null : banner))}
       {!wide && (
         <div className="dp-rs-seg dp-rs-tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
           {(["recipe", "mash", "water"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
@@ -307,6 +312,8 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
       {wide ? (
         <div className="dp-rd">
           <div className="dp-rd-col">
+            {wideHead}
+            {viewBar || (ver ? null : banner)}
             {list}
             <div className="dp-rd-two">
               <section className="dp-rs-card">

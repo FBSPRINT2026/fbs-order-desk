@@ -37,9 +37,14 @@ function useClubLib(on: boolean) {
 }
 
 // ---------------- DESIGN: fermentables, hops, yeast, misc ----------------
-export function DesignTab({ r, c, set, mine }: Props & { mine: MineItem[] }) {
+/**
+ * Adding or swapping an ingredient: the brewer's own, the built-in library and the club's, in one picker. The old
+ * editor's Ingredients tab and the recipe page's Edit panel both use it (one tool, never a copy).
+ */
+export function useAddIngredient(r: Recipe, set: Set, mine: MineItem[]) {
   const [pick, setPick] = useState<"" | "ferm" | "hop" | "yeast" | "misc">("");
-  const [hopFix, setHopFix] = useState(false);
+  // swapping one: the picked item takes its place and keeps its amount, share and timing
+  const [swapAt, setSwapAt] = useState<number | null>(null);
   const club = useClubLib(!!pick);
   // the club library's items a built-in one doesn't already cover (same name)
   // (a maker's own malt, "Ireks Pilsner Malt", always shows: it isn't the generic one of the same name)
@@ -47,9 +52,6 @@ export function DesignTab({ r, c, set, mine }: Props & { mine: MineItem[] }) {
   // the brewer's own ingredients (not stock entries of library items), with the numbers a recipe needs
   const needs: Record<string, string> = { fermentable: "potential", hop: "alpha", yeast: "attenuation", misc: "use" };
   const my = (kind: MineItem["kind"]) => mine.filter((m) => m.kind === kind && !(m.data as { ref?: string }).ref && (m.data as Record<string, unknown>)[needs[kind]] != null);
-  const stockOf = (name: string) => mine.find((m) => m.name.toLowerCase() === name.toLowerCase() && m.in_stock != null)?.in_stock;
-  const totalLb = r.ferms.reduce((a, f) => a + f.lb, 0);
-  const totalHop = r.hops.reduce((a, h) => a + h.oz, 0);
 
   const pickers = {
     ferm: { title: "Add fermentable", head: ["PPG", "°L", "Max%"], items: [...my("fermentable").map((m) => ({ key: `m:${m.id}`, name: m.name, sub: "Mine", cols: [r1(((m.data as Fermentable).potential - 1) * 1000, 0) + "", (m.data as Fermentable).color + "", ""] })), ...FERMENTABLES.map((f) => ({ key: f.id, name: f.name, sub: f.origin, cols: [r1((f.potential - 1) * 1000, 0) + "", f.color + "", f.maxPct + ""] })),
@@ -69,11 +71,12 @@ export function DesignTab({ r, c, set, mine }: Props & { mine: MineItem[] }) {
       m = { name: data.name as string, data: { ...(data.data as Record<string, unknown>), notes: undefined, substitutes: undefined } };
     }
     const dat = (lib: { id: string }[]) => (m ? ({ ...m.data, name: m.name } as never) : (lib.find((x) => x.id === key) as never));
-    if (pick === "ferm") set((x) => ({ ...x, ferms: [...x.ferms, { ...asFerm(dat(FERMENTABLES), 1), pct: x.byPercent?.on ? 5 : undefined }] }));
-    if (pick === "hop") set((x) => ({ ...x, hops: [...x.hops, asHop(dat(HOPS), 1, "boil", x.hops.length ? 10 : 60)] }));
-    if (pick === "yeast") set((x) => ({ ...x, yeasts: [...x.yeasts, asYeast(dat(YEASTS))] }));
+    const at = swapAt;
+    if (pick === "ferm") set((x) => { const o = at != null ? x.ferms[at] : null; const nf = o ? { ...asFerm(dat(FERMENTABLES), o.lb), lid: o.lid, pct: o.pct, late: o.late } : { ...asFerm(dat(FERMENTABLES), 1), pct: x.byPercent?.on ? 5 : undefined }; const ferms = [...x.ferms]; if (o) ferms[at!] = nf; else ferms.push(nf); return { ...x, ferms }; });
+    if (pick === "hop") set((x) => { const o = at != null ? x.hops[at] : null; const nh = o ? { ...asHop(dat(HOPS), o.oz, o.use, o.min), lid: o.lid, days: o.days, tempF: o.tempF } : asHop(dat(HOPS), 1, "boil", x.hops.length ? 10 : 60); const hops = [...x.hops]; if (o) hops[at!] = nh; else hops.push(nh); return { ...x, hops }; });
+    if (pick === "yeast") set((x) => { const o = at != null ? x.yeasts[at] : null; const ny = o ? { ...asYeast(dat(YEASTS)), lid: o.lid } : asYeast(dat(YEASTS)); const yeasts = [...x.yeasts]; if (o) yeasts[at!] = ny; else yeasts.push(ny); return { ...x, yeasts }; });
     if (pick === "misc") set((x) => ({ ...x, miscs: [...x.miscs, asMisc(dat(MISCS))] }));
-    setPick("");
+    setPick(""); setSwapAt(null);
   };
   const onCustom = (name: string) => {
     if (pick === "ferm") set((x) => ({ ...x, ferms: [...x.ferms, asFerm({ name, type: "grain", potential: 1.035, color: 3 }, 1)] }));
@@ -82,6 +85,18 @@ export function DesignTab({ r, c, set, mine }: Props & { mine: MineItem[] }) {
     if (pick === "misc") set((x) => ({ ...x, miscs: [...x.miscs, asMisc({ name, type: "other", use: "boil" } as Misc)] }));
     setPick("");
   };
+  const open = (k: "ferm" | "hop" | "yeast" | "misc", at?: number) => { setSwapAt(at ?? null); setPick(k); };
+  const node = pick ? <Picker {...pickers[pick]} title={swapAt != null ? pickers[pick].title.replace("Add", "Swap in") : pickers[pick].title} onPick={onPick} onCustom={onCustom} onClose={() => { setPick(""); setSwapAt(null); }} /> : null;
+  return { open, node };
+}
+
+export function DesignTab({ r, c, set, mine }: Props & { mine: MineItem[] }) {
+  const [hopFix, setHopFix] = useState(false);
+  const stockOf = (name: string) => mine.find((m) => m.name.toLowerCase() === name.toLowerCase() && m.in_stock != null)?.in_stock;
+  const totalLb = r.ferms.reduce((a, f) => a + f.lb, 0);
+  const totalHop = r.hops.reduce((a, h) => a + h.oz, 0);
+  const { open: openPick, node: pickNode } = useAddIngredient(r, set, mine);
+  const setPick = (k: "" | "ferm" | "hop" | "yeast" | "misc") => { if (k) openPick(k); };
   const up = <K extends "ferms" | "hops" | "yeasts" | "miscs">(k: K, i: number, patch: Partial<Recipe[K][number]>) => set((x) => { (x[k] as unknown[])[i] = { ...x[k][i], ...patch }; return x; });
   const del = (k: "ferms" | "hops" | "yeasts" | "miscs", i: number) => set((x) => { (x[k] as unknown[]).splice(i, 1); return x; });
   const move = (k: "ferms" | "hops", i: number, d: -1 | 1) => set((x) => { const a = x[k] as unknown[]; const j = i + d; if (j < 0 || j >= a.length) return x; [a[i], a[j]] = [a[j], a[i]]; return x; });
@@ -172,7 +187,7 @@ export function DesignTab({ r, c, set, mine }: Props & { mine: MineItem[] }) {
         </table>
         {!r.ferms.length && !r.hops.length && !r.yeasts.length && <p className="dp-dim">Start with + Grain. Every number on the right updates as you go.</p>}
       </Win>
-      {pick && <Picker {...pickers[pick]} onPick={onPick} onCustom={onCustom} onClose={() => setPick("")} />}
+      {pickNode}
     </>
   );
 }
