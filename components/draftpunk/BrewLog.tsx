@@ -1,4 +1,5 @@
 "use client";
+import { shrinkPhoto } from "@/lib/draftpunk/photo";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -15,12 +16,13 @@ import { diffRecipes } from "@/lib/draftpunk/versions";
 import { applySubs, planLabel, shoppingList, shoppingText, starterDay, subText, type BrewPlan, type ShelfItem, type Sub } from "@/lib/draftpunk/brewPlan";
 import { fromPercents } from "@/lib/draftpunk/calc";
 import SwapPicker from "./SwapPicker";
-import BrewDay from "./BrewDay";
+import BrewDayPage from "./BrewDayPage";
 import { brewSteps, type BrewStep } from "@/lib/draftpunk/steps";
 
 type Measured = {
   weather?: Weather; mashPh?: number; preBoilSg?: number; preBoilGal?: number; boilMin?: number; postBoilGal?: number;
   og?: number; intoFermGal?: number; fg?: number; packagedGal?: number; pitchedF?: number;
+  /** brew day temperatures recorded from the bar's + (Dec 6 2026) */ strikeF?: number; mashF?: number; mashOutF?: number; chillF?: number;
   /** the Tilt hydrometer in this batch (readings with this color go to the newest brew set to it) */
   tiltColor?: string;
   /** the fermentation chamber it's in, and the autopilot (run by the cron; app/api/cron/draftpunk) */
@@ -30,21 +32,10 @@ type Measured = {
   day?: BrewDayLog;
 };
 type DayNote = { at: string; step?: string; text?: string; photo?: string };
-type BrewDayLog = { startedAt?: string; finishedAt?: string; steps?: Record<string, { title: string; at: string }>; notes?: DayNote[] };
+type BrewDayLog = { startedAt?: string; finishedAt?: string; steps?: Record<string, { title: string; at: string }>; notes?: DayNote[]; /** everything that happened, in order (lib/draftpunk/brewDayState.ts) */ log?: { at: string; text: string; step?: string; photo?: string }[] };
 type ReadKey = "mashPh" | "preBoilSg" | "preBoilGal" | "postBoilGal" | "og" | "intoFermGal" | "pitchedF";
 const clock = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "");
 
-/** a phone photo made small enough to keep with the brew (about 1000 px, JPEG) */
-async function shrinkPhoto(f: File): Promise<string> {
-  const url = URL.createObjectURL(f);
-  try {
-    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    const k = Math.min(1, 1000 / Math.max(img.width, img.height));
-    const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-    cv.getContext("2d")!.drawImage(img, 0, 0, cv.width, cv.height);
-    return cv.toDataURL("image/jpeg", 0.72);
-  } finally { URL.revokeObjectURL(url); }
-}
 type Tasting = { rating?: number; appearance?: string; aroma?: string; flavor?: string; mouthfeel?: string; overall?: string };
 
 /** the calm-day boil-off learned from the logged brews: newer brews count more */
@@ -80,6 +71,10 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  useEffect(() => {
+    const on = (e: Event) => { const d = (e as CustomEvent).detail as { id: string; measured: Measured }; if (d.id === id) setM((x) => ({ ...x, ...d.measured })); };
+    window.addEventListener("dp-brew-measured", on); return () => window.removeEventListener("dp-brew-measured", on);
+  }, [id]);
   const c = useMemo(() => (r ? calcRecipe(r) : null), [r]);
   const [autoTouched, setAutoTouched] = useState(false);
   const save = useCallback(async () => {
@@ -88,7 +83,10 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
     // the autopilot (every 15 min) writes measured.autopilot, alarms and lastCheck: keep its latest unless changed here
     const { data: cur } = await sb.from("dp_brews").select("measured").eq("id", id).maybeSingle();
     const server = (cur?.measured || {}) as Measured;
-    const merged: Measured = { ...m, alarms: server.alarms, lastCheck: server.lastCheck, autopilot: autoTouched ? m.autopilot : server.autopilot ?? m.autopilot };
+    const sd = server.day || {}, md = m.day || {};
+    // the bar writes readings and the day's record straight to the brew: keep what it wrote
+    const day: BrewDayLog | undefined = m.day || server.day ? { ...sd, ...md, log: (sd.log?.length || 0) >= (md.log?.length || 0) ? sd.log : md.log, notes: (sd.notes?.length || 0) > (md.notes?.length || 0) ? sd.notes : md.notes, steps: { ...(sd.steps || {}), ...(md.steps || {}) } } : undefined;
+    const merged: Measured = { ...server, ...m, day, alarms: server.alarms, lastCheck: server.lastCheck, autopilot: autoTouched ? m.autopilot : server.autopilot ?? m.autopilot };
     const { error } = await sb.from("dp_brews").update({ brewed_on: row.brewed_on, notes: row.notes, measured: merged, tasting: t }).eq("id", id);
     if (!error) { setAutoTouched(false); setM((x) => ({ ...x, alarms: server.alarms, lastCheck: server.lastCheck, autopilot: merged.autopilot })); }
     if (error) toast(`Not saved: ${error.message}`); else setDirty(false);
@@ -159,13 +157,25 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
   const td0 = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const canStart = !day.startedAt && (row.status === "planned" || row.brewed_on >= td0);
   const setDay = (patch: Partial<BrewDayLog>) => setMv({ day: { ...(m.day || {}), ...patch } });
+  // starting and finishing are written to the brew at once, and the brew-day bar on every page is told
+  const markDay = async (patch: Partial<BrewDayLog>, text: string) => {
+    const sb = createClient();
+    const { data: cur } = await sb.from("dp_brews").select("measured").eq("id", id).maybeSingle();
+    const server = (cur?.measured || {}) as Measured;
+    const at = new Date().toISOString();
+    const day: BrewDayLog = { ...(server.day || {}), ...patch, log: [...(server.day?.log || []), { at, text }] };
+    const { error } = await sb.from("dp_brews").update({ measured: { ...server, day } }).eq("id", id);
+    if (error) { toast(error.message); return; }
+    setM((x) => ({ ...x, day }));
+    window.dispatchEvent(new Event("dp-brewday-changed"));
+  };
   const startDay = async () => {
     if (row.status === "planned" || row.brewed_on !== td0) {
       const { error } = await createClient().from("dp_brews").update({ status: "brewed", brewed_on: td0 }).eq("id", id);
       if (error) { toast(error.message); return; }
       setRow({ ...row, status: "brewed", brewed_on: td0 });
     }
-    setDay({ startedAt: new Date().toISOString() });
+    await markDay({ startedAt: new Date().toISOString() }, "Started brew day");
     window.scrollTo({ top: 0 });
   };
   const steps = brewSteps(r);
@@ -201,7 +211,7 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
   const finishCard = (
     <section className="dp-card dp-bl-finish">
       <div><b>Done brewing?</b><span className="dp-dim"> {[m.og ? `OG ${sgFmt(m.og)}` : "", m.intoFermGal ? `${m.intoFermGal} gal in the fermenter` : ""].filter(Boolean).join(" · ") || "Type the OG and volume on the chill step first"}</span></div>
-      <button type="button" className="dp-btn dp-go" onClick={() => { setDay({ finishedAt: new Date().toISOString() }); window.scrollTo({ top: 0 }); toast("Brew day locked in"); }}>Finish brew day</button>
+      <button type="button" className="dp-btn dp-go" onClick={async () => { await markDay({ finishedAt: new Date().toISOString() }, "Finished brew day"); window.scrollTo({ top: 0 }); toast("Brew day locked in"); }}>Finish brew day</button>
     </section>
   );
 
@@ -220,13 +230,15 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
           <button type="button" className="dp-btn dp-go dp-big-btn" onClick={startDay}>▶ Start brew day</button>
         </section>
       )}
-      {walking && <BrewDay r={r} storeKey={`brew:${id}`} stepExtra={stepExtra} endExtra={finishCard}
-        onStepDone={(st) => setDay({ steps: { ...(day.steps || {}), [st.id]: { title: st.title, at: new Date().toISOString() } } })} />}
+      {walking && <BrewDayPage brewId={id} r={r} stepExtra={stepExtra} endExtra={finishCard} />}
       {day.finishedAt && (
         <Win title={`🔒 Brewed ${fmtDate(row.brewed_on)}`} note={`started ${clock(day.startedAt)} · finished ${clock(day.finishedAt)}`}>
+          {/* exactly what happened, in order (the bar's record); older brews show their step times and notes */}
+          {day.log?.length ? <ol className="dp-bl-tl">{day.log.map((x, i) => <li key={i}><span>{x.text.replace(/^Note: /, "")}{x.photo && <img src={x.photo} alt="" className="dp-bl-logph" />}</span><small>{clock(x.at)}</small></li>)}</ol> : <>
           {!!Object.keys(day.steps || {}).length && <ol className="dp-bl-tl">{Object.values(day.steps || {}).sort((a, b) => a.at.localeCompare(b.at)).map((x) => <li key={x.at + x.title}><span>{x.title}</span><small>{clock(x.at)}</small></li>)}</ol>}
           {!!day.notes?.length && <div className="dp-bl-notes">{day.notes.map((n, i) => <div key={i} className="dp-bl-note">{n.photo && <img src={n.photo} alt="" />}<span>{n.text}{n.step ? <small> · {n.step}</small> : null}</span><small>{clock(n.at)}</small></div>)}</div>}
-          <p className="dp-row" style={{ margin: "10px 0 0", gap: 8 }}><button type="button" className="dp-btn" onClick={() => setDay({ finishedAt: undefined })}>Open the brew day again</button></p>
+          </>}
+          <p className="dp-row" style={{ margin: "10px 0 0", gap: 8 }}><button type="button" className="dp-btn" onClick={() => markDay({ finishedAt: undefined }, "Opened the brew day again")}>Open the brew day again</button></p>
         </Win>
       )}
       {row.status === "planned" && (() => {

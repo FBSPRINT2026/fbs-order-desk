@@ -1,0 +1,181 @@
+"use client";
+/**
+ * Brew day, shared by the bar on every page and the brew's own page (Nick, Dec 6 2026: "once I'm in a brew day… the
+ * top… locks no matter what you do on the site until you end a brew day"). Where the day stands (the step you're on,
+ * what's done, the running timers) lives on this device so a timer survives a refresh or a locked phone; every reading,
+ * task, photo and note is written to the brew (dp_brews.measured.day) so the brew keeps exactly what happened.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { brewSteps, type BrewStep } from "./steps";
+import { calcRecipe, isMashed, r1, SALT_LABEL, sgFmt, waterSplit } from "./calc";
+import type { Recipe } from "./types";
+
+export type DayTimer = { id: string; title: string; total: number; endsAt: number | null; left: number; boil: boolean };
+export type DayState = { cur: number; done: Record<string, boolean>; timers: DayTimer[]; called: Record<string, boolean>; tasks?: Record<string, Record<string, boolean>>; ack?: Record<string, boolean> };
+export const EMPTY: DayState = { cur: 0, done: {}, timers: [], called: {} };
+export const dayKey = (brewId: string) => `dp:brewday:brew:${brewId}`;
+const EV = "dp-brewday-state";
+
+const read = (key: string): DayState => { try { const v = localStorage.getItem(key); return v ? { ...EMPTY, ...JSON.parse(v) } : EMPTY; } catch { return EMPTY; } };
+/** the day's state on this device, the same in the bar and on the brew's page (each change tells the other) */
+export function useDayState(key: string | null): [DayState, (fn: (s: DayState) => DayState) => void] {
+  const [s, setS] = useState<DayState>(EMPTY);
+  useEffect(() => {
+    if (!key) return;
+    setS(read(key));
+    const on = (e: Event) => { if (!(e instanceof CustomEvent) || e.detail === key) setS(read(key)); };
+    const onStore = (e: StorageEvent) => { if (e.key === key) setS(read(key)); };
+    window.addEventListener(EV, on); window.addEventListener("storage", onStore);
+    return () => { window.removeEventListener(EV, on); window.removeEventListener("storage", onStore); };
+  }, [key]);
+  const update = useCallback((fn: (s: DayState) => DayState) => {
+    if (!key) return;
+    const next = fn(read(key));
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
+    setS(next);
+    window.dispatchEvent(new CustomEvent(EV, { detail: key }));
+  }, [key]);
+  return [s, update];
+}
+
+export const mmss = (sec: number) => { const t = Math.max(0, Math.ceil(sec)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return `${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(x).padStart(2, "0")}`; };
+export const leftOf = (t: DayTimer, now = Date.now()) => (t.endsAt ? (t.endsAt - now) / 1000 : t.left);
+
+/** a short square-wave beep, like a kitchen timer, and a buzz on phones */
+export function alarm(times = 3) {
+  try {
+    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    for (let i = 0; i < times; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "square"; o.frequency.value = 880; g.gain.value = 0.1;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.35); o.stop(ctx.currentTime + i * 0.35 + 0.2);
+    }
+  } catch { /* no sound here */ }
+  try { navigator.vibrate?.([300, 120, 300, 120, 300]); } catch { /* no buzz */ }
+}
+export function notify(text: string) { try { if ("Notification" in window && Notification.permission === "granted") new Notification("DraftPunk", { body: text }); } catch { /* fine */ } }
+
+// ---------------- the day's plan: steps in order, and the tasks done while the timers run ----------------
+export type Task = { id: string; title: string; sub: string; items: { id: string; name: string; amount: string; note?: string }[] };
+/**
+ * The steps the bar walks through: the recipe's brew-day steps from the water to pitching, without the ones that
+ * became tasks (weighing ingredients) and without the boil additions (the boil's timer calls those out).
+ */
+export function daySteps(r: Recipe): { steps: BrewStep[]; adds: BrewStep[] } {
+  const all = brewSteps(r);
+  const end = all.findIndex((x) => x.phase === "ferment");
+  const day = (end < 0 ? all : all.slice(0, end)).filter((x) => !/^Gather and weigh/.test(x.title) && !/yeast starter/i.test(x.title));
+  return { steps: day.filter((x) => x.at == null), adds: day.filter((x) => x.at != null).sort((a, b) => b.at! - a.at!) };
+}
+const amt = (n: number, u: string) => `${r1(n, n < 1 ? 2 : 1)} ${u}`;
+/**
+ * The brew day's tasks (Nick, Dec 6 2026: "measure and mill the grains, measure the salt additions, measure the hops…
+ * sanitize fermenter… you can just mark off"): each one a checklist, from the recipe (no salts, no salts task).
+ */
+export function dayTasks(r: Recipe): Task[] {
+  const c = calcRecipe(r), out: Task[] = [];
+  const grains = r.ferms.filter((f) => f.lb > 0 && !f.late);
+  if (grains.length) out.push({ id: "grains", title: "Measure & mill the grains", sub: `${grains.length} items · ${amt(grains.reduce((a, f) => a + f.lb, 0), "lb")}`,
+    items: grains.map((f, i) => ({ id: `g${i}`, name: f.name, amount: amt(f.lb, "lb"), note: isMashed(f) && !/hull/i.test(f.name) ? undefined : "don't mill" })) });
+  const split = waterSplit(r, c);
+  const salts = [...Object.entries(split.mash), ...Object.entries(split.sparge).map(([k, v]) => [`sparge ${k}`, v] as [string, number])].filter(([, v]) => v >= 0.05);
+  const acid: [string, string][] = [];
+  if (split.lacticMl) acid.push([`Lactic acid ${split.acidStrength}%`, `${r1(split.lacticMl, 1)} ml`]);
+  if (split.phosphoricMl) acid.push([`Phosphoric acid ${split.acidStrength}%`, `${r1(split.phosphoricMl, 1)} ml`]);
+  if (salts.length || acid.length) out.push({ id: "salts", title: "Measure the salts", sub: [...salts.map(([k]) => (SALT_LABEL[k.replace(/^sparge /, "") as keyof typeof SALT_LABEL] || k).toLowerCase()), ...acid.map(([k]) => k.split(" ")[0].toLowerCase())].slice(0, 3).join(", "),
+    items: [...salts.map(([k, v], i) => ({ id: `s${i}`, name: `${SALT_LABEL[k.replace(/^sparge /, "") as keyof typeof SALT_LABEL] || k}${k.startsWith("sparge ") ? " (sparge)" : ""}`, amount: `${r1(v, 1)} g` })), ...acid.map(([k, v], i) => ({ id: `a${i}`, name: k, amount: v }))] });
+  const hops = r.hops.filter((h) => h.oz > 0);
+  if (hops.length) out.push({ id: "hops", title: "Measure the hops", sub: hops.map((h) => `${h.name} ${r1(h.oz, 2)} oz`).slice(0, 3).join(" + "),
+    items: hops.map((h, i) => ({ id: `h${i}`, name: `${h.name}${h.use === "boil" ? ` · ${h.min} min` : h.use === "dry_hop" ? " · dry hop" : h.use === "whirlpool" ? " · whirlpool" : ""}`, amount: amt(h.oz, "oz") })) });
+  out.push({ id: "sanitize", title: "Sanitize the fermenter", sub: r.equipment.fermenterName || "", items: [] });
+  return out;
+}
+
+// ---------------- recording: what each point of the day asks for, and what to do about a reading ----------------
+export type ReadKey = "strikeF" | "mashF" | "mashOutF" | "mashPh" | "preBoilSg" | "preBoilGal" | "postBoilGal" | "og" | "intoFermGal" | "pitchedF" | "chillF";
+export type Reading = { key: ReadKey; label: string; kind: "temp" | "gravity" | "volume" | "ph"; target: number; unit: string; digits: number };
+export function readings(r: Recipe): Reading[] {
+  const c = calcRecipe(r), first = r.mash.steps[0], last = r.mash.steps[r.mash.steps.length - 1], pitch = r.ferment[0]?.tempF ?? 66;
+  return [
+    { key: "strikeF", label: "Strike water temp", kind: "temp", target: r1(c.strikeTempF, 0), unit: "°F", digits: 0 },
+    { key: "mashF", label: "Mash temp", kind: "temp", target: first?.tempF ?? 152, unit: "°F", digits: 0 },
+    { key: "mashOutF", label: "Mash out temp", kind: "temp", target: r.mash.steps.length > 1 ? last.tempF : 168, unit: "°F", digits: 0 },
+    { key: "mashPh", label: "Mash pH", kind: "ph", target: r1(c.waterPlan?.ph || c.mashPh, 2), unit: "", digits: 2 },
+    { key: "preBoilSg", label: "Pre-boil gravity", kind: "gravity", target: c.preBoilGravity, unit: "", digits: 3 },
+    { key: "preBoilGal", label: "Pre-boil volume", kind: "volume", target: r1(c.preBoilGal, 2), unit: "gal", digits: 1 },
+    { key: "postBoilGal", label: "End of boil volume", kind: "volume", target: r1(c.postBoilGal, 2), unit: "gal", digits: 1 },
+    { key: "chillF", label: "Chilled to", kind: "temp", target: pitch, unit: "°F", digits: 0 },
+    { key: "og", label: "OG", kind: "gravity", target: c.og, unit: "", digits: 3 },
+    { key: "intoFermGal", label: "Into the fermenter", kind: "volume", target: r1(c.intoFermGal, 2), unit: "gal", digits: 1 },
+    { key: "pitchedF", label: "Pitched at", kind: "temp", target: pitch, unit: "°F", digits: 0 },
+  ];
+}
+/** what this point of the day is most likely recording (Nick, Dec 6 2026: "if I'm mashing out and I hit record, I'm most likely going to be recording pre-boil gravity") */
+export function suggestFor(st: BrewStep | undefined, steps: BrewStep[]): ReadKey[] {
+  if (!st) return [];
+  const t = st.title, i = steps.indexOf(st);
+  const holds = steps.filter((x) => x.phase === "mash" && x.min);
+  if (/strike water|^LODO/i.test(t)) return ["strikeF"];
+  if (/^Mash in|^Underlet/i.test(t)) return ["strikeF", "mashF", "mashPh"];
+  if (st.phase === "mash" && st.min && st === holds[0]) return ["mashF", "mashPh"];
+  if (st.phase === "mash" && (st.min || /Heat the mash|boiling water|decoction/i.test(t))) return i >= steps.indexOf(holds[holds.length - 1]) - 1 ? ["mashOutF", "preBoilSg", "preBoilGal"] : ["mashF"];
+  if (/sparge|^Collect .* of wort/i.test(t)) return ["preBoilSg", "preBoilGal"];
+  if (st.phase === "boil") return ["postBoilGal", "preBoilSg"];
+  if (/^Chill/i.test(t)) return ["chillF", "og", "intoFermGal"];
+  if (/pitch/i.test(t)) return ["pitchedF", "og", "intoFermGal"];
+  if (st.phase === "chill") return ["og", "intoFermGal"];
+  return [];
+}
+/** a reading against its target, in one plain sentence */
+export function advise(rd: Reading, v: number, r: Recipe, m: Partial<Record<ReadKey, number>>): string {
+  const c = calcRecipe(r), d = v - rd.target;
+  if (rd.kind === "temp") {
+    const off = Math.round(Math.abs(d));
+    if (off < 1) return "Right on.";
+    if (rd.key === "strikeF") return d < 0 ? `${off}° low. Heat a little more before you mash in.` : `${off}° high. Let it cool to ${rd.target}°F, or stir in a little cold water.`;
+    if (rd.key === "mashF") return d < 0 ? `${off}° low. Raise it to ${rd.target}°F${/rims|herms/i.test(`${r.equipment.name} ${r.equipment.notes || ""}`) ? " with the RIMS" : " (a little boiling water)"}. Low makes it drier.` : `${off}° high. Stir in a little cold water. High makes it sweeter and fuller.`;
+    if (rd.key === "chillF" || rd.key === "pitchedF") return d > 0 ? `${off}° warm. Chill to ${rd.target}°F before the yeast goes in.` : `${off}° cool. Fine; let it come up to ${rd.target}°F in the chamber.`;
+    return d < 0 ? `${off}° low. Keep heating to ${rd.target}°F.` : `${off}° high.`;
+  }
+  if (rd.kind === "ph") return Math.abs(d) < 0.06 ? "Right on." : d < 0 ? `A little low (${r1(v, 2)}). Fine down to 5.2.` : `A little high. Add lactic 0.5 ml at a time and check again.`;
+  if (rd.kind === "volume") return Math.abs(d) < 0.1 ? "Right on." : `${amt(Math.abs(d), "gal")} ${d < 0 ? "short" : "over"} the plan.`;
+  // gravity: what it means for the OG, and the fix
+  const pts = Math.round(Math.abs(d) * 1000);
+  if (pts < 1) return "Right on.";
+  if (rd.key === "preBoilSg") {
+    const pre = m.preBoilGal || c.preBoilGal, goal = (c.preBoilGravity - 1) * c.preBoilGal; // gravity points in the kettle
+    const og = 1 + ((v - 1) * pre) / Math.max(c.preBoilGal, 0.1) * ((c.og - 1) / Math.max(c.preBoilGravity - 1, 0.001));
+    if (d < 0) {
+      const vol = ((v - 1) * pre) / Math.max(goal / c.preBoilGal, 0.001), extra = ((pre - vol) / Math.max(c.boilOffGal, 0.1)) * 60;
+      return `${pts} points low. Your OG will be about ${sgFmt(og)}. Boil ${Math.max(5, Math.round(extra / 5) * 5)} minutes longer to hit ${sgFmt(c.og)}.`;
+    }
+    const add = ((v - 1) * pre) / Math.max(goal / c.preBoilGal, 0.001) - pre;
+    return `${pts} points high. Your OG will be about ${sgFmt(og)}. Add ${amt(add, "gal")} of water to hit ${sgFmt(c.og)}.`;
+  }
+  if (rd.key === "og") {
+    const gal = m.intoFermGal || c.intoFermGal;
+    return d > 0 ? `${pts} points high. Add ${amt(((v - 1) * gal) / Math.max(c.og - 1, 0.001) - gal, "gal")} of water to hit ${sgFmt(c.og)}, or keep it.` : `${pts} points low. It'll finish about ${r1(c.abv * ((v - 1) / Math.max(c.og - 1, 0.001)), 1)}% ABV.`;
+  }
+  return `${pts} points ${d < 0 ? "low" : "high"}.`;
+}
+
+// ---------------- the brew's record ----------------
+export type DayEvent = { at: string; text: string; step?: string; photo?: string; key?: ReadKey; value?: number };
+/** add to the brew's record (and set a reading), merged with what's on the server so nothing else is lost */
+export async function logToBrew(brewId: string, ev: Omit<DayEvent, "at">, set?: Partial<Record<ReadKey, number>>, stepDone?: { id: string; title: string }) {
+  const sb = createClient();
+  const { data } = await sb.from("dp_brews").select("measured").eq("id", brewId).maybeSingle();
+  const m = (data?.measured || {}) as Record<string, unknown> & { day?: { log?: DayEvent[]; notes?: { at: string; step?: string; text?: string; photo?: string }[]; steps?: Record<string, { title: string; at: string }> } };
+  const at = new Date().toISOString();
+  const day = { ...(m.day || {}) };
+  day.log = [...(day.log || []), { ...ev, at }];
+  // photos and notes also go with the step they were taken on, as the brew page has always shown them
+  if (ev.photo || ev.text && !ev.key && /^Note: /.test(ev.text)) day.notes = [...(day.notes || []), { at, step: ev.step, text: ev.text?.replace(/^Note: /, "") || undefined, photo: ev.photo }];
+  if (stepDone) day.steps = { ...(day.steps || {}), [stepDone.id]: { title: stepDone.title, at } };
+  const next = { ...m, ...(set || {}), day };
+  const { error } = await sb.from("dp_brews").update({ measured: next }).eq("id", brewId);
+  if (!error) window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: brewId, measured: next } }));
+  return error?.message;
+}

@@ -1,4 +1,5 @@
 "use client";
+import BrewBar from "./BrewBar";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -188,7 +189,7 @@ export default function Shell({ name, children }: { name: string; children: Reac
           )}
         </div>
       </nav>
-      <main className="dp-main">{children}</main>
+      <main className="dp-main"><BrewBar />{children}</main>
       <nav className="dp-bottom dp-noprint" aria-label="DraftPunk">
         {/* a phone's bottom bar (Nick, Dec 3 2026: "the center to be the dashboard… brew day… ingredients… tools… that's
             when I need the tool section"): Recipes, Brew days, the Dashboard raised in the middle, Ingredients, Tools; the
