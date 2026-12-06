@@ -1142,3 +1142,6 @@
 .dp-db-n { font-size: 19px; }
 .dp-db-medals { gap: 8px; }
 .dp-db-medals > span:not(.dp-dim) { display: inline-flex; gap: 6px; align-items: center; }
+
+/* the steins six to a row on a computer (Nick, Dec 6 2026) */
+@media (min-width: 761px) { .dp-tc-rest .dp-tc-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

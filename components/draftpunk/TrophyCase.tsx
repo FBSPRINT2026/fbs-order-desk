@@ -46,7 +46,9 @@ export default function TrophyCase({ admin, onAwards, mine, club = true }: { adm
           const rest = shown.filter((a) => !a.major && !medalOf(a) && a !== top);
           const shelfOf = (a: Award) => /^(.+?) stein \u00b7 /i.exec(a.title)?.[1] || "";
           const shelves = new Map<string, Award[]>();
-          for (const a of rest) { const k = shelfOf(a) || "Other trophies"; shelves.set(k, [...(shelves.get(k) || []), a]); }
+          // only the steins go on a shelf: a placing that isn't a major award, a medal or a stein (Homebrewer of the Year, third
+          // place) stays in the club's list but not in the case (Nick, Dec 6 2026: "that doesn't really go up there")
+          for (const a of rest) { const k = shelfOf(a); if (k) shelves.set(k, [...(shelves.get(k) || []), a]); }
           const comps = new Map<string, Award[]>();
           for (const a of medals) { const k = a.title.split(" · ").slice(1).join(" · ") || "Medals"; comps.set(k, [...(comps.get(k) || []), a]); }
           const beerOf = (a: Award) => a.notes.split(" · ")[0];
