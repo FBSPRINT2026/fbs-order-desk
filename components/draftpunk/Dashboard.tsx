@@ -6,7 +6,7 @@ import { calcRecipe, sgFmt } from "@/lib/draftpunk/calc";
 import { normalize } from "@/lib/draftpunk/defaults";
 import { isFermenting } from "@/lib/draftpunk/fermenting";
 import { groupShelf } from "@/lib/draftpunk/shelfGroups";
-import { chambersSvg, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
+import { chambersSvg, chamberTileSvg, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
 import type { Recipe } from "@/lib/draftpunk/types";
 import { setChamberTemp } from "@/app/draftpunk/actions";
 
@@ -155,21 +155,8 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   // a computer has room for every chamber side by side, all the same size (Nick, Dec 6 2026: "chamber 1, chamber 2…
   // the 4 card layout"); a phone keeps the drawn cards with the empty ones folded
   const chamberGrid = (
-    <div className="dp-chg">
-      {cards.map((c, i) => (
-        <div key={i} className={`dp-chg-c${c.beer ? "" : " empty"}`}>
-          <div className="dp-chg-n">{c.name}</div>
-          <div className="dp-chg-t"><b>{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</b>
-            {c.set != null ? (ferm[i]?.device_id ? <button type="button" className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}° ✎</button> : <span className="dp-dim">Set {Math.round(c.set)}°</span>) : c.temp == null ? <Link href="/draftpunk/brewery">Link Inkbird</Link> : <span className="dp-dim">Off</span>}</div>
-          <div className={`dp-chg-v ${c.vessel}`}><i style={c.beer ? { height: `${Math.round(Math.max(0.25, Math.min(1, c.beer.level || 0.7)) * 100)}%`, background: c.beer.color } : { height: 0 }} /></div>
-          {c.beer ? <>
-            <b className="dp-chg-b">{c.beer.name}</b>
-            <span className="dp-dim">Day {c.beer.day} of {c.beer.of} · {c.beer.steps[c.beer.stage]} ({c.beer.stage + 1}/{c.beer.steps.length})</span>
-            {c.beer.nowSub && <span className="dp-dim">{c.beer.nowSub}</span>}
-            {c.beer.next && <span className="dp-dim">Next: {c.beer.next}{c.beer.nextSub ? ` ${c.beer.nextSub}` : ""}</span>}
-          </> : <><b className="dp-chg-b dp-dim">Empty</b><span className="dp-dim">Put a brew in</span></>}
-        </div>
-      ))}
+    <div className="dp-chg" style={{ gridTemplateColumns: `repeat(${Math.max(cards.length, 1)}, minmax(0, 1fr))` }}>
+      {cards.map((c, i) => <div key={i} className="dp-chg-c" onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ferm[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chamberTileSvg(c) }} />)}
     </div>
   );
   const chamberBlock = (<>

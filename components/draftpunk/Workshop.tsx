@@ -101,10 +101,10 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
             <Assistant styleId={styleId || undefined} goal={goal} onApply={(p) => setDraft({ p, from: "From the assistant" })} applyLabel="Put it on the left"
               prompts={["An Irish red, malty, a little roasty", "A West Coast IPA that scores 40+", "Something with what's on my shelf"]} />
           </section>
-          {sid && (
-            <section className="dp-rs-card">
-              <h2 className="dp-rw-h"><span>Best ever · {style?.name || sid}</span></h2>
-              {(["competition", "house"] as const).map((k) => {
+          <section className="dp-rs-card">
+              <h2 className="dp-rw-h"><span>Best ever{style ? ` · ${style.name}` : ""}</span><small>the club&apos;s two best for the style</small></h2>
+              {!sid && <p className="dp-rw-note" style={{ margin: 0 }}>Pick a style above, or ask the assistant, and the club&apos;s best-ever competition and house recipes for it show here.</p>}
+              {!!sid && (["competition", "house"] as const).map((k) => {
                 const b = bfe[k];
                 return (
                   <div key={k} className="dp-ws-bfe">
@@ -115,8 +115,7 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
                   </div>
                 );
               })}
-            </section>
-          )}
+          </section>
         </aside>
       </div>
       {node}

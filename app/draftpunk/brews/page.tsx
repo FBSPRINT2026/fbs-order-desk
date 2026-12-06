@@ -31,7 +31,7 @@ export default async function Brews() {
       <Link key={b.id} href={`/draftpunk/brews/${b.id}`} className="dp-card dp-bcard">
         <div>
           <h3>{b.name || "Brew"}{b.label ? <span className="dp-dim"> · {b.label}</span> : null}</h3>
-          <div className="dp-dim" style={{ fontSize: 13 }}>{b.status === "planned" ? "Brewing" : "Brewed"} {fmtDate(b.brewed_on)}{b.size ? ` · ${b.size}` : ""}{fermenting ? " · fermenting" : ""}{step ? ` · ${step}` : ""}</div>
+          <div className="dp-dim" style={{ fontSize: 13 }}>{b.status === "planned" ? "Brewing" : "Brewed"} {fmtDate(b.brewed_on)}{b.size ? ` · ${b.size}` : ""}{step ? ` · ${step}` : ""}</div>
           {!!b.measured?.alarms?.length && <div className="dp-note">{b.measured.alarms[0].text}</div>}
         </div>
         <div className="dp-rnums">

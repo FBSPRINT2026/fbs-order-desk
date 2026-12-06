@@ -106,3 +106,41 @@ export function chambersSvg(cards: ChamberCard[]) {
   const g = cards.map((c) => { const s = `<g transform="translate(0 ${y})">${c.beer ? full(c) : empty(c)}</g>`; y += (c.beer ? CARD_H : EMPTY_H) + GAP; return s; }).join("");
   return `<svg viewBox="0 0 ${CARD_W} ${Math.max(1, y - GAP)}" width="100%" style="display:block;height:auto">${g}</svg>`;
 }
+
+/**
+ * One chamber as a tall card (Nick, Dec 6 2026: the computer's dashboard shows every chamber side by side, all the same
+ * size, with the same drawings): the name and temperature on top, the fermenter drawn filled in the beer's color (or
+ * empty), then the beer, its day and stage ring, now and next. Every tile has the same viewBox, so tiles in one row
+ * are always the same size.
+ */
+export const TILE_W = 300, TILE_H = 470;
+export function chamberTileSvg(c: ChamberCard) {
+  const P = 18, W = TILE_W, b = c.beer, k = GROW[c.vessel];
+  const off = !!b && c.temp != null && c.set != null && Math.abs(c.temp - c.set) > 2;
+  let body = "";
+  if (b) {
+    const R = 30, cx0 = W - P - R - 4, cy0 = 378, circ = 2 * Math.PI * R, segs = Math.max(1, b.steps.length), gap = segs > 1 ? 5 : 0;
+    const arcs = b.steps.map((_, i) => { const len = circ / segs - gap, o = -(circ / segs) * i; return `<circle cx="${cx0}" cy="${cy0}" r="${R}" fill="none" stroke="${i < b.stage ? "#2f7d5a" : i === b.stage ? "#86c29e" : "#ece8e1"}" stroke-width="8" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${o}" transform="rotate(-90 ${cx0} ${cy0})"/>`; }).join("");
+    body = `<rect x="${P}" y="300" width="14" height="14" rx="4" fill="${b.color}" stroke="#0002"/>
+ <text x="${P + 22}" y="313" ${F} font-size="21" font-weight="800" fill="currentColor">${esc(b.name.length > 17 ? b.name.slice(0, 16) + "…" : b.name)}</text>
+ <text x="${P}" y="336" ${F} font-size="13" fill="#6f685e">Day ${b.day} of ${b.of}</text>
+ ${arcs}
+ <text x="${cx0}" y="${cy0 + 4}" ${F} text-anchor="middle" font-size="11" font-weight="800" fill="currentColor">${b.stage + 1}/${segs}</text>
+ <text x="${P}" y="364" ${F} font-size="10.5" font-weight="800" letter-spacing="1.2" fill="#2f7d5a">NOW</text>
+ <text x="${P}" y="381" ${F} font-size="13" fill="currentColor">${esc((b.now + (b.nowSub ? " · " + b.nowSub : "")).slice(0, 26))}</text>
+ <text x="${P}" y="409" ${F} font-size="10.5" font-weight="800" letter-spacing="1.2" fill="#c9690a">NEXT</text>
+ <text x="${P}" y="426" ${F} font-size="13" font-weight="800" fill="currentColor">${esc(b.next.slice(0, 26))}</text>
+ <text x="${P}" y="443" ${F} font-size="12" fill="#6f685e">${esc(b.nextSub.slice(0, 30))}</text>`;
+  } else {
+    body = `<text x="${W / 2}" y="318" ${F} text-anchor="middle" font-size="19" font-weight="800" fill="#8a8378">Empty</text>
+ <text x="${W / 2}" y="340" ${F} text-anchor="middle" font-size="13" fill="#8a8378">${c.set != null ? `Holding ${Math.round(c.set)}°` : c.temp != null ? "Room temp" : "No Inkbird yet"}</text>
+ <a href="/draftpunk/r/new"><rect x="${W / 2 - 62}" y="364" width="124" height="34" rx="9" fill="none" stroke="#c9690a" stroke-width="1.5"/><text x="${W / 2}" y="386" ${F} text-anchor="middle" font-size="13" font-weight="800" fill="#c9690a">+ Start a brew</text></a>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${TILE_H}" width="100%" style="display:block;height:auto">
+ <rect x="1" y="1" width="${W - 2}" height="${TILE_H - 2}" rx="16" fill="var(--dp-card,#fff)" stroke="var(--dp-line,#d6dce1)" stroke-width="1.5"${b ? "" : ` stroke-dasharray="6 5"`}/>
+ <text x="${P}" y="32" ${F} font-size="13" font-weight="800" letter-spacing="1.4" fill="currentColor">${esc(c.name.toUpperCase().slice(0, 20))}</text>
+ <text x="${P}" y="74" ${F} font-size="32" font-weight="800" fill="${off ? "#d93025" : b ? "currentColor" : "#8a8378"}">${t1(c.temp)}°</text>
+ ${c.set != null ? `<g data-set="1" style="cursor:pointer"><rect x="${W - P - 80}" y="52" width="80" height="26" rx="13" fill="#f0ede8"/><text x="${W - P - 40}" y="69" ${F} text-anchor="middle" font-size="12" font-weight="800" fill="#6f685e">SET ${Math.round(c.set)}° ✎</text></g>` : ""}
+ <g transform="translate(${(W - 200 * 0.95) / 2} 86) scale(.95)" ${b ? "" : `opacity=".55"`}><g transform="translate(${cx} ${by}) scale(${k}) translate(${-cx} ${-by})">${DRAW[c.vessel](b ? b.color : null, b ? b.level : 0, !!b?.busy)}</g></g>
+ ${body}</svg>`;
+}

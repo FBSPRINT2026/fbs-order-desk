@@ -22,6 +22,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   ] },
   { title: "Brewing", items: [
     { href: "/draftpunk/brews", label: "Brew days", icon: "calendar" },
+    { href: "/draftpunk/fermenting", label: "Fermenting", icon: "flask" },
     { href: "/draftpunk/competitions", label: "Competitions", icon: "medal" },
     { href: "/draftpunk/blog", label: "Blog", icon: "blog" },
   ] },
