@@ -152,7 +152,29 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   const list = ings.filter((i) => i.kind === tab).sort((a, b) => a.name.localeCompare(b.name) || (Number(a.data?.year) || 9999) - (Number(b.data?.year) || 9999));
   const hello = new Date().getHours() < 12 ? "Morning" : new Date().getHours() < 17 ? "Afternoon" : "Evening";
 
+  // a computer has room for every chamber side by side, all the same size (Nick, Dec 6 2026: "chamber 1, chamber 2…
+  // the 4 card layout"); a phone keeps the drawn cards with the empty ones folded
+  const chamberGrid = (
+    <div className="dp-chg">
+      {cards.map((c, i) => (
+        <div key={i} className={`dp-chg-c${c.beer ? "" : " empty"}`}>
+          <div className="dp-chg-n">{c.name}</div>
+          <div className="dp-chg-t"><b>{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</b>
+            {c.set != null ? (ferm[i]?.device_id ? <button type="button" className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}° ✎</button> : <span className="dp-dim">Set {Math.round(c.set)}°</span>) : c.temp == null ? <Link href="/draftpunk/brewery">Link Inkbird</Link> : <span className="dp-dim">Off</span>}</div>
+          <div className={`dp-chg-v ${c.vessel}`}><i style={c.beer ? { height: `${Math.round(Math.max(0.25, Math.min(1, c.beer.level || 0.7)) * 100)}%`, background: c.beer.color } : { height: 0 }} /></div>
+          {c.beer ? <>
+            <b className="dp-chg-b">{c.beer.name}</b>
+            <span className="dp-dim">Day {c.beer.day} of {c.beer.of} · {c.beer.steps[c.beer.stage]} ({c.beer.stage + 1}/{c.beer.steps.length})</span>
+            {c.beer.nowSub && <span className="dp-dim">{c.beer.nowSub}</span>}
+            {c.beer.next && <span className="dp-dim">Next: {c.beer.next}{c.beer.nextSub ? ` ${c.beer.nextSub}` : ""}</span>}
+          </> : <><b className="dp-chg-b dp-dim">Empty</b><span className="dp-dim">Put a brew in</span></>}
+        </div>
+      ))}
+    </div>
+  );
   const chamberBlock = (<>
+    {chamberGrid}
+    <div className="dp-chl">
           {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link> and they show up here.</p></section>}
     {/* a chamber with beer in it is its drawn card; an empty one is a short row with its temperature */}
     {cards.map((c, i) => c.beer
@@ -162,6 +184,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
           <span className="dp-dash-e-t">{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</span>
           <span className="dp-dash-e-set">{c.set != null ? (ferm[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}°</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link Inkbird</Link> : "Off"}</span>
         </div>)}
+    </div>
   </>);
   const setTempNode = (<>
       {edit != null && (edit === -1 ? keezer : ferm[edit]) && <SetTemp chamber={(edit === -1 ? keezer : ferm[edit])!} card={edit === -1 ? { name: keezer!.name, vessel: "fermzilla", temp: kRead?.temp_f != null ? Number(kRead.temp_f) : null, set: kRead?.set_f != null ? Number(kRead.set_f) : null } : cards[edit]} brew={edit === -1 ? undefined : live.find((x) => x.measured?.chamberId === ferm[edit].id)} onClose={() => setEdit(null)}

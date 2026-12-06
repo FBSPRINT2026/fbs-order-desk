@@ -10,7 +10,6 @@ export default async function More() {
   const { brewer } = await requireBrewer();
   const items: [string, string, string, string][] = [
     ["/draftpunk/workshop", "Workshop", "spark", "Work out what to brew next: the assistant and the best-ever recipes"],
-    ["/draftpunk/fermenting", "Fermenting", "flask", "What's in each chamber"],
     ["/draftpunk/blog", "Blog", "blog", "What we brewed and what's going on"],
     ["/draftpunk/competitions", "Competitions", "medal", "Entries, scoresheets and medals"],
     ["/draftpunk/inventory", "Ingredients", "stock", "What's on the shelf, and shopping lists"],

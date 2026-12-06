@@ -24,14 +24,14 @@ export default async function Brews() {
   const rows = all.filter((b) => b.status !== "planned" && !todays.includes(b));
   const live = rows.filter((b) => isFermenting(b));
   const done = rows.filter((b) => !live.includes(b));
-  const card = (b: Row) => {
+  const card = (b: Row, fermenting = false) => {
     const step = b.measured?.autopilot?.on ? b.ferment?.[b.measured.autopilot.stage]?.name : undefined;
     const abv = b.measured?.og && b.measured?.fg ? ((b.measured.og - b.measured.fg) * 131.25).toFixed(1) : null;
     return (
       <Link key={b.id} href={`/draftpunk/brews/${b.id}`} className="dp-card dp-bcard">
         <div>
           <h3>{b.name || "Brew"}{b.label ? <span className="dp-dim"> · {b.label}</span> : null}</h3>
-          <div className="dp-dim" style={{ fontSize: 13 }}>{b.status === "planned" ? "Brewing" : "Brewed"} {fmtDate(b.brewed_on)}{b.size ? ` · ${b.size}` : ""}{step ? ` · ${step}` : ""}</div>
+          <div className="dp-dim" style={{ fontSize: 13 }}>{b.status === "planned" ? "Brewing" : "Brewed"} {fmtDate(b.brewed_on)}{b.size ? ` · ${b.size}` : ""}{fermenting ? " · fermenting" : ""}{step ? ` · ${step}` : ""}</div>
           {!!b.measured?.alarms?.length && <div className="dp-note">{b.measured.alarms[0].text}</div>}
         </div>
         <div className="dp-rnums">
@@ -46,16 +46,29 @@ export default async function Brews() {
   return (
     <Shell name={brewer.name}>
       <h1 className="dp-h1">Brew days</h1>
-      {todays.map((b) => (
-        <Link key={b.id} href={`/draftpunk/brews/${b.id}`} className="dp-card dp-bl-today">
-          <div><span className="dp-bl-k">Today</span><b>{b.name || "Brew"}{b.label ? ` · ${b.label}` : ""}</b><span className="dp-dim">{b.size || ""}{b.measured?.day?.startedAt ? " · started" : ""}</span></div>
-          <span className="dp-btn dp-go dp-big-btn">{b.measured?.day?.startedAt ? "▶ Back to brew day" : "▶ Start brew day"}</span>
-        </Link>
-      ))}
-      {!!plans.length && <><h2 className="dp-h2">Planned</h2><div className="dp-cards" style={{ marginBottom: 22 }}>{plans.map(card)}</div></>}
-      {!rows.length && !plans.length && <section className="dp-card dp-empty"><h2 className="dp-card-t">No brews logged yet</h2><p className="dp-dim" style={{ margin: 0 }}>Open a recipe and press Brew it.</p></section>}
-      {!!live.length && <><h2 className="dp-h2" id="fermenting">Fermenting now</h2><div className="dp-cards" style={{ marginBottom: 22 }}>{live.map(card)}</div></>}
-      {!!done.length && <><h2 className="dp-h2">Earlier</h2><div className="dp-cards">{done.map(card)}</div></>}
+      {/* Upcoming on top, Past under it, each card a day (Nick, Dec 6 2026) */}
+      <h2 className="dp-h2">Upcoming</h2>
+      <div className="dp-bdays">
+        {todays.map((b) => (
+          <Link key={b.id} href={`/draftpunk/brews/${b.id}`} className="dp-card dp-bday dp-bday-now">
+            <span className="dp-bl-k">Today · {fmtDate(b.brewed_on)}</span>
+            <b>{b.name || "Brew"}{b.label ? ` · ${b.label}` : ""}</b>
+            <span className="dp-dim">{b.size || ""}</span>
+            <span className="dp-btn dp-go">{b.measured?.day?.startedAt ? "▶ Back to brew day" : "▶ Start brew day"}</span>
+          </Link>
+        ))}
+        {plans.map((b) => (
+          <Link key={b.id} href={`/draftpunk/brews/${b.id}`} className="dp-card dp-bday">
+            <span className="dp-bl-k">{fmtDate(b.brewed_on)}</span>
+            <b>{b.name || "Brew"}{b.label ? ` · ${b.label}` : ""}</b>
+            <span className="dp-dim">{b.size || ""}</span>
+            <span className="dp-btn">Open the plan</span>
+          </Link>
+        ))}
+        <Link href="/draftpunk?tab=mine" className="dp-card dp-bday dp-bday-add">+ Plan a brew<span className="dp-dim">open a recipe and press Brew it</span></Link>
+      </div>
+      <h2 className="dp-h2" style={{ marginTop: 24 }}>Past</h2>
+      {!rows.length ? <p className="dp-dim">No brews logged yet.</p> : <div className="dp-cards">{[...live, ...done].map((b) => card(b, live.includes(b)))}</div>}
     </Shell>
   );
 }
