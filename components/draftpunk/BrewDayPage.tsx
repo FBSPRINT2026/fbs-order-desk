@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Recipe, Weather } from "@/lib/draftpunk/types";
 import { calcRecipe, r1 } from "@/lib/draftpunk/calc";
 import type { BrewStep } from "@/lib/draftpunk/steps";
-import { setUsed, setBrewPlace, wxText, weatherNow, dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDayState } from "@/lib/draftpunk/brewDayState";
+import { takeFromStock, setUsed, setBrewPlace, wxText, weatherNow, dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDayState } from "@/lib/draftpunk/brewDayState";
 
 /**
  * A brew's page while it's being brewed (Nick, Dec 6 2026): the step you're on, the tasks done while the timers run
@@ -18,6 +18,8 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
   const [open, setOpen] = useState("");
   const [fix, setFix] = useState("");
   const [fixV, setFixV] = useState("");
+  const [stockAsk, setStockAsk] = useState(false);
+  const [stockMsg, setStockMsg] = useState("");
   const [now, setNow] = useState(Date.now());
   const boilT = s.timers.find((t) => t.boil);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), boilT?.endsAt ? 1000 : 10000); return () => clearInterval(t); }, [boilT?.endsAt]);
@@ -68,7 +70,22 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
             </div>
           ))}
           {task.items.some((x) => x.ref) && <p className="dp-dim" style={{ margin: "8px 0 0" }}>Used something different, or didn&apos;t have it? Tap its amount (0 if you didn&apos;t have it). The water, strike and gravity follow.</p>}
-          <button type="button" className="dp-btn dp-go dp-bdp-big" onClick={() => finishTask(task.id, task.title)}>Done</button>
+          {stockAsk ? (
+            <div className="dp-bdp-stock">
+              <b>Everything here, measured as listed?</b>
+              <span className="dp-dim">Take {task.items.filter((x) => x.ref).map((x) => `${x.amount} ${x.name.replace(/ · .*$/, "")}`).join(", ")} out of the inventory.</span>
+              <div className="dp-row" style={{ gap: 8 }}>
+                <button type="button" className="dp-btn dp-go" onClick={async () => {
+                  const res = await takeFromStock(brewId, task.items.filter((x) => x.ref).map((x) => ({ kind: x.ref!.kind === "hop" ? "hop" : "fermentable", name: x.name.replace(/ · .*$/, ""), qty: x.ref!.qty, unit: x.ref!.unit })));
+                  if ("error" in res && res.error) { setStockMsg(res.error); return; }
+                  update((x) => ({ ...x, tasks: { ...(x.tasks || {}), [task.id]: { ...(x.tasks?.[task.id] || {}), _stock: true } } }));
+                  setStockMsg(res.missing?.length ? `Not in the inventory: ${res.missing.join(", ")}` : ""); setStockAsk(false); finishTask(task.id, task.title);
+                }}>Yes, take it out</button>
+                <button type="button" className="dp-btn" onClick={() => { setStockAsk(false); finishTask(task.id, task.title); }}>Done, leave the inventory</button>
+              </div>
+            </div>
+          ) : <button type="button" className="dp-btn dp-go dp-bdp-big" onClick={() => (task.items.some((x) => x.ref) && !s.tasks?.[task.id]?._stock ? setStockAsk(true) : finishTask(task.id, task.title))}>Done</button>}
+          {stockMsg && <p className="dp-red">{stockMsg}</p>}
         </section>
       ) : (
         <>

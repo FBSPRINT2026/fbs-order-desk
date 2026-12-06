@@ -263,3 +263,29 @@ export async function startBrewDay(brewId: string) {
   window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: brewId, measured } }));
   window.dispatchEvent(new Event("dp-brewday-changed"));
 }
+
+/**
+ * Take what was measured out of the inventory (Nick, Dec 6 2026: when the grains are measured, "everything was here, I
+ * counted it as exactly as it should, debit it from the inventory"): each item is matched to the shelf by name (exact,
+ * else one name holding the other), its amount comes off (never below 0), and the brew's record says what came off.
+ */
+export async function takeFromStock(brewId: string, items: { kind: "fermentable" | "hop"; name: string; qty: number; unit: string }[]) {
+  const sb = createClient();
+  const { data: u } = await sb.auth.getUser();
+  if (!u.user) return { error: "Not signed in" };
+  const { data: shelf } = await sb.from("dp_ingredients").select("id, kind, name, in_stock").eq("owner_id", u.user.id).in("kind", ["fermentable", "hop"]);
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const took: string[] = [], missing: string[] = [];
+  for (const it of items.filter((x) => x.qty > 0)) {
+    const mine = (shelf || []).filter((x) => x.kind === it.kind);
+    const hit = mine.find((x) => norm(x.name) === norm(it.name)) || mine.find((x) => norm(x.name).includes(norm(it.name)) || norm(it.name).includes(norm(x.name)));
+    if (!hit) { missing.push(it.name); continue; }
+    const before = Number(hit.in_stock) || 0, after = Math.max(0, Math.round((before - it.qty) * 1000) / 1000);
+    const { error } = await sb.from("dp_ingredients").update({ in_stock: after }).eq("id", hit.id);
+    if (error) return { error: error.message };
+    hit.in_stock = after;
+    took.push(`${r1(it.qty, 2)} ${it.unit} ${hit.name} (${r1(before, 2)} → ${r1(after, 2)})`);
+  }
+  if (took.length || missing.length) await logToBrew(brewId, { text: `${took.length ? `Taken out of inventory: ${took.join(" · ")}` : ""}${missing.length ? `${took.length ? ". " : ""}Not in the inventory: ${missing.join(", ")}` : ""}` });
+  return { took, missing };
+}
