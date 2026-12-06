@@ -190,6 +190,22 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
       : [];
   const [noteTxt, setNoteTxt] = [dayNote, setDayNote];
   const addNote = (step: string | undefined, text?: string, photo?: string) => { if (!text?.trim() && !photo) return; setDay({ notes: [...(day.notes || []), { at: new Date().toISOString(), step, text: text?.trim() || undefined, photo }] }); };
+  // take a photo or note back off (Nick, Dec 6 2026: "remove a photo after you put it, or a note"): out of the notes and
+  // the day's record together, written straight to the brew (the save keeps the server's notes, so it's done there)
+  const removeNote = async (at: string) => {
+    if (!window.confirm("Remove this from the brew day?")) return;
+    const sb = createClient();
+    const { data: cur } = await sb.from("dp_brews").select("measured").eq("id", id).maybeSingle();
+    const server = (cur?.measured || {}) as Measured;
+    const sd = server.day || {};
+    const gone = (x: { at: string; text?: string; photo?: string }) => x.at === at && (!!x.photo || /^Note: /.test(x.text || "") || !("key" in x));
+    const dayNext: BrewDayLog = { ...sd, notes: (sd.notes || []).filter((n) => n.at !== at), log: (sd.log || []).filter((x) => !gone(x)) };
+    const { error } = await sb.from("dp_brews").update({ measured: { ...server, day: dayNext } }).eq("id", id);
+    if (error) { toast(error.message); return; }
+    setM((x) => ({ ...x, day: dayNext }));
+    window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id, measured: { ...server, day: dayNext } } }));
+  };
+  const rmBtn = (at: string) => <button type="button" className="dp-bl-rm" aria-label="Remove" title="Remove" onClick={() => removeNote(at)}>✕</button>;
   const stepExtra = (st: BrewStep) => {
     const reads = readsFor(st);
     const mine = (day.notes || []).filter((n) => n.step === st.title);
@@ -199,7 +215,7 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
           <label key={key} className="dp-bl-read"><span>{label}<small>plan {plan}</small></span>
             <Num className="dp-bl-num" value={m[key] as number | undefined} digits={digits} onChange={(n) => setMv({ [key]: n || undefined } as Partial<Measured>)} /></label>
         ))}
-        {mine.map((n, i) => <div key={i} className="dp-bl-note">{n.photo && <img src={n.photo} alt="" />}{n.text && <span>{n.text}</span>}<small>{clock(n.at)}</small></div>)}
+        {mine.map((n, i) => <div key={i} className="dp-bl-note">{n.photo && <img src={n.photo} alt="" />}{n.text && <span>{n.text}</span>}<small>{clock(n.at)}</small>{rmBtn(n.at)}</div>)}
         <form className="dp-bl-add" onSubmit={(ev) => { ev.preventDefault(); addNote(st.title, noteTxt); setNoteTxt(""); }}>
           <input value={noteTxt} onChange={(ev) => setNoteTxt(ev.target.value)} placeholder="A note for this step…" aria-label="Note" />
           <label className="dp-bl-cam" title="Add a photo">📷<input type="file" accept="image/*" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (!f) return; try { addNote(st.title, noteTxt, await shrinkPhoto(f)); setNoteTxt(""); } catch { toast("Couldn't read that photo"); } }} /></label>
@@ -242,9 +258,9 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
       {day.finishedAt && (
         <Win title={`🔒 Brewed ${fmtDate(row.brewed_on)}`} note={`started ${clock(day.startedAt)} · finished ${clock(day.finishedAt)}`}>
           {/* exactly what happened, in order (the bar's record); older brews show their step times and notes */}
-          {day.log?.length ? <ol className="dp-bl-tl">{day.log.map((x, i) => <li key={i}><span>{x.text.replace(/^Note: /, "")}{x.photo && <img src={x.photo} alt="" className="dp-bl-logph" />}</span><small>{clock(x.at)}</small></li>)}</ol> : <>
+          {day.log?.length ? <ol className="dp-bl-tl">{day.log.map((x, i) => <li key={i}><span>{x.text.replace(/^Note: /, "")}{x.photo && <img src={x.photo} alt="" className="dp-bl-logph" />}</span><small>{clock(x.at)}</small>{(x.photo || /^Note: /.test(x.text)) && rmBtn(x.at)}</li>)}</ol> : <>
           {!!Object.keys(day.steps || {}).length && <ol className="dp-bl-tl">{Object.values(day.steps || {}).sort((a, b) => a.at.localeCompare(b.at)).map((x) => <li key={x.at + x.title}><span>{x.title}</span><small>{clock(x.at)}</small></li>)}</ol>}
-          {!!day.notes?.length && <div className="dp-bl-notes">{day.notes.map((n, i) => <div key={i} className="dp-bl-note">{n.photo && <img src={n.photo} alt="" />}<span>{n.text}{n.step ? <small> · {n.step}</small> : null}</span><small>{clock(n.at)}</small></div>)}</div>}
+          {!!day.notes?.length && <div className="dp-bl-notes">{day.notes.map((n, i) => <div key={i} className="dp-bl-note">{n.photo && <img src={n.photo} alt="" />}<span>{n.text}{n.step ? <small> · {n.step}</small> : null}</span><small>{clock(n.at)}</small>{rmBtn(n.at)}</div>)}</div>}
           </>}
           <p className="dp-row" style={{ margin: "10px 0 0", gap: 8 }}><button type="button" className="dp-btn" onClick={() => markDay({ finishedAt: undefined }, "Opened the brew day again")}>Open the brew day again</button></p>
         </Win>
