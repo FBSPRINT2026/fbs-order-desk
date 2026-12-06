@@ -98,6 +98,23 @@ export default function Shell({ name, children }: { name: string; children: Reac
   // Taproom with Figtree is the look now (Nick, Dec 3 2026); a device still on the old Brew Lab default moves to it once
   const [theme, setTheme] = useState("taproom");
   useEffect(() => { try { const t = localStorage.getItem("dp:theme"); const moved = localStorage.getItem("dp:theme-v2"); if (t && (moved || t !== "lab")) setTheme(t); localStorage.setItem("dp:theme-v2", "1"); } catch { /* default */ } }, []);
+  // the phone's keyboard (Nick, Dec 6 2026: "the menu is not sticking to the bottom"): iPhone Safari leaves bars pinned
+  // to the bottom where they sat with the keyboard up. While a keyboard is open the bottom menu and ✦ step aside; when it
+  // closes they come back and the page is nudged so Safari puts them at the bottom again.
+  useEffect(() => {
+    const vv = window.visualViewport, el = document.querySelector<HTMLElement>(".dp-app");
+    if (!vv || !el) return;
+    let was = false;
+    const check = () => {
+      const kb = window.innerHeight - vv.height > 120;
+      el.classList.toggle("dp-kb", kb);
+      if (was && !kb) requestAnimationFrame(() => window.scrollTo(window.scrollX, window.scrollY + 1 > document.documentElement.scrollHeight - window.innerHeight ? window.scrollY - 1 : window.scrollY + 1));
+      was = kb;
+    };
+    const blur = () => setTimeout(check, 350);
+    vv.addEventListener("resize", check); vv.addEventListener("scroll", check); window.addEventListener("focusout", blur);
+    return () => { vv.removeEventListener("resize", check); vv.removeEventListener("scroll", check); window.removeEventListener("focusout", blur); el.classList.remove("dp-kb"); };
+  }, []);
   useEffect(() => { const el = document.querySelector<HTMLElement>(".dp-app"); if (el) el.dataset.theme = theme; try { localStorage.setItem("dp:theme", theme); } catch { /* fine */ } }, [theme]);
   // the club's top award (its picture as the club was given it, from the trophy case) under the name on every page
   const [award, setAward] = useState<{ title: string; year: number | null; image: string } | null>(null);

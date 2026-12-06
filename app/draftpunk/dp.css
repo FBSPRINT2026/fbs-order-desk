@@ -865,3 +865,5 @@
 .dp-rd-have, .dp-rd-short { margin-left: 6px; font-size: 12.5px; white-space: nowrap; }
 .dp-rd-have { color: var(--dp-mute); }
 .dp-rd-short { color: #b7740f; }
+/* keyboard up on a phone: the bottom menu and ✦ step aside (Shell's visualViewport check) */
+.dp-app.dp-kb .dp-bottom, .dp-app.dp-kb .dp-rs-fab { display: none !important; }
