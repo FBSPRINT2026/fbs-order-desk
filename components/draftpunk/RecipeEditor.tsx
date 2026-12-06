@@ -238,7 +238,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
   const openEditor = (t: Tab) => { setView("edit"); setTab(t); };
 
   if (view === "sheet" && !archive && r.ferms.length > 0) {
-    const sub = [style ? style.name : "No style", (equip.flatMap((q) => q.e.sizes || []).find((z) => Math.abs(z.batchGal - r.equipment.batchGal) < 0.05)?.label || `${r1(r.equipment.batchGal, 1)} gal`), !owner ? "club recipe" : locked ? `v${lastVer!.num}` : lastVer ? `changes to v${lastVer.num}` : "",
+    const sub = [style ? style.name : "No style", (equip.flatMap((q) => q.e.sizes || []).find((z) => Math.abs(z.batchGal - r.equipment.batchGal) < 0.05)?.label || `${r1(r.equipment.batchGal, 1)} gal`), !owner ? "club recipe" : "",
       planned[0] ? `brewing ${new Date(planned[0].brewed_on + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : ""].filter(Boolean).join(" · ");
     const menu = [
       ...(owner ? [{ label: "Plan a brew", icon: "brews", on: () => { setView("edit"); startBrew(); } }] : [{ label: "Copy to mine", icon: "copy", on: copyToMine }]),
@@ -259,6 +259,8 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
     return (
       <>
         <RecipeSheet r={r} c={c} style={style} equip={equip} ro={!owner} sub={sub} goal={goal} banner={slim}
+          recipeId={id} verKey={verKey} onLock={lockIn} onPutBack={restore}
+          ver={owner ? { num: lastVer ? lastVer.num : null, pending: pending.length, locked } : undefined}
           apply={(next) => { if (locked) setEditMode(true); set(() => next); }} restore={(prev) => set(() => prev)}
           onEdit={owner ? () => { if (locked) setEditMode(true); openEditor("Ingredients"); } : undefined}
           onBrewDay={() => openEditor("Brew day")} menu={menu} />

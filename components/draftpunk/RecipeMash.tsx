@@ -10,9 +10,9 @@ import type { Calc, Recipe } from "@/lib/draftpunk/types";
 const RAMP = 10; // minutes the RIMS / HERMS takes between rests, for the drawing
 const DOT = ["#C8680A", "#E0952B", "#D85A30", "#993C1D"];
 
-export default function RecipeMash({ r, c }: { r: Recipe; c: Calc }) {
+/** the mash line alone (the browser page's Mash card draws it too) */
+export function MashLine({ r, c }: { r: Recipe; c: Calc }) {
   const steps = r.mash.steps || [];
-  // the line: mash in at the strike temperature, settle to the first rest, hold; ramp to each next rest, hold
   const pts: [number, number][] = [];
   let t = 0;
   steps.forEach((s, i) => {
@@ -20,10 +20,25 @@ export default function RecipeMash({ r, c }: { r: Recipe; c: Calc }) {
     else { t += RAMP; pts.push([t, s.tempF]); }
     t += s.min; pts.push([t, s.tempF]);
   });
+  if (!steps.length) return <p className="dp-rw-note">No mash steps yet.</p>;
   const total = Math.max(t, 1);
   const temps = pts.map((p) => p[1]);
   const lo = Math.min(...temps, 145) - 3, hi = Math.max(...temps, 155) + 3;
   const W = 340, H = 104, x = (m: number) => (m / total) * W, y = (f: number) => 8 + (1 - (f - lo) / (hi - lo)) * (H - 22);
+  return (
+    <svg viewBox={`0 0 ${W} ${H + 14}`} width="100%" role="img" className="dp-rm-chart">
+      <title>Mash temperatures over time</title>
+      <line x1={0} y1={H - 4} x2={W} y2={H - 4} className="dp-rm-axis" />
+      <polyline points={pts.map(([m, f]) => `${x(m)},${y(f)}`).join(" ")} fill="none" stroke="#C8680A" strokeWidth={2} strokeLinejoin="round" />
+      {pts.filter((_, i) => i === 0 || i % 2 === 1).map(([m, f], i) => <circle key={i} cx={x(m)} cy={y(f)} r={3.5} fill={DOT[Math.min(i, DOT.length - 1)]} />)}
+      <text x={0} y={H + 12} className="dp-rm-t">0</text>
+      <text x={W} y={H + 12} textAnchor="end" className="dp-rm-t">{Math.round(total)} min</text>
+    </svg>
+  );
+}
+
+export default function RecipeMash({ r, c }: { r: Recipe; c: Calc }) {
+  const steps = r.mash.steps || [];
   const e = r.equipment;
   const lodo = !!(r.water.lodo?.on || e.lodo);
   const ph = c.waterPlan;
@@ -32,16 +47,7 @@ export default function RecipeMash({ r, c }: { r: Recipe; c: Calc }) {
   return (
     <div className="dp-rw">
       <section className="dp-rs-card">
-        {steps.length > 0 ? (
-          <svg viewBox={`0 0 ${W} ${H + 14}`} width="100%" role="img" className="dp-rm-chart">
-            <title>Mash temperatures over time</title>
-            <line x1={0} y1={H - 4} x2={W} y2={H - 4} className="dp-rm-axis" />
-            <polyline points={pts.map(([m, f]) => `${x(m)},${y(f)}`).join(" ")} fill="none" stroke="#C8680A" strokeWidth={2} strokeLinejoin="round" />
-            {pts.filter((_, i) => i === 0 || i % 2 === 1).map(([m, f], i) => <circle key={i} cx={x(m)} cy={y(f)} r={3.5} fill={DOT[Math.min(i, DOT.length - 1)]} />)}
-            <text x={0} y={H + 12} className="dp-rm-t">0</text>
-            <text x={W} y={H + 12} textAnchor="end" className="dp-rm-t">{Math.round(total)} min</text>
-          </svg>
-        ) : <p className="dp-rw-note">No mash steps yet.</p>}
+        <MashLine r={r} c={c} />
         <div className="dp-rs-row"><span><i className="dp-rm-dot" style={{ background: DOT[0] }} />Strike {r1(c.mashWaterGal, 1)} gal at {r1(c.strikeTempF, 0)}°</span><span>mash in</span></div>
         {steps.map((s, i) => (
           <div key={i} className="dp-rs-row"><span><i className="dp-rm-dot" style={{ background: DOT[Math.min(i + 1, DOT.length - 1)] }} />{i === 0 ? `Rest at ${s.tempF}°` : `${s.kind === "decoction" ? "Decoct" : "Heat"} to ${s.tempF}°, hold`}</span><span>{s.min} min</span></div>

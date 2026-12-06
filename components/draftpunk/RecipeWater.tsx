@@ -13,6 +13,22 @@ const IONS = [["ca", "Ca"], ["mg", "Mg"], ["na", "Na"], ["so4", "SO₄"], ["cl",
 const FAMS = ["Yellow", "Amber", "Brown", "Black"] as const;
 const BODIES = ["Full", "Balanced", "Dry"] as const;
 
+/** the mash water against its profile, ion by ion (the browser page's Water profile card too) */
+export function WaterIons({ c }: { c: Calc }) {
+  const p = c.waterPlan;
+  return <>{IONS.map(([k, label]) => {
+    const want = p.profile[k], got = c.water[k];
+    const max = Math.max(want, got, 1) * 1.25;
+    return (
+      <div key={k} className="dp-rw-ion">
+        <span>{label}</span>
+        <span className="dp-rw-tr"><i style={{ width: `${Math.min(100, (Math.max(0, got) / max) * 100)}%` }} /><u style={{ left: `${Math.min(100, (want / max) * 100)}%` }} /></span>
+        <span>{r1(got, 0)} <small>/ {want}</small></span>
+      </div>
+    );
+  })}</>;
+}
+
 export default function RecipeWater({ r, c, ro, apply }: { r: Recipe; c: Calc; ro: boolean; apply: (next: Recipe) => void }) {
   const p = c.waterPlan;
   const setW = (w: Partial<Recipe["water"]>) => !ro && apply({ ...r, water: { ...r.water, ...w } });
@@ -88,17 +104,7 @@ export default function RecipeWater({ r, c, ro, apply }: { r: Recipe; c: Calc; r
 
       <section className="dp-rs-card">
         <h2 className="dp-rw-h"><span>Mash water vs {p.profile.name}</span><small>SO₄:Cl {ratio ? r1(ratio, 1) : "-"}</small></h2>
-        {IONS.map(([k, label]) => {
-          const want = p.profile[k], got = c.water[k];
-          const max = Math.max(want, got, 1) * 1.25;
-          return (
-            <div key={k} className="dp-rw-ion">
-              <span>{label}</span>
-              <span className="dp-rw-tr"><i style={{ width: `${Math.min(100, (Math.max(0, got) / max) * 100)}%` }} /><u style={{ left: `${Math.min(100, (want / max) * 100)}%` }} /></span>
-              <span>{r1(got, 0)} <small>/ {want}</small></span>
-            </div>
-          );
-        })}
+        <WaterIons c={c} />
         {p.flags.length > 0 && <ul className="dp-rw-flags">{p.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
       </section>
 

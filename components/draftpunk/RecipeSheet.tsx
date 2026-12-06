@@ -1,13 +1,16 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
-import { atSize, isAid, r1, scaleGravity, scaleRecipe, sgFmt } from "@/lib/draftpunk/calc";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { atSize, calcRecipe, isAid, r1, scaleGravity, scaleRecipe, sgFmt } from "@/lib/draftpunk/calc";
+import { normalize } from "@/lib/draftpunk/defaults";
+import type { Version } from "@/lib/draftpunk/recipeStore";
 import { applyProposal, hitIbu } from "@/lib/draftpunk/proposal";
 import type { Calc, Equipment, Recipe } from "@/lib/draftpunk/types";
 import type { Style } from "@/lib/draftpunk/styles";
 import type { EditReply, RecipeAction } from "@/app/api/draftpunk/assistant/route";
 import Icon from "./icons";
-import RecipeMash from "./RecipeMash";
-import RecipeWater from "./RecipeWater";
+import RecipeMash, { MashLine } from "./RecipeMash";
+import RecipeWater, { WaterIons } from "./RecipeWater";
+import { useVersions, VerChip, VerList, type VerState } from "./RecipeVersions";
 import { useSticky } from "@/lib/useSticky";
 
 /**
@@ -17,7 +20,11 @@ import { useSticky } from "@/lib/useSticky";
  * like a printed one. The full editor is one tap away (Edit). Layout (Nick, Dec 5 2026, the fourth mockup): the name on
  * its own line, ✦ (the ask box, a sheet from the bottom), Edit and ⋯ under it; a recap card (OG, FG, ABV, IBU and the
  * color block at the right, each against the style's range when there is one, then mash, ferment, yeast, water); the
- * recipe with the 2.5 / 5 / 10 switch right above the grain; the checks folded at the bottom. Wide screen: the recap and the recipe side by side.
+ * recipe with the 2.5 / 5 / 10 switch right above the grain; the checks folded at the bottom.
+ * Two layouts (Nick, Dec 6 2026: "there should be a full version of the recipe and then the mobile version"): a phone
+ * (or a narrow window) gets Recipe / Mash / Water tabs; a computer gets everything on one page, Layout A: the recipe down
+ * the left (numbers, the size switch over the grain, hops, yeast, the mash line beside the water, ferment) and on the
+ * right the style's ranges, the water against its profile and the versions. Both have the version chip by the name.
  */
 type Turn = { q: string; a: string; changes: string[]; before: Recipe | null; undone?: boolean; err?: boolean };
 type Sys = { e: Equipment };
@@ -39,18 +46,42 @@ const when = (h: Recipe["hops"][number]) =>
   h.use === "dry_hop" ? `dry hop${h.days ? ` ${h.days} d` : ""}` : h.use === "whirlpool" ? `whirlpool ${h.min} min${h.tempF ? ` at ${h.tempF}°` : ""}` : h.use === "first_wort" ? "first wort" : h.use === "mash" ? "mash" : `${h.min} min`;
 const amt = (n: number, d = 2) => String(r1(n, d));
 
-export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, restore, onEdit, onBrewDay, menu, banner }: {
+/** a computer screen wide enough for the one-page layout (the left menu takes 264px of it) */
+function useWide() {
+  const [w, setW] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia("(min-width: 1180px)");
+    const on = () => setW(m.matches);
+    on(); m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return w;
+}
+
+export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, sub, goal, apply, restore, onEdit, onBrewDay, menu, banner, recipeId, ver, verKey, onLock, onPutBack }: {
   r: Recipe; c: Calc; style?: Style | null; equip: Sys[]; ro: boolean; sub: string; goal: "house" | "competition";
   /** put a changed recipe on the working copy */ apply: (next: Recipe) => void;
   /** put an earlier recipe back (Undo) */ restore: (prev: Recipe) => void;
   onEdit?: () => void; onBrewDay: () => void; menu: { label: string; icon: string; on: () => void }[]; banner?: ReactNode;
+  /** the recipe's versions (owner only): where it stands, reload key, lock in, put an old one back */
+  recipeId?: string; ver?: VerState; verKey?: unknown; onLock?: () => void; onPutBack?: (data: Recipe, num: number) => void;
 }) {
+  const wide = useWide();
+  const { vers, brews } = useVersions(ver ? recipeId : undefined, verKey);
+  // looking at an older version: the page shows it, read only, until you go back or put it back
+  const [viewing, setViewing] = useState<Version | null>(null);
+  const [verOpen, setVerOpen] = useState(false);
+  const r = useMemo(() => (viewing ? normalize(viewing.data) : cur), [viewing, cur]);
+  const c = useMemo(() => (viewing ? calcRecipe(r) : curC), [viewing, r, curC]);
+  const ro = roCur || !!viewing;
+  const pick = (v: Version | null) => { setViewing(v); setVerOpen(false); };
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [more, setMore] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [checks, setChecks] = useState(false);
+  const [wideWater, setWideWater] = useState(false);
   // Recipe / Mash / Water (Nick, Dec 6 2026, option 6), remembered like every view switch
   const [tab, setTab] = useSticky<"recipe" | "mash" | "water">("dp.recipeTab", "recipe");
   const box = useRef<HTMLTextAreaElement>(null);
@@ -103,37 +134,150 @@ export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, 
   const mashLine = [steps.map((x) => `${x.tempF}° ${x.min} min`).join(", "), r.mash.sparge === "none" ? "no-sparge" : `${r.mash.sparge} sparge`].filter(Boolean).join(" · ");
   const yeastLine = r.yeasts.map((y) => [y.code, y.name].filter(Boolean).join(" ")).join(", ") + (r.starter?.liters ? ` · ${r.starter.liters} L starter` : r.yeasts[0] ? ` · ${r.yeasts[0].packs} pack${r.yeasts[0].packs === 1 ? "" : "s"}` : "");
 
-  return (
-    <div className="dp-rs">
-      <header className="dp-rs-head">
-        <h1>{r.name || "Untitled"}</h1>
-        <div className="dp-rs-line">
-          <span className="dp-rs-sub">{sub}</span>
-          <span className="dp-rs-more">
-            <button type="button" className="dp-rs-ib" aria-label="More" aria-expanded={more} onClick={() => setMore((v) => !v)}><Icon name="more" /></button>
-            {more && (
-              <span className="dp-rs-menu" role="menu">
-                {[...(onEdit ? [{ label: "Edit", icon: "recipes", on: onEdit }] : []), { label: "Brew day plan", icon: "brewday", on: onBrewDay }, ...menu].map((m) => <button key={m.label} type="button" role="menuitem" onClick={() => { setMore(false); m.on(); }}><Icon name={m.icon} />{m.label}</button>)}
-              </span>
-            )}
-          </span>
+  const menuItems = [...(onEdit && !viewing ? [{ label: "Edit", icon: "recipes", on: onEdit }] : []), { label: "Brew day plan", icon: "brewday", on: onBrewDay }, ...menu];
+  const moreMenu = (
+    <span className="dp-rs-more">
+      <button type="button" className="dp-rs-ib" aria-label="More" aria-expanded={more} onClick={() => setMore((v) => !v)}><Icon name="more" /></button>
+      {more && (
+        <span className="dp-rs-menu" role="menu">
+          {menuItems.map((m) => <button key={m.label} type="button" role="menuitem" onClick={() => { setMore(false); m.on(); }}><Icon name={m.icon} />{m.label}</button>)}
+        </span>
+      )}
+    </span>
+  );
+  const chip = ver ? <VerChip st={ver} viewing={viewing} onClick={() => setVerOpen(true)} /> : null;
+  const verList = ver ? <VerList vers={vers} brews={brews} st={ver} viewing={viewing} onPick={pick} onLock={!viewing && onLock && !ver.locked ? onLock : undefined} /> : null;
+  const viewBar = viewing && (
+    <div className="dp-rs-viewing">
+      <span><Icon name="lock" />Looking at v{viewing.num}{viewing.note ? ` · ${viewing.note}` : ""}</span>
+      {onPutBack && <button type="button" className="dp-linkbtn" onClick={() => { onPutBack(viewing.data, viewing.num); setViewing(null); }}>Put this one back</button>}
+      <button type="button" className="dp-linkbtn dp-rs-ver-x" onClick={() => setViewing(null)}>Back to the recipe</button>
+    </div>
+  );
+  const nums = (
+    <div className="dp-rs-kv">
+      {cols.map((x) => { const s = stat(x.key, x.v); return (
+        <div key={x.key}><b className={s?.out ? "out" : ""}>{x.show}</b>{x.label}{!wide && s && <>{s.bar}<small>{s.range}</small></>}</div>
+      ); })}
+      {wide && <><div><b>{r1(c.buGu, 2)}</b>BU:GU</div><div><b>{r1(c.brewhouseEff, 0)}%</b>Eff</div></>}
+      <div><span className="dp-rs-srm" style={{ background: c.color, color: c.srm > 9 ? "#fff" : "#2a1a05" }} title="Color, SRM">{r1(c.srm, 0)}</span>{!wide && srm && <>{srm.bar}<small>{srm.range}</small></>}</div>
+    </div>
+  );
+  const sizeSwitch = sizes.length > 0 && (
+    <div className="dp-rs-seg dp-rs-size" role="group" aria-label="Batch size" style={{ gridTemplateColumns: `repeat(${sizes.length},minmax(0,1fr))` }}>
+      {sizes.map((x) => (
+        <button key={x.label} type="button" className={onSize(x.batchGal) ? "on" : ""} disabled={ro && !onSize(x.batchGal)}
+          onClick={() => !onSize(x.batchGal) && !ro && apply(runActions(structuredClone(r), [{ kind: "size", gal: x.batchGal }], equip))}>{x.label}</button>
+      ))}
+    </div>
+  );
+  const list = (
+    <section className="dp-rs-card dp-rs-list">
+      {sizeSwitch}
+      <h2>Grain<small>{amt(totalLb)} lb</small></h2>
+      {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
+      {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{amt(f.lb)} lb {f.name}</span><span>mash aid</span></div>)}
+      <h2>Hops<small>{amt(hopOz)} oz</small></h2>
+      {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{amt(h.oz)} oz {h.name} {h.alpha}% · {when(h)}</span><span>{h.use === "dry_hop" ? "" : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
+      {r.miscs.length > 0 && <><h2>Other</h2>{r.miscs.map((m) => <div key={m.lid} className="dp-rs-row"><span>{amt(m.amount)} {m.unit} {m.name}</span><span>{m.use}{m.min ? ` ${m.min} min` : ""}</span></div>)}</>}
+      {wide && r.yeasts.length > 0 && <><h2>Yeast</h2><div className="dp-rs-row"><span>{yeastLine}</span><span>{ferment.length ? `${ferment[0].tempF}°${ferment.length > 1 ? ` → ${Math.max(...ferment.map((x) => x.tempF))}°` : ""}` : ""}</span></div></>}
+    </section>
+  );
+  const foot = (
+    <div className="dp-rs-foot">
+      {c.notes.length > 0 && (
+        <div className="dp-rs-card dp-rs-checks">
+          <button type="button" onClick={() => setChecks((v) => !v)} aria-expanded={checks}><span>{c.notes.length} thing{c.notes.length === 1 ? "" : "s"} to check</span><span aria-hidden="true">{checks ? "▴" : "▾"}</span></button>
+          {checks && <ul>{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         </div>
-        <div className="dp-rs-seg dp-rs-tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
-          {(["recipe", "mash", "water"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
-        </div>
-      </header>
-      {banner}
+      )}
+      {!wide && <button type="button" className="dp-btn dp-go dp-rs-plan" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>}
+    </div>
+  );
+  const wp = c.waterPlan;
+  const saltLine = ([["gypsum", "Gypsum"], ["cacl2", "CaCl₂"], ["epsom", "Epsom"], ["bakingSoda", "Baking soda"]] as const).filter(([k]) => wp.salts[k] > 0).map(([k, n]) => `${n} ${r1(wp.salts[k], 1)} g`).join(" · ");
+  const openAsk = () => { setAskOpen(true); setTimeout(() => box.current?.focus(), 50); };
 
+  return (
+    <div className={`dp-rs${wide ? " dp-rs-wide" : ""}`}>
+      {wide ? (
+        <header className="dp-rs-head dp-rd-head">
+          <div className="dp-rd-title">
+            <div className="dp-rd-name"><h1>{r.name || "Untitled"}</h1>{chip}</div>
+            <span className="dp-rs-sub">{sub}</span>
+          </div>
+          <div className="dp-rd-acts">
+            <button type="button" className="dp-rs-ib" onClick={openAsk}><Icon name="spark" />&nbsp;Ask</button>
+            {onEdit && !viewing && <button type="button" className="dp-rs-ib" onClick={onEdit}>Edit</button>}
+            <button type="button" className="dp-btn dp-go" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>
+            {moreMenu}
+          </div>
+        </header>
+      ) : (
+        <header className="dp-rs-head">
+          <h1>{r.name || "Untitled"}</h1>
+          <div className="dp-rs-line">
+            <span className="dp-rs-sub">{sub}</span>
+            {chip}
+            {moreMenu}
+          </div>
+          <div className="dp-rs-seg dp-rs-tabs" role="tablist" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+            {(["recipe", "mash", "water"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
+          </div>
+        </header>
+      )}
+      {viewBar || banner}
+
+      {wide ? (
+        <div className="dp-rd">
+          <div className="dp-rd-col">
+            <section className="dp-rs-card dp-rd-nums">{nums}</section>
+            {list}
+            <div className="dp-rd-two">
+              <section className="dp-rs-card">
+                <h2 className="dp-rw-h"><span>Mash</span><small>{r.mash.sparge === "none" ? "no-sparge" : `${r.mash.sparge} sparge`}</small></h2>
+                <MashLine r={r} c={c} />
+                <div className="dp-rs-row"><span>Strike {r1(c.mashWaterGal, 1)} gal at {r1(c.strikeTempF, 0)}°</span><span>{c.totalGrainLb ? r1((c.mashWaterGal * 4) / c.totalGrainLb, 1) : "-"} qt/lb</span></div>
+                {steps.map((x, i) => <div key={i} className="dp-rs-row"><span>{i === 0 ? "Rest" : "Then"} {x.tempF}°</span><span>{x.min} min</span></div>)}
+                <div className="dp-rs-row"><span>Mash pH {wp.ph ? wp.ph.toFixed(2) : "-"}</span><span className={Math.abs(wp.ph - wp.targetPh) > 0.05 ? "dp-rw-warn" : ""}>aim {wp.targetPh.toFixed(2)}</span></div>
+              </section>
+              <section className="dp-rs-card">
+                <h2 className="dp-rw-h"><span>Water · {wp.profile.name}</span>{!ro && <button type="button" className="dp-linkbtn" onClick={() => setWideWater(true)}>Change</button>}</h2>
+                <div className="dp-rs-row"><span>{saltLine || "No salts"}</span><span /></div>
+                <div className="dp-rs-row"><span>{wp.acidMl > 0 ? `${wp.acid === "lactic" ? "Lactic" : "Phosphoric"} ${wp.acidStrength}% · ${r1(wp.acidMl, 1)} ml` : "No acid"}</span><span>{wp.smbG ? `SMB ${r1(wp.smbG, 1)} g` : ""}</span></div>
+                <div className="dp-rs-row"><span>Mash {r1(c.mashWaterGal, 1)} · sparge {r1(c.spargeWaterGal, 1)} gal</span><span>{r1(c.mashWaterGal + c.spargeWaterGal, 1)} gal</span></div>
+                <div className="dp-rs-row"><span>Pre-boil {r1(c.preBoilGal, 1)} gal at {sgFmt(c.preBoilGravity)}</span><span>{r1(c.intoFermGal, 1)} into the fermenter</span></div>
+              </section>
+            </div>
+            {ferment.length > 0 && <section className="dp-rs-card"><div className="dp-rs-row"><span><span className="dp-rd-k">Ferment</span>{ferment.map((x) => `${x.tempF}° ${x.days} days`).join(" → ")}</span><span /></div></section>}
+            {foot}
+          </div>
+          <aside className="dp-rd-side">
+            <section className="dp-rs-card">
+              <h2 className="dp-rw-h"><span>{style ? `Style · ${style.name}` : "Style"}</span></h2>
+              {style ? (["og", "fg", "ibu", "srm", "abv"] as const).map((k) => {
+                const v = k === "srm" ? c.srm : cols.find((x) => x.key === k)!.v;
+                const s2 = stat(k, v);
+                if (!s2) return null;
+                const show = k === "srm" ? String(r1(c.srm, 0)) : cols.find((x) => x.key === k)!.show;
+                return <div key={k} className="dp-rd-sty"><span className={s2.out ? "out" : ""}>{k.toUpperCase()} {show}</span><small>{s2.range}</small>{s2.bar}</div>;
+              }) : <p className="dp-rw-note">No style picked{onEdit ? " · Edit to pick one" : ""}</p>}
+              {style && <div className={`dp-rs-fit${outLine.length ? " out" : ""}`}>{outLine.length ? outLine.join(" and ") : "In range"}</div>}
+            </section>
+            <section className="dp-rs-card">
+              <h2 className="dp-rw-h"><span>Water profile</span><small>pH {wp.ph ? wp.ph.toFixed(2) : "-"}</small></h2>
+              <WaterIons c={c} />
+              {wp.flags.length > 0 && <ul className="dp-rw-flags">{wp.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
+            </section>
+            {verList && <section className="dp-rs-card"><h2 className="dp-rw-h"><span>Versions</span></h2>{verList}</section>}
+          </aside>
+        </div>
+      ) : <>
       {tab === "mash" && <div className="dp-rs-full"><RecipeMash r={r} c={c} /></div>}
       {tab === "water" && <div className="dp-rs-full"><RecipeWater r={r} c={c} ro={ro} apply={apply} /></div>}
       {tab === "recipe" && <>
       <section className="dp-rs-card dp-rs-recap">
-        <div className="dp-rs-kv">
-          {cols.map((x) => { const s = stat(x.key, x.v); return (
-            <div key={x.key}><b className={s?.out ? "out" : ""}>{x.show}</b>{x.label}{s && <>{s.bar}<small>{s.range}</small></>}</div>
-          ); })}
-          <div><span className="dp-rs-srm" style={{ background: c.color, color: c.srm > 9 ? "#fff" : "#2a1a05" }} title="Color, SRM">{r1(c.srm, 0)}</span>{srm && <>{srm.bar}<small>{srm.range}</small></>}</div>
-        </div>
+        {nums}
         {style && <div className={`dp-rs-fit${outLine.length ? " out" : ""}`}>{outLine.length ? `${style.name}: ${outLine.join(" and ")}` : `In range for ${style.name}`}</div>}
         <dl className="dp-rs-pr">
           <dt>Mash</dt><dd>{mashLine || "No mash steps"}</dd>
@@ -142,37 +286,29 @@ export default function RecipeSheet({ r, c, style, equip, ro, sub, goal, apply, 
           <dt>Water</dt><dd>{amt(c.mashWaterGal + c.spargeWaterGal, 1)} gal · pre-boil {amt(c.preBoilGal, 1)} at {sgFmt(c.preBoilGravity)}</dd>
         </dl>
       </section>
-
-      <section className="dp-rs-card dp-rs-list">
-        {sizes.length > 0 && (
-          <div className="dp-rs-seg" role="group" aria-label="Batch size" style={{ gridTemplateColumns: `repeat(${sizes.length},minmax(0,1fr))` }}>
-            {sizes.map((x) => (
-              <button key={x.label} type="button" className={onSize(x.batchGal) ? "on" : ""} disabled={ro && !onSize(x.batchGal)}
-                onClick={() => !onSize(x.batchGal) && !ro && apply(runActions(structuredClone(r), [{ kind: "size", gal: x.batchGal }], equip))}>{x.label}</button>
-            ))}
-          </div>
-        )}
-        <h2>Grain<small>{amt(totalLb)} lb</small></h2>
-        {grain.map((f) => <div key={f.lid} className="dp-rs-row"><span>{amt(f.lb)} lb {f.name}{f.late ? " · late boil" : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
-        {aids.map((f) => <div key={f.lid} className="dp-rs-row dp-rs-faint"><span>{amt(f.lb)} lb {f.name}</span><span>mash aid</span></div>)}
-        <h2>Hops<small>{amt(hopOz)} oz</small></h2>
-        {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{amt(h.oz)} oz {h.name} {h.alpha}% · {when(h)}</span><span>{h.use === "dry_hop" ? "" : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
-        {r.miscs.length > 0 && <><h2>Other</h2>{r.miscs.map((m) => <div key={m.lid} className="dp-rs-row"><span>{amt(m.amount)} {m.unit} {m.name}</span><span>{m.use}{m.min ? ` ${m.min} min` : ""}</span></div>)}</>}
-      </section>
-
-      <div className="dp-rs-foot">
-        {c.notes.length > 0 && (
-          <div className="dp-rs-card dp-rs-checks">
-            <button type="button" onClick={() => setChecks((v) => !v)} aria-expanded={checks}><span>{c.notes.length} thing{c.notes.length === 1 ? "" : "s"} to check</span><span aria-hidden="true">{checks ? "▴" : "▾"}</span></button>
-            {checks && <ul>{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
-          </div>
-        )}
-        <button type="button" className="dp-btn dp-go dp-rs-plan" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>
-      </div>
-
+      {list}
+      {foot}
+      </>}
       </>}
 
-      <button type="button" className="dp-rs-fab" aria-label="Ask about this recipe" onClick={() => { setAskOpen(true); setTimeout(() => box.current?.focus(), 50); }}><Icon name="spark" /></button>
+      {wideWater && wide && (
+        <div className="dp-rs-sheet-bg dp-rs-side" onClick={(e) => { if (e.target === e.currentTarget) setWideWater(false); }}>
+          <div className="dp-rs-sheet" role="dialog" aria-label="Water">
+            <div className="dp-rs-sheet-h"><span>Water</span><button type="button" className="dp-linkbtn" onClick={() => setWideWater(false)}>Done</button></div>
+            <div className="dp-rs-turns"><RecipeWater r={r} c={c} ro={ro} apply={apply} /></div>
+          </div>
+        </div>
+      )}
+      {verOpen && (
+        <div className={`dp-rs-sheet-bg${wide ? " dp-rs-side" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) setVerOpen(false); }}>
+          <div className="dp-rs-sheet" role="dialog" aria-label="Versions">
+            <div className="dp-rs-sheet-h"><span><Icon name="lock" /> Versions</span><button type="button" className="dp-linkbtn" onClick={() => setVerOpen(false)}>Done</button></div>
+            <div className="dp-rs-turns">{verList}</div>
+          </div>
+        </div>
+      )}
+
+      {!wide && <button type="button" className="dp-rs-fab" aria-label="Ask about this recipe" onClick={openAsk}><Icon name="spark" /></button>}
       {askOpen && (
         <div className="dp-rs-sheet-bg" onClick={(e) => { if (e.target === e.currentTarget) setAskOpen(false); }}>
           <div className="dp-rs-sheet" role="dialog" aria-label="Ask about this recipe">

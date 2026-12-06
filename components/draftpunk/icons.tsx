@@ -19,6 +19,8 @@ const P: Record<string, string> = {
   more: "M5 12h.01 M12 12h.01 M19 12h.01",
   brewery: "M5 3h9a1 1 0 0 1 1 1v17H4V4a1 1 0 0 1 1-1z M4 9h11 M12 5v2 M12 12v4 M17 21V11h3v10",
   spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
+  lock: "M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  unlock: "M4 11h12v9H4z M13 11V7a3.5 3.5 0 0 1 7 0v2",
   star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
   archive: "M4 4h16v4H4z M5 8v12h14V8 M10 12h4",
   calendar: "M5 5h14v15H5z M5 10h14 M9 3v4 M15 3v4",
