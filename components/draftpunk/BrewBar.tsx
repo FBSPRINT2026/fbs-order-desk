@@ -218,7 +218,7 @@ export default function BrewBar() {
     block = (
       <div className="dp-bb-blk dp-bb-idle">
         <span className="dp-bb-st" role={onBrew ? undefined : "link"} onClick={onBrew ? undefined : () => router.push(`/draftpunk/brews/${brew.id}`)} style={onBrew ? undefined : { cursor: "pointer" }}><span className="dp-bb-k">{s.ack?.timerDone ? "TIMER DONE · NEXT STEP" : `STEP ${s.cur + 1} · NOW`}</span><b>{short(cur.title)}{cur.min ? ` · ${cur.min} min` : ""}</b>{cur.brief && <span className="dp-bb-br">{cur.brief}</span>}</span>
-        {cur.min ? <button type="button" className="dp-bb-go" onClick={() => start(cur)}>Start</button> : <button type="button" className="dp-bb-go" onClick={() => doneStep(cur)}>Done</button>}
+        {cur.min ? <button type="button" className="dp-bb-go" onClick={() => start(cur)}>Start</button> : <button type="button" className="dp-bb-go" onClick={() => doneStep(cur)}>{s.cur >= steps.length - 1 ? "Done" : "Next ›"}</button>}
       </div>
     );
   }

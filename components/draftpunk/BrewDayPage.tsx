@@ -127,7 +127,7 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
                   return <>
                     {cur.min && !going && !s.done[cur.id] && <button type="button" className="dp-btn dp-go dp-bdp-big" onClick={startT}>Start the {cur.min} min timer</button>}
                     {going && <p className="dp-dim" style={{ margin: 0 }}>Timer running · {mmss(leftOf(tm!, now))} left</p>}
-                    <button type="button" className={`dp-btn dp-bdp-big${cur.min && !going ? "" : " dp-go"}`} onClick={next}>{s.cur >= steps.length - 1 ? "Done" : `Done · next: ${steps[s.cur + 1].title.replace(/ \(.*?\)/g, "").slice(0, 48)}${steps[s.cur + 1].title.length > 48 ? "…" : ""}`}</button>
+                    <button type="button" className={`dp-btn dp-bdp-big${cur.min && !going ? "" : " dp-go"}`} onClick={next}>{s.cur >= steps.length - 1 ? "Done" : `Next › ${steps[s.cur + 1].title.replace(/ \(.*?\)/g, "").slice(0, 48)}${steps[s.cur + 1].title.length > 48 ? "…" : ""}`}</button>
                   </>;
                 })()}
               </div>
