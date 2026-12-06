@@ -50,6 +50,7 @@ export function brewSteps(r: Recipe): BrewStep[] {
     });
     if (r.mash.sparge !== "none" && c.spargeWaterGal > 0) add({ phase: "mash", title: `${r.mash.sparge === "fly" ? "Fly" : "Batch"} sparge with ${amt(c.spargeWaterGal, "gal")} at ${r.mash.spargeTempF}°F`, detail: saltList(split.sparge).length ? [r.water.source.name, ...saltList(split.sparge)].join(" + ") : undefined });
   }
+  if (!r.miscs.some((m) => /ferm ?cap|anti-?foam|foam control/i.test(m.name))) add({ phase: "boil", title: `Fermcap-S in the kettle as the wort starts to run in: ${Math.max(2, Math.round(c.preBoilGal))} drops`, detail: "About a drop a gallon of what will be in the kettle (up to 2 a gallon if it still foams); keeps the hot break from boiling over. Light the kettle as it fills" });
   add({ phase: "boil", title: `Collect ${amt(c.preBoilGal, "gal")} of wort in the kettle`, detail: `Measured in the kettle, hot, before the boil${e.tunDeadGal ? ` (about ${amt(e.tunDeadGal, "gal")} stays in the mash tun)` : ""} · pre-boil gravity about ${sgFmt(c.preBoilGravity)}` });
   if (r.type === "extract" || r.type === "partial_mash") {
     const ext = r.ferms.filter((f) => !isMashed(f) && !f.late);
@@ -63,7 +64,7 @@ export function brewSteps(r: Recipe): BrewStep[] {
   // ½ tablet per 5 gal, skipped on a black beer. A recipe that lists one of them itself keeps its own.
   const has = (re: RegExp) => r.miscs.some((m) => re.test(m.name));
   const plateChiller = /plate|counter-?flow|\bcfc\b/i.test(`${e.notes || ""} ${e.name || ""}`);
-  if (!has(/ferm ?cap|anti-?foam|foam control/i)) add({ phase: "boil", title: `As it comes up to a boil, add Fermcap-S: ${Math.max(2, Math.round(c.preBoilGal))} drops`, detail: "About a drop a gallon of what's in the kettle (up to 2 a gallon if it still foams); keeps the hot break from boiling over" });
+
   add({ phase: "boil", title: `Boil for ${e.boilMin} minutes`, min: e.boilMin, detail: `${lodo ? "Gentle boil · " : ""}boil-off about ${r1(c.boilOffGal, 2)} gal/hr${r.weather ? ` for ${r.weather.tempF}°F, ${r.weather.rh}% humidity, ${r.weather.windMph} mph wind` : ""}` });
   // boil additions by time left
   const boilAdds: { at: number; text: string }[] = [];
