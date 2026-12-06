@@ -65,6 +65,10 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   Claude works on that computer like a person: Chrome (portal, QuickBooks, Printavo links), Illustrator, Outlook,
   Dropbox. **Default to doing the work on that computer the way staff would**, not by changing the site's code or
   writing to the database directly. Nick and Amanda sign in to everything themselves.
+  **Nick's is fbs-home-pc** (Nick, Dec 5: "this is your computer for my stuff"; Windows, ultra-wide screen, Illustrator,
+  Chrome with the Claude extension, Outlook classic, Downloads connected). On it: never use "open app" on Outlook when
+  it's already running (each call opens another Outlook window); click the one on the taskbar. Clipboard write is
+  granted (long text pastes through it). DTF Dallas checkout is Amanda's Shop Pay, local pickup.
 
 **Outside people who come up**
 - **Jake Istnick — Ice Bro Promos LLC** (QuickBooks vendor 22309): gets **commission on Arcis heat-press
