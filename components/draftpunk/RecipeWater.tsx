@@ -14,20 +14,32 @@ const IONS = [["ca", "Ca"], ["mg", "Mg"], ["na", "Na"], ["so4", "SO₄"], ["cl",
 const FAMS = ["Yellow", "Amber", "Brown", "Black"] as const;
 const BODIES = ["Full", "Balanced", "Dry"] as const;
 
-/** the mash water against its profile, ion by ion (the browser page's Water profile card too) */
+/**
+ * The mash water against its profile, as a plain table (Nick, Dec 6 2026: the bars with tick marks were "weird"): each
+ * mineral's target, what this water has, and how far off it is; within 5 ppm or 15% is a check. Then sulfate to chloride.
+ */
+const ION_NAMES: Record<(typeof IONS)[number][0], string> = { ca: "Calcium", mg: "Magnesium", na: "Sodium", so4: "Sulfate", cl: "Chloride" };
 export function WaterIons({ c }: { c: Calc }) {
   const p = c.waterPlan;
-  return <>{IONS.map(([k, label]) => {
-    const want = p.profile[k], got = c.water[k];
-    const max = Math.max(want, got, 1) * 1.25;
-    return (
-      <div key={k} className="dp-rw-ion">
-        <span>{label}</span>
-        <span className="dp-rw-tr"><i style={{ width: `${Math.min(100, (Math.max(0, got) / max) * 100)}%` }} /><u style={{ left: `${Math.min(100, (want / max) * 100)}%` }} /></span>
-        <span>{r1(got, 0)} <small>/ {want}</small></span>
-      </div>
-    );
-  })}</>;
+  const so4 = c.water.so4, cl = c.water.cl;
+  return (
+    <div className="dp-rw-tab">
+      <div className="dp-rw-tr2 dp-rw-th"><span>Mineral</span><span>Target</span><span>Yours</span><span /></div>
+      {IONS.map(([k, label]) => {
+        const want = p.profile[k], got = Math.round(c.water[k]);
+        const d = got - want, ok = Math.abs(d) <= Math.max(5, want * 0.15);
+        return (
+          <div key={k} className="dp-rw-tr2">
+            <span>{ION_NAMES[k]} <small>{label}</small></span>
+            <span>{want}</span>
+            <b>{got}</b>
+            <span className={ok ? "dp-rd-okc" : "dp-rw-warn"}>{ok ? "✓" : `${d > 0 ? "+" : "−"}${Math.abs(d)}`}</span>
+          </div>
+        );
+      })}
+      <div className="dp-rw-tr2 dp-rw-ratio"><span>Sulfate : chloride</span><span>{p.profile.cl ? r1(p.profile.so4 / p.profile.cl, 1) : "-"}</span><b>{cl > 0 ? r1(so4 / cl, 1) : "-"}</b><span /></div>
+    </div>
+  );
 }
 
 export default function RecipeWater({ r, c, ro, apply, part }: { r: Recipe; c: Calc; ro: boolean; apply: (next: Recipe) => void;
