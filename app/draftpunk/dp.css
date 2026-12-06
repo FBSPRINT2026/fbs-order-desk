@@ -1319,3 +1319,7 @@
 .dp-rs-lov span { color: var(--dp-mute); min-width: 42px; text-align: right; }
 .dp-bb-go2 { background: #3a322a; margin-left: 6px; }
 .dp-bb-wx { font-size: 12px; color: var(--dp-mute); margin-top: 6px; }
+.dp-in-bin { display: inline-flex; gap: 6px; align-items: center; }
+.dp-in-bin input { width: 72px; }
+.dp-in-tare { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--dp-mute); margin: -4px 0 12px; }
+.dp-in-tare input { width: 64px; }

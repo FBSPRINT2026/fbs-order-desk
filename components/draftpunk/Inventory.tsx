@@ -29,6 +29,11 @@ export default function Inventory({ userId }: { userId: string }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
+  // grain kept in bins is counted by weighing the bin (Nick, Dec 6 2026: "these bins… if you weigh them empty, weigh
+  // exactly 4.01 pounds"): the bin's weight is typed, the empty bin's comes off; the empty weight is kept on this device
+  const [tare, setTare] = useSticky<number>("dp.inv.binTare", 4.01, 365 * 86400000);
+  const [binFor, setBinFor] = useState("");
+  const [binLb, setBinLb] = useState("");
   const load = async () => {
     const sb = createClient();
     const [{ data: inv }, { data: rec }] = await Promise.all([
@@ -119,6 +124,7 @@ export default function Inventory({ userId }: { userId: string }) {
             <input className="dp-in-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the shelf" />
             <span className="dp-dim dp-in-tot">{tab === "misc" ? `${here.length} items` : `${fmt(total)} ${UNIT[tab]} · ${here.length} ${here.length === 1 ? "item" : "items"}`}</span>
           </div>
+          {editing && tab === "fermentable" && <p className="dp-in-tare">Empty bin weighs <Num value={tare} digits={2} onChange={(n) => setTare(n || 0)} /> lb. Weigh the bin and its empty weight comes off.</p>}
           {!shown.length && <p className="dp-dim">{q ? "Nothing on the shelf matches." : "Nothing on the shelf here yet. Press + Add."}</p>}
           <div className={`dp-in-list${editing ? " editing" : ""}`}>
             {shown.map(({ group, items: gi }) => (
@@ -131,6 +137,9 @@ export default function Inventory({ userId }: { userId: string }) {
                       <span className="dp-in-ed">
                         {i.kind === "hop" && <label>Year <Num value={d.year} onChange={(n) => setYear(i, n)} /></label>}
                         {i.kind === "hop" && <label>AA% <Num value={d.lotAlpha} onChange={(n) => setLot(i, n)} /></label>}
+                        {i.kind === "fermentable" && (binFor === i.id
+                          ? <span className="dp-in-bin"><input autoFocus inputMode="decimal" value={binLb} onChange={(e) => setBinLb(e.target.value)} placeholder="bin lb" aria-label="Bin weighs" /><button type="button" className="dp-btn" disabled={!Number(binLb)} onClick={() => { setStock(i, Math.max(0, Math.round((Number(binLb) - tare) * 100) / 100)); setBinFor(""); setBinLb(""); }}>= {Number(binLb) ? Math.max(0, Math.round((Number(binLb) - tare) * 100) / 100) : "–"} lb</button></span>
+                          : <button type="button" className="dp-linkbtn" onClick={() => { setBinFor(i.id); setBinLb(""); }}>Weigh the bin</button>)}
                         <label><Num value={i.in_stock ?? 0} onChange={(n) => setStock(i, n)} /> {UNIT[i.kind]}</label>
                         <button className="dp-btn dp-x" aria-label={`Remove ${i.name}`} onClick={() => { if (confirm(`Take ${i.name} off the shelf?`)) remove(i); }}>✕</button>
                       </span>
