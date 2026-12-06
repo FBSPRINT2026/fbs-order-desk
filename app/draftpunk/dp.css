@@ -965,10 +965,10 @@
 .dp-rs-dock { background: none; pointer-events: none; left: auto; width: min(480px, 100vw); }
 .dp-rs-dock > * { pointer-events: auto; }
 .dp-rs-dock .dp-rs-sheet { width: 100%; box-shadow: -1px 0 0 var(--dp-line), -12px 0 30px rgba(0,0,0,.08); }
-.dp-app.dp-docked .dp-main { padding-right: calc(480px + 24px); }
-.dp-app.dp-docked .dp-rd { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); }
-@media (max-width: 1750px) { .dp-app.dp-docked .dp-rd-two { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 1500px) { .dp-app.dp-docked .dp-rd { grid-template-columns: minmax(0, 1fr); } }
+.dp-app.dp-docked .dp-main, .dp-main:has(.dp-rs-dock) { padding-right: calc(480px + 24px); }
+.dp-app.dp-docked .dp-rd, .dp-main:has(.dp-rs-dock) .dp-rd { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); }
+@media (max-width: 1750px) { .dp-app.dp-docked .dp-rd-two, .dp-main:has(.dp-rs-dock) .dp-rd-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1500px) { .dp-app.dp-docked .dp-rd, .dp-main:has(.dp-rs-dock) .dp-rd { grid-template-columns: minmax(0, 1fr); } }
 /* the header row lines up with the main column; the right column starts level with the recipe card */
 .dp-rd-top { margin-bottom: 0; }
 .dp-rs-wide > .dp-rd-top + .dp-rd { margin-top: 0; }
@@ -999,3 +999,8 @@
 .dp-ws-tabs { max-width: 460px; margin-bottom: 16px; }
 .dp-ferm-ch { display: grid; gap: 12px; max-width: 760px; }
 .dp-ferm-list { display: grid; gap: 10px; margin-top: 18px; max-width: 760px; }
+/* the ferment line's labels under it, each under its own step (option B) */
+.dp-fl-lab { display: grid; gap: 4px; font-size: 13px; color: var(--dp-mute); }
+.dp-fl-lab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-fl-lab span:last-child { text-align: right; }
+.dp-fl-lab b { color: var(--dp-text); font-weight: 600; }

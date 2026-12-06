@@ -72,21 +72,28 @@ export function useWide() {
   return w;
 }
 
-/** the ferment schedule as a line, like the mash (each step's temperature for its days) */
+/** the ferment schedule as a line with each step's temperature and days under it (Nick, Dec 6 2026, option B: the
+ * numbers never sit on the line) */
 function FermentLine({ steps }: { steps: { tempF: number; days: number }[] }) {
-  const total = Math.max(1, steps.reduce((a, s) => a + (s.days || 0), 0));
-  const temps = steps.map((s) => s.tempF), lo = Math.min(...temps) - 4, hi = Math.max(...temps) + 4;
   const [ref, W] = useWidth(340);
-  const H = 76, x = (d: number) => (d / total) * W, y = (f: number) => 14 + (1 - (f - lo) / (hi - lo || 1)) * (H - 24);
-  const pts: string[] = []; let d = 0;
-  steps.forEach((s, i) => { pts.push(`${x(d) + (i ? 8 : 0)},${y(s.tempF)}`); d += s.days || 0; pts.push(`${x(d)},${y(s.tempF)}`); });
-  let at = 0;
+  const total = Math.max(1, steps.reduce((a, s) => a + (s.days || 0), 0));
+  const temps = steps.map((s) => s.tempF), lo = Math.min(...temps) - 3, hi = Math.max(...temps) + 3;
+  const H = 54, P = 6, x = (d: number) => P + (d / total) * (W - 2 * P), y = (f: number) => 8 + (1 - (f - lo) / (hi - lo || 1)) * (H - 18);
+  const pts: string[] = []; const dots: [number, number, string][] = []; let d = 0;
+  const col = (f: number) => (f <= 45 ? "#5b8fc2" : f >= 66 ? "#c8641a" : "#d08a3a");
+  steps.forEach((s, i) => { const x0 = x(d) + (i ? 6 : 0); pts.push(`${x0},${y(s.tempF)}`); dots.push([x0, y(s.tempF), col(s.tempF)]); d += s.days || 0; pts.push(`${x(d)},${y(s.tempF)}`); });
   return (
-    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" className="dp-rm-chart">
-      <title>Fermentation temperatures over time</title>
-      <polyline points={pts.join(" ")} fill="none" stroke="#5b8fc2" strokeWidth={2} strokeLinejoin="round" />
-      {steps.map((s, i) => { const x0 = x(at); at += s.days || 0; return <text key={i} x={Math.min(x0 + 4, W - 52)} y={y(s.tempF) - 6} className="dp-rm-t">{s.tempF}° · {s.days} d</text>; })}
-    </svg>
+    <div>
+      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" className="dp-rm-chart">
+        <title>Fermentation temperatures over time</title>
+        <line x1={0} y1={H - 2} x2={W} y2={H - 2} className="dp-rm-axis" />
+        <polyline points={pts.join(" ")} fill="none" stroke="#c8641a" strokeWidth={2.5} strokeLinejoin="round" />
+        {dots.map(([cx, cy, c], i) => <circle key={i} cx={cx} cy={cy} r={4} fill={c} />)}
+      </svg>
+      <div className="dp-fl-lab" style={{ gridTemplateColumns: steps.map((s) => `${Math.max(1, s.days || 0)}fr`).join(" ") }}>
+        {steps.map((s, i) => <span key={i}><b>{s.tempF}°</b> {s.days} d</span>)}
+      </div>
+    </div>
   );
 }
 
