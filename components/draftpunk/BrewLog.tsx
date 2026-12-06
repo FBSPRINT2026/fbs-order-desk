@@ -218,12 +218,14 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
   const cmp = (label: string, planned: string, actual: string) => <tr><td>{label}</td><td className="dp-num dp-dim">{planned}</td><td className="dp-num" style={{ fontWeight: 700 }}>{actual || "-"}</td></tr>;
   return (
     <>
-      <h1 className="dp-h1">{row.status === "planned" ? "Planned brew" : "Brew day"}: {r.name}{row.plan.label ? <span className="dp-dim"> · {row.plan.label}</span> : null}</h1>
-      <div className="dp-row">
+      {/* while the day is running the bar on top already names the beer and opens the recipe: straight to the step
+          (Nick, Dec 6 2026: "get rid of the date, open recipe, and saved… just go to step 1") */}
+      {!walking && <h1 className="dp-h1">{row.status === "planned" ? "Planned brew" : "Brew day"}: {r.name}{row.plan.label ? <span className="dp-dim"> · {row.plan.label}</span> : null}</h1>}
+      {!walking && <div className="dp-row">
         <F label={row.status === "planned" ? "Brewing on" : "Brewed on"}><input type="date" value={row.brewed_on} onChange={(ev) => { setRow({ ...row, brewed_on: ev.target.value }); setDirty(true); }} /></F>
         {row.recipe_id && <Link className="dp-btn" href={`/draftpunk/r/${row.recipe_id}`}>Open recipe</Link>}
         <span className="dp-dim">{dirty ? "Unsaved..." : "Saved"}</span>
-      </div>
+      </div>}
       {canStart && (
         <section className="dp-card dp-bl-start">
           <div><b>{row.plan.label ? `${r.name} · ${row.plan.label}` : r.name}</b><span className="dp-dim">{[row.plan.sizeLabel, row.plan.subs?.length ? `${row.plan.subs.length} swap${row.plan.subs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</span></div>

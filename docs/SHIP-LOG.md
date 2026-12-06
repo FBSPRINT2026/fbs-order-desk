@@ -946,3 +946,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 6 1:26pm · 1.3.1202 · Nick · DraftPunk brew day: the LODO yeast scavenge step says how much: 2 g bread yeast and 2 g dextrose a gallon of water
 - Dec 6 1:28pm · 1.3.1203 · Nick · DraftPunk brew day: the yeast scavenge step asks for bread yeast only (2 g a gallon); sugar is optional, not dextrose
 - Dec 6 1:32pm · 1.3.1204 · Nick · DraftPunk brew day bar: each step says what goes in right under it (the yeast scavenge's grams of bread yeast, the strike water's salts, acid and SMB, the mash-in temperature), also while its timer runs; the bar and the brew page count steps the same way
+- Dec 6 1:32pm · 1.3.1205 · Nick · DraftPunk brew day: while the day runs the brew page opens straight on the step (no title, date, Open recipe or Saved; the bar has them); the yeast scavenge step names the yeast: fill the pot, warm to 95–100°F and add 21 g bread yeast
