@@ -63,7 +63,7 @@ export function brewSteps(r: Recipe): BrewStep[] {
   // copper in hot wort feeds oxidation on a low-oxygen brew; Whirlfloc at 10 min (any longer and it loses its punch),
   // ½ tablet per 5 gal, skipped on a black beer. A recipe that lists one of them itself keeps its own.
   const has = (re: RegExp) => r.miscs.some((m) => re.test(m.name));
-  const plateChiller = /plate|counter-?flow|\bcfc\b/i.test(`${e.notes || ""} ${e.name || ""}`);
+  const plateChiller = /plate (wort )?chiller|counter-?flow|\bcfc\b/i.test(`${e.notes || ""} ${e.name || ""}`);
 
   add({ phase: "boil", title: `Boil for ${e.boilMin} minutes`, min: e.boilMin, detail: `${lodo ? "Gentle boil · " : ""}boil-off about ${r1(c.boilOffGal, 2)} gal/hr${r.weather ? ` for ${r.weather.tempF}°F, ${r.weather.rh}% humidity, ${r.weather.windMph} mph wind` : ""}` });
   // boil additions by time left

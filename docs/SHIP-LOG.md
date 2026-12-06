@@ -957,3 +957,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 6 2:30pm · 1.3.1213 · Nick · DraftPunk brew day: the strike step reads in order (Add the salts, then raise the 10.5 gal in the pot to 155°F); steps without a timer move on with Next ›, in the bar and on the step card
 - Dec 6 4:12pm · 1.3.1214 · Nick · DraftPunk brew day: Fermcap-S goes in the kettle as the wort starts to run in (with the burner lit as it fills), the way Nick does it, before the collect step
 - Dec 6 4:30pm · 1.3.1215 · Nick · DraftPunk brew day: every hop addition says its alpha acid (3.3 oz Saaz 2.4% AA · 22 IBU), in the boil steps, first wort, whirlpool, dry hop and the Measure the hops task, so the right lot gets used
+- Dec 6 5:10pm · 1.3.1216 · Nick · DraftPunk brew day: the copper chiller and Brewtan B additions were skipped because 'stir-plate starters' in the equipment notes read as a plate chiller; only 'plate chiller', counterflow or CFC count now
