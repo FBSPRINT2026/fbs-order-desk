@@ -1327,3 +1327,7 @@
 .dp-bdp-amt { all: unset; cursor: pointer; font-size: 17px; font-weight: 800; white-space: nowrap; border-bottom: 2px dotted var(--dp-acc, #c9690a); }
 .dp-bdp-fix { display: inline-flex; gap: 6px; align-items: center; }
 .dp-bdp-fix input { width: 70px; font-size: 16px; }
+/* water additions in three columns, amounts lined up down the middle (Nick, Dec 6 2026) */
+.dp-rd-add { display: grid; grid-template-columns: minmax(0, 1fr) 5.5em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 5px 0; font-size: 15px; line-height: 1.4; border-bottom: 1px solid color-mix(in srgb, var(--dp-line) 60%, transparent); }
+.dp-rd-add > b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dp-rd-add > span:last-child { text-align: right; color: var(--dp-mute); }

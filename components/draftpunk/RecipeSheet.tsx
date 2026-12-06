@@ -266,10 +266,11 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   const wp = c.waterPlan;
   // what goes in the water and when (Nick, Dec 6 2026: "additions, list them out… and when they go")
   const heatWord = r.equipment.deox === "boil" ? "after boiling the water" : "before heating";
-  const adds: [string, string][] = [
-    ...(([["gypsum", "Gypsum"], ["cacl2", "Calcium chloride"], ["epsom", "Epsom salt"], ["bakingSoda", "Baking soda"]] as const).filter(([k]) => wp.salts[k] > 0).map(([k, n]) => [`${n} ${r1(wp.salts[k], 1)} g`, heatWord] as [string, string])),
-    ...(wp.smbG > 0 ? [[`SMB ${r1(wp.smbG, 1)} g`, "just before mash in"] as [string, string]] : []),
-    ...(wp.acidMl > 0 ? [[`${wp.acid === "lactic" ? "Lactic" : "Phosphoric"} ${wp.acidStrength}% · ${r1(wp.acidMl, 1)} ml`, "at mash in"] as [string, string]] : []),
+  // a column each (Nick, Dec 6 2026: "tab them all so… the amounts all line up even kind of in the center")
+  const adds: [string, string, string][] = [
+    ...(([["gypsum", "Gypsum"], ["cacl2", "Calcium chloride"], ["epsom", "Epsom salt"], ["bakingSoda", "Baking soda"]] as const).filter(([k]) => wp.salts[k] > 0).map(([k, n]) => [n, `${r1(wp.salts[k], 1)} g`, heatWord] as [string, string, string])),
+    ...(wp.smbG > 0 ? [["SMB", `${r1(wp.smbG, 1)} g`, "just before mash in"] as [string, string, string]] : []),
+    ...(wp.acidMl > 0 ? [[`${wp.acid === "lactic" ? "Lactic" : "Phosphoric"} ${wp.acidStrength}%`, `${r1(wp.acidMl, 1)} ml`, "at mash in"] as [string, string, string]] : []),
   ];
   // the water at a glance, phone and browser alike (Nick, Dec 6 2026): what we aim for, where it lands, what goes in when
   const waterCard = (
@@ -282,7 +283,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                   <WaterIons c={c} />
                   {wp.flags.length > 0 && <ul className="dp-rw-flags">{wp.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
                   <h2 className="dp-rw-h dp-rd-sec"><span>Additions</span><small>{r1(c.mashWaterGal + c.spargeWaterGal, 1)} gal {wp.source.name}{c.spargeWaterGal > 0.05 ? "" : " · no sparge"}</small></h2>
-                  {adds.length ? adds.map((x) => <div key={x[0]} className="dp-rs-row"><span>{x[0]}</span><span>{x[1]}</span></div>) : <p className="dp-rw-note">No additions</p>}
+                  {adds.length ? adds.map((x) => <div key={x[0]} className="dp-rd-add"><span>{x[0]}</span><b>{x[1]}</b><span>{x[2]}</span></div>) : <p className="dp-rw-note">No additions</p>}
                 </section>
   );
   // the browser's top (Nick, Dec 6 2026): the name big, the tools in one row just over the recipe card, the right
