@@ -1373,3 +1373,5 @@
 .dp-dbh-n span { font-size: 11px; color: #a79f93; }
 .dp-dbh-go { width: 100%; border: 0; border-radius: 14px; padding: 15px; font-size: 18px; font-weight: 700; background: var(--dp-acc); color: #fff; cursor: pointer; }
 .dp-bb-el { color: var(--dp-mute); font-weight: 400; font-variant-numeric: tabular-nums; }
+.dp-tl-big { font-size: 26px; font-weight: 800; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+.dp-tl-big small { font-size: 14px; font-weight: 400; color: var(--dp-mute); }
