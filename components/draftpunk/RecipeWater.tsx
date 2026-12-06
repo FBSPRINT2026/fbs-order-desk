@@ -15,29 +15,33 @@ const FAMS = ["Yellow", "Amber", "Brown", "Black"] as const;
 const BODIES = ["Full", "Balanced", "Dry"] as const;
 
 /**
- * The mash water against its profile, as a plain table (Nick, Dec 6 2026: the bars with tick marks were "weird"): each
- * mineral's target, what this water has, and how far off it is; within 5 ppm or 15% is a check. Then sulfate to chloride.
+ * The mash water against its profile (Nick, Dec 6 2026, option C): a bar per mineral for this water, the profile's
+ * number printed under its tick, every mineral on ONE ppm scale ("calcium should be more, magnesium should be less"),
+ * stretched to fit the biggest; then sulfate to chloride.
  */
 const ION_NAMES: Record<(typeof IONS)[number][0], string> = { ca: "Calcium", mg: "Magnesium", na: "Sodium", so4: "Sulfate", cl: "Chloride" };
 export function WaterIons({ c }: { c: Calc }) {
   const p = c.waterPlan;
+  const top = Math.max(...IONS.flatMap(([k]) => [p.profile[k], c.water[k]]), 1) * 1.1;
+  const step = top <= 60 ? 10 : top <= 120 ? 25 : top <= 250 ? 50 : 100;
+  const scale = Math.ceil(top / step) * step;
+  const at = (v: number) => `${Math.min(100, (Math.max(0, v) / scale) * 100)}%`;
+  const ticks = Array.from({ length: Math.round(scale / step) + 1 }, (_, i) => i * step);
   const so4 = c.water.so4, cl = c.water.cl;
   return (
-    <div className="dp-rw-tab">
-      <div className="dp-rw-tr2 dp-rw-th"><span>Mineral</span><span>Target</span><span>Yours</span><span /></div>
+    <div className="dp-rw-sc">
       {IONS.map(([k, label]) => {
         const want = p.profile[k], got = Math.round(c.water[k]);
-        const d = got - want, ok = Math.abs(d) <= Math.max(5, want * 0.15);
         return (
-          <div key={k} className="dp-rw-tr2">
+          <div key={k} className="dp-rw-scr">
             <span>{ION_NAMES[k]} <small>{label}</small></span>
-            <span>{want}</span>
-            <b>{got}</b>
-            <span className={ok ? "dp-rd-okc" : "dp-rw-warn"}>{ok ? "✓" : `${d > 0 ? "+" : "−"}${Math.abs(d)}`}</span>
+            <span className="dp-rw-sct"><i style={{ width: at(got) }} /><u style={{ left: at(want) }} /><em style={{ left: at(want) }}>{want}</em></span>
+            <b>{got} <small>ppm</small></b>
           </div>
         );
       })}
-      <div className="dp-rw-tr2 dp-rw-ratio"><span>Sulfate : chloride</span><span>{p.profile.cl ? r1(p.profile.so4 / p.profile.cl, 1) : "-"}</span><b>{cl > 0 ? r1(so4 / cl, 1) : "-"}</b><span /></div>
+      <div className="dp-rw-scr dp-rw-scax"><span /><span className="dp-rw-sca">{ticks.map((t) => <em key={t} style={{ left: at(t) }}>{t}</em>)}</span><span>ppm</span></div>
+      <p className="dp-rw-sck"><i /> This water <u /> {p.profile.name}, its number under the tick · Sulfate : chloride {cl > 0 ? r1(so4 / cl, 1) : "-"}{p.profile.cl ? ` (aim ${r1(p.profile.so4 / p.profile.cl, 1)})` : ""}</p>
     </div>
   );
 }

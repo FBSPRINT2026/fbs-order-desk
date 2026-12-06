@@ -939,3 +939,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 6 12:19pm · 1.3.1195 · Nick · DraftPunk recipe water: additions in three columns (what, how much, when) with the amounts lined up down the middle
 - Dec 6 12:20pm · 1.3.1196 · Nick · DraftPunk recipe water: the mineral bars with tick marks are now a plain table (mineral, target, yours, a check or how far off) with sulfate to chloride under it
 - Dec 6 12:20pm · 1.3.1197 · Nick · DraftPunk recipe water: under the additions it says outright when no acid is needed (the mash pH and the green range it's inside); when acid is needed it's an addition row with its amount
+- Dec 6 12:24pm · 1.3.1198 · Nick · DraftPunk recipe water: minerals back as bars, all on one ppm scale (calcium long, magnesium short), the profile's number printed under its tick, a ppm axis, and sulfate to chloride against the profile's
