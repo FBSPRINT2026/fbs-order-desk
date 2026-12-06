@@ -101,18 +101,19 @@ export default function Shell({ name, children }: { name: string; children: Reac
   // to the bottom where they sat with the keyboard up. While a keyboard is open the bottom menu and ✦ step aside; when it
   // closes they come back and the page is nudged so Safari puts them at the bottom again.
   useEffect(() => {
-    const vv = window.visualViewport, el = document.querySelector<HTMLElement>(".dp-app");
-    if (!vv || !el) return;
-    let was = false;
-    const check = () => {
-      const kb = window.innerHeight - vv.height > 120;
-      el.classList.toggle("dp-kb", kb);
-      if (was && !kb) requestAnimationFrame(() => window.scrollTo(window.scrollX, window.scrollY + 1 > document.documentElement.scrollHeight - window.innerHeight ? window.scrollY - 1 : window.scrollY + 1));
-      was = kb;
-    };
-    const blur = () => setTimeout(check, 350);
-    vv.addEventListener("resize", check); vv.addEventListener("scroll", check); window.addEventListener("focusout", blur);
-    return () => { vv.removeEventListener("resize", check); vv.removeEventListener("scroll", check); window.removeEventListener("focusout", blur); el.classList.remove("dp-kb"); };
+    const el = document.querySelector<HTMLElement>(".dp-app");
+    if (!el) return;
+    // only a box being typed in brings the keyboard up (not scrolling, Safari's bars or a zoom, which also change the
+    // visible height: Nick, Dec 6 2026, "I keep losing it")
+    const typing = () => { const a = document.activeElement as HTMLElement | null; if (!a) return false; if (a.isContentEditable || a.tagName === "TEXTAREA") return true; if (a.tagName !== "INPUT") return false; return !["checkbox", "radio", "range", "file", "button", "submit", "color"].includes((a as HTMLInputElement).type); };
+    const phone = () => window.matchMedia("(max-width: 760px)").matches;
+    const on = () => { if (phone() && typing()) el.classList.add("dp-kb"); };
+    const off = () => setTimeout(() => {
+      if (typing()) return;
+      if (el.classList.contains("dp-kb")) { el.classList.remove("dp-kb"); requestAnimationFrame(() => window.scrollTo(window.scrollX, window.scrollY)); }
+    }, 300);
+    window.addEventListener("focusin", on); window.addEventListener("focusout", off);
+    return () => { window.removeEventListener("focusin", on); window.removeEventListener("focusout", off); el.classList.remove("dp-kb"); };
   }, []);
   useEffect(() => { const el = document.querySelector<HTMLElement>(".dp-app"); if (el) el.dataset.theme = theme; try { localStorage.setItem("dp:theme", theme); } catch { /* fine */ } }, [theme]);
   // the club's top award (its picture as the club was given it, from the trophy case) under the name on every page
