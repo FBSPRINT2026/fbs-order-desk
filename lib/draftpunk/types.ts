@@ -43,7 +43,7 @@ export type WaterProfile = { name: string; ca: number; mg: number; na: number; s
 
 /** a line in a recipe: the ingredient plus how much and when */
 /** pct: its share of the grain bill by weight, when the recipe is designed by percentages */
-export type RFerm = Fermentable & { lid: string; lb: number; late?: boolean; pct?: number };
+export type RFerm = Fermentable & { lid: string; lb: number; late?: boolean; /** a late addition's minutes left in the boil (Nick, Dec 6 2026: candi syrup "the last one minute"); blank = 15 */ lateMin?: number; pct?: number };
 /** a hop addition; designAlpha is the alpha it was designed around when the brewer has adjusted it for the lot they
  *  bought (alpha is then the lot's; Nick, Nov 24 2026) */
 export type RHop = Hop & { lid: string; oz: number; use: HopUse; min: number; tempF?: number; days?: number; designAlpha?: number; designOz?: number; designName?: string };

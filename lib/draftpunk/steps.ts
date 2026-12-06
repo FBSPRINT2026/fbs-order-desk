@@ -77,7 +77,7 @@ export function brewSteps(r: Recipe): BrewStep[] {
   if (!plateChiller) boilAdds.push({ at: boilAt(15), text: "the wort chiller (to sanitize it)" });
   if (lodo && !plateChiller && !has(/brew ?tan|tanal/i)) boilAdds.push({ at: boilAt(16), text: `Brewtan B ${r1(Math.max(0.3, c.postBoilGal * 3.785 * 0.03), 1)} g, dissolved in a little warm water (a minute before the copper chiller goes in)` });
   if (c.srm < 30 && !has(/whirl ?floc|irish moss|protafloc|kettle fin/i)) boilAdds.push({ at: boilAt(10), text: `Whirlfloc ${wfTab(e.batchGal)} (for clear beer)` });
-  for (const f of r.ferms.filter((f) => f.late)) boilAdds.push({ at: 15, text: `${amt(f.lb, "lb")} ${f.name} (late addition)` });
+  for (const f of r.ferms.filter((f) => f.late)) boilAdds.push({ at: Math.min(f.lateMin ?? 15, e.boilMin), text: `${amt(f.lb, "lb")} ${f.name} (late addition)` });
   for (const at of [...new Set(boilAdds.map((b) => b.at))].sort((a, b) => b - a)) add({ phase: "boil", title: at === 0 ? "At flameout, add" : `With ${at} min left, add`, detail: boilAdds.filter((b) => b.at === at).map((b) => b.text).join(" · "), at });
   const wp = r.hops.filter((h) => h.use === "whirlpool");
   if (wp.length) add({ phase: "chill", title: `Whirlpool at ${wp[0].tempF || 180}°F`, detail: wp.map((h) => `${amt(h.oz, "oz")} ${h.name} ${r1(h.alpha, 1)}% AA for ${h.min} min`).join(" · "), min: Math.max(...wp.map((h) => h.min)) });

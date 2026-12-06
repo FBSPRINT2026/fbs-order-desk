@@ -66,7 +66,7 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
                 {[[sgFmt(c.og), "OG"], [sgFmt(c.fg), "FG"], [`${r1(c.abv, 1)}%`, "ABV"], [String(r1(c.ibu, 0)), "IBU"], [String(r1(c.srm, 0)), "SRM"]].map(([v, k]) => <div key={k}><b>{v}</b><small>{k}</small></div>)}
               </div>
               <h2>Grain<b className="dp-rs-tot">{r1(c.totalGrainLb, 2)} lb</b></h2>
-              {r.ferms.filter((f) => !isAid(f)).map((f) => <div key={f.lid} className="dp-rs-row"><span>{f.name}<small className="dp-rs-lov">{r1(f.color || 0, f.color < 10 ? 1 : 0)}°L</small>{f.late ? " · late" : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
+              {r.ferms.filter((f) => !isAid(f)).map((f) => <div key={f.lid} className="dp-rs-row"><span>{f.name}<small className="dp-rs-lov">{r1(f.color || 0, f.color < 10 ? 1 : 0)}°L</small>{f.late ? ` · last ${f.lateMin ?? 15} min` : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
               <h2>Hops<b className="dp-rs-tot">{r1(c.ibu, 0)} IBU</b></h2>
               {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{h.name} · {h.use === "dry_hop" ? "dry hop" : h.use === "whirlpool" ? "whirlpool" : `${h.min} min`}</span><span>{h.use === "dry_hop" ? `${r1(h.oz, 2)} oz` : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
               <h2>Yeast</h2>

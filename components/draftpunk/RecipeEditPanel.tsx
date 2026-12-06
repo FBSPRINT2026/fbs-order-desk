@@ -91,7 +91,7 @@ export default function RecipeEditPanel({ r, set, mine, verNum, onClose, onSave,
             <h3 className="dp-rw-h"><span>Grain · by percent</span><small>OG {sgFmt(c.og)} · {r1(c.totalGrainLb, 2)} lb</small></h3>
             {r.ferms.map((f, i) => (
               <div key={f.lid} className="dp-ep-g">
-                <span className="dp-ep-n">{f.name}{f.late ? " · late" : ""}<small>{r1(f.lb, 2)} lb{isAid(f) ? " · mash aid" : ""}</small></span>
+                <span className="dp-ep-n">{f.name}{f.late ? ` · last ${f.lateMin ?? 15} min` : ""}<small>{r1(f.lb, 2)} lb{isAid(f) ? " · mash aid" : ""}</small></span>
                 {isAid(f) ? <><Num className="dp-ep-num" value={f.lb} digits={2} onChange={(n) => up("ferms", i, { lb: n })} /><span className="dp-ep-u">lb</span></>
                   : <><Num className="dp-ep-num" value={pct ? f.pct : r1(c.fermPct[f.lid] || 0, 1)} digits={1} onChange={(n) => setFermPct(i, n)} /><span className="dp-ep-u">%</span></>}
                 <span className="dp-ep-links">{!isAid(f) && <button type="button" onClick={() => open("ferm", i)}>Swap</button>}<button type="button" onClick={() => del("ferms", i)}>Remove</button></span>
