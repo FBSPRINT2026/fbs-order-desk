@@ -1,4 +1,5 @@
 "use client";
+import { phInBand } from "@/lib/draftpunk/brunwater";
 import { r1 } from "@/lib/draftpunk/calc";
 import { BRUN_PROFILES, colorFamily, type BrunProfile } from "@/lib/draftpunk/brunwater";
 import type { Calc, Recipe } from "@/lib/draftpunk/types";
@@ -40,7 +41,7 @@ export default function RecipeWater({ r, c, ro, apply, part }: { r: Recipe; c: C
   const pick = (n?: string) => setW({ profile: n });
   const groups: [string, BrunProfile[]][] = [["By style", BRUN_PROFILES.filter((x) => x.group === "Style")], ["By city", BRUN_PROFILES.filter((x) => x.group === "City")]];
   const ratio = c.water.cl > 0 ? c.water.so4 / c.water.cl : 0;
-  const off = Math.abs(p.ph - p.targetPh) > 0.05;
+  const off = !phInBand(p.ph, p.targetPh);
   const setSalt = (k: "gypsum" | "cacl2" | "epsom" | "bakingSoda", g: number) => setW({ auto: false, salts: { ...r.water.salts, ...p.salts, [k]: g, [p.acid === "lactic" ? "lacticMl" : "phosphoricMl"]: p.acidMl } });
   const setAcid = (ml: number) => setW({ auto: false, salts: { ...r.water.salts, ...p.salts, [p.acid === "lactic" ? "lacticMl" : "phosphoricMl"]: ml } });
   const e = r.equipment;

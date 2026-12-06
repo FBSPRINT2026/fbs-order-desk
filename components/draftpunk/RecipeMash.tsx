@@ -1,4 +1,5 @@
 "use client";
+import { phInBand } from "@/lib/draftpunk/brunwater";
 import { useEffect, useRef, useState } from "react";
 import { r1 } from "@/lib/draftpunk/calc";
 import type { Calc, Recipe } from "@/lib/draftpunk/types";
@@ -58,7 +59,7 @@ export default function RecipeMash({ r, c }: { r: Recipe; c: Calc }) {
   const e = r.equipment;
   const lodo = !!(r.water.lodo?.on || e.lodo);
   const ph = c.waterPlan;
-  const off = Math.abs(ph.ph - ph.targetPh) > 0.05;
+  const off = !phInBand(ph.ph, ph.targetPh);
 
   return (
     <div className="dp-rw">

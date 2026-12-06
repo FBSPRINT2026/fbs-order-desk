@@ -450,7 +450,13 @@ export function scaleGravity(r: Recipe, og: number, keepBitterness = true): Reci
 /** the percentages of a bill given in pounds (to switch a recipe to designing by percentages) */
 export function toPercents(r: Recipe): Recipe {
   const lb = r.ferms.filter((f) => !isAid(f)).reduce((a, f) => a + f.lb, 0);
-  return { ...r, ferms: r.ferms.map((f) => (isAid(f) ? { ...f, pct: undefined } : { ...f, pct: lb ? Math.round((f.lb / lb) * 1000) / 10 : 0 })) };
+  // round shares, never 44.3 / 47.5 (Nick, Dec 6 2026: "I want the percentages to be round… at least half"): each to the
+  // nearest half percent, and the biggest takes up what rounding leaves so they still add to 100
+  const pcts = r.ferms.map((f) => (isAid(f) || !lb ? 0 : Math.round((f.lb / lb) * 200) / 2));
+  const off = 100 - pcts.reduce((a, x) => a + x, 0);
+  const big = pcts.indexOf(Math.max(...pcts));
+  if (lb && big >= 0 && Math.abs(off) > 0.001) pcts[big] = Math.round((pcts[big] + off) * 2) / 2;
+  return { ...r, ferms: r.ferms.map((f, i) => (isAid(f) ? { ...f, pct: undefined } : { ...f, pct: pcts[i] })) };
 }
 
 // ---------- scaling ----------

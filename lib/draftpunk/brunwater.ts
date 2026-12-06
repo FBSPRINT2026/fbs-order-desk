@@ -234,11 +234,19 @@ export function brunSalts(target: MashWaterIn, source: MashWaterIn, waterGal: nu
   return { gypsum: g(gypsum), cacl2: g(cacl2b), epsom: g(epsom) };
 }
 
-/** acid (ml) to bring the mash down to the target pH, or baking soda (g) to bring it up; to 0.1 */
+/**
+ * How close is close enough: Bru'n's green range, a tenth either side of the target (Nick, Dec 6 2026: "wouldn't have
+ * adjusted any acid if it's within its little green scale"). Inside it nothing is added; outside it, acid or baking soda
+ * brings it back to the target.
+ */
+export const PH_BAND = 0.1;
+export const phInBand = (ph: number, targetPh: number) => Math.abs(ph - targetPh) <= PH_BAND + 0.005;
+/** acid (ml) to bring the mash down to the target pH, or baking soda (g) to bring it up; to 0.1; none inside the green range */
 export function brunToPh(base: BrunInputs, targetPh: number): { acidMl: number; bakingSoda: number; ph: number } {
   const at = (acidMl: number, soda: number) => brunMash({ ...base, acidMl, salts: { ...base.salts, bakingSoda: soda } }).ph;
   const p0 = at(0, 0);
   if (!p0) return { acidMl: 0, bakingSoda: 0, ph: 0 };
+  if (phInBand(p0, targetPh)) return { acidMl: 0, bakingSoda: 0, ph: p0 };
   const solve = (f: (v: number) => number, hi: number) => { let lo = 0; for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (f(mid) > 0) lo = mid; else hi = mid; } return (lo + hi) / 2; };
   if (p0 > targetPh + 0.005) {
     const ml = Math.round(solve((m) => at(m, 0) - targetPh, 200) * 10) / 10;
@@ -293,7 +301,7 @@ export function waterFlags(w: MashWaterIn, b: Beer, ph: number, targetPh: number
   if (w.mg > 30) out.push(`Magnesium is ${r(w.mg, 0)} ppm; over 30 can taste sour or bitter.`);
   if (w.na > 100) out.push(`Sodium is ${r(w.na, 0)} ppm; over 100 can taste salty or harsh.`);
   if (w.so4 > 400) out.push(`Sulfate is ${r(w.so4, 0)} ppm; that's very high, even for an IPA.`);
-  if (ph && Math.abs(ph - targetPh) > 0.05) out.push(`Mash pH ${ph.toFixed(2)} is off the ${targetPh.toFixed(2)} target.`);
+  if (ph && !phInBand(ph, targetPh)) out.push(`Mash pH ${ph.toFixed(2)} is outside ${(targetPh - PH_BAND).toFixed(2)}–${(targetPh + PH_BAND).toFixed(2)} (aiming ${targetPh.toFixed(2)}).`);
   return out;
 }
 const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;

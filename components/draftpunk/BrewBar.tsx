@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { normalize } from "@/lib/draftpunk/defaults";
@@ -9,6 +10,8 @@ import type { Recipe } from "@/lib/draftpunk/types";
 import type { BrewStep } from "@/lib/draftpunk/steps";
 import { wxText, advise, alarm, dayKey, daySteps, leftOf, logToBrew, mmss, notify, readings, suggestFor, useDayState, type DayState, type ReadKey, type Reading } from "@/lib/draftpunk/brewDayState";
 
+/** the recipe pages: my recipes, a recipe, BeerSmith's, the Workshop, importing */
+const onRecipes = (p: string) => p === "/draftpunk" || /^\/draftpunk\/(r|archive|workshop|import)(\/|$)/.test(p);
 type Active = { id: string; recipeId: string | null; label: string; r: Recipe; measured: Record<string, unknown> };
 
 /** the brew being brewed right now, if any (started, not finished), read from the brews so every device sees it */
@@ -53,6 +56,7 @@ const nextName = (st?: BrewStep) => (!st ? "NEXT STEP" : /mash ?out/i.test(st.ti
  */
 export default function BrewBar() {
   const brew = useActiveBrew();
+  const path = usePathname() || "";
   const { steps, adds } = useMemo(() => (brew ? daySteps(brew.r) : { steps: [] as BrewStep[], adds: [] as BrewStep[] }), [brew]);
   const [s, update] = useDayState(brew ? dayKey(brew.id) : null);
   const sig = steps.map((x) => x.title).join("|");
@@ -104,6 +108,9 @@ export default function BrewBar() {
   }, [now, s.timers, s.called, s.cur, boilT, adds, steps, brew, update, log]);
 
   if (!brew) return null;
+  // not over the recipes (Nick, Dec 6 2026: "when you're in My Recipes… you shouldn't get this thing on the top. That's
+  // for brew days"): the timers still run and ring; the bar is back on any other page
+  if (onRecipes(path)) return null;
   const cur = steps[s.cur];
   // first: outside or inside? Outside takes the weather right now (it sets the boil-off, and so the water)
   const where = (brew.measured.day as { place?: string } | undefined)?.place;

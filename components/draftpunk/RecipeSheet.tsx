@@ -1,4 +1,5 @@
 "use client";
+import { phInBand } from "@/lib/draftpunk/brunwater";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { atSize, calcRecipe, isAid, r1, scaleGravity, scaleRecipe, sgFmt } from "@/lib/draftpunk/calc";
 import { normalize } from "@/lib/draftpunk/defaults";
@@ -276,7 +277,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                   <h2 className="dp-rw-h"><span>Water</span>{!ro && <button type="button" className="dp-linkbtn" onClick={() => setWaterEdit(true)}>Change</button>}</h2>
                   <div className="dp-rd-tgt">
                     <div><small>Target profile</small><b>{wp.profile.name}</b></div>
-                    <div><small>Target pH</small><b>{wp.targetPh.toFixed(2)} <span className={Math.abs(wp.ph - wp.targetPh) > 0.05 ? "dp-rw-warn" : "dp-rd-okc"}>· mash {wp.ph ? wp.ph.toFixed(2) : "-"}{Math.abs(wp.ph - wp.targetPh) > 0.05 ? "" : " ✓"}</span></b></div>
+                    <div><small>Target pH</small><b>{wp.targetPh.toFixed(2)} <span className={!phInBand(wp.ph, wp.targetPh) ? "dp-rw-warn" : "dp-rd-okc"}>· mash {wp.ph ? wp.ph.toFixed(2) : "-"}{!phInBand(wp.ph, wp.targetPh) ? "" : " ✓"}</span></b></div>
                   </div>
                   <WaterIons c={c} />
                   {wp.flags.length > 0 && <ul className="dp-rw-flags">{wp.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
@@ -335,7 +336,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                 <MashLine r={r} c={c} />
                 <div className="dp-rs-row"><span>Strike {r1(c.mashWaterGal, 1)} gal at {r1(c.strikeTempF, 0)}°</span><span>{c.totalGrainLb ? r1((c.mashWaterGal * 4) / c.totalGrainLb, 1) : "-"} qt/lb</span></div>
                 {steps.map((x, i) => <div key={i} className="dp-rs-row"><span>{i === 0 ? "Rest" : "Then"} {x.tempF}°</span><span>{x.min} min</span></div>)}
-                <div className="dp-rs-row"><span>Mash pH {wp.ph ? wp.ph.toFixed(2) : "-"}</span><span className={Math.abs(wp.ph - wp.targetPh) > 0.05 ? "dp-rw-warn" : ""}>aim {wp.targetPh.toFixed(2)}</span></div>
+                <div className="dp-rs-row"><span>Mash pH {wp.ph ? wp.ph.toFixed(2) : "-"}</span><span className={!phInBand(wp.ph, wp.targetPh) ? "dp-rw-warn" : ""}>aim {wp.targetPh.toFixed(2)}</span></div>
               </section>
               {waterCard}
             </div>
