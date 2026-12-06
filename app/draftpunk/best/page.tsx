@@ -1,10 +1,4 @@
-import { requireBrewer } from "@/lib/draftpunk/server";
-import Shell from "@/components/draftpunk/Shell";
-import BestEver from "@/components/draftpunk/BestEver";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function Page() {
-  const { brewer, userId } = await requireBrewer();
-  return <Shell name={brewer.name}><BestEver userId={userId} brewerName={brewer.name} /></Shell>;
-}
+/** Assistant and Best ever live in the Workshop now (Nick, Dec 6 2026) */
+export default function Page() { redirect("/draftpunk/workshop"); }

@@ -17,20 +17,19 @@ type Item = { href: string; label: string; icon: string; key?: string };
 const GROUPS: { title: string; items: Item[] }[] = [
   { title: "Recipes", items: [
     { href: "/draftpunk?tab=mine", label: "My recipes", icon: "recipes", key: "recipes" },
-    { href: "/draftpunk/assistant", label: "Assistant", icon: "spark" },
-    { href: "/draftpunk/best", label: "Best ever", icon: "star" },
     { href: "/draftpunk?tab=beersmith", label: "From BeerSmith", icon: "archive", key: "archive" },
+    { href: "/draftpunk/workshop", label: "Workshop", icon: "spark" },
   ] },
   { title: "Brewing", items: [
-    { href: "/draftpunk/brews", label: "Brew days", icon: "calendar", key: "next" },
-    { href: "/draftpunk/brews#fermenting", label: "Fermenting", icon: "flask", key: "ferm" },
+    { href: "/draftpunk/brews", label: "Brew days", icon: "calendar" },
+    { href: "/draftpunk/fermenting", label: "Fermenting", icon: "flask" },
     { href: "/draftpunk/competitions", label: "Competitions", icon: "medal" },
     { href: "/draftpunk/blog", label: "Blog", icon: "blog" },
   ] },
   { title: "Brewery", items: [
     { href: "/draftpunk/equipment", label: "Equipment", icon: "equip" },
-    { href: "/draftpunk/inventory", label: "Ingredients", icon: "stock", key: "low" },
-    { href: "/draftpunk/brewery", label: "Chambers & sensors", icon: "thermo", key: "chamber" },
+    { href: "/draftpunk/inventory", label: "Ingredients", icon: "stock" },
+    { href: "/draftpunk/brewery", label: "Chambers & sensors", icon: "thermo" },
   ] },
   { title: "More", items: [
     { href: "/draftpunk/tools", label: "Tools", icon: "tools" },

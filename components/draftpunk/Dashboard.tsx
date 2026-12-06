@@ -49,7 +49,11 @@ function batchNeeds(recipes: { data?: Partial<Recipe> }[]) {
   return need;
 }
 
-export default function Dashboard({ userId, name }: { userId: string; name: string }) {
+/**
+ * The same dashboard, chambers only (Nick, Dec 6 2026: "when you click fermenting, it should have the visual of those
+ * cards that's on the dashboard"): the Fermenting page is this with only="chambers".
+ */
+export default function Dashboard({ userId, name, only }: { userId: string; name: string; only?: "chambers" }) {
   const [ch, setCh] = useState<Ch[] | null>(null);
   const [reads, setReads] = useState<{ chamber_id: string; temp_f: number | null; set_f: number | null }[]>([]);
   const [brews, setBrews] = useState<Brew[]>([]);
@@ -148,10 +152,32 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
   const list = ings.filter((i) => i.kind === tab).sort((a, b) => a.name.localeCompare(b.name) || (Number(a.data?.year) || 9999) - (Number(b.data?.year) || 9999));
   const hello = new Date().getHours() < 12 ? "Morning" : new Date().getHours() < 17 ? "Afternoon" : "Evening";
 
-  return (
-    <div className="dp-dash">
+  const chamberBlock = (<>
+          {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link> and they show up here.</p></section>}
+    {/* a chamber with beer in it is its drawn card; an empty one is a short row with its temperature */}
+    {cards.map((c, i) => c.beer
+      ? <div key={i} className="dp-dash-ch" onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ferm[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chambersSvg([c]) }} />
+      : <div key={i} className="dp-dash-empty">
+          <b>{c.name}</b><span className="dp-dash-e-st">Empty</span>
+          <span className="dp-dash-e-t">{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</span>
+          <span className="dp-dash-e-set">{c.set != null ? (ferm[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}°</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link Inkbird</Link> : "Off"}</span>
+        </div>)}
+  </>);
+  const setTempNode = (<>
       {edit != null && (edit === -1 ? keezer : ferm[edit]) && <SetTemp chamber={(edit === -1 ? keezer : ferm[edit])!} card={edit === -1 ? { name: keezer!.name, vessel: "fermzilla", temp: kRead?.temp_f != null ? Number(kRead.temp_f) : null, set: kRead?.set_f != null ? Number(kRead.set_f) : null } : cards[edit]} brew={edit === -1 ? undefined : live.find((x) => x.measured?.chamberId === ferm[edit].id)} onClose={() => setEdit(null)}
         onDone={(set, temp) => { const c = (edit === -1 ? keezer : ferm[edit])!; setReads((r) => [{ chamber_id: c.id, temp_f: temp ?? null, set_f: set ?? null }, ...r]); setEdit(null); }} />}
+  </>);
+  if (only === "chambers") return (
+    <div className="dp-dash dp-ferm">
+      {setTempNode}
+      <h1 className="dp-h1">Fermenting</h1>
+      <div className="dp-ferm-ch">{chamberBlock}</div>
+      {!!live.length && <div className="dp-ferm-list">{live.map((b) => <Link key={b.id} className="dp-card dp-bcard" href={`/draftpunk/brews/${b.id}`}><div><h3>{b.recipe_snapshot?.name || "Brew"}{b.plan?.label ? <span className="dp-dim"> · {b.plan.label}</span> : null}</h3><div className="dp-dim" style={{ fontSize: 13 }}>Brewed {fmtDay(b.brewed_on)}{b.measured?.og ? ` · OG ${b.measured.og.toFixed(3)}` : ""}</div></div></Link>)}</div>}
+    </div>
+  );
+  return (
+    <div className="dp-dash">
+      {setTempNode}
       <div className="dp-dash-hi"><h1 className="dp-h1">{hello}, {name.split(" ")[0]}</h1><span className="dp-dim">{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
       <div className="dp-dash-ban">
         <span className="dp-dash-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>
@@ -165,15 +191,7 @@ export default function Dashboard({ userId, name }: { userId: string; name: stri
       </div>
       <div className="dp-dash-lay">
         <div>
-          {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link> and they show up here.</p></section>}
-          {/* a chamber with beer in it is its drawn card; an empty one is a short row with its temperature */}
-          {cards.map((c, i) => c.beer
-            ? <div key={i} className="dp-dash-ch" onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ferm[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chambersSvg([c]) }} />
-            : <div key={i} className="dp-dash-empty">
-                <b>{c.name}</b><span className="dp-dash-e-st">Empty</span>
-                <span className="dp-dash-e-t">{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</span>
-                <span className="dp-dash-e-set">{c.set != null ? (ferm[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}°</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link Inkbird</Link> : "Off"}</span>
-              </div>)}
+          {chamberBlock}
         </div>
         <div>
           <section className="dp-card dp-dash-c">

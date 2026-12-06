@@ -71,7 +71,7 @@ export default function RecipeList({ userId }: { userId: string }) {
         <h1 className="dp-h1" style={{ margin: 0 }}>Recipes</h1>
         <div className="dp-row" style={{ alignItems: "center" }}>
           <Link href="/draftpunk/import" className="dp-btn">Import</Link>
-          <Link href="/draftpunk/assistant" className="dp-btn">Ask the assistant</Link>
+          <Link href="/draftpunk/workshop" className="dp-btn">Workshop</Link>
           <Link href="/draftpunk/r/new" className="dp-btn dp-go">+ New recipe</Link>
         </div>
       </div>
