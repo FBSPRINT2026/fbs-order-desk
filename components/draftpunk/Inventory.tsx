@@ -9,6 +9,7 @@ import { shoppingList } from "@/lib/draftpunk/brewPlan";
 import { useToast } from "./Shell";
 import { F, Num, Picker, Win } from "./ui";
 import LibraryBrowser from "./LibraryBrowser";
+import { useSticky } from "@/lib/useSticky";
 
 type Item = { id: string; kind: "fermentable" | "hop" | "yeast" | "misc"; name: string; data: Record<string, unknown>; in_stock: number | null };
 const UNIT = { fermentable: "lb", hop: "oz", yeast: "pk", misc: "" } as const;
@@ -24,6 +25,10 @@ export default function Inventory({ userId }: { userId: string }) {
   const [pick, setPick] = useState<"" | Item["kind"]>("");
   const [recipes, setRecipes] = useState<{ id: string; name: string; data: Recipe }[]>([]);
   const [rid, setRid] = useState("");
+  const [tab, setTab] = useSticky<Item["kind"]>("dp.inv.tab", "fermentable");
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState("");
   const load = async () => {
     const sb = createClient();
     const [{ data: inv }, { data: rec }] = await Promise.all([
@@ -89,62 +94,79 @@ export default function Inventory({ userId }: { userId: string }) {
   };
   const pickItems = pick ? (LIB[pick] as unknown as { id: string; name: string; origin?: string; lab?: string }[]).map((x) => ({ key: x.id, name: x.name, sub: x.origin || x.lab })) : [];
 
+  // the shelf reads as a list (Nick, Dec 6 2026: "there's no reason to have it be fillable. Just have an edit button");
+  // Edit opens the amounts, crop years and lot alphas, + Add puts something new on the shelf
+  const TABS: [Item["kind"], string][] = [["fermentable", "Grains"], ["hop", "Hops"], ["yeast", "Yeast"], ["misc", "Misc"]];
+  const shown = groups.map((g) => ({ ...g, items: g.items.filter((i) => i.kind === tab && (!q.trim() || i.name.toLowerCase().includes(q.trim().toLowerCase()))) })).filter((g) => g.items.length);
+  const here = items.filter((i) => i.kind === tab);
+  const total = here.reduce((a, i) => a + Number(i.in_stock || 0), 0);
+  const fmt = (n: number) => String(Math.round(n * 100) / 100);
   return (
     <>
-      <h1 className="dp-h1">Stock</h1>
-      <div className="dp-grid">
-        <Win title="On the shelf">
-          <table className="dp-tbl" data-nofit>
-            <thead><tr><th>Item</th><th>Kind</th><th className="dp-num">Have</th><th className="dp-num">Year</th><th className="dp-num">Lot AA%</th><th /></tr></thead>
-            <tbody>
-              {groups.map(({ group, items: gi }) => [<tr key={`g-${group}`} className="dp-shelf-grp"><td colSpan={6}>{group}</td></tr>, ...gi.map((i) => (
-                <tr key={i.id}>
-                  <td><div className="dp-namecell">{i.name}{(i.data.supplier || i.data.lab || i.data.origin) ? <span className="dp-sub">{String(i.data.supplier || i.data.lab || i.data.origin)}</span> : null}</div></td><td className="dp-dim">{i.kind}</td>
-                  <td className="dp-num"><Num value={i.in_stock ?? 0} onChange={(n) => setStock(i, n)} /> {UNIT[i.kind]}</td>
-                  <td className="dp-num">{i.kind === "hop" ? <Num value={(i.data as { year?: number }).year} title="Crop year on the package" onChange={(n) => setYear(i, n)} /> : null}</td>
-                  <td className="dp-num">{i.kind === "hop" ? <Num value={(i.data as { lotAlpha?: number }).lotAlpha} title="Alpha acid % on this package (recipes adjust to it on brew day)" onChange={(n) => setLot(i, n)} /> : null}</td>
-                  <td className="dp-num"><button className="dp-btn dp-x" onClick={() => remove(i)}>X</button></td>
-                </tr>
-              ))])}
-            </tbody>
-          </table>
-          {!items.length && <p className="dp-dim">Nothing on the shelf yet.</p>}
-          <p className="dp-row">
-            <button className="dp-btn" onClick={() => setPick("fermentable")}>+ Grain</button>
-            <button className="dp-btn" onClick={() => setPick("hop")}>+ Hops</button>
-            <button className="dp-btn" onClick={() => setPick("yeast")}>+ Yeast</button>
-            <button className="dp-btn" onClick={() => setPick("misc")}>+ Misc</button>
-          </p>
-        </Win>
-        <Win title="Shopping list">
-          <F label="For recipe">
-            <select value={rid} onChange={(e) => setRid(e.target.value)}>
-              <option value="">(pick a recipe)</option>
-              {recipes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
-          </F>
+      <div className="dp-eq-top"><h1 className="dp-h1">Ingredients</h1>
+        <span className="dp-in-acts"><button className={`dp-btn${editing ? " on" : ""}`} onClick={() => setEditing((v) => !v)}>{editing ? "Done" : "✎ Edit"}</button><button className="dp-btn dp-go" onClick={() => setAdding((v) => !v)}>+ Add</button></span></div>
+      {adding && (
+        <div className="dp-in-add">
+          <span className="dp-dim">Add to the shelf:</span>
+          {TABS.map(([k, l]) => <button key={k} className="dp-btn" onClick={() => { setPick(k); setAdding(false); }}>{l}</button>)}
+          <button className="dp-linkbtn" onClick={() => setAdding(false)}>Cancel</button>
+        </div>
+      )}
+      <div className="dp-in-lay">
+        <section className="dp-card dp-eq-sec">
+          <div className="dp-in-bar">
+            <div className="dp-dash-tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+            <input className="dp-in-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the shelf" />
+            <span className="dp-dim dp-in-tot">{tab === "misc" ? `${here.length} items` : `${fmt(total)} ${UNIT[tab]} · ${here.length} ${here.length === 1 ? "item" : "items"}`}</span>
+          </div>
+          {!shown.length && <p className="dp-dim">{q ? "Nothing on the shelf matches." : "Nothing on the shelf here yet. Press + Add."}</p>}
+          <div className={`dp-in-list${editing ? " editing" : ""}`}>
+            {shown.map(({ group, items: gi }) => (
+              <div key={group} className="dp-in-g">
+                <div className="dp-dash-grp">{group}</div>
+                {gi.map((i) => { const d = i.data as { year?: number; lotAlpha?: number; alpha?: number; aa?: number; supplier?: string; lab?: string; origin?: string }; const from = d.supplier || d.lab || d.origin; return (
+                  <div key={i.id} className="dp-in-it">
+                    <span className="dp-in-n"><b>{i.name}</b>{from ? <span className="dp-dim"> · {String(from)}</span> : null}</span>
+                    {editing ? (
+                      <span className="dp-in-ed">
+                        {i.kind === "hop" && <label>Year <Num value={d.year} onChange={(n) => setYear(i, n)} /></label>}
+                        {i.kind === "hop" && <label>AA% <Num value={d.lotAlpha} onChange={(n) => setLot(i, n)} /></label>}
+                        <label><Num value={i.in_stock ?? 0} onChange={(n) => setStock(i, n)} /> {UNIT[i.kind]}</label>
+                        <button className="dp-btn dp-x" aria-label={`Remove ${i.name}`} onClick={() => { if (confirm(`Take ${i.name} off the shelf?`)) remove(i); }}>✕</button>
+                      </span>
+                    ) : (
+                      <span className="dp-in-v">
+                        {i.kind === "hop" && <span className="dp-dim">{d.year || ""}</span>}
+                        {i.kind === "hop" && <span className="dp-dim">{d.lotAlpha ?? d.alpha ?? d.aa ? `${d.lotAlpha ?? d.alpha ?? d.aa}%` : ""}</span>}
+                        <b>{fmt(Number(i.in_stock || 0))} {i.kind === "misc" ? String((i.data as { unit?: string }).unit || "") : UNIT[i.kind]}</b>
+                      </span>
+                    )}
+                  </div>
+                ); })}
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="dp-card dp-eq-sec">
+          <div className="dp-eq-h"><h2>Shopping list</h2><span className="dp-dim">for a recipe</span></div>
+          <select value={rid} onChange={(e) => setRid(e.target.value)}>
+            <option value="">Pick a recipe</option>
+            {recipes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
           {recipe && (
             <>
-              <table className="dp-tbl" data-nofit style={{ marginTop: 8 }}>
-                <thead><tr><th>Item</th><th className="dp-num">Need</th><th className="dp-num">Have</th><th className="dp-num">Buy</th></tr></thead>
-                <tbody>
-                  {need.map((l) => (
-                    <tr key={l.kind + l.name}>
-                      <td>{l.name}</td>
-                      <td className="dp-num">{r1(l.want, 2)} {UNIT[l.kind]}</td>
-                      <td className="dp-num">{r1(l.have, 2)}</td>
-                      <td className="dp-num" style={{ color: l.want > l.have ? "var(--dp-red)" : "var(--dp-grn)" }}>{l.want > l.have ? `${r1(l.want - l.have, 2)} ${UNIT[l.kind]}` : "OK"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="dp-row"><button className="dp-btn" onClick={useUp}>I brewed it: Take it out of stock</button></p>
+              <div style={{ marginTop: 10 }}>
+                {need.map((l) => (
+                  <div key={l.kind + l.name} className="dp-eq-sp"><span>{l.name}</span>{l.want > l.have ? <b>{r1(l.want - l.have, 2)} {UNIT[l.kind]}</b> : <span className="dp-eq-ok">Have it</span>}</div>
+                ))}
+              </div>
+              <p className="dp-row"><button className="dp-btn" onClick={useUp}>I brewed it: take it out of stock</button></p>
             </>
           )}
-        </Win>
+        </section>
       </div>
-      <LibraryBrowser onAdd={addFrom} />
-      {pick && <Picker title={`Add ${pick} to the shelf`} items={pickItems} onPick={(k) => add(pick, k)} onCustom={(n) => add(pick, "", n)} onClose={() => setPick("")} />}
+      {editing && <LibraryBrowser onAdd={addFrom} />}
+      {pick && <Picker title={`Add ${pick === "fermentable" ? "grain" : pick} to the shelf`} items={pickItems} onPick={(k) => add(pick, k)} onCustom={(n) => add(pick, "", n)} onClose={() => setPick("")} />}
       {node}
     </>
   );

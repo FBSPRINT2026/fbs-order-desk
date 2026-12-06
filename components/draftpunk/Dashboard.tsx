@@ -166,14 +166,14 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
 
   const chamberBlock = (<>
     <div className="dp-chl">
-          {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link> and they show up here.</p></section>}
+          {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/equipment">Equipment</Link> and they show up here.</p></section>}
     {/* a chamber with beer in it is its drawn card; an empty one is a short row with its temperature */}
     {cards.map((c, i) => c.beer
       ? <div key={i} className="dp-dash-ch" onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ferm[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chambersSvg([c]) }} />
       : <div key={i} className="dp-dash-empty">
           <b>{c.name}</b><span className="dp-dash-e-st">Empty</span>
           <span className="dp-dash-e-t">{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</span>
-          <span className="dp-dash-e-set">{c.set != null ? (ferm[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}°</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/brewery">Link Inkbird</Link> : "Off"}</span>
+          <span className="dp-dash-e-set">{c.set != null ? (ferm[i]?.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(i)}>Set {Math.round(c.set)}°</button> : `Set ${Math.round(c.set)}°`) : c.temp == null ? <Link href="/draftpunk/equipment">Link Inkbird</Link> : "Off"}</span>
         </div>)}
     </div>
   </>);
@@ -185,7 +185,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
     <div className="dp-dash dp-ferm">
       {setTempNode}
       <h1 className="dp-h1">Fermenting</h1>
-      {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link> and they show up here.</p></section>}
+      {ch && !ch.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/equipment">Equipment</Link> and they show up here.</p></section>}
       {/* every chamber the same size, two to a row (Nick, Dec 6 2026); one to a row on a phone */}
       <div className="dp-ferm-g">{cards.map((c, i) => <div key={i} onClick={(e) => { if ((e.target as Element).closest("[data-set]") && ferm[i]?.device_id) setEdit(i); }} dangerouslySetInnerHTML={{ __html: chamberCardSvg(c) }} />)}</div>
       {!!live.length && <div className="dp-ferm-list">{live.map((b) => <Link key={b.id} className="dp-card dp-bcard" href={`/draftpunk/brews/${b.id}`}><div><h3>{b.recipe_snapshot?.name || "Brew"}{b.plan?.label ? <span className="dp-dim"> · {b.plan.label}</span> : null}</h3><div className="dp-dim" style={{ fontSize: 13 }}>Brewed {fmtDay(b.brewed_on)}{b.measured?.og ? ` · OG ${b.measured.og.toFixed(3)}` : ""}</div></div></Link>)}</div>}
@@ -246,7 +246,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
     <section className="dp-card dp-dash-c">
       <div className="dp-dash-h">On tap<span>{kegs.length} pouring</span></div>
       {keezer && <div className="dp-dash-kz"><span>{keezer.name}</span><b>{kRead?.temp_f != null ? `${Number(kRead.temp_f).toFixed(1)}°` : "—"}</b>{kRead?.set_f != null && (keezer.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(-1)}>Set {Math.round(Number(kRead.set_f))}° ✎</button> : <span>Set {Math.round(Number(kRead.set_f))}°</span>)}</div>}
-      {!kegs.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on tap. <Link href="/draftpunk/brewery">Put a keg on</Link></p>}
+      {!kegs.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on tap. <Link href="/draftpunk/equipment">Put a keg on</Link></p>}
       {kegs.map((k) => { const p = k.size_gal ? Math.max(0, Math.min(1, k.left_gal / k.size_gal)) : 0; return (
         <div key={k.id} className="dp-dash-tap"><span className="dp-dash-keg"><i style={{ top: `${(1 - p) * 100}%`, background: k.color || "#e58500" }} /></span>
           <div><b>{k.beer || "Keg"}</b><div className="dp-dim">{Math.round(p * 100)}% left</div></div></div>
@@ -296,7 +296,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
           {banner}
           <section className="dp-card dp-dash-c">
             <div className="dp-dash-h">Fermenting<span>{cards.filter((c) => c.beer).length} of {cards.length} working</span></div>
-            {ch && !ch.length && <p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/brewery">Chambers &amp; sensors</Link>.</p>}
+            {ch && !ch.length && <p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/equipment">Equipment</Link>.</p>}
             <div className="dp-db-ferm">{cards.map((c, i) => { const b = c.beer; const brew = live.find((x) => x.measured?.chamberId === ferm[i].id); return (
               <div key={i} className={`dp-db-ft${b ? "" : " empty"}`}>
                 <svg viewBox="0 0 200 200" width="68" height="68" style={b ? undefined : { opacity: 0.45 }} dangerouslySetInnerHTML={{ __html: vesselArt(c.vessel, b ? b.color : null, b ? b.level : 0, !!b?.busy) }} />

@@ -1,13 +1,16 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { r1, volumes } from "@/lib/draftpunk/calc";
+import { atSize, r1, volumes } from "@/lib/draftpunk/calc";
+import { vesselArt } from "@/lib/draftpunk/fermArt";
+import { useSticky } from "@/lib/useSticky";
+import { panelBg, useDock, useWide } from "./RecipeSheet";
+import Brewery from "./Brewery";
 import { fmtDate } from "@/lib/draftpunk/defaults";
 import { DEFAULT_EQUIPMENT } from "@/lib/draftpunk/library";
 import type { BatchSize, SizeGear, Equipment } from "@/lib/draftpunk/types";
 import { useToast } from "./Shell";
 import { F, Num, Win } from "./ui";
-import Chambers from "./Chambers";
 
 type Row = { id: string | null; e: Equipment };
 const FIELDS: [keyof Equipment, string][] = [
@@ -17,86 +20,136 @@ const FIELDS: [keyof Equipment, string][] = [
   ["kettleGal", "Kettle size gal"], ["fermenterGal", "Fermenter size gal"], ["fermenterMaxPsi", "Fermenter max PSI"],
 ];
 
-/** equipment profiles: the brewer's own (saved) and the starter ones (copied when changed) */
+/** a brew system drawn at its batch size: mash tun, kettle and fermenter, bigger for a bigger batch */
+function SystemArt({ k, fermenter }: { k: number; fermenter: "fermzilla" | "conical" }) {
+  const pot = (x: number, w: number, h: number, c: string, lab: string) => (
+    <g transform={`translate(${x} ${120 - h})`}>
+      <rect x="0" y="0" width={w} height={h} rx="6" fill="url(#dpSteel)" stroke="#9aa3ab" strokeWidth="2" />
+      <rect x="-4" y="-5" width={w + 8} height="7" rx="3" fill="#7d858c" />
+      <rect x={w * 0.15} y={h * 0.35} width={w * 0.7} height={h * 0.55} rx="3" fill={c} opacity=".85" />
+      <text x={w / 2} y={h + 16} fontSize="10" textAnchor="middle" fill="var(--dp-mute)">{lab}</text>
+    </g>
+  );
+  const f = 84 * k;
+  return (
+    <svg viewBox="0 0 260 140" width="100%" aria-hidden="true">
+      <defs><linearGradient id="dpSteel" x1="0" x2="1"><stop offset="0" stopColor="#d8dde1" /><stop offset=".5" stopColor="#f6f8f9" /><stop offset="1" stopColor="#c3c9ce" /></linearGradient></defs>
+      {pot(14, 62 * k, 70 * k, "#d9a441", "Mash tun")}{pot(100, 58 * k, 62 * k, "#c98a2a", "Kettle")}
+      <g transform={`translate(178 ${120 - f}) scale(${f / 200})`} dangerouslySetInnerHTML={{ __html: vesselArt(fermenter, "#e8b04a", 0.7) }} />
+      <text x={178 + f / 2} y="136" fontSize="10" textAnchor="middle" fill="var(--dp-mute)">Fermenter</text>
+    </svg>
+  );
+}
+
+/**
+ * Equipment (Nick, Dec 6 2026: "your setups, my 2.5, my 5 gallon, my 10 gallon, like very graphical… when you click on
+ * each… the specs, like… Beersmith… an edit button, but it shouldn't be changeable like it is right now"): each batch
+ * size of each system is a setup card, drawn; the picked one's specs read on the right; Edit opens the profile in a
+ * panel. The chambers, keezer and Tilts are on this page too (the Chambers & sensors page folded into it).
+ */
 export default function EquipmentEditor({ userId }: { userId: string }) {
   const { toast, node } = useToast();
+  const wide = useWide();
   const [rows, setRows] = useState<Row[]>([]);
-  const [sel, setSel] = useState(0);
+  const [pickKey, setPickKey] = useSticky("dp.equip.setup", "");
   const [draft, setDraft] = useState<Equipment | null>(null);
+  const [editIdx, setEditIdx] = useState<number | null>(null);
+  useDock(wide && draft != null);
   const load = async () => {
     const { data } = await createClient().from("dp_equipment").select("id, name, data").eq("owner_id", userId).order("name");
     const mine = (data || []).map((x) => ({ id: x.id as string, e: { ...(x.data as Equipment), name: x.name as string } }));
-    const all = [...mine, ...DEFAULT_EQUIPMENT.filter((d) => !mine.some((m) => m.e.name === d.name)).map((e) => ({ id: null, e }))];
+    // the starter profiles only until the brewer has one of their own
+    const all = mine.length ? mine : DEFAULT_EQUIPMENT.map((e) => ({ id: null, e }));
     setRows(all);
     return all;
   };
-  useEffect(() => { load().then((all) => setDraft(structuredClone(all[0]?.e || DEFAULT_EQUIPMENT[0]))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  const v = useMemo(() => (draft ? volumes(draft) : null), [draft]);
-  const save = async () => {
-    if (!draft) return;
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  // every size of every system is a setup; a size brewed on other gear is drawn and named as that gear
+  const setups = useMemo(() => rows.flatMap((r, i) => {
+    const sizes = r.e.sizes?.length ? r.e.sizes : [{ label: `${r.e.batchGal} gal`, batchGal: r.e.batchGal }];
+    return sizes.map((s) => ({ key: `${r.e.name}|${s.label}`, row: i, label: s.label.replace(/\s*gal$/, ""), batchGal: s.batchGal, name: s.gear?.name || r.e.name, e: atSize(r.e, s.batchGal), lodo: s.gear?.lodo ?? r.e.lodo, sparge: s.gear?.sparge }));
+  }).sort((a, b) => a.batchGal - b.batchGal), [rows]);
+  const pick = setups.find((x) => x.key === pickKey) || setups.find((x) => Math.abs(x.batchGal - (rows[0]?.e.batchGal || 0)) < 0.05) || setups[0];
+  const maxGal = Math.max(1, ...setups.map((x) => x.batchGal));
+  const v = useMemo(() => (pick ? volumes(pick.e) : null), [pick]);
+  const save = async (asNew = false) => {
+    if (!draft || editIdx == null) return;
     const sb = createClient();
-    const cur = rows[sel];
-    const { error } = cur?.id && cur.e.name === draft.name
+    const cur = rows[editIdx];
+    const { error } = !asNew && cur?.id && cur.e.name === draft.name
       ? await sb.from("dp_equipment").update({ name: draft.name, data: draft, updated_at: new Date().toISOString() }).eq("id", cur.id)
       : await sb.from("dp_equipment").insert({ owner_id: userId, name: draft.name, data: draft });
-    toast(error ? `Not saved: ${error.message}` : "Saved to my equipment");
-    const all = await load();
-    setSel(Math.max(0, all.findIndex((x) => x.e.name === draft.name)));
+    toast(error ? `Not saved: ${error.message}` : "Saved");
+    if (!error) { setDraft(null); setEditIdx(null); load(); }
   };
-  useEffect(() => { const on = () => save(); window.addEventListener("dp-save", on); return () => window.removeEventListener("dp-save", on); });
-  if (!draft || !v) return <p>Loading...</p>;
+  const openEdit = (i: number, copy = false) => { const e = structuredClone(rows[i].e); setEditIdx(i); setDraft(copy ? { ...e, name: `${e.name} (copy)`, boilLog: [] } : e); };
+  if (!rows.length) return <p>Loading...</p>;
+  const sp = (a: string, b: string | number | undefined | null) => (b == null || b === "" ? null : <div className="dp-eq-sp"><span>{a}</span><b>{b}</b></div>);
+  const e = pick?.e;
   return (
     <>
-      <h1 className="dp-h1">Equipment</h1>
-      <div className="dp-row">
-        <F label="Profile" grow="1 1 320px">
-          <select value={sel} onChange={(e) => { const i = Number(e.target.value); setSel(i); setDraft(structuredClone(rows[i].e)); }}>
-            {rows.map((r, i) => <option key={r.e.name} value={i}>{r.e.name}{r.id ? "" : " (starter)"}</option>)}
-          </select>
-        </F>
-        <button className="dp-btn dp-go" onClick={save}>Save</button>
-        <button className="dp-btn" onClick={() => { setDraft({ ...draft, name: `${draft.name} (copy)`, boilLog: [] }); setSel(-1); }}>Save as new</button>
+      <div className="dp-eq-top"><h1 className="dp-h1">Equipment</h1><button className="dp-btn" onClick={() => openEdit(pick?.row ?? 0, true)}>+ Add a setup</button></div>
+      <div className="dp-eq-lay">
+        <div className="dp-eq-main">
+          <section className="dp-card dp-eq-sec">
+            <div className="dp-eq-h"><h2>My setups</h2><span className="dp-dim">pick one to see its specs</span></div>
+            <div className="dp-eq-setups">
+              {setups.map((x) => (
+                <button key={x.key} className={`dp-eq-setup${x.key === pick?.key ? " on" : ""}`} onClick={() => setPickKey(x.key)}>
+                  <SystemArt k={0.55 + 0.45 * (x.batchGal / maxGal)} fermenter={(x.e.fermenterGal || 0) > 10 ? "conical" : "fermzilla"} />
+                  <span className="dp-eq-sz">{x.label} <small>gal</small></span>
+                  <b>{x.name}</b>
+                  <span className="dp-dim">{[x.sparge === "batch" ? "Batch sparge" : x.sparge === "fly" ? "Fly sparge" : x.e.gear ? null : "No-sparge", x.lodo ? "LODO" : null].filter(Boolean).join(" · ")}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <Brewery userId={userId} />
+        </div>
+        {e && v && (
+          <section className="dp-card dp-eq-spec">
+            <div className="dp-eq-h"><h2>{pick.label} gal · {pick.name}</h2><button className="dp-btn" onClick={() => openEdit(pick.row)}>✎ Edit</button></div>
+            {e.notes && <p className="dp-dim" style={{ marginTop: 0 }}>{e.notes}</p>}
+            <div className="dp-eq-g">Where the volume goes</div>
+            <div className="dp-eq-flow">{([["Pre-boil", v.preBoil], ["End of boil", v.postBoilHot], ["Cooled", v.postBoilCold], ["Fermenter", v.intoFerm], ["Packaged", v.bottled]] as const).map(([l, n], i) => <span key={l}>{i > 0 && <i>›</i>}<span><b>{r1(n, 2)}</b>{l}</span></span>)}</div>
+            <div className="dp-eq-g">Mash</div>
+            {sp("Mash efficiency", `${e.mashEff}%`)}{sp("Mash tun dead space", `${e.tunDeadGal} gal`)}{sp("Grain absorbs", `${e.absorbGalPerLb} gal/lb`)}{sp("Mash evaporation", e.mashEvapGalPerHr ? `${e.mashEvapGalPerHr} gal/hr` : null)}{sp("Lost on the way to the mash", e.transferGal ? `${e.transferGal} gal` : null)}
+            <div className="dp-eq-g">Boil</div>
+            {sp("Kettle", e.kettleGal ? `${e.kettleGal} gal` : null)}{sp("Boil time", `${e.boilMin} min`)}{sp("Boil-off", `${e.boilOffGal} gal/hr`)}{sp("Left in kettle", `${e.trubGal} gal`)}{sp("Cooling shrink", `${e.shrinkPct}%`)}{sp("Hop utilization", `${e.hopUtilPct}%`)}
+            <div className="dp-eq-g">Fermenter</div>
+            {sp("Fermenter", e.fermenterGal ? `${e.fermenterGal} gal${e.fermenterMaxPsi ? ` · ${e.fermenterMaxPsi} psi` : ""}` : null)}{sp("Into the fermenter", `${r1(e.batchGal, 2)} gal`)}{sp("Fermenter loss", `${e.fermLossGal} gal`)}
+            <div className="dp-eq-g">Where</div>
+            {sp("Brewing place", [e.place?.name, e.elevationFt ? `${e.elevationFt} ft` : null].filter(Boolean).join(" · ") || null)}{sp("LODO", pick.lodo ? "On for new recipes" : "Off")}
+            {e.kettleGal && v.preBoil > e.kettleGal ? <p className="dp-note">Pre-boil is more than the kettle holds.</p> : null}
+            {!!rows[pick.row].e.boilLog?.length && <>
+              <div className="dp-eq-g">What your brew days showed</div>
+              {rows[pick.row].e.boilLog!.slice(-5).map((b) => sp(fmtDate(b.date), `${b.galHr} gal/hr boil-off`))}
+            </>}
+          </section>
+        )}
       </div>
-      <div className="dp-grid">
-        <Win title="Setup">
-          <F label="Name"><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></F>
-          <div className="dp-row" style={{ marginTop: 8 }}>
-            {FIELDS.map(([k, l]) => <F key={k} label={l}><Num value={draft[k] as number} onChange={(n) => setDraft({ ...draft, [k]: n })} /></F>)}
+      {draft && editIdx != null && (
+        <div className={panelBg(wide)} onClick={() => setDraft(null)}>
+          <div className="dp-rs-sheet dp-ep" onClick={(ev) => ev.stopPropagation()}>
+            <div className="dp-rs-sheet-h"><b>{rows[editIdx]?.id && rows[editIdx].e.name === draft.name ? `Edit ${draft.name}` : "New setup"}</b><button className="dp-linkbtn" onClick={() => setDraft(null)}>Close</button></div>
+            <div className="dp-ep-body">
+              <F label="Name"><input value={draft.name} onChange={(ev) => setDraft({ ...draft, name: ev.target.value })} /></F>
+              <div className="dp-eq-form">
+                {FIELDS.map(([k, l]) => <F key={k} label={l}><Num value={draft[k] as number} onChange={(n) => setDraft({ ...draft, [k]: n })} /></F>)}
+              </div>
+              <SizesField sizes={draft.sizes} batchGal={draft.batchGal} onChange={(sizes) => setDraft({ ...draft, sizes })} />
+              <label className="dp-row" style={{ marginTop: 8 }}><input type="checkbox" checked={!!draft.lodo} onChange={(ev) => setDraft({ ...draft, lodo: ev.target.checked })} /> I brew LODO (new recipes start with it on)</label>
+              <F label="Brewing place (for weather)"><input value={draft.place?.name || ""} onChange={(ev) => setDraft({ ...draft, place: { lat: draft.place?.lat ?? 0, lon: draft.place?.lon ?? 0, name: ev.target.value } })} /></F>
+              <div className="dp-eq-form">
+                <F label="Lat"><Num value={draft.place?.lat} onChange={(n) => setDraft({ ...draft, place: { name: draft.place?.name || "", lon: draft.place?.lon ?? 0, lat: n } })} /></F>
+                <F label="Lon"><Num value={draft.place?.lon} onChange={(n) => setDraft({ ...draft, place: { name: draft.place?.name || "", lat: draft.place?.lat ?? 0, lon: n } })} /></F>
+              </div>
+              <F label="Notes"><textarea value={draft.notes || ""} onChange={(ev) => setDraft({ ...draft, notes: ev.target.value })} /></F>
+            </div>
+            <div className="dp-ep-foot"><button className="dp-btn" onClick={() => setDraft(null)}>Cancel</button>{rows[editIdx]?.id && <button className="dp-btn" onClick={() => save(true)}>Save as new</button>}<button className="dp-btn dp-go" onClick={() => save()}>Save</button></div>
           </div>
-          <SizesField sizes={draft.sizes} batchGal={draft.batchGal} onChange={(sizes) => setDraft({ ...draft, sizes })} />
-          <div className="dp-row" style={{ marginTop: 8 }}>
-            <label className="dp-row"><input type="checkbox" checked={!!draft.lodo} onChange={(e) => setDraft({ ...draft, lodo: e.target.checked })} /> I brew LODO (new recipes start with it on)</label>
-          </div>
-          <div className="dp-row" style={{ marginTop: 8 }}>
-            <F label="Brewing place (for weather)" grow="1 1 200px"><input value={draft.place?.name || ""} onChange={(e) => setDraft({ ...draft, place: { lat: draft.place?.lat ?? 0, lon: draft.place?.lon ?? 0, name: e.target.value } })} /></F>
-            <F label="Lat"><Num className="dp-nw" value={draft.place?.lat} onChange={(n) => setDraft({ ...draft, place: { name: draft.place?.name || "", lon: draft.place?.lon ?? 0, lat: n } })} /></F>
-            <F label="Lon"><Num className="dp-nw" value={draft.place?.lon} onChange={(n) => setDraft({ ...draft, place: { name: draft.place?.name || "", lat: draft.place?.lat ?? 0, lon: n } })} /></F>
-          </div>
-          <F label="Notes"><textarea value={draft.notes || ""} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} /></F>
-        </Win>
-        <Win title="Volumes">
-          <table className="dp-tbl" data-nofit>
-            <tbody>
-              <tr><td>Pre-boil (hot)</td><td className="dp-num">{r1(v.preBoil, 2)} gal</td></tr>
-              <tr><td>End of boil (hot)</td><td className="dp-num">{r1(v.postBoilHot, 2)} gal</td></tr>
-              <tr><td>End of boil (cooled)</td><td className="dp-num">{r1(v.postBoilCold, 2)} gal</td></tr>
-              <tr><td>Into the fermenter</td><td className="dp-num">{r1(v.intoFerm, 2)} gal</td></tr>
-              <tr><td>Packaged</td><td className="dp-num">{r1(v.bottled, 2)} gal</td></tr>
-            </tbody>
-          </table>
-          {draft.kettleGal && v.preBoil > draft.kettleGal ? <p className="dp-note">Pre-boil is more than the kettle holds.</p> : null}
-          <p className="dp-dim">Gravity follows the sugar: Mash efficiency sets how much reaches the kettle; boil-off and losses only move volume. Brewhouse efficiency is shown as a result, never entered.</p>
-        </Win>
-      </div>
-      {!!draft.boilLog?.length && (
-        <Win title="What your brew days showed">
-          <table className="dp-tbl" data-nofit>
-            <thead><tr><th>Date</th><th className="dp-num">Boil-off</th><th>Weather</th></tr></thead>
-            <tbody>{draft.boilLog.map((b) => <tr key={b.date}><td>{fmtDate(b.date)}</td><td className="dp-num">{b.galHr} gal/hr</td><td>{b.weather ? `${b.weather.tempF}°F · ${b.weather.rh}% · ${b.weather.windMph} mph` : "-"}</td></tr>)}</tbody>
-          </table>
-        </Win>
+        </div>
       )}
-      <Chambers userId={userId} />
       {node}
     </>
   );

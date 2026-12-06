@@ -7,6 +7,7 @@ import { fmtDate, normalize } from "@/lib/draftpunk/defaults";
 import type { Recipe } from "@/lib/draftpunk/types";
 import { useToast } from "./Shell";
 import { F, Num } from "./ui";
+import Chambers from "./Chambers";
 
 /**
  * The brewery, drawn (Nick, Nov 24 2026: from photos of his chambers, keezer and RIMS stand: "very visual
@@ -15,7 +16,7 @@ import { F, Num } from "./ui";
  * Tilt floating in it; the keezer from above with every keg's beer, how full it is and its pressure; the RIMS on its
  * own stand. Everything is live from the logs (Tilt, Inkbird, autopilot); a keg is changed by tapping it.
  */
-type Chamber = { id: string; name: string; device_id: string; kind: "upright" | "chest" };
+type Chamber = { id: string; name: string; device_id: string; kind: "upright" | "chest" | "keezer" };
 type CRead = { chamber_id: string; temp_f: number | null; set_f: number | null; read_at: string };
 type Brew = { id: string; brewed_on: string; recipe_snapshot: Recipe; measured: { og?: number; fg?: number; chamberId?: string; tiltColor?: string; autopilot?: { on: boolean; stage: number; stageStart?: string }; alarms?: { text: string }[] } };
 type Tilt = { brew_id: string; sg: number | null; temp_f: number | null; read_at: string };
@@ -23,7 +24,7 @@ type Keg = { id: string; place: string; slot: number; beer: string; brew_id: str
 
 const TILT: Record<string, string> = { RED: "#e5484d", GREEN: "#30a46c", BLACK: "#222", PURPLE: "#8e4ec6", ORANGE: "#f76b15", BLUE: "#0090ff", YELLOW: "#ffc53d", PINK: "#e93d82" };
 const days = (iso?: string) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)) : 0);
-const ago = (iso?: string) => { if (!iso) return ""; const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+const ago = (iso?: string) => { if (!iso) return ""; const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
 // ---------------- drawings ----------------
 /** a Fermzilla: dome top, straight sides, the beer inside to its level with krausen while it's busy */
@@ -153,6 +154,11 @@ export function RimsArt() {
 }
 
 // ---------------- the page ----------------
+/**
+ * Fermentation and serving, drawn, on the Equipment page (Nick, Dec 6 2026: "your fermentations and your tilt, that's
+ * all in your equipment"): every chamber as the fridge or freezer it is, the keezer's kegs, the Tilts and what each is
+ * floating in. Nothing here is typed into; Edit opens the chambers' names, kinds and Inkbirds.
+ */
 export default function Brewery({ userId }: { userId: string }) {
   const { toast, node } = useToast();
   const [chambers, setChambers] = useState<Chamber[] | null>(null);
@@ -161,6 +167,8 @@ export default function Brewery({ userId }: { userId: string }) {
   const [tilts, setTilts] = useState<Tilt[]>([]);
   const [kegs, setKegs] = useState<Keg[]>([]);
   const [edit, setEdit] = useState<Keg | null>(null);
+  const [setup, setSetup] = useState(false);
+  const [tiltSeen, setTiltSeen] = useState<{ color: string; brew_id: string | null; read_at: string }[]>([]);
   const load = async () => {
     const sb = createClient();
     const since = new Date(Date.now() - 6 * 3600000).toISOString();
@@ -170,6 +178,8 @@ export default function Brewery({ userId }: { userId: string }) {
       sb.from("dp_brews").select("id, brewed_on, recipe_snapshot, measured").eq("owner_id", userId).gte("brewed_on", new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10)).order("brewed_on", { ascending: false }),
       sb.from("dp_kegs").select("*").eq("owner_id", userId).order("place").order("slot"),
     ]);
+    sb.from("dp_readings").select("color, brew_id, read_at").eq("owner_id", userId).eq("source", "tilt").gte("read_at", new Date(Date.now() - 60 * 86400000).toISOString()).order("read_at", { ascending: false }).limit(500)
+      .then(({ data }) => { const m = new Map<string, { color: string; brew_id: string | null; read_at: string }>(); for (const r of (data || []) as { color: string; brew_id: string | null; read_at: string }[]) if (r.color && !m.has(r.color.toUpperCase())) m.set(r.color.toUpperCase(), { ...r, color: r.color.toUpperCase() }); setTiltSeen([...m.values()]); });
     setChambers((ch || []) as Chamber[]); setReads((rd || []) as CRead[]); setBrews((bw || []) as Brew[]); setKegs((kg || []) as Keg[]);
     const ids = ((bw || []) as Brew[]).map((b) => b.id);
     if (ids.length) {
@@ -192,72 +202,51 @@ export default function Brewery({ userId }: { userId: string }) {
   const addKeg = (place: string) => setEdit({ id: "", place, slot: kegs.filter((k) => k.place === place).length + 1, beer: "", brew_id: null, color: "", size_gal: 5, left_gal: 0, psi: null, tapped_on: null, status: "clean" });
   const removeKeg = async (k: Keg) => { if (!confirm(`Remove keg ${k.slot} from ${k.place}?`)) return; await createClient().from("dp_kegs").delete().eq("id", k.id); setEdit(null); load(); };
 
+  const ferm = (chambers || []).filter((c) => c.kind !== "keezer");
   return (
-    <>
-      <div className="dp-row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-        <h1 className="dp-h1" style={{ margin: 0 }}>Brewery</h1>
-        <span className="dp-dim" style={{ fontSize: 13 }}>Live from your Tilts and Inkbirds · updates every minute</span>
-      </div>
-
-      <h2 className="dp-h2">Fermentation chambers</h2>
-      {chambers && !chambers.length && <section className="dp-card"><p className="dp-dim" style={{ margin: 0 }}>Add your chambers on the <Link href="/draftpunk/equipment">Equipment</Link> page and they show up here.</p></section>}
-      <div className="dp-art-grid">
-        {(chambers || []).map((c) => {
+    <section className="dp-card dp-eq-sec">
+      <div className="dp-eq-h"><h2>Fermentation &amp; serving</h2><span className="dp-dim">Live from your Inkbirds and Tilts</span><button className="dp-btn" onClick={() => setSetup((v) => !v)}>{setup ? "Done" : "✎ Edit"}</button></div>
+      {chambers && !chambers.length && !setup && <p className="dp-dim">No chambers yet. Press Edit to add one and link its Inkbird.</p>}
+      <div className="dp-eq-ch">
+        {ferm.map((c) => {
           const b = brewIn(c.id);
           const read = reads.find((r) => r.chamber_id === c.id);
           const tilt = b ? tilts.find((t) => t.brew_id === b.id) : undefined;
-          const step = b?.measured?.autopilot?.on ? b.recipe_snapshot?.ferment?.[b.measured.autopilot.stage] : undefined;
           return (
-            <section key={c.id} className="dp-card dp-art-card">
+            <div key={c.id} className="dp-eq-chc">
               <ChamberArt c={c} brew={b} color={b ? colorOf.get(b.id) : undefined} read={read} tilt={tilt} />
-              <div>
-                <div className="dp-art-name">{c.name}</div>
-                {b ? (
-                  <>
-                    <Link href={`/draftpunk/brews/${b.id}`} className="dp-art-beer">{b.recipe_snapshot?.name || "Brew"}</Link>
-                    <div className="dp-art-facts">
-                      <span><b>{tilt?.sg != null ? sgFmt(tilt.sg) : b.measured?.og ? sgFmt(b.measured.og) : "–"}</b>{tilt?.sg != null ? "Tilt" : "OG"}</span>
-                      <span><b>{tilt?.temp_f != null ? `${r1(tilt.temp_f, 1)}°` : "–"}</b>Beer</span>
-                      <span><b>{read?.temp_f != null ? `${r1(read.temp_f, 1)}°` : "–"}</b>Chamber</span>
-                      <span><b>Day {days(b.brewed_on)}</b>{step ? step.name : "Fermenting"}</span>
-                    </div>
-                    {b.measured?.alarms?.slice(0, 2).map((a, i) => <div key={i} className="dp-note">{a.text}</div>)}
-                  </>
-                ) : <div className="dp-dim">Empty{read?.temp_f != null ? ` · ${r1(read.temp_f, 1)}°F` : ""}</div>}
-                {read && <div className="dp-dim" style={{ fontSize: 12, marginTop: 6 }}>Inkbird {ago(read.read_at)}</div>}
-              </div>
-            </section>
+              <b>{c.name}</b>
+              <span className="dp-dim">{c.kind === "chest" ? "Chest freezer" : "Upright fridge"}</span>
+              {b ? <Link href={`/draftpunk/brews/${b.id}`} className="dp-eq-beer">{b.recipe_snapshot?.name || "Brew"} · day {days(b.brewed_on)}</Link> : <span className="dp-dim">Empty</span>}
+              <span className={c.device_id ? "dp-eq-ok" : "dp-dim"}>{c.device_id ? (read ? `● Inkbird · ${ago(read.read_at)}` : "● Inkbird linked") : "No Inkbird"}</span>
+            </div>
           );
         })}
       </div>
-
       {places.map((place) => {
         const here = kegs.filter((k) => k.place === place);
         const serving = here.filter((k) => k.status === "serving");
+        const kz = (chambers || []).find((c) => c.kind === "keezer");
+        const kr = kz ? reads.find((r) => r.chamber_id === kz.id) : undefined;
         return (
-          <section key={place} className="dp-card" style={{ marginTop: 20 }}>
-            <h2 className="dp-card-t">{place}<small>{serving.length} on tap · {r1(here.reduce((a, k) => a + (k.status !== "empty" && k.status !== "clean" ? Number(k.left_gal) || 0 : 0), 0), 1)} gal of beer</small></h2>
+          <div key={place} className="dp-eq-kz">
+            <div className="dp-eq-sub"><b>{kz?.name || place}</b><span className="dp-dim">{serving.length} on tap · {r1(here.reduce((a, k) => a + (k.status !== "empty" && k.status !== "clean" ? Number(k.left_gal) || 0 : 0), 0), 1)} gal of beer{kr?.temp_f != null ? ` · ${r1(kr.temp_f, 1)}°` : ""}</span><button className="dp-linkbtn" onClick={() => addKeg(place)}>+ Keg</button></div>
             {here.length ? <KeezerArt kegs={here} onPick={setEdit} /> : <p className="dp-dim">No kegs yet.</p>}
-            <div className="dp-row" style={{ marginTop: 10 }}>
-              <button className="dp-btn" onClick={() => addKeg(place)}>+ Keg</button>
-              <span className="dp-dim" style={{ fontSize: 13 }}>Tap a keg to change what&apos;s in it, pour a pint, or mark it empty.</span>
-            </div>
-          </section>
+          </div>
         );
       })}
-
-      <section className="dp-card dp-art-card" style={{ marginTop: 20 }}>
-        <RimsArt />
-        <div>
-          <div className="dp-art-name">RIMS stand</div>
-          <div className="dp-dim">Its own stand: PID control box, RIMS tube and pump. The mash temperature for each rest is on the recipe&apos;s Brew day.</div>
-          <div className="dp-row" style={{ marginTop: 10 }}><Link className="dp-btn" href="/draftpunk/equipment">Equipment</Link></div>
-        </div>
-      </section>
-
+      <div className="dp-eq-sub"><b>Tilt hydrometers</b><span className="dp-dim">heard from in the last 60 days</span></div>
+      <div className="dp-eq-tilts">
+        {!tiltSeen.length && <span className="dp-dim">No Tilt has logged yet. Press Edit for your Tilt address.</span>}
+        {tiltSeen.map((t) => { const b = brews.find((x) => x.id === t.brew_id); return (
+          <div key={t.color} className="dp-eq-tilt"><svg viewBox="0 0 30 70" width="16" height="38" aria-hidden="true"><rect x="5" y="2" width="20" height="66" rx="10" fill={TILT[t.color] || "#888"} /><rect x="9" y="10" width="12" height="24" rx="4" fill="#fff9" /></svg>
+            <div><b>{t.color[0] + t.color.slice(1).toLowerCase()} Tilt</b><div className="dp-dim">{b ? <Link href={`/draftpunk/brews/${b.id}`}>{b.recipe_snapshot?.name}</Link> : "Not in a beer"} · {ago(t.read_at)}</div></div></div>
+        ); })}
+      </div>
+      {setup && <div style={{ marginTop: 14 }}><Chambers userId={userId} /></div>}
       {edit && <KegEditor k={edit} brews={brews} colorOf={colorOf} onSave={saveKeg} onRemove={edit.id ? () => removeKeg(edit) : undefined} onClose={() => setEdit(null)} />}
       {node}
-    </>
+    </section>
   );
 }
 

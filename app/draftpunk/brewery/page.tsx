@@ -1,10 +1,4 @@
-import { requireBrewer } from "@/lib/draftpunk/server";
-import Shell from "@/components/draftpunk/Shell";
-import Brewery from "@/components/draftpunk/Brewery";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function Page() {
-  const { brewer, userId } = await requireBrewer();
-  return <Shell name={brewer.name}><Brewery userId={userId} /></Shell>;
-}
+/** Chambers & sensors is part of Equipment now (Nick, Dec 6 2026) */
+export default function Page() { redirect("/draftpunk/equipment"); }
