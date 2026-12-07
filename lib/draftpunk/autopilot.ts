@@ -8,9 +8,12 @@ import { calcRecipe, r1, sgFmt, spundPlan } from "./calc";
 import type { FermStep, Recipe } from "./types";
 
 export type Reading = { sg: number | null; temp_f: number | null; set_f?: number | null; source: string; read_at: string };
-export type AutoState = { on: boolean; stage: number; stageStart: string; startedAt: string; events: { at: string; text: string }[]; lastAlert?: Record<string, string> };
+export type AutoState = { on: boolean; stage: number; stageStart: string; startedAt: string; events: { at: string; text: string }[]; lastAlert?: Record<string, string>;
+  /** holding the beer on its step's temperature (Nick, Dec 7 2026: "monitor that and make those adjustments"): how far the
+   *  chamber is set under the step's temperature (above, if negative) to keep the beer itself there, and when it last moved */
+  trim?: number; trimAt?: string; hold?: boolean };
 export type Alarm = { key: string; text: string };
-export type Decision = { stage: number; step?: FermStep; targetF?: number; advanced?: string; done: boolean; alarms: Alarm[]; progress: number; sg?: number; fg: number; og?: number };
+export type Decision = { stage: number; step?: FermStep; targetF?: number; /** what the chamber should be set to: the step's temperature, trimmed to hold the beer there */ setF?: number; trim: number; trimNote?: string; advanced?: string; done: boolean; alarms: Alarm[]; progress: number; sg?: number; fg: number; og?: number };
 
 /** setpoints autopilot will ever send */
 export const SAFE_MIN_F = 28, SAFE_MAX_F = 80;
@@ -80,6 +83,18 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
   const cur = steps[stage];
   const targetF = cur ? clampSet(cur.tempF) : undefined;
 
+  // hold the beer, not the air: a fermentation makes its own heat, so when the Tilt says the beer runs warm (or cold) of
+  // the step's temperature the chamber goes a degree under (or over) it, one degree at most every 45 minutes, up to 6°F
+  // under or 3°F over; a new step starts from no trim, and a crash (35°F or less) is never trimmed
+  let trim = advanced ? 0 : st.trim || 0, trimNote: string | undefined;
+  const tb = tilt.slice(-3).map((x) => x.temp_f).filter((v): v is number => v != null);
+  if (st.hold !== false && targetF != null && targetF > 35 && !advanced && tb.length >= 2 && hrs(tilt[tilt.length - 1].read_at, now) < 1 && (!st.trimAt || hrs(st.trimAt, now) >= 0.75)) {
+    const beer = tb.reduce((a, v) => a + v, 0) / tb.length, err = beer - targetF;
+    const next = err > 1 ? Math.min(6, trim + 1) : err < -1 ? Math.max(-3, trim - 1) : Math.abs(err) <= 0.5 && trim !== 0 && hrs(st.stageStart, now) > 72 ? trim + (trim > 0 ? -1 : 1) : trim;
+    if (next !== trim) { trimNote = `Beer at ${r1(beer, 1)}°F, ${cur!.name} wants ${targetF}°F: chamber to ${clampSet(targetF - next)}°F`; trim = next; }
+  }
+  const setF = targetF != null ? clampSet(targetF - (targetF > 35 ? trim : 0)) : undefined;
+
   // alarms
   const alarms: Alarm[] = [];
   const beerTol = opts.beerTolF ?? 4, chTol = opts.chamberTolF ?? 5;
@@ -103,5 +118,5 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
     const sp = spundPlan(fg, r.carb.vols, Math.max(...steps.map((s) => s.tempF), 60), r.carb.spundPts);
     if (last.sg <= sp.capSg + 0.0005 && last.sg > fg - 0.002) alarms.push({ key: "spund", text: `Time to spund: ${sgFmt(last.sg)}. Set the valve to ${r1(sp.psi, 1)} PSI.` });
   }
-  return { stage, step: cur, targetF, advanced, done: stage >= steps.length - 1, alarms, progress, sg: last?.sg, fg, og };
+  return { stage, step: cur, targetF, setF, trim, trimNote, advanced, done: stage >= steps.length - 1, alarms, progress, sg: last?.sg, fg, og };
 }
