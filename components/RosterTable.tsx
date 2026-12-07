@@ -57,3 +57,70 @@ export function PersTable({ lines, className }: { lines: GLine[]; className?: st
     </table>
   );
 }
+
+/* ───────── the names on an order, for the work order and the proof (Amanda, Dec 7 2026, #40415, option C) ─────────
+ * "there's no indication on the work order that this has personalization, nor the names that go on particular garments
+ * or sizes… it should also show up on the proof PDF for the client so that they can verify". Every GLine.persList name,
+ * by garment and size: under each garment on the work order (PersChips), and a name sheet (NameSheet) on its own page:
+ * a box to tick as each is sewn on the work order, a plain list for the customer to check on the proof. */
+export type NameRow = { id: string; size: string; text: string; qty: number };
+export type NameBlock = { key: string; style: string; garment: string; color: string; loc: string; rows: NameRow[] };
+const sizeAt = (z: string) => { const i = (SIZES as readonly string[]).indexOf(z); return i < 0 ? 999 : i; };
+const pcsOf = (l: GLine) => Object.values(l.sizes || {}).reduce((a: number, n) => a + (+(n || 0)), 0);
+
+/** each garment with names, its names sorted by size then name */
+export function nameBlocks(groups: { lines: GLine[] }[]): NameBlock[] {
+  return groups.flatMap((g) => (g.lines || []).filter((l) => pcsOf(l) > 0).map((l) => {
+    const ps = persOf(l);
+    return {
+      key: l.id, style: l.style || "", garment: l.garment || l.brand || "", color: l.color || "", loc: ps[0]?.loc || "Right Chest",
+      rows: ps.map((e) => ({ id: e.id, size: e.size || "", text: e.text, qty: e.qty || 1 })).sort((a, b) => sizeAt(a.size) - sizeAt(b.size) || a.text.localeCompare(b.text)),
+    };
+  })).filter((b) => b.rows.length);
+}
+/** the garments that get no name ("PC90 Navy XL 1"), when some others do */
+export function noNames(groups: { lines: GLine[] }[]): string[] {
+  return groups.flatMap((g) => (g.lines || []).filter((l) => pcsOf(l) > 0 && !persOf(l).length).map((l) =>
+    [l.style, l.color, SIZES.filter((z) => +(l.sizes?.[z] || 0) > 0).map((z) => `${z} ${l.sizes?.[z]}`).join(" ") || `${pcsOf(l)}`].filter(Boolean).join(" · ")));
+}
+/** the name sheet's pages: whole garments to a page, about `room` rows a page (two columns) */
+export function namePages(blocks: NameBlock[], room = 84): NameBlock[][] {
+  const out: NameBlock[][] = [];
+  let cur: NameBlock[] = [], used = 0;
+  for (const b of blocks) {
+    const h = b.rows.length + 3;
+    if (cur.length && used + h > room) { out.push(cur); cur = []; used = 0; }
+    cur.push(b); used += h;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+/** a garment's names under it on the work order, by size: "L SMALLS · 2XL THURMAN" */
+export function PersChips({ l }: { l: GLine }) {
+  const ps = [...persOf(l)].sort((a, b) => sizeAt(a.size || "") - sizeAt(b.size || "") || a.text.localeCompare(b.text));
+  if (!ps.length) return null;
+  return (
+    <div className="pn-chips" data-notranslate>
+      {ps.map((e) => <span key={e.id} className="pn-chip">{e.size ? <i>{e.size}</i> : null}<b>{e.text}</b>{(e.qty || 1) > 1 ? <i>×{e.qty}</i> : null}</span>)}
+    </div>
+  );
+}
+/** the name sheet: a table per garment (size, name, a box to tick when `check`), two columns */
+export function NameSheet({ blocks, rest, check }: { blocks: NameBlock[]; rest?: string[]; check?: boolean }) {
+  return (
+    <>
+      <div className="pn-cols" data-notranslate>
+        {blocks.map((b) => (
+          <table key={b.key} className="pn-tb">
+            <thead>
+              <tr><th colSpan={check ? 3 : 2}><div className="pn-gh"><b>{[b.style, b.color].filter(Boolean).join(" · ")}</b><span>{b.rows.reduce((a, r) => a + r.qty, 0)} name{b.rows.length === 1 && b.rows[0].qty === 1 ? "" : "s"} · {b.loc}</span></div>{b.garment && <div className="pn-gn">{b.garment}</div>}</th></tr>
+              <tr><th className="pn-z">Size</th><th>Name</th>{check && <th className="pn-ck">Sewn</th>}</tr>
+            </thead>
+            <tbody>{b.rows.map((r) => <tr key={r.id}><td className="pn-z"><b>{r.size || "—"}</b></td><td><b>{r.text}</b>{r.qty > 1 ? <span className="pn-q"> ×{r.qty}</span> : null}</td>{check && <td className="pn-ck"><span className="pn-box" /></td>}</tr>)}</tbody>
+          </table>
+        ))}
+      </div>
+      {rest && rest.length > 0 && <div className="pn-rest"><b>No name (logo only):</b> {rest.join("  ·  ")}</div>}
+    </>
+  );
+}

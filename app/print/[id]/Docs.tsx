@@ -26,7 +26,7 @@ import { inkShort, threadShort } from "@/lib/inkShort";
 import { isRelabel, setFor, type NeckLabelSet } from "@/lib/neckLabels";
 import { Fragment, type ReactNode } from "react";
 import DstPicture from "@/components/DstPicture";
-import RosterTable, { PersTable, rosterRows } from "@/components/RosterTable";
+import RosterTable, { NameSheet, PersChips, PersTable, nameBlocks, namePages, noNames, rosterRows } from "@/components/RosterTable";
 import { PrintThumb } from "@/components/LogoThumb";
 /** what a customer reads for a visual-only print (Oct 20, Nick: "the customer would only see the mockup, a dumb mockup") */
 const MATCH_PREV = "Printed to match your previous order";
@@ -286,7 +286,8 @@ function VersionWorkOrder({ p, vp }: { p: WoProps; vp: Version[] }) {
     const last = vi === vp.length - 1;
     return pageSplit(v.items, (x) => compactH(groups[x.gi], x.l), (x, prev) => (!prev || prev.spot !== x.spot ? 0.45 : 0), WO_ROOM - 1.15 - 2.35 - 0.45 - (last ? notesH : 0), WO_ROOM - 0.75 - 0.45 - (last ? notesH : 0));
   });
-  const nV = plans.reduce((a, x) => a + x.length, 0), total = nV + Math.ceil(vp.length / 2);
+  const vBlocks = nameBlocks(groups), vPages = namePages(vBlocks), vRest = vBlocks.length ? noNames(groups) : [];
+  const nV = plans.reduce((a, x) => a + x.length, 0), total = nV + Math.ceil(vp.length / 2) + vPages.length;
   const starts: number[] = [];
   plans.reduce((a, x, i) => { starts[i] = a; return a + x.length; }, 1);
   const cuPage = (vi: number) => nV + 1 + Math.floor(vi / 2);
@@ -377,6 +378,14 @@ function VersionWorkOrder({ p, vp }: { p: WoProps; vp: Version[] }) {
       {vp.map((v, vi) => (vi % 2 ? null : vp[vi + 1]
         ? <section key={"cu" + vi} className="sheet cu-pair">{cu(v, vi, true)}{cu(vp[vi + 1], vi, true)}<div className="foot"><span>{footL}</span><span>Page {cuPage(vi)} of {total}</span></div></section>
         : <div key={"cu" + vi} style={{ display: "contents" }}>{cu(v, vi, false)}</div>))}
+      {vPages.map((blocks, i) => (
+        <section className="sheet wo1 wo-names" key={"names" + i}>
+          <div className="p2h"><div className="t disp">{o.nickname} · #{o.number}</div><div className="r">Name sheet{vPages.length > 1 ? ` ${i + 1} of ${vPages.length}` : ""}</div></div>
+          <h2>Personalization: {vBlocks.reduce((a, b) => a + b.rows.reduce((c, r) => c + r.qty, 0), 0)} names</h2>
+          <NameSheet blocks={blocks} rest={i === vPages.length - 1 ? vRest : []} check />
+          <div className="foot"><span>{footL}</span><span>Page {total - vPages.length + i + 1} of {total}</span></div>
+        </section>
+      ))}
     </>
   );
 }
@@ -390,6 +399,7 @@ function CartWorkOrder(p0: WoProps) {
   // screen, but… without the pricing"): the whole job first, every group as a card (its number and name, its picture,
   // its prints, its garments under their colorways and spots, a box to write each count in), as many pages as it takes
   // and never a group cut in half unless it's longer than a page; then each group's mockups big and its close-ups
+  const fullFirst = new Map<number, number>();
   const plans = groups.map((g, gi) => {
     // grouped by colorway (Nov 10, Amanda: "group the garments on the work order… group A and then list the garments,
     // and group B…"), and inside a colorway by the spot it sews (a location change, lib/spotChange.ts), A first
@@ -761,8 +771,15 @@ function FullWorkOrder(p0: WoProps) {
       const room1 = WO_ROOM - 1.85 - (g.description?.trim() ? 0.25 + Math.ceil(g.description.trim().length / 110) * 0.2 : 0)
         - Math.max(1.7, 0.35 + sheets0 * 0.62) - 0.95 - notesH;
       for (const ls of compactPages(g, lines, p.designs, room1, WO_ROOM - 1.7)) more.push(ls);
-    } else for (let i = WO_FIRST; i < lines.length; i += 10) more.push(lines.slice(i, i + 10));
-    const firstLs = compact ? more.shift() || [] : lines.slice(0, WO_FIRST);
+    } else {
+      // a garment with its names under it takes more room: about a row more for every 9 names
+      const wt = (l: (typeof lines)[number]) => 1 + Math.ceil(persOf(l).length / 9) * 0.6;
+      let i = 0, w = 0;
+      while (i < lines.length && (i === 0 || w + wt(lines[i]) <= WO_FIRST)) { w += wt(lines[i]); i++; }
+      fullFirst.set(gi, i);
+      while (i < lines.length) { const ls: typeof lines = []; let u = 0; while (i < lines.length && (!ls.length || u + wt(lines[i]) <= 10)) { u += wt(lines[i]); ls.push(lines[i]); i++; } more.push(ls); }
+    }
+    const firstLs = compact ? more.shift() || [] : lines.slice(0, fullFirst.get(gi) ?? WO_FIRST);
     const firstN = firstLs.length;
     // only the customer's own transfers (Oct 27, Nick: "you need really just two, a count in and then… the mock-up large,
     // for placement"): one placement page, no press sheets
@@ -789,7 +806,9 @@ function FullWorkOrder(p0: WoProps) {
     const printPages = allSup || theirSeps ? 0 : Math.ceil(sheetsOf(g, p.designs).length / 2);
     return { lines, noteParts, longNotes, more, mk, firstMk, notesPage, vars, allSup, theirSeps, compact, firstN, n: 1 + more.length + mk.length + (notesPage ? 1 : 0) + printPages };
   });
-  const total = plans.reduce((a, x) => a + x.n, 0);
+  // the name sheet (every name by garment and size, a box to tick as it's sewn) after everything else
+  const nBlocks = nameBlocks(groups), nPages = namePages(nBlocks), nRest = nBlocks.length ? noNames(groups) : [];
+  const total = plans.reduce((a, x) => a + x.n, 0) + nPages.length;
   const starts: number[] = [];
   plans.reduce((a, x, i) => { starts[i] = a; return a + x.n; }, 1);
   const who = [cust.company, cust.name && cust.name !== cust.company ? cust.name : "", o.po_number ? `PO ${o.po_number}` : ""].filter(Boolean) as string[];
@@ -892,6 +911,7 @@ function FullWorkOrder(p0: WoProps) {
                 {o.rush && <span className="flag rush">RUSH</span>}
                 {o.priority && <span className="flag prio">HIGH PRIORITY{o.priority_note ? ` · ${o.priority_note.toUpperCase()}` : ""}</span>}
                 {groups.length > 1 && <span className="flag grp">{(g.name || `Group ${gi + 1}`).toUpperCase()}</span>}
+                {(() => { const n = g.lines.filter((l) => lineQty(l) > 0).reduce((a, l) => a + persOf(l).reduce((b, e) => b + (e.qty || 1), 0), 0); return n > 0 ? <span className="flag pers">PERSONALIZATION · {n} NAME{n === 1 ? "" : "S"} · SEE NAME SHEET</span> : null; })()}
                 {gc?.wholesale && <span className="flag cs">CUSTOMER SUPPLIED GOODS</span>}
                 {p.sampleFirst?.[g.id] && <span className="flag cs">PRE-PRODUCTION SAMPLE</span>}
                 {g.imprints.some((d) => d.supplied) && <span className="flag cs">CUSTOMER SUPPLIED TRANSFERS</span>}
@@ -1038,6 +1058,14 @@ function FullWorkOrder(p0: WoProps) {
           </div>
         );
       })}
+      {nPages.map((blocks, i) => (
+        <section className="sheet wo1 wo-names" key={"names" + i}>
+          <div className="p2h"><div className="t disp">{o.nickname} · #{o.number}</div><div className="r">Name sheet{nPages.length > 1 ? ` ${i + 1} of ${nPages.length}` : ""}</div></div>
+          <h2>Personalization: {nBlocks.reduce((a, b) => a + b.rows.reduce((c, r) => c + r.qty, 0), 0)} names</h2>
+          <NameSheet blocks={blocks} rest={i === nPages.length - 1 ? nRest : []} check />
+          <div className="foot"><span>{footL}</span><span>Page {total - nPages.length + i + 1} of {total}</span></div>
+        </section>
+      ))}
     </>
   );
 }
@@ -1177,9 +1205,8 @@ function LineRow({ l, sizes, hex, single, colorHexes, cw = [], spots = [], at = 
           : spots.length > 0 && <div className="lnote w2-spot"><b>Location change:</b> {spots.join(", ")}</div>}
         {l.shopUse ? <div className="lnote"><b>{l.extrasPrint === false ? "Ours, not printed" : "Ours, printed"}</b> (not on the customer&apos;s invoice)</div> : l.extras && <div className="lnote"><b>{l.extrasPrint === false ? "Not printed extras" : "Printed extras"}</b>{l.extrasFree === false ? "" : " (no charge)"}</div>}
         {l.note?.trim() && <div className="lnote">{l.note.trim()}</div>}
-        {pers.length > 0
-          ? <div className="lnote"><b>Personalization:</b> {pers.reduce((a, e) => a + (e.qty || 1), 0)} names ({SIZES.map((z) => [z, pers.filter((e) => e.size === z).reduce((a, e) => a + (e.qty || 1), 0)] as const).filter(([, n]) => n).map(([z, n]) => `${z} ${n}`).join(", ")}) on the {pers[0].loc || "Right Chest"}: each one is listed under this group</div>
-          : pers.map((e) => <div key={e.id} className="lnote"><b>Personalization:</b> {e.text}{e.size ? ` · ${e.size}` : ""} · {e.qty} · {e.loc || "Right Chest"}</div>)}
+        {pers.length > 0 && <div className="lnote pn-note"><b>Personalization · {pers[0].loc || "Right Chest"}:</b> {pers.reduce((a, e) => a + (e.qty || 1), 0)} name{pers.length === 1 ? "" : "s"}, by size (on the name sheet too)</div>}
+        <PersChips l={l} />
       </td>
       {sizes.map((z) => { const n = l.sizes?.[z as keyof typeof l.sizes]; return <td key={z} className="sz">{n ? <><b>{n}</b><i /></> : null}</td>; })}
       <td className="sz tot"><b>{q}</b><i /></td>
@@ -1434,7 +1461,9 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
   // (Nick, Nov 24 2026, #50225: "it just needs to show to the customer somehow that we're doing that")
   // (and one for each effect ink: glow in the dark beside blacklight, Nick Nov 25 2026)
   const effsOf = (g: Group): EffectInk[] => (g.sample?.follows ? [] : [...new Map(g.imprints.filter((d) => !d.visualOnly).flatMap((d) => effectsOn(d)).map((e) => [e.key, e])).values()]);
-  const total = plan.reduce((a, x, gi) => a + 1 + x.extra.length + x.prints + effsOf(groups[gi]).length, 0);
+  // the names for the customer to check, by garment and size (Amanda, Dec 7 2026, #40415)
+  const pBlocks = nameBlocks(groups.filter((g) => !g.sample?.follows)), pPages = namePages(pBlocks), pRest = pBlocks.length ? noNames(groups) : [];
+  const total = plan.reduce((a, x, gi) => a + 1 + x.extra.length + x.prints + effsOf(groups[gi]).length, 0) + pPages.length;
   let page = 0;
   const foot = () => { page++; return <div className="foot"><span>Art proof{p.version ? ` v${p.version}` : ""} · #{o.number} {o.nickname}{who ? ` · ${who}` : ""}</span><span>Page {page} of {total}</span></div>; };
   /** one print's line under a mockup: on the cover every garment's sizes (adult and youth); on a garment's own page, the
@@ -1569,6 +1598,14 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
           </div>
         );
       })}
+      {pPages.map((blocks, i) => (
+        <section className="sheet pf pf-names" key={"names" + i}>
+          <div className="p2h"><div className="t disp">Names to check{pPages.length > 1 ? ` · ${i + 1} of ${pPages.length}` : ""}</div><div className="r">#{o.number} · {o.nickname}</div></div>
+          {i === 0 && <p className="pn-intro">Every name we&apos;ll put on your garments, by garment and size. Please check each one before you approve, and tell us if anything needs to change.</p>}
+          <NameSheet blocks={blocks} rest={i === pPages.length - 1 ? pRest : []} />
+          {foot()}
+        </section>
+      ))}
     </>
   );
 }

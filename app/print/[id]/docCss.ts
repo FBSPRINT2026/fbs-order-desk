@@ -39,6 +39,27 @@ html,body,.pdoc,.pdoc *{-webkit-text-size-adjust:100%!important;text-size-adjust
 .pdoc .flag.pv{background:#fff4e0;color:#8a5a00;border:1.5px solid var(--orange)}
 .pdoc .flag.rush{background:#fdeceb;color:#b3261e;border:1.5px solid var(--salmon)}
 .pdoc .flag.prio{background:#f1ecfb;color:#5b3fa8;border:1.5px solid #8e72d6}
+/* personalization (Amanda, Dec 7 2026, #40415): the flag, the names under each garment, the name sheet / names to check */
+.pdoc .flag.pers{background:#f1ecfb;color:#5b3fa8;border:1.5px solid #6d3fd6}
+.pdoc .pn-note{color:#5b3fa8}
+.pdoc .pn-chips{display:flex;flex-wrap:wrap;gap:2px 4px;margin:2px 0 1px}
+.pdoc .pn-chip{display:inline-flex;gap:4px;align-items:baseline;border:1px solid #c9bdf0;border-radius:4px;padding:0 5px;font-size:8.5pt;line-height:1.35;white-space:nowrap}
+.pdoc .pn-chip i{font-style:normal;color:#5b3fa8;font-weight:800;font-size:7.5pt}
+.pdoc .pn-cols{columns:2;column-gap:.3in}
+.pdoc .pn-tb{width:100%;border-collapse:collapse;break-inside:avoid;margin:0 0 .14in;font-size:10pt}
+.pdoc .pn-tb th{text-align:left;font-size:7.5pt;text-transform:uppercase;letter-spacing:.05em;color:#667085;padding:2px 4px;border-bottom:1px solid #d5d9e0;font-weight:700}
+.pdoc .pn-tb thead tr:first-child th{text-transform:none;letter-spacing:0;color:inherit;border-bottom:1.5px solid #141D2B;padding:2px 0 3px}
+.pdoc .pn-gh{display:flex;justify-content:space-between;gap:8px;font-size:10pt}
+.pdoc .pn-gh span{color:#667085;font-weight:600;font-size:8.5pt;white-space:nowrap}
+.pdoc .pn-gn{color:#667085;font-weight:400;font-size:8pt}
+.pdoc .pn-tb td{padding:2px 4px;border-bottom:1px solid #eceff3}
+.pdoc .pn-z{width:.5in;white-space:nowrap}
+.pdoc .pn-ck{width:.45in;text-align:center}
+.pdoc .pn-box{display:inline-block;width:11px;height:11px;border:1.3px solid #141D2B;border-radius:2px}
+.pdoc .pn-q{color:#667085;font-weight:600}
+.pdoc .pn-rest{margin-top:.1in;padding:6px 10px;border:1px solid #f0b45a;background:#fff6e5;border-radius:6px;font-size:9.5pt}
+.pdoc .pn-intro{margin:6px 0 12px;font-size:10pt;color:#344054}
+.pdoc .wo-names h2,.pdoc .pf-names h2{margin:.08in 0 .1in}
 .pdoc .flag.grp{background:#f2f4f7;color:var(--ink2);border:1.5px solid var(--line)}
 .pdoc .due{border:3px solid var(--ink);border-radius:10px;padding:8px 14px;text-align:center;min-width:1.9in}
 .pdoc .due .d{font-size:24pt;line-height:1.05;white-space:nowrap}
