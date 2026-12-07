@@ -237,8 +237,12 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   First day posted Dec 7: 16 rows on Capital One.
   **Hit Update first** (Nick, Dec 7: "hitting that update button brings in the transactions for the day"):
   bank_feed_sync for all four banks, wait until done, then review.
-  **It runs by itself every morning at 7:43 Central** (scheduled task "Daily bank feed", set up Dec 7): posts what it's
-  sure of, puts the rest on Bank Feed Picks and messages Nick "I wasn't sure about these… what should I do with them?".
+  **Morning bank recap, 7:43 Central every day** (scheduled task "Morning bank recap"; Nick, Dec 7: "here's the morning
+  recap from QuickBooks… the ones you know, so if I have to edit them I can… all in one motion"): presses Update, then
+  puts EVERY pending row on the recap page (same page, claude.ai/artifact/A29W8VLQDpHoEQK6iT9b9m): status "known"
+  (with its category, editable) or "need" (no history), Stax batches as kind "stax_batch" with payment_ids; posts
+  nothing; messages Nick the list. Nick changes what's wrong and presses Approve all (status "approved"); then the
+  approved rows get posted (status "posted") and his changes (changed_by_nick) become rules here.
 - **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
   later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;
   contractor checks only with Nick's OK.
