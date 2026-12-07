@@ -382,7 +382,7 @@ function VersionWorkOrder({ p, vp }: { p: WoProps; vp: Version[] }) {
         <section className="sheet wo1 wo-names" key={"names" + i}>
           <div className="p2h"><div className="t disp">{o.nickname} · #{o.number}</div><div className="r">Name sheet{vPages.length > 1 ? ` ${i + 1} of ${vPages.length}` : ""}</div></div>
           <h2>Personalization: {vBlocks.reduce((a, b) => a + b.rows.reduce((c, r) => c + r.qty, 0), 0)} names</h2>
-          <NameSheet blocks={blocks} rest={i === vPages.length - 1 ? vRest : []} check />
+          <NameSheet cols={blocks} rest={i === vPages.length - 1 ? vRest : []} check />
           <div className="foot"><span>{footL}</span><span>Page {total - vPages.length + i + 1} of {total}</span></div>
         </section>
       ))}
@@ -1063,7 +1063,7 @@ function FullWorkOrder(p0: WoProps) {
         <section className="sheet wo1 wo-names" key={"names" + i}>
           <div className="p2h"><div className="t disp">{o.nickname} · #{o.number}</div><div className="r">Name sheet{nPages.length > 1 ? ` ${i + 1} of ${nPages.length}` : ""}</div></div>
           <h2>Personalization: {nBlocks.reduce((a, b) => a + b.rows.reduce((c, r) => c + r.qty, 0), 0)} names</h2>
-          <NameSheet blocks={blocks} rest={i === nPages.length - 1 ? nRest : []} check />
+          <NameSheet cols={blocks} rest={i === nPages.length - 1 ? nRest : []} check />
           <div className="foot"><span>{footL}</span><span>Page {total - nPages.length + i + 1} of {total}</span></div>
         </section>
       ))}
@@ -1603,7 +1603,7 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
         <section className="sheet pf pf-names" key={"names" + i}>
           <div className="p2h"><div className="t disp">Names to check{pPages.length > 1 ? ` · ${i + 1} of ${pPages.length}` : ""}</div><div className="r">#{o.number} · {o.nickname}</div></div>
           {i === 0 && <p className="pn-intro">Every name we&apos;ll put on your garments, by garment and size. Please check each one before you approve, and tell us if anything needs to change.</p>}
-          <NameSheet blocks={blocks} rest={i === pPages.length - 1 ? pRest : []} />
+          <NameSheet cols={blocks} rest={i === pPages.length - 1 ? pRest : []} />
           {foot()}
         </section>
       ))}

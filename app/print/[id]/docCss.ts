@@ -45,7 +45,7 @@ html,body,.pdoc,.pdoc *{-webkit-text-size-adjust:100%!important;text-size-adjust
 .pdoc .pn-chips{display:flex;flex-wrap:wrap;gap:2px 4px;margin:2px 0 1px}
 .pdoc .pn-chip{display:inline-flex;gap:4px;align-items:baseline;border:1px solid #c9bdf0;border-radius:4px;padding:0 5px;font-size:8.5pt;line-height:1.35;white-space:nowrap}
 .pdoc .pn-chip i{font-style:normal;color:#5b3fa8;font-weight:800;font-size:7.5pt}
-.pdoc .pn-cols{columns:2;column-gap:.3in}
+.pdoc .pn-cols{display:grid;grid-template-columns:1fr 1fr;column-gap:.3in;align-items:start}
 .pdoc .pn-tb{width:100%;border-collapse:collapse;break-inside:avoid;margin:0 0 .14in;font-size:10pt}
 .pdoc .pn-tb th{text-align:left;font-size:7.5pt;text-transform:uppercase;letter-spacing:.05em;color:#667085;padding:2px 4px;border-bottom:1px solid #d5d9e0;font-weight:700}
 .pdoc .pn-tb thead tr:first-child th{text-transform:none;letter-spacing:0;color:inherit;border-bottom:1.5px solid #141D2B;padding:2px 0 3px}

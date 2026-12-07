@@ -983,3 +983,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 10:06am · 1.3.1239 · Nick · A/R report customers A to Z
 - Dec 7 10:11am · 1.3.1241 · Amanda · Fix: full work orders failed to print
 - Dec 7 10:14am · 1.3.1242 · Nick · Memory: open Chrome on nm-ai-pc myself when it's closed
+- Dec 7 10:28am · 1.3.1244 · Amanda · Name sheet: laid out in two real columns a page, a long list carries on in the next column (cont.), so no name runs off the bottom of a printed page

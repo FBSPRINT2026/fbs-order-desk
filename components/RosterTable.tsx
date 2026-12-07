@@ -64,7 +64,7 @@ export function PersTable({ lines, className }: { lines: GLine[]; className?: st
  * by garment and size: under each garment on the work order (PersChips), and a name sheet (NameSheet) on its own page:
  * a box to tick as each is sewn on the work order, a plain list for the customer to check on the proof. */
 export type NameRow = { id: string; size: string; text: string; qty: number };
-export type NameBlock = { key: string; style: string; garment: string; color: string; loc: string; rows: NameRow[] };
+export type NameBlock = { key: string; style: string; garment: string; color: string; loc: string; rows: NameRow[]; /** carried on from the column before */ cont?: boolean };
 const sizeAt = (z: string) => { const i = (SIZES as readonly string[]).indexOf(z); return i < 0 ? 999 : i; };
 const pcsOf = (l: GLine) => Object.values(l.sizes || {}).reduce((a: number, n) => a + (+(n || 0)), 0);
 
@@ -83,17 +83,28 @@ export function noNames(groups: { lines: GLine[] }[]): string[] {
   return groups.flatMap((g) => (g.lines || []).filter((l) => pcsOf(l) > 0 && !persOf(l).length).map((l) =>
     [l.style, l.color, SIZES.filter((z) => +(l.sizes?.[z] || 0) > 0).map((z) => `${z} ${l.sizes?.[z]}`).join(" ") || `${pcsOf(l)}`].filter(Boolean).join(" · ")));
 }
-/** the name sheet's pages: whole garments to a page, about `room` rows a page (two columns) */
-export function namePages(blocks: NameBlock[], room = 84): NameBlock[][] {
-  const out: NameBlock[][] = [];
+/** the name sheet's pages: two columns a page, each holding about `room` rows; a garment never splits unless it's longer
+ *  than a column, then it carries on in the next one ("cont."). Laid out here, not by CSS columns, so nothing runs off
+ *  the bottom of a printed page (Amanda, Dec 7 2026: #40415's J327 names were cut off) */
+export function namePages(blocks: NameBlock[], room = 34): NameBlock[][][] {
+  const cols: NameBlock[][] = [];
   let cur: NameBlock[] = [], used = 0;
+  const push = () => { if (cur.length) cols.push(cur); cur = []; used = 0; };
   for (const b of blocks) {
-    const h = b.rows.length + 3;
-    if (cur.length && used + h > room) { out.push(cur); cur = []; used = 0; }
-    cur.push(b); used += h;
+    let rows = b.rows, part = 0;
+    while (rows.length) {
+      const head = 3, fit = Math.max(1, room - used - head);
+      if (cur.length && rows.length > fit && rows.length + head <= room) { push(); continue; }
+      const take = rows.slice(0, room - used - head > 0 ? room - used - head : rows.length);
+      cur.push({ ...b, key: `${b.key}:${part}`, rows: take, cont: part > 0 } as NameBlock);
+      used += take.length + head; rows = rows.slice(take.length); part++;
+      if (rows.length || used >= room - 4) push();
+    }
   }
-  if (cur.length) out.push(cur);
-  return out;
+  push();
+  const pages: NameBlock[][][] = [];
+  for (let i = 0; i < cols.length; i += 2) pages.push(cols.slice(i, i + 2));
+  return pages;
 }
 /** a garment's names under it on the work order, by size: "L SMALLS · 2XL THURMAN" */
 export function PersChips({ l }: { l: GLine }) {
@@ -106,18 +117,22 @@ export function PersChips({ l }: { l: GLine }) {
   );
 }
 /** the name sheet: a table per garment (size, name, a box to tick when `check`), two columns */
-export function NameSheet({ blocks, rest, check }: { blocks: NameBlock[]; rest?: string[]; check?: boolean }) {
+export function NameSheet({ cols, rest, check }: { cols: NameBlock[][]; rest?: string[]; check?: boolean }) {
   return (
     <>
       <div className="pn-cols" data-notranslate>
-        {blocks.map((b) => (
-          <table key={b.key} className="pn-tb">
-            <thead>
-              <tr><th colSpan={check ? 3 : 2}><div className="pn-gh"><b>{[b.style, b.color].filter(Boolean).join(" · ")}</b><span>{b.rows.reduce((a, r) => a + r.qty, 0)} name{b.rows.length === 1 && b.rows[0].qty === 1 ? "" : "s"} · {b.loc}</span></div>{b.garment && <div className="pn-gn">{b.garment}</div>}</th></tr>
-              <tr><th className="pn-z">Size</th><th>Name</th>{check && <th className="pn-ck">Sewn</th>}</tr>
-            </thead>
-            <tbody>{b.rows.map((r) => <tr key={r.id}><td className="pn-z"><b>{r.size || "—"}</b></td><td><b>{r.text}</b>{r.qty > 1 ? <span className="pn-q"> ×{r.qty}</span> : null}</td>{check && <td className="pn-ck"><span className="pn-box" /></td>}</tr>)}</tbody>
-          </table>
+        {[0, 1].map((ci) => (
+          <div key={ci} className="pn-col">
+            {(cols[ci] || []).map((b) => (
+              <table key={b.key} className="pn-tb">
+                <thead>
+                  <tr><th colSpan={check ? 3 : 2}><div className="pn-gh"><b>{[b.style, b.color].filter(Boolean).join(" · ")}{b.cont ? " (cont.)" : ""}</b><span>{b.loc}</span></div>{b.garment && !b.cont && <div className="pn-gn">{b.garment}</div>}</th></tr>
+                  <tr><th className="pn-z">Size</th><th>Name</th>{check && <th className="pn-ck">Sewn</th>}</tr>
+                </thead>
+                <tbody>{b.rows.map((r) => <tr key={r.id}><td className="pn-z"><b>{r.size || "—"}</b></td><td><b>{r.text}</b>{r.qty > 1 ? <span className="pn-q"> ×{r.qty}</span> : null}</td>{check && <td className="pn-ck"><span className="pn-box" /></td>}</tr>)}</tbody>
+              </table>
+            ))}
+          </div>
         ))}
       </div>
       {rest && rest.length > 0 && <div className="pn-rest"><b>No name (logo only):</b> {rest.join("  ·  ")}</div>}
