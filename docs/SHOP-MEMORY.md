@@ -224,6 +224,14 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   - **Stax deposits** into BofA are a day's card payments batched (Dec 4 $3,683.71 = Cedar Promos' 23 card payments of
     Dec 3); match them to those payments in Undeposited Funds, never categorize to one customer as QuickBooks guesses.
   - Checks to the crew match the Payroll Center's contractor checks; Stax fees out = Credit Card Processing.
+  - **Amazon has two accounts:** nicholas@fbsprint.com (mail the portal reads) and **nick@fbsprint.com** (Amazon
+    Business; Nick is setting it to forward to nicholas@). Card charges match the "Shipped:" emails' totals; one charge
+    can be two shipments together (Dec 5 $938.58 = mini PCs $881.60 + KVM switch $56.98).
+  - **Nick picks categories in the "Bank Feed Picks" page** (claude.ai/artifact/A29W8VLQDpHoEQK6iT9b9m, Nick Dec 7:
+    "give me a little tool to drop down and select the category"): put each charge needing a pick in its `charges`
+    collection (doc id = the feed row id; date, card, amount, vendor, what, hint, status "need"); he picks and saves
+    (status "picked", category_id); read them with ArtifactData, post with bank_feed_categorize, set status "posted".
+    Its `config/categories` holds the category list (QuickBooks account ids).
   First day posted Dec 7: 16 rows on Capital One.
 - **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
   later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;

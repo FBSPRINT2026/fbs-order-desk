@@ -968,3 +968,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 9:13am · 1.3.1224 · Nick · Shop memory: use nm-ai-pc's Chrome
 - Dec 7 9:15am · 1.3.1225 · Nick · Shop memory: the daily bank feed routine
 - Dec 7 9:25am · 1.3.1226 · Amanda · Shop memory: NCM combined POs priced together, no underbase charge (Amanda, Dec 7)
+- Dec 7 9:30am · 1.3.1227 · Nick · Shop memory: Bank Feed Picks page and the two Amazon accounts
