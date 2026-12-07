@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { applyCal, type CalPoint } from "@/lib/draftpunk/tiltCal";
 
 /** the key as the last part of the address (/api/draftpunk/tilt/<key>) for apps that won't take a "?" in a URL */
 export async function takeReading(req: NextRequest, key: string) {
@@ -24,7 +25,10 @@ export async function takeReading(req: NextRequest, key: string) {
   // the brewer's newest brew set to this Tilt color
   const { data: brew } = await admin.from("dp_brews").select("id").eq("owner_id", brewer.user_id).eq("measured->>tiltColor", color).order("brewed_on", { ascending: false }).limit(1).maybeSingle();
   // Timepoint is an Excel date (days since 1899-12-30) in the phone's local time; the arrival time is close enough
-  const { error } = await admin.from("dp_readings").insert({ owner_id: brewer.user_id, brew_id: brew?.id || null, source: "tilt", color, sg, temp_f: Number.isFinite(temp) ? temp : null });
+  // DraftPunk's calibration for this Tilt, applied here (the Pico sends raw readings); the raw one is kept beside it
+  const { data: cal } = await admin.from("dp_tilt_cal").select("points").eq("owner_id", brewer.user_id).eq("color", color).maybeSingle();
+  const fixed = Math.round(applyCal((cal?.points || []) as CalPoint[], sg) * 10000) / 10000;
+  const { error } = await admin.from("dp_readings").insert({ owner_id: brewer.user_id, brew_id: brew?.id || null, source: "tilt", color, sg: fixed, raw_sg: sg, temp_f: Number.isFinite(temp) ? temp : null });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true, brew: brew?.id || null, result: "Data received" });
 }

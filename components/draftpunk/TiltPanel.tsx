@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { readAll } from "@/lib/readAll";
 import { abvOf, r1, sgFmt, spundPlan } from "@/lib/draftpunk/calc";
-import { tiltUrl } from "@/app/draftpunk/actions";
+import { tiltUrl, dpTiltCal, dpTiltCalibrate } from "@/app/draftpunk/actions";
+import { calText, type CalPoint } from "@/lib/draftpunk/tiltCal";
 import type { Recipe } from "@/lib/draftpunk/types";
 import { F, Win } from "./ui";
 
@@ -43,6 +44,18 @@ export default function TiltPanel({ brewId, r, og, color, chamberId, onColor }: 
   const [rows, setRows] = useState<Reading[]>([]);
   const [url, setUrl] = useState("");
   const [cham, setCham] = useState<CReading[]>([]);
+  // DraftPunk's own calibration for this Tilt color (the Pico sends raw readings; Nick, Dec 6 2026)
+  const [cal, setCal] = useState<CalPoint[]>([]);
+  const [real, setReal] = useState(""), [water, setWater] = useState(""), [calMsg, setCalMsg] = useState("");
+  const [tick, setTick] = useState(0);
+  useEffect(() => { if (color) dpTiltCal(color).then(setCal).catch(() => {}); else setCal([]); }, [color]);
+  const calibrate = async (realV: number, raw?: number) => {
+    if (!color) return;
+    setCalMsg("");
+    const res = await dpTiltCalibrate(brewId, color, realV, raw);
+    if (!res.ok) { setCalMsg(res.error); return; }
+    setCal(res.points); setReal(""); setWater(""); setTick((t) => t + 1);
+  };
   useEffect(() => {
     const load = () => {
       // a batch logs ~100 readings a day: read in pages (the database answers 1,000 rows at most per request)
@@ -53,7 +66,7 @@ export default function TiltPanel({ brewId, r, og, color, chamberId, onColor }: 
     load();
     const t = setInterval(load, 60000);
     return () => clearInterval(t);
-  }, [brewId, chamberId]);
+  }, [brewId, chamberId, tick]);
   const fg = 1 + ((og || 1.05) - 1) * (1 - 0.76);
   const warm = Math.max(...r.ferment.map((s) => s.tempF), 60);
   const sp = r.carb.method === "spund" ? spundPlan(fg, r.carb.vols, warm, r.carb.spundPts) : undefined;
@@ -80,6 +93,22 @@ export default function TiltPanel({ brewId, r, og, color, chamberId, onColor }: 
       <Chart rows={rows} capSg={sp?.capSg} fg={fg} cham={cham} />
       {rows.length > 1 && <p className="dp-dim" style={{ fontSize: 12 }}>Gravity in the beer color · grey: beer temp{cham.length ? " · green: chamber temp (dashed: setpoint)" : ""}</p>}
       {!rows.length && <p className="dp-dim">No readings yet.</p>}
+      {color && (
+        <details style={{ marginTop: 8 }} open={!cal.length && !!last}>
+          <summary className="dp-dim" style={{ cursor: "pointer" }}>Calibrate the {color.toLowerCase()} Tilt{cal.length ? ` · ${calText(cal)}` : " · not calibrated"}</summary>
+          <p className="dp-dim">Done here, not in the Tilt app: the Pico sends raw readings. Every reading from this Tilt is corrected as it comes in.</p>
+          <div className="dp-row">
+            <F label="It's really (OG, hydrometer)"><input inputMode="decimal" placeholder="1.050" value={real} onChange={(e) => setReal(e.target.value)} /></F>
+            <button type="button" className="dp-btn dp-go" disabled={!last || !(Number(real) > 0.98)} onClick={() => calibrate(Number(real))}>Set against the latest reading</button>
+          </div>
+          <div className="dp-row">
+            <F label="In plain water it read"><input inputMode="decimal" placeholder="0.998" value={water} onChange={(e) => setWater(e.target.value)} /></F>
+            <button type="button" className="dp-btn" disabled={!(Number(water) > 0.98)} onClick={() => calibrate(1.0, Number(water))}>Add the water point</button>
+            {cal.length > 0 && <button type="button" className="dp-btn" onClick={() => calibrate(0)}>Clear</button>}
+          </div>
+          {calMsg && <p className="dp-red">{calMsg}</p>}
+        </details>
+      )}
       <details style={{ marginTop: 8 }}>
         <summary className="dp-dim" style={{ cursor: "pointer" }}>Hook up your Tilt</summary>
         <p>In the Tilt app (or TiltPi): Logging → Cloud URL, paste your address, and set the interval (15 minutes is plenty). Then pick this brew&apos;s Tilt color above.</p>

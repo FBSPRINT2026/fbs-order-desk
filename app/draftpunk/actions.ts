@@ -222,3 +222,45 @@ export async function dpSyncTimerAlerts(brewId: string, alerts: { key: string; f
   if (keep.length) await admin.from("dp_timer_alerts").upsert(keep.map((a) => ({ owner_id: me.userId, email: me.email.toLowerCase(), brew_id: brewId, key: a.key, fire_at: new Date(a.fireAt).toISOString(), title: a.title.slice(0, 120), body: a.body.slice(0, 300), url: `/draftpunk/brews/${brewId}`, })), { onConflict: "brew_id,key", ignoreDuplicates: true });
   return { ok: true as const };
 }
+
+// ---------- Tilt calibration kept in DraftPunk (Nick, Dec 6 2026) ----------
+/** a Tilt color's calibration points */
+export async function dpTiltCal(color: string) {
+  const me = await getBrewer();
+  if (!me.userId) return [];
+  const { data } = await createAdminClient().from("dp_tilt_cal").select("points").eq("owner_id", me.userId).eq("color", color).maybeSingle();
+  return ((data?.points || []) as import("@/lib/draftpunk/tiltCal").CalPoint[]);
+}
+/**
+ * Calibrate a Tilt: what the liquid really is, against its raw reading (given, or this brew's latest from that Tilt).
+ * Every reading of that color on this brew is worked out again; readings on other brews stay as they were. real 0 clears.
+ */
+export async function dpTiltCalibrate(brewId: string, color: string, real: number, raw?: number) {
+  const { addPoint, applyCal } = await import("@/lib/draftpunk/tiltCal");
+  type CalPoint = import("@/lib/draftpunk/tiltCal").CalPoint;
+  const me = await getBrewer();
+  if (!me.userId) return { ok: false as const, error: "Sign in first" };
+  const admin = createAdminClient();
+  const { data: row } = await admin.from("dp_tilt_cal").select("points").eq("owner_id", me.userId).eq("color", color).maybeSingle();
+  let points = ((row?.points || []) as CalPoint[]);
+  if (real <= 0) points = [];
+  else {
+    let r = raw;
+    if (!r) {
+      const { data: last } = await admin.from("dp_readings").select("sg, raw_sg").eq("brew_id", brewId).eq("source", "tilt").eq("color", color).order("read_at", { ascending: false }).limit(1).maybeSingle();
+      r = last ? Number(last.raw_sg ?? last.sg) : undefined;
+    }
+    if (!r || r < 0.98 || r > 1.2) return { ok: false as const, error: "No reading from this Tilt yet to calibrate against" };
+    if (real < 0.98 || real > 1.2) return { ok: false as const, error: "That gravity doesn't look right" };
+    points = addPoint(points, { raw: r, real, at: new Date().toISOString() });
+  }
+  const { error } = await admin.from("dp_tilt_cal").upsert({ owner_id: me.userId, color, points, updated_at: new Date().toISOString() });
+  if (error) return { ok: false as const, error: error.message };
+  // this brew's readings from that Tilt, worked out again from their raw values
+  const { data: rs } = await admin.from("dp_readings").select("id, sg, raw_sg").eq("brew_id", brewId).eq("source", "tilt").eq("color", color).limit(1000);
+  for (const x of rs || []) {
+    const rawv = Number(x.raw_sg ?? x.sg);
+    await admin.from("dp_readings").update({ raw_sg: rawv, sg: Math.round(applyCal(points, rawv) * 10000) / 10000 }).eq("id", x.id);
+  }
+  return { ok: true as const, points };
+}
