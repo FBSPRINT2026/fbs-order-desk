@@ -200,10 +200,10 @@ export async function dpSavePushSub(sub: { endpoint: string; keys: { p256dh: str
   if (!me.userId || !me.email) return { ok: false as const, error: "Sign in first" };
   if (!/^https:\/\//.test(sub?.endpoint || "") || !sub.keys?.p256dh || !sub.keys?.auth) return { ok: false as const, error: "That browser didn't give a usable subscription." };
   const admin = createAdminClient();
-  const { error } = await admin.from("push_subs").upsert({ email: me.email.toLowerCase(), endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, device: device.slice(0, 80), last_error: null }, { onConflict: "endpoint" });
+  const { error } = await admin.from("push_subs").upsert({ email: me.email.toLowerCase(), endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, device: device.slice(0, 80), app: "draftpunk", last_error: null }, { onConflict: "endpoint" });
   if (error) return { ok: false as const, error: error.message };
   const { pushTo } = await import("@/lib/push");
-  await pushTo(admin, me.email, { title: "Draft Punk", body: "Timer alerts are on for this phone.", url: "/draftpunk", tag: "dp-test" });
+  await pushTo(admin, me.email, { title: "Draft Punk", body: "Timer alerts are on for this phone.", url: "/draftpunk", tag: "dp-test" }, "draftpunk");
   return { ok: true as const };
 }
 /** the brew's timers as they stand now: what's due and when; anything not listed (paused, done, ended) is dropped */

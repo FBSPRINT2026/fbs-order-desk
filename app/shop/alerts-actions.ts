@@ -33,7 +33,7 @@ export async function getAlerts() {
     const { admin, email, viewing } = await me();
     const [{ data: s }, { data: subs }, { data: al }, keys] = await Promise.all([
       admin.from("staff").select("name, role, away_on, away_since, alerts").ilike("email", email).maybeSingle(),
-      admin.from("push_subs").select("id, device, created_at, last_ok_at, last_error, endpoint").eq("email", email).order("created_at", { ascending: false }),
+      admin.from("push_subs").select("id, device, created_at, last_ok_at, last_error, endpoint").eq("email", email).eq("app", "portal").order("created_at", { ascending: false }),
       admin.from("alerts").select("id, kind, title, body, url, created_at, pushed_at, push_result").eq("owner", email).order("created_at", { ascending: false }).limit(120),
       vapidKeys(admin),
     ]);
@@ -73,7 +73,7 @@ export async function savePushSub(sub: { endpoint: string; keys: { p256dh: strin
     const { admin, email, viewing } = await me();
     if (viewing) return { ok: false as const, error: VIEW_NO };
     if (!/^https:\/\//.test(sub?.endpoint || "") || !sub.keys?.p256dh || !sub.keys?.auth) return { ok: false as const, error: "That browser didn't give a usable subscription." };
-    const { error } = await admin.from("push_subs").upsert({ email, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, device: device.slice(0, 80), last_error: null }, { onConflict: "endpoint" });
+    const { error } = await admin.from("push_subs").upsert({ email, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, device: device.slice(0, 80), app: "portal", last_error: null }, { onConflict: "endpoint" });
     if (error) return { ok: false as const, error: error.message };
     return { ok: true as const };
   } catch (e) { return fail(e); }

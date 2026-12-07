@@ -60,9 +60,12 @@ export function encryptFor(p256dh: string, auth: string, payload: Buffer, salt =
 export type PushMsg = { title: string; body: string; url?: string; tag?: string };
 type Sub = { id: string; endpoint: string; p256dh: string; auth: string };
 
-/** send one notification to every phone/computer a person turned alerts on for; dead subscriptions are dropped */
-export async function pushTo(admin: SupabaseClient, email: string, msg: PushMsg) {
-  const { data } = await admin.from("push_subs").select("id, endpoint, p256dh, auth").eq("email", email.toLowerCase());
+/** which home-screen app a subscription came from: shop alerts never show up as Draft Punk's, or the other way (Nick, Dec 7 2026) */
+export type PushApp = "portal" | "draftpunk";
+
+/** send one notification to every phone/computer a person turned alerts on for in that app; dead subscriptions are dropped */
+export async function pushTo(admin: SupabaseClient, email: string, msg: PushMsg, app: PushApp = "portal") {
+  const { data } = await admin.from("push_subs").select("id, endpoint, p256dh, auth").eq("email", email.toLowerCase()).eq("app", app);
   const subs = (data || []) as Sub[];
   if (!subs.length) return { sent: 0, devices: 0, errors: [] as string[] };
   const v = await vapidKeys(admin);

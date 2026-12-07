@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     // claim it first so two ticks never send it twice
     const { data: got } = await admin.from("dp_timer_alerts").update({ sent_at: new Date().toISOString() }).eq("id", a.id).is("sent_at", null).select("id");
     if (!got?.length) continue;
-    const r = await pushTo(admin, a.email, { title: a.title, body: a.body, url: a.url || "/draftpunk", tag: `dp-${a.key}` });
+    const r = await pushTo(admin, a.email, { title: a.title, body: a.body, url: a.url || "/draftpunk", tag: `dp-${a.key}` }, "draftpunk");
     sent += r.sent;
     await admin.from("dp_timer_alerts").update({ result: r.devices ? `${r.sent} of ${r.devices}${r.errors.length ? ` · ${r.errors[0]}` : ""}` : "no phone has alerts on" }).eq("id", a.id);
   }

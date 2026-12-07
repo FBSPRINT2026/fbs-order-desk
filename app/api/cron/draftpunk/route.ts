@@ -85,7 +85,7 @@ async function runGET(req: Request) {
       const link = `${SITE_URL}/draftpunk/brews/${b.id}`;
       if (to) await sendEmail({ to, subject: `DraftPunk: ${r.name}: ${fresh[0].text.slice(0, 60)}`, html: `<p><b>${esc(r.name)}</b></p><ul>${fresh.map((a) => `<li>${esc(a.text)}</li>`).join("")}</ul><p><a href="${link}">Open the brew log</a></p>` });
       // and the phone (Nick, Dec 7 2026: "set some alarms so that if something goes wrong, I'm alerted")
-      if (to) await pushTo(admin, to, { title: `${r.name}: ${fresh.length > 1 ? `${fresh.length} alarms` : "alarm"}`, body: fresh.map((a) => a.text).join(" · ").slice(0, 240), url: `/draftpunk/brews/${b.id}`, tag: `dp-alarm-${b.id}` }).catch(() => undefined);
+      if (to) await pushTo(admin, to, { title: `${r.name}: ${fresh.length > 1 ? `${fresh.length} alarms` : "alarm"}`, body: fresh.map((a) => a.text).join(" · ").slice(0, 240), url: `/draftpunk/brews/${b.id}`, tag: `dp-alarm-${b.id}` }, "draftpunk").catch(() => undefined);
       for (const a of fresh) { st.lastAlert = { ...(st.lastAlert || {}), [a.key]: now }; st.events = [{ at: now, text: `Alarm: ${a.text}` }, ...st.events].slice(0, 100); }
     }
     await admin.from("dp_brews").update({ measured: { ...m, autopilot: st, alarms: d.alarms, lastCheck: now } }).eq("id", b.id);
