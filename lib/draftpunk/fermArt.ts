@@ -70,7 +70,8 @@ export type ChamberCard = {
 const t1 = (n: number | null) => (n == null ? "--.-" : n.toFixed(1));
 
 function full(c: ChamberCard) {
-  const b = c.beer!, P = 18, W = CARD_W, R = 46, cx0 = 402, cy0 = 150, circ = 2 * Math.PI * R, segs = Math.max(1, b.steps.length), gap = segs > 1 ? 6 : 0;
+  const b = c.beer!, P = 18, W = CARD_W, R = 46, cx0 = 410, cy0 = 182, // centered in the room right of now/next (Nick, Dec 7 2026)
+    circ = 2 * Math.PI * R, segs = Math.max(1, b.steps.length), gap = segs > 1 ? 6 : 0;
   const arcs = b.steps.map((_, i) => { const len = circ / segs - gap, off = -(circ / segs) * i; return `<circle cx="${cx0}" cy="${cy0}" r="${R}" fill="none" stroke="${i < b.stage ? "#2f7d5a" : i === b.stage ? "#86c29e" : "#ece8e1"}" stroke-width="10" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${off}" transform="rotate(-90 ${cx0} ${cy0})"/>`; }).join("");
   const k = GROW[c.vessel];
   return `<rect x="1" y="1" width="${W - 2}" height="${CARD_H - 2}" rx="16" fill="var(--dp-card,#fff)" stroke="var(--dp-line,#d6dce1)" stroke-width="1.5"/>
