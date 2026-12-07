@@ -136,6 +136,7 @@ export const JOBS: JobDef[] = [
   { key: "corrections", label: "Overnight corrections review", what: "Gathers the day's AI corrections for review", quiet: 26 * 60 },
   { key: "sep-coach", label: "Separation coach", what: "The nightly separation lessons", quiet: 26 * 60 },
   { key: "backup", label: "Weekly Dropbox backup", what: "Copies the database and files to Dropbox every week", quiet: 8 * 24 * 60, check: backupProblem },
+  { key: "ar-report", label: "Daily A/R report", what: "Emails Amanda and Claudia QuickBooks' A/R aging every workday morning", quiet: 4 * 24 * 60 },
   { key: "job-health", label: "This health check", what: "Checks every background job every 15 minutes", quiet: 45 },
   // things that aren't our own runs: checked by what they produce
   { key: "scheduler", label: "Schedulers", what: "Vercel's and the database's timers that start every job above", noRuns: true, check: schedulerProblem },

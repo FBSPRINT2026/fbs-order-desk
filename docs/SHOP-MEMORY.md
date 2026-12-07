@@ -242,7 +242,13 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   puts EVERY pending row on the recap page (same page, claude.ai/artifact/A29W8VLQDpHoEQK6iT9b9m): status "known"
   (with its category, editable) or "need" (no history), Stax batches as kind "stax_batch" with payment_ids; posts
   nothing; messages Nick the list. Nick changes what's wrong and presses Approve all (status "approved"); then the
-  approved rows get posted (status "posted") and his changes (changed_by_nick) become rules here.
+  approved rows get posted (status "posted") and his changes (changed_by_nick) become rules here. Approve all posts
+  them itself through Nick's QuickBooks Labs connector (Stax batches of 20 payments or fewer matched too; bigger ones
+  and other matches are left for Claude).
+  **A/R report to Amanda and Claudia, workdays 9:30 Central** (Nick, Dec 7: "send Amanda and Claudia the AR report
+  every day after we sync"): the portal's own job (`lib/arReport.ts`, `/api/cron/ar-report`, pg_cron `ar-report-tick`,
+  migration 371): QuickBooks A/R Aging Summary as of today, in the email body, from nicholas@. Recipients/sender/off
+  in `settings.data.arReport` ({to, from, on}); `?preview=1` shows it without sending, `?force=1` resends today.
 - **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
   later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;
   contractor checks only with Nick's OK.
