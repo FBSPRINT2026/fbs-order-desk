@@ -70,7 +70,10 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   2027, Photoshop 2027, Excel, Dropbox. fbs-home-pc is Nick's home computer (used before Dec 5).
   **Two Chromes are connected to the Claude extension; always use nm-ai-pc's** ("Browser 2", deviceId
   b42b5cb2-0c23-4f0e-bb5a-a5d191eca745: select_browser it), never the one on the computer Nick is sitting at (Nick, Dec 7:
-  "why are you opening the browser here… wouldn't you be using NMAIPC"). Amazon is blocked for the browser tools. On it: never use "open app" on Outlook when
+  "why are you opening the browser here… wouldn't you be using NMAIPC"; its name can show as Browser 1 or 2, go by the
+  deviceId). **If nm-ai-pc's Chrome isn't connected, it's just closed: open Chrome there yourself with computer use and
+  keep going; it's already signed in to everything. Never ask Nick to sign in or open it** (Nick, Dec 7: "all you had to
+  do was open chrome… remember you have full computer access there"). Amazon is blocked for the browser tools. On it: never use "open app" on Outlook when
   it's already running (each call opens another Outlook window); click the one on the taskbar. Clipboard write is
   granted (long text pastes through it). DTF Dallas checkout is Amanda's Shop Pay, local pickup.
 
