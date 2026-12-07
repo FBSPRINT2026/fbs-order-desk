@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { arAging, arEmail, sendArReport } from "@/lib/arReport";
+import { arAging, arEmail, arPdf, sendArReport } from "@/lib/arReport";
 import { watched } from "@/lib/jobRunner";
 
 export const runtime = "nodejs";
@@ -17,6 +17,7 @@ async function runGET(req: Request) {
   if (req.headers.get("x-sync-token") !== (ps as { token: string } | null)?.token) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   const sp = new URL(req.url).searchParams;
   try {
+    if (sp.get("pdf") === "1") { const a = await arAging(admin); return a ? new NextResponse(new Uint8Array(await arPdf(a)), { headers: { "content-type": "application/pdf" } }) : NextResponse.json({ error: "QuickBooks isn't connected" }); }
     if (sp.get("preview") === "1") { const a = await arAging(admin); return a ? new NextResponse(arEmail(a, sp.get("note") || undefined).html, { headers: { "content-type": "text/html" } }) : NextResponse.json({ error: "QuickBooks isn't connected" }); }
     return NextResponse.json(await sendArReport(admin, sp.get("force") === "1", sp.get("note") || undefined));
   }

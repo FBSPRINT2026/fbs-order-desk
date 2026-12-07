@@ -247,7 +247,7 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   and other matches are left for Claude).
   **A/R report to Amanda and Claudia, workdays 9:30 Central** (Nick, Dec 7: "send Amanda and Claudia the AR report
   every day after we sync"): the portal's own job (`lib/arReport.ts`, `/api/cron/ar-report`, pg_cron `ar-report-tick`,
-  migration 371): QuickBooks A/R Aging Summary as of today, in the email body, from nicholas@. Recipients/sender/off
+  migration 371): QuickBooks A/R Aging Summary as of today, in the email body and as a PDF laid out like QuickBooks' own (`arPdf`; QuickBooks' connection gives only numbers, never its report PDFs), from nicholas@. Recipients/sender/off
   in `settings.data.arReport` ({to, from, on}); `?preview=1` shows it without sending, `?force=1` resends today.
 - **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
   later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;
