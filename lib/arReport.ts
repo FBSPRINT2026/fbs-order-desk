@@ -59,7 +59,7 @@ export function arEmail(a: ArReport, note?: string) {
 export async function arPdf(a: ArReport): Promise<Buffer> {
   const doc = await PDFDocument.create();
   const f = await doc.embedFont(StandardFonts.Helvetica), b = await doc.embedFont(StandardFonts.HelveticaBold);
-  const W = 792, H = 612, M = 36, nameW = 250, colW = (W - 2 * M - nameW) / a.cols.length;
+  const W = 612, H = 792, M = 36, nameW = 170, colW = (W - 2 * M - nameW) / a.cols.length;
   const day = new Date(a.asOf + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   const ink = rgb(0.11, 0.12, 0.15), gray = rgb(0.4, 0.42, 0.46), line = rgb(0.85, 0.86, 0.88);
   const amt = (v: number) => (Math.abs(v) > 0.004 ? money(v) : "");
