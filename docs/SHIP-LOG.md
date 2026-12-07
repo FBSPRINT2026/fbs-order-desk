@@ -964,3 +964,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 8:46am · 1.3.1220 · Nick · DraftPunk autopilot holds the beer, not the air: when the Tilt says the beer runs warm or cold of its step's temperature, the chamber goes a degree under or over it (at most one degree every 45 minutes, up to 6°F under or 3°F over, never on a crash), logged on the brew; a new step starts untrimmed
 - Dec 7 8:47am · 1.3.1221 · Nick · DraftPunk autopilot alarms also buzz the brewer's phone (push), beside the email: beer off its temperature, chamber off its setpoint, a quiet Tilt, a stalled fermentation, time to spund, a setpoint that couldn't be sent
 - Dec 7 9:06am · 1.3.1222 · Nick · Portal: the Proof step comes from proofs and sew-outs only; the order's approval is never the art's (embroidery jobs showed approved with a sew-out out)
+- Dec 7 9:11am · 1.3.1223 · Nick · Orders: going back to a request or quote clears the approval stamp (migration 370)

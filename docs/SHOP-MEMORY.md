@@ -262,8 +262,8 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Dec 7 (Nick: "they go to look at an embroidery order and it's already approved"): the portal read the order's approval
   (a PO, a quote OK, a request accepted) as the art's, and ignored sew-outs, so an embroidery job with a sew-out or
   proof out showed "approved". Now the Proof step comes only from proofs and sew-outs (`artState` in lib/portalJobs.ts);
-  "Order approved" is its own line. Going back to a quote should clear the approval stamp (migration 370, waiting on
-  Nick's OK for the database change).
+  "Order approved" is its own line. Going back to a request or quote clears the approval stamp (migration 370, a
+  database rule, applied Dec 7 with Nick's OK).
 
 - Dec 4: saved eLead #50309 as "Approved order" because Tina sent a PO — **a customer's PO isn't the proof approval**;
   when their PO asks for a proof, save it as a quote until it's approved (Approved also sends the invoice to QuickBooks).
