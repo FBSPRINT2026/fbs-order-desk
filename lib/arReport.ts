@@ -33,7 +33,7 @@ export function parseAging(r: Report, asOf: string): ArReport {
     }
   };
   walk(r.Rows?.Row);
-  lines.sort((a, b) => (b.cells[b.cells.length - 1] || 0) - (a.cells[a.cells.length - 1] || 0));
+  lines.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true })); // A to Z (Nick, Dec 7)
   return { asOf, cols, lines: lines.filter((l) => Math.abs(l.cells[l.cells.length - 1] || 0) > 0.004), total };
 }
 
