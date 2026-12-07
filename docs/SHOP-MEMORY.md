@@ -208,6 +208,19 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   Ground "Collect" (many rows have no shipper or recipient name, so don't filter on names); pick 4–6 weeks of invoices
   because rebills show up weeks after the ship date. In the FedEx download pick Excel + All columns. History: Florida overprint on PO 29053 → credit memo $3,786.29 →
   placeholder PO #29104 (1,702 pcs @ $1.30), shipped to stores as Walmart orders came in.
+- **Bank feed, every day (Nick, Dec 7 2026: "start logging the bank transactions every day… learn kind of what they
+  are"):** feeds on Capital One (Nick) card 99, Bank of America 137, BofA card, AMEX NEW. QuickBooks' suggested category
+  comes from past logs and is right almost always (Nick: "everything in there looks right, except… Amazon"): post those
+  as suggested. The tricks:
+  - **Amazon:** never take the suggestion; log each charge to the account the items really went to (need the order's
+    items: Amazon is blocked for the browser tools; ask Nick). Past Amazon went to Office Supplies, Supplies &
+    Materials - COGS, and FBS Portal Hosting / Subscriptions.
+  - **NM Payments** = Nick's personal (Walmart, eBay, golf, Home Depot sometimes). A suggestion of NM Payments on a
+    business-sounding vendor (L2 Blank Wholesale, Dec 4) gets asked about.
+  - **Stax deposits** into BofA are a day's card payments batched (Dec 4 $3,683.71 = Cedar Promos' 23 card payments of
+    Dec 3); match them to those payments in Undeposited Funds, never categorize to one customer as QuickBooks guesses.
+  - Checks to the crew match the Payroll Center's contractor checks; Stax fees out = Credit Card Processing.
+  First day posted Dec 7: 16 rows on Capital One.
 - **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
   later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;
   contractor checks only with Nick's OK.
