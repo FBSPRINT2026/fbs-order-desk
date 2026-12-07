@@ -987,3 +987,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 11:34am · 1.3.1245 · Nick · DraftPunk dashboard: chamber stage ring centered beside Now and Next
 - Dec 7 11:36am · 1.3.1246 · Nick · DraftPunk autopilot: tells you when to start harvesting CO2 and when to put the spunding valve on (once each, PSI kept under the fermenter's rating)
 - Dec 7 11:40am · 1.3.1247 · Nick · DraftPunk: harvest/spund alerts worded for Nick's keg-purge chain (fermenter → keg → spunding valve)
+- Dec 7 11:43am · 1.3.1248 · Amanda · Shop memory: how to process cart and AMS orders all the way, MEI colorways, read every PO page (Amanda, Dec 7)

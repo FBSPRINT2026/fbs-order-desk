@@ -306,6 +306,20 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **Dec 7 (Amanda): "process the cart orders and AMS helper orders" means finish every one, start to end, no
+  quote approval and no mockup step:** check each against its PO / cart PDF (sizes add up; no line doubled from the
+  supplier's confirmation, e.g. ST350LS "Forest" + "Forest Green"; PO notes like "use 24 XL from PO 43244 stock" go
+  in), AMS at the rate card on each line (helper tees/LS $1.35, hoodies $1.50, jackets/polos/other emb $3.75,
+  hats/beanies $4, shorts $3.25; setup included, pricing "All My Sons"), carts at the cart prices with the store's
+  logos on file linked (digitized, no digitizing charge; Cedar's transfers supplied at $1.50), then set **Approved**.
+  One order per PO / cart number: never make a second copy. The 6 AM "morning run" (Dec 4) left them as $0 quotes
+  with no logos and made 4 duplicates; don't rely on it until it's fixed.
+- **Dec 7 (Amanda, #50311): MEI logos keep their colorways.** Maroon / Off White (Madeira 1981 Carmine + Isacord 0670
+  Cream) on dark garments (red, black, navy, brown), Maroon / Black on light ones (white, light gray); the MEI Icon is
+  Maroon, 1 color. Set the print's colorway (and a colorway change for the other garment colors), never one thread
+  like Super White: the thumbnail and threads then match the cart mockup.
+- **Dec 7 (Amanda, #40415): read every page of a PO** (page 3 had 5 more garments) and check the piece total against
+  the supplier's confirmation.
 - Dec 7 (Nick: "they go to look at an embroidery order and it's already approved"): the portal read the order's approval
   (a PO, a quote OK, a request accepted) as the art's, and ignored sew-outs, so an embroidery job with a sew-out or
   proof out showed "approved". Now the Proof step comes only from proofs and sew-outs (`artState` in lib/portalJobs.ts);
