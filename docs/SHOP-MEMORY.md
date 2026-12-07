@@ -235,6 +235,8 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   - Nick's Amazon picks (Dec 7): shipping labels, markers, lighters and other shop consumables → Supplies & Materials -
     COGS; computers and computer gear → Office Expenses; phone cases / screen protectors → Office Supplies.
   First day posted Dec 7: 16 rows on Capital One.
+  **It runs by itself every morning at 7:43 Central** (scheduled task "Daily bank feed", set up Dec 7): posts what it's
+  sure of, puts the rest on Bank Feed Picks and messages Nick "I wasn't sure about these… what should I do with them?".
 - **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
   later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;
   contractor checks only with Nick's OK.
