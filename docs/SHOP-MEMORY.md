@@ -143,6 +143,10 @@ AD Exchange rebrand signage, $2,220.26 + tax).
   jackets/shorts $3.25 and headwear $3.75 — **Nick's call, still open**).
 - **AOC (Angels of Care)**: embroidery AOC logo $2.50; AOC PHH logo $8; IPEA/EAD tees 2/2 at 250+ $2.30; heat press
   decals $5–$6. The ClickUp task often states the approved price.
+- **New City Moving (NCM)**: separate POs for the same art (e.g. #50146 hoodies + #50176 tees, Chicago) are combined:
+  linked with Run together, every piece priced at the combined break, screens paid once on the first order (the other
+  order's screens waived as a setup adjustment). **No underbase charge**: price the colors only, not the extra
+  underbase color (4 colors front and back at 800 pcs = $2.70, not $3.10) (Amanda, Dec 7).
 
 **Tiger Blue** (cheer teams; Jorge): supplies **their own separations and visual mockups** (Dropbox); **$15 per screen,
 new or remake**; youth screens charged but youth + adult priced together at the group's break. Their work order shows
