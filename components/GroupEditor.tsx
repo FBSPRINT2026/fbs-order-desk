@@ -2282,7 +2282,7 @@ function ChangeTile({ d, url, color, hex, swap, sym, own, bg, caption, first }: 
   const pic = usePainted(own ? own.url : url, own ? { ...d, inkMap: undefined, inks: own.to } : d, own ? undefined : swap);
   const [zoom, setZoom] = useState(false);
   // a garment color printed as is: its close-up, no change mark
-  const plain = !own && !Object.keys(swap).length;
+  const plain = !Object.keys(swap).length && (!own || own.to === (d.inks || ""));
   return (
     <div className="pr-tw">
       <span className="pr-tc">{color}</span>
@@ -2368,13 +2368,15 @@ function PrintRow({ youth, shown, d, n, hex, mainBg, mainAt = 0, designs, urls, 
             {pic ? <img src={pic} alt="" /> : <span>No logo</span>}
           </button>
         );
-        // a color change: both close-ups side by side, each under its garment color (Oct 26, Nick)
+        // a color change: both close-ups side by side, each under its garment color (Oct 26, Nick); a garment color that
+        // prints as the print does shows the print's own colorway picture, never the logo's base art repainted (Amanda,
+        // Dec 7 2026, #50311: the MEI logo showed Maroon / Black on the red quarter-zip while it sews Maroon / Off White)
         if (!changes?.length || !cur) return main;
         return (
           <div className="pr-tiles">
-            {changes.slice(0, mainAt).map((c, k) => <ChangeTile key={c.color} first={k === 0} d={d} url={urls[cur.id] || ""} color={c.color} hex={c.hex} swap={c.swap} sym={sym} own={c.url && c.to ? { url: c.url, to: c.to } : undefined} bg={c.bg} caption={c.caption} />)}
+            {changes.slice(0, mainAt).map((c, k) => <ChangeTile key={c.color} first={k === 0} d={d} url={urls[cur.id] || ""} color={c.color} hex={c.hex} swap={c.swap} sym={sym} own={c.url && c.to ? { url: c.url, to: c.to } : !Object.keys(c.swap || {}).length && ownCw ? { url: ownCw, to: d.inks || "" } : undefined} bg={c.bg} caption={c.caption} />)}
             <div className="pr-tw"><span className="pr-tc">{color || "As printed"}</span><span className="pr-lw">{main}{mainBg}</span>{mainAt > 0 && sym ? <span className="pr-cc sym" title={changeWord(d.method)}><CcIcon /></span> : null}</div>
-            {changes.slice(mainAt).map((c) => <ChangeTile key={c.color} d={d} url={urls[cur.id] || ""} color={c.color} hex={c.hex} swap={c.swap} sym={sym} own={c.url && c.to ? { url: c.url, to: c.to } : undefined} bg={c.bg} caption={c.caption} />)}
+            {changes.slice(mainAt).map((c) => <ChangeTile key={c.color} d={d} url={urls[cur.id] || ""} color={c.color} hex={c.hex} swap={c.swap} sym={sym} own={c.url && c.to ? { url: c.url, to: c.to } : !Object.keys(c.swap || {}).length && ownCw ? { url: ownCw, to: d.inks || "" } : undefined} bg={c.bg} caption={c.caption} />)}
           </div>
         );
       })()}
