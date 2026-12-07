@@ -992,3 +992,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 11:59am · 1.3.1251 · Nick · Phone alerts kept to their own app: shop alerts only to the portal's home-screen app, Draft Punk timers and alarms only to Draft Punk's (migration 372)
 - Dec 7 1:18pm · 1.3.1252 · Nick · Receiving: inbound box labels (2x1) from each truck in the Shipments pane, numbered as boxes come in
 - Dec 7 1:29pm · 1.3.1253 · Nick · Receiving: Inbound labels (renamed), no box numbers: type how many and print, printing again just prints more
+- Dec 7 1:38pm · 1.3.1254 · Nick · Inbound labels are 3x1.5: INBOUND bar with the day, job #, customer and job name bigger

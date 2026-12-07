@@ -17,7 +17,7 @@ type Job = { number: string; name: string; customer: string };
 
 const post = (job: string) => fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "inbound", job }) })
   .then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => ({})) })).catch(() => ({ ok: false, j: { error: "Offline. Try again." } as Record<string, unknown> }));
-const SIZE = { w: "2in", h: "1in" };
+const SIZE = { w: "3in", h: "1.5in" };
 const plural = (n: number) => `${n} label${n === 1 ? "" : "s"}`;
 
 export default function InboundLabels({ title, rows, onClose }: { title: string; rows: InboundRow[]; onClose: () => void }) {
@@ -83,7 +83,7 @@ export default function InboundLabels({ title, rows, onClose }: { title: string;
         <button type="button" className="btn sm" onClick={onClose} aria-label="Back to the shipments">‹ Shipments</button>
         <b>Inbound labels · {title}</b>
       </div>
-      <p className="ibl-why">One 2&quot; × 1&quot; label for each box that came in. Every label for a job is the same, so print more any time.</p>
+      <p className="ibl-why">One 3&quot; × 1.5&quot; label for each box that came in. Every label for a job is the same, so print more any time.</p>
 
       <div className="ibl-find">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add any job: customer, job name or #" aria-label="Find a job" />
@@ -112,7 +112,7 @@ export default function InboundLabels({ title, rows, onClose }: { title: string;
       </div>}
 
       {sel && svg[sel] && <div className="ibl-pv">
-        <div className="ibl-pvh"><b>#{sel}</b><small>2&quot; × 1&quot;, as it prints</small></div>
+        <div className="ibl-pvh"><b>#{sel}</b><small>3&quot; × 1.5&quot;, as it prints</small></div>
         <div className="ibl-pic" dangerouslySetInnerHTML={{ __html: svg[sel] }} />
       </div>}
 

@@ -50,14 +50,14 @@ class Z {
     else { const tt = Math.max(1, t); this.pic.push(`<rect x="${x + tt / 2}" y="${y + tt / 2}" width="${Math.max(0, w - tt)}" height="${Math.max(0, h - tt)}" fill="none" stroke="#000" stroke-width="${tt}"/>`); }
   }
   line(x: number, y: number, w: number, h: number) { this.box(x, y, Math.max(w, 2), Math.max(h, 2), Math.min(Math.max(w, 2), Math.max(h, 2)), true); }
-  qr(x: number, y: number, mag: number, data: string) {
-    const { n } = this; this.out.push(`^FO${n(x)},${n(y)}^BQN,2,${Math.max(2, Math.round(mag * this.k))}^FDMA,${data}^FS`);
+  qr(x: number, y: number, mag: number, data: string, dy = 40) {
+    const { n } = this; this.out.push(`^FO${n(x)},${n(Math.max(0, y - (40 - dy)))}^BQN,2,${Math.max(2, Math.round(mag * this.k))}^FDMA,${data}^FS`);
     const q = qrSvg(data, 0), m = Math.max(2, Math.round(mag)), size = q.modules * m;
     // the Zebra prints a QR lower than its field origin (about 40 dots on the ZT230: measured off a printed label, Nov 16
     // 2026, where it ran into the size grid); the preview draws it where it really lands, and anything under it starts
     // below that, with room to spare
-    this.pic.push(q.svg.replace("<svg ", `<svg x="${x}" y="${y + 40}" width="${size}" height="${size}" `));
-    return y + 40 + size + 12;
+    this.pic.push(q.svg.replace("<svg ", `<svg x="${x}" y="${y + dy}" width="${size}" height="${size}" `));
+    return y + dy + size + 12;
   }
   code128(x: number, y: number, h: number, data: string, module = 2) {
     const { n } = this; this.out.push(`^FO${n(x)},${n(y)}^BY${Math.max(1, Math.round(module * this.k))},3,${n(h)}^BCN,${n(h)},N,N,N^FD${data}^FS`);
@@ -80,25 +80,34 @@ class Z {
  * is under the number. `inboundBoxes` in lib/inboundBoxes.ts hands out the numbers.
  */
 export type InboundJob = { number: string | number; name: string; customer: string };
-export const INBOUND = { w: 406, h: 203, inW: "2in", inH: "1in" };
+export const INBOUND = { w: 609, h: 305, inW: "3in", inH: "1.5in" };
 export function inboundLabelZpl(j: InboundJob, day: string, dpi = 203): string {
   return drawInbound(new Z(dpi / 203, INBOUND.w, INBOUND.h), j, day).zpl();
 }
 export function inboundLabelSvg(j: InboundJob, day: string): string {
   return drawInbound(new Z(1, INBOUND.w, INBOUND.h), j, day).svg();
 }
-// no box numbers (Nick, Dec 7 2026): the label only ties a box to its job, so any number of them can print any time
+// no box numbers (Nick, Dec 7 2026): the label only ties a box to its job, so any number of them can print any time.
+// 3" × 1.5" (Nick, Dec 7: "make customer and job name bigger"): the QR down the left, as big as the height allows; on the
+// right an INBOUND bar with the day, the job #, then the customer and the job name, big, two lines each when they need it.
+const qrModules = (data: string) => qrSvg(data, 0).modules;
 function drawInbound(z: Z, j: InboundJob, day: string): Z {
-  // the QR is drawn by the printer a little below its field origin (z.qr measures where it lands): magnification 5 is
-  // about 145 dots for a /j/<number> link, the biggest that fits the label's inch
-  z.qr(6, 0, 5, jobLink(j.number));
-  const X = 166, TW = 406 - X - 8;
-  z.text(X, 8, 50, `#${j.number}`, { w: TW });
-  const nm = plain(j.name || "Untitled job"), two = nm.length * 0.42 * 26 > TW;
-  z.text(X, 64, 26, nm, { w: TW, lines: two ? 2 : 1 });
-  z.line(X, 122, TW, 3);
-  z.text(X, 130, 26, j.customer || "", { w: TW });
-  z.text(X, 164, 30, day ? `IN ${day}` : "INBOUND", { w: TW });
+  const W = INBOUND.w, H = INBOUND.h, P = 12, link = jobLink(j.number);
+  const mag = Math.max(3, Math.min(7, Math.floor((H - 2 * P) / qrModules(link)))), qs = qrModules(link) * mag;
+  // printed through the print window, the QR lands where it's drawn (dy = 0, no Zebra offset)
+  z.qr(P, Math.round((H - qs) / 2), mag, link, 0);
+  const X = P + qs + 14, TW = W - X - P;
+  z.line(X, P, TW, 40);
+  z.text(X + 8, P + 6, 30, "INBOUND", { w: TW / 2, reverse: true });
+  z.text(X + TW / 2, P + 6, 30, day ? `IN ${day}` : "", { w: TW / 2 - 8, align: "R", reverse: true });
+  z.text(X, P + 50, 56, `#${j.number}`, { w: TW });
+  const two = (s: string, h: number) => plain(s).length * 0.32 * h > TW;
+  const cu = j.customer || "", cl = two(cu, 44) ? 2 : 1;
+  let y = P + 108;
+  z.text(X, y, 44, cu, { w: TW, lines: cl }); y += 46 * cl + 2;
+  z.line(X, y, TW, 3); y += 9;
+  const nm = j.name || "Untitled job", left = Math.floor((H - P + 4 - y) / 36);
+  z.text(X, y, 36, nm, { w: TW, lines: Math.max(1, Math.min(2, left, two(nm, 36) ? 2 : 1)) });
   return z;
 }
 
