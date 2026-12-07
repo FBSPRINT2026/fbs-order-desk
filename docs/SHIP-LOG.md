@@ -985,3 +985,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 10:14am · 1.3.1242 · Nick · Memory: open Chrome on nm-ai-pc myself when it's closed
 - Dec 7 10:28am · 1.3.1244 · Amanda · Name sheet: laid out in two real columns a page, a long list carries on in the next column (cont.), so no name runs off the bottom of a printed page
 - Dec 7 11:34am · 1.3.1245 · Nick · DraftPunk dashboard: chamber stage ring centered beside Now and Next
+- Dec 7 11:36am · 1.3.1246 · Nick · DraftPunk autopilot: tells you when to start harvesting CO2 and when to put the spunding valve on (once each, PSI kept under the fermenter's rating)

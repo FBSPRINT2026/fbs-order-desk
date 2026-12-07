@@ -4,7 +4,7 @@
  * setpoint, a silent Tilt, a stalled fermentation, time to spund). Pure: the cron (app/api/cron/draftpunk) loads the
  * readings, calls decide(), and does the setting, logging and emailing.
  */
-import { calcRecipe, r1, sgFmt, spundPlan } from "./calc";
+import { calcRecipe, co2Harvest, r1, sgFmt, spundPlan } from "./calc";
 import type { FermStep, Recipe } from "./types";
 
 export type Reading = { sg: number | null; temp_f: number | null; set_f?: number | null; source: string; read_at: string };
@@ -12,7 +12,8 @@ export type AutoState = { on: boolean; stage: number; stageStart: string; starte
   /** holding the beer on its step's temperature (Nick, Dec 7 2026: "monitor that and make those adjustments"): how far the
    *  chamber is set under the step's temperature (above, if negative) to keep the beer itself there, and when it last moved */
   trim?: number; trimAt?: string; hold?: boolean };
-export type Alarm = { key: string; text: string };
+/** once: a heads-up sent one time per brew (harvest, spund), not a problem repeated every 6 hours */
+export type Alarm = { key: string; text: string; once?: boolean };
 export type Decision = { stage: number; step?: FermStep; targetF?: number; /** what the chamber should be set to: the step's temperature, trimmed to hold the beer there */ setF?: number; trim: number; trimNote?: string; advanced?: string; done: boolean; alarms: Alarm[]; progress: number; sg?: number; fg: number; og?: number };
 
 /** setpoints autopilot will ever send */
@@ -116,7 +117,17 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
   }
   if (r.carb.method === "spund" && last) {
     const sp = spundPlan(fg, r.carb.vols, Math.max(...steps.map((s) => s.tempF), 60), r.carb.spundPts);
-    if (last.sg <= sp.capSg + 0.0005 && last.sg > fg - 0.002) alarms.push({ key: "spund", text: `Time to spund: ${sgFmt(last.sg)}. Set the valve to ${r1(sp.psi, 1)} PSI.` });
+    // CO2 harvest (Nick, Dec 7 2026: "tell me when to start harvesting CO2 and attach the spunding valve"): once the
+    // gravity has dropped 4 points the yeast has pushed the air out of the headspace, so what comes off is clean CO2
+    // for purging kegs, until the spunding valve goes on
+    const ogNow = og;
+    if (r.carb.harvest && ogNow && last.sg <= ogNow - 0.004 && last.sg > sp.capSg + 0.0005) {
+      const h = co2Harvest(ogNow, fg, r.equipment.batchGal || 5, sp.capSg);
+      alarms.push({ key: "harvest", once: true, text: `Start harvesting CO2: ${sgFmt(last.sg)}, fermenting hard and the headspace air is gone. Gas post to a sanitizer-filled keg's liquid post; about ${h.kegs} kegs' worth comes off before the spunding valve goes on at ${sgFmt(sp.capSg)}.` });
+    }
+    // keep well under the fermenter's rating (a Fermzilla's 35 PSI → 21) and finish carbonating in the keg
+    const maxPsi = r.equipment.fermenterMaxPsi, psi = maxPsi ? Math.min(sp.psi, Math.round(maxPsi * 0.6)) : sp.psi;
+    if (last.sg <= sp.capSg + 0.0005 && last.sg > fg - 0.002) alarms.push({ key: "spund", once: true, text: `Time to spund: ${sgFmt(last.sg)}, ${r1((last.sg - fg) * 1000, 0)} points from FG. Stop harvesting, put the spunding valve on the gas post and set it to ${r1(psi, 0)} PSI${psi < sp.psi ? ` (full carbonation would need ${r1(sp.psi, 0)}; top it up in the keg)` : ""}.` });
   }
   return { stage, step: cur, targetF, setF, trim, trimNote, advanced, done: stage >= steps.length - 1, alarms, progress, sg: last?.sg, fg, og };
 }
