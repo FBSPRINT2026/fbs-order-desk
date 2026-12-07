@@ -81,13 +81,14 @@ class Z {
  */
 export type InboundJob = { number: string | number; name: string; customer: string };
 export const INBOUND = { w: 406, h: 203, inW: "2in", inH: "1in" };
-export function inboundLabelZpl(j: InboundJob, box: number, day: string, dpi = 203): string {
-  return drawInbound(new Z(dpi / 203, INBOUND.w, INBOUND.h), j, box, day).zpl();
+export function inboundLabelZpl(j: InboundJob, day: string, dpi = 203): string {
+  return drawInbound(new Z(dpi / 203, INBOUND.w, INBOUND.h), j, day).zpl();
 }
-export function inboundLabelSvg(j: InboundJob, box: number, day: string): string {
-  return drawInbound(new Z(1, INBOUND.w, INBOUND.h), j, box, day).svg();
+export function inboundLabelSvg(j: InboundJob, day: string): string {
+  return drawInbound(new Z(1, INBOUND.w, INBOUND.h), j, day).svg();
 }
-function drawInbound(z: Z, j: InboundJob, box: number, day: string): Z {
+// no box numbers (Nick, Dec 7 2026): the label only ties a box to its job, so any number of them can print any time
+function drawInbound(z: Z, j: InboundJob, day: string): Z {
   // the QR is drawn by the printer a little below its field origin (z.qr measures where it lands): magnification 5 is
   // about 145 dots for a /j/<number> link, the biggest that fits the label's inch
   z.qr(6, 0, 5, jobLink(j.number));
@@ -97,8 +98,7 @@ function drawInbound(z: Z, j: InboundJob, box: number, day: string): Z {
   z.text(X, 64, 26, nm, { w: TW, lines: two ? 2 : 1 });
   z.line(X, 122, TW, 3);
   z.text(X, 130, 26, j.customer || "", { w: TW });
-  z.text(X, 162, 34, box ? `BOX ${box}` : "BOX ___", { w: 150 });
-  z.text(X + 150, 170, 22, day ? `IN ${day}` : "", { w: TW - 150, align: "R" });
+  z.text(X, 164, 30, day ? `IN ${day}` : "INBOUND", { w: TW });
   return z;
 }
 

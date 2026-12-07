@@ -5,7 +5,7 @@ import { loadJobCard, parseJobCode } from "@/lib/jobCard";
 import { boxLabelSvg, boxLabelZpl, testLabelZpl } from "@/lib/zpl";
 import { printers, printSettings, queueLabels } from "@/lib/printQueue";
 import { shopNetwork } from "@/lib/shopNetwork";
-import { inboundLabels, inboundState } from "@/lib/inboundBoxes";
+import { inboundLabel } from "@/lib/inboundBoxes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,16 +66,11 @@ export async function POST(req: Request) {
     const r = await queueLabels(admin, ls.map((x) => ({ title: String(x.title || "Shipping label").slice(0, 120), zpl: x.zpl, kind: "ship", order_id: typeof b.order_id === "string" ? b.order_id : null })), who.name, typeof b.printer === "string" ? b.printer : null);
     return NextResponse.json(r, { status: r.ok ? 200 : 202 });
   }
-  // inbound box labels (lib/inboundBoxes.ts): { action: "inbound", job, boxes } numbers the new boxes after the last one
-  // labeled and keeps them; preview: true only draws them; reprint: [2] draws box 2 again; info: the boxes so far
+  // inbound labels (lib/inboundBoxes.ts): { action: "inbound", job } gives the job and its label; every box's is the same
   if (b.action === "inbound") {
-    if (b.info) {
-      const st = await inboundState(admin, b.job);
-      return st ? NextResponse.json(st) : NextResponse.json({ error: "No job with that number." }, { status: 404 });
-    }
-    const r = await inboundLabels(admin, b.job, { boxes: +b.boxes || 1, reprint: Array.isArray(b.reprint) ? b.reprint.map((x: unknown) => Math.round(+(x as number))).filter((x: number) => x > 0) : undefined, preview: !!b.preview, by: who.name, dpi: ps.dpi });
+    const r = await inboundLabel(admin, b.job, ps.dpi);
     if (!r) return NextResponse.json({ error: "No job with that number." }, { status: 404 });
-    return NextResponse.json({ ok: true, job: r.job, labeled: r.labeled, labels: r.labels.map((l) => ({ box: l.box, day: l.day, svg: l.svg })) });
+    return NextResponse.json({ ok: true, job: r.job, day: r.day, svg: r.svg });
   }
   if (b.action === "dpi") return NextResponse.json({ dpi: ps.dpi });
   return NextResponse.json({ error: "Print what?" }, { status: 400 });
