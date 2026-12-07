@@ -16,7 +16,7 @@ import { colorHex } from "@/lib/inkColors";
 import { needsDetails } from "@/lib/productionDetails";
 import PortalArtView from "@/components/PortalArtView";
 import OrderRail from "@/components/OrderRail";
-import { jobFor } from "@/lib/portalJobs";
+import { artState, jobFor } from "@/lib/portalJobs";
 import { setupWords, calcOrder, FULL_COLOR, inkNames, inkWord, methodLabel, methodShort, ONE_SIZE, orderGroups, PAY_TERMS, payDueDate, sizeLabel, SIZES, termsText, type Message, type Order, type Payment, type Proof, withoutShopPieces } from "@/lib/pricing";
 import { fmtDate, fmtDateLong, money, unitMoney } from "@/lib/format";
 import { customerHold, customerStatus, type Flag } from "@/lib/orderStages";
@@ -133,7 +133,8 @@ export default async function PortalOrder({ params, searchParams }: { params: Pr
 
   const qsAs = preview ? `?as=${ctx.preview!.id}` : "";
   // where the order is: the same steps as the home page's jobs (lib/portalJobs.ts), drawn by one piece (OrderRail)
-  const job = jobFor(o, { href: "", pic: "", pendingProof: pendingProofs.length ? "1" : undefined, approvedArt: proofs.some((x) => x.status === "approved") || !!o.approved_at,
+  const art = artState(o, proofs, sewouts);
+  const job = jobFor(o, { href: "", pic: "", pendingProof: art.pending ? "1" : undefined, approvedArt: art.approved,
     goods: goodsAll[0]?.goods.updated_at ? goodsAll[0].goods.status : null, customerGoods: o.price_type === "wholesale", newMsgs: 0 });
   // the full proof, the page they approve from (Nov 2, Nick: "almost like what the customer sees when they approve")
   const latestProof = proofs[0];
@@ -388,7 +389,8 @@ export default async function PortalOrder({ params, searchParams }: { params: Pr
                 {/* what they filled in on their side (ClickUp's Customer Name), word for word */}
                 {intake && Object.entries(so?.fields || {}).filter(([, v]) => String(v || "").trim()).map(([k, v]) => <Fragment key={k}><span>{k.replace(/^Customer Name$/i, "Customer")}</span><b>{v}</b></Fragment>)}
                 {intake ? <><span>Pricing</span><b>On its way</b></> : null}
-                {o.approved_at ? <><span>Approved</span><b>{fmtDate(o.approved_at)}{o.approved_name ? ` by ${o.approved_name}` : ""}</b></> : null}
+                {/* the order's OK (quote, PO, request accepted), never the art's: that's the Proof line under it (Dec 7) */}
+                {o.approved_at ? <><span>Order approved</span><b>{fmtDate(o.approved_at)}{o.approved_name && !o.approved_name.includes("@") ? ` by ${o.approved_name}` : ""}</b></> : null}
                 {approvedProof ? <><span>Proof</span><b>Approved {fmtDate(approvedProof.decided_at || approvedProof.created_at)}</b></> : null}
                 {garmentsLine ? <><span>Garments</span><b><a href={goodsHere.length ? "#goods" : `/portal?area=goods${preview ? `&as=${ctx.preview!.id}` : ""}`}>{garmentsLine}</a></b></> : null}
               </div>

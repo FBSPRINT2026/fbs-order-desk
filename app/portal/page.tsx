@@ -16,7 +16,7 @@ import PortalSimple from "@/components/PortalSimple";
 import PortalDash, { type DashNeed, type DashPast, type DashProof, type DashThread } from "@/components/PortalDash";
 import { customerHold, customerStatus, holdShort } from "@/lib/orderStages";
 import { payState } from "@/lib/payReady";
-import { jobFor, kindFromWords, type PortalJob, type JobKind, type JobShip } from "@/lib/portalJobs";
+import { artState, jobFor, kindFromWords, type PortalJob, type JobKind, type JobShip } from "@/lib/portalJobs";
 import { carrierOf, trackingLink, type Box } from "@/lib/shipping";
 import { ourStatusFor } from "@/lib/printavoOld";
 import StartPanel from "@/components/StartPanel";
@@ -102,9 +102,10 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
     const follows = import("@/lib/orderFollows").then((m) => m.withMyFollows(createAdminClient(), orders, ctx.email, !!ctx.preview));
     const ids = orders.map((o) => o.id);
     const num = (id: string | null) => orders.find((o) => o.id === id)?.number ?? null;
-    const [p, pr, d, m, msg] = await Promise.all([
+    const [p, pr, sw, d, m, msg] = await Promise.all([
       ids.length ? ctx.db.from("payments").select("*").in("order_id", ids).order("paid_on", { ascending: false }) : Promise.resolve({ data: [] }),
       ids.length ? ctx.db.from("proofs").select("id, order_id, status").in("order_id", ids).is("archived_at", null) : Promise.resolve({ data: [] }),
+      ids.length ? ctx.db.from("sewouts").select("id, order_id, status, sent_at").in("order_id", ids).is("archived_at", null) : Promise.resolve({ data: [] }),
       ctx.db.from("designs").select("*").in("customer_id", ctx.customerIds).eq("draft", false).order("number", { ascending: false }),
       ctx.db.from("mockups").select("*").in("customer_id", ctx.customerIds).is("archived_at", null).eq("draft", false).order("created_at", { ascending: false }),
       ctx.db.from("messages").select("*").is("hidden_at", null).or(`customer_id.in.(${ctx.customerIds.join(",")})${ids.length ? `,order_id.in.(${ids.join(",")})` : ""}`).order("created_at"),
@@ -116,8 +117,16 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
     payments = pays.map((x) => ({ ...x, amount: +x.amount || 0, number: num(x.order_id) || 0, nickname: orders.find((o) => o.id === x.order_id)?.nickname || "" }));
     ((pr.data || []) as { id: string; order_id: string; status: string }[]).forEach((x) => {
       if (x.status === "pending") { pendingProofs[x.order_id] = (pendingProofs[x.order_id] || 0) + 1; if (!firstPending[x.order_id]) firstPending[x.order_id] = x.id; }
-      if (x.status === "approved") approvedArt[x.order_id] = true;
     });
+    // the Proof step from proofs and sew-outs only (lib/portalJobs.ts artState; Dec 7: the order's approval isn't the art's)
+    {
+      const pr2 = (pr.data || []) as { order_id: string; status: string }[], sw2 = (sw.data || []) as { order_id: string; status: string; sent_at: string | null }[];
+      for (const o of orders) {
+        const a = artState(o, pr2.filter((x) => x.order_id === o.id), sw2.filter((x) => x.order_id === o.id));
+        if (a.approved) approvedArt[o.id] = true;
+        if (a.pending && !firstPending[o.id]) { const s1 = sw2.find((x) => x.order_id === o.id && x.status === "pending" && !!x.sent_at); if (s1) { firstPending[o.id] = "sew"; pendingProofs[o.id] = (pendingProofs[o.id] || 0) + 1; } }
+      }
+    }
     rawMsgs = (msg.data || []) as typeof rawMsgs;
     designs = (d.data || []) as Design[];
     for (const { data: u } of (early ? await early.used : [])) usedIds.push(...((u || []) as string[]));

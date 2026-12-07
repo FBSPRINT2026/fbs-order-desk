@@ -33,6 +33,21 @@ export function kindFromWords(words: string[]): JobKind {
   return n > 1 ? "mixed" : emb ? "embroidery" : scr ? "screen" : dtf ? "dtf" : "";
 }
 
+/**
+ * Where a job's art stands for the customer, from its proofs and sew-outs only (Dec 7 2026, Nick: "they go to look at an
+ * embroidery order and it's already approved", #50309). The order's own approval (a quote OK'd, a PO, an order request
+ * accepted) is never art approval: a proof or sew-out sent and not answered is waiting on them; art is approved when
+ * they approved one. Only a job that never had a proof or sew-out (their own art, accepted as sent) takes the order's
+ * approval. Every place the portal shows the Proof step goes through this.
+ */
+export type ArtPiece = { status: string; sent_at?: string | null };
+export function artState(o: { approved_at?: string | null; status?: string }, proofs: ArtPiece[], sewouts: ArtPiece[]) {
+  const all = [...proofs, ...sewouts];
+  const pending = all.some((x) => x.status === "pending" && (x.sent_at === undefined || !!x.sent_at));
+  const approved = !pending && (all.some((x) => x.status === "approved") || (!all.length && !!o.approved_at && !["request", "quote", "quote_sent"].includes(o.status || "")));
+  return { pending, approved };
+}
+
 const IDX: Record<string, number> = { request: 0, quote_sent: 0, approved: 1, art: 1, blanks: 2, production: 3, ready: 4, completed: 5 };
 const day = (s?: string | null) => {
   if (!s) return "";
