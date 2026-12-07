@@ -981,3 +981,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 10:05am · 1.3.1237 · Nick · A/R report email is a short note with the PDF attached
 - Dec 7 10:06am · 1.3.1238 · Nick · A/R report PDF in portrait
 - Dec 7 10:06am · 1.3.1239 · Nick · A/R report customers A to Z
+- Dec 7 10:11am · 1.3.1241 · Amanda · Fix: full work orders failed to print

@@ -399,7 +399,6 @@ function CartWorkOrder(p0: WoProps) {
   // screen, but… without the pricing"): the whole job first, every group as a card (its number and name, its picture,
   // its prints, its garments under their colorways and spots, a box to write each count in), as many pages as it takes
   // and never a group cut in half unless it's longer than a page; then each group's mockups big and its close-ups
-  const fullFirst = new Map<number, number>();
   const plans = groups.map((g, gi) => {
     // grouped by colorway (Nov 10, Amanda: "group the garments on the work order… group A and then list the garments,
     // and group B…"), and inside a colorway by the spot it sews (a location change, lib/spotChange.ts), A first
@@ -728,6 +727,8 @@ function spotHead(g: Group, l: Group["lines"][number]): { key: string; label: st
 }
 
 function FullWorkOrder(p0: WoProps) {
+  // how many garments fit on each group's first page (a garment with its names under it takes more room)
+  const fullFirst = new Map<number, number>();
   // each embroidered print with the sew file it sews, its logo's when it has none of its own (lib/brands.ts withSewFile),
   // each needle on the thread we really run as the logo has it now (withLiveSew)
   // ghost prints aren't printed: never on the work order (GLine.ghost)
