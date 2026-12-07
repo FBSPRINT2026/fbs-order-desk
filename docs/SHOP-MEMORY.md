@@ -310,7 +310,7 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 ## 10. Lessons (mistakes not to repeat)
 - **Dec 7 (Amanda, #50319): look at the customer's document first.** The cart picture shows each garment's logo
   colors; use what it shows over any light/dark rule. #50319: Maroon / Black only on the White dress shirt and Saddle
-  jacket; Gusty Grey, Graphite Gray, navy, black and Brite Lime (transfers) were Maroon / Off White. When the picture
+  jacket; Gusty Grey, Graphite Gray, navy and black were Maroon / Off White (the heat transfers were already right). When the picture
   can't be seen (browser down), say so and ask instead of guessing.
 - **Dec 7 (Nick): never mark an order Approved yourself.** Entering an order means a Quote; it goes to Approved only
   when the customer approves it (their proof/quote answer) or Nick or Amanda says so for that order. "Enter the orders" is

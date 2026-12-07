@@ -997,3 +997,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 2:07pm · 1.3.1256 · Nick · Shop memory: never mark an order Approved without the customer's or Nick's OK
 - Dec 7 2:10pm · 1.3.1257 · Nick · Uploads never go through empty: every browser upload (customer portal and shop, all pages) reads the file whole first; a file that can't be read (open in Illustrator, online-only in OneDrive/Dropbox) or is 0 bytes is refused with a message saying what to do, instead of saving an empty file (McKenna's .ai files, Dec 3 and 7)
 - Dec 7 3:58pm · 1.3.1258 · Amanda · Shop memory: the customer's cart decides MEI colorways (Amanda, Dec 7, #50319)
+- Dec 7 3:58pm · 1.3.1259 · Amanda · Shop memory: #50319 note corrected (transfers were right)
