@@ -975,3 +975,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 9:36am · 1.3.1231 · Nick · Shop memory: morning bank recap with Approve all
 - Dec 7 9:37am · 1.3.1232 · Nick · Shop memory: bank recap at 7:00
 - Dec 7 9:42am · 1.3.1233 · Nick · Daily A/R report emailed to Amanda and Claudia on workday mornings (QuickBooks A/R aging)
+- Dec 7 9:50am · 1.3.1234 · Nick · A/R report can carry a message from Nick when sent by hand

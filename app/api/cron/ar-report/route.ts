@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 /**
  * The daily A/R report to Amanda and Claudia (Nick, Dec 7 2026), lib/arReport.ts. Started on workday mornings by the
- * database schedule (ar_report_tick, migration 371) with the sync token; ?force=1 by hand sends again the same day; ?preview=1 shows the email without sending it.
+ * database schedule (ar_report_tick, migration 371) with the sync token; ?force=1 by hand sends again the same day; ?preview=1 shows the email without sending it; &note= adds a message from Nick in place of the greeting.
  */
 async function runGET(req: Request) {
   const admin = createAdminClient();
@@ -17,8 +17,8 @@ async function runGET(req: Request) {
   if (req.headers.get("x-sync-token") !== (ps as { token: string } | null)?.token) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   const sp = new URL(req.url).searchParams;
   try {
-    if (sp.get("preview") === "1") { const a = await arAging(admin); return a ? new NextResponse(arEmail(a).html, { headers: { "content-type": "text/html" } }) : NextResponse.json({ error: "QuickBooks isn't connected" }); }
-    return NextResponse.json(await sendArReport(admin, sp.get("force") === "1"));
+    if (sp.get("preview") === "1") { const a = await arAging(admin); return a ? new NextResponse(arEmail(a, sp.get("note") || undefined).html, { headers: { "content-type": "text/html" } }) : NextResponse.json({ error: "QuickBooks isn't connected" }); }
+    return NextResponse.json(await sendArReport(admin, sp.get("force") === "1", sp.get("note") || undefined));
   }
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 }); }
 }
