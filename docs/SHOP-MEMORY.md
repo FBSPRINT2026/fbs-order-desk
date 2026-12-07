@@ -308,6 +308,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **Dec 7 (Amanda): every All My Sons / AMS order is program pricing, embroidery included — never contract
+  pricing.** AMS logo jacket = $3.75, not the wholesale list's $8 + stitches + specialty ($10.50); personalization $5 a
+  name, not the list's $6; no screens or setup. 16 AMS invoices from Nov 12–Dec 1 had list prices and were repriced
+  Dec 7 (#40421 … #50192). Before calling an AMS order done, open its invoice and check each line is the rate-card
+  price and Setup is $0.
 - **Dec 7 (Amanda): "process the cart orders and AMS helper orders" means finish every one, start to end, no
   quote approval and no mockup step:** check each against its PO / cart PDF (sizes add up; no line doubled from the
   supplier's confirmation, e.g. ST350LS "Forest" + "Forest Green"; PO notes like "use 24 XL from PO 43244 stock" go
