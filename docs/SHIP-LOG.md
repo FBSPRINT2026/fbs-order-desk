@@ -978,3 +978,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 9:50am · 1.3.1234 · Nick · A/R report can carry a message from Nick when sent by hand
 - Dec 7 9:53am · 1.3.1235 · Amanda · Personalization on the work order and the proof (option C): a PERSONALIZATION flag, each garment's names by size under it, and a name sheet page (by garment and size, a box to tick as it's sewn) on every work order; a Names to check page on the art proof for the customer
 - Dec 7 10:05am · 1.3.1236 · Nick · A/R report email carries a PDF of the A/R Aging Summary
+- Dec 7 10:05am · 1.3.1237 · Nick · A/R report email is a short note with the PDF attached
