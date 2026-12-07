@@ -6,7 +6,7 @@
  */
 
 /** print 4×6 pages: each an SVG's markup, or a picture's address (a data: URL or our own /api address) */
-export function printLabelPages(pages: ({ svg: string } | { src: string })[], title = "Labels"): Promise<void> {
+export function printLabelPages(pages: ({ svg: string } | { src: string })[], title = "Labels", size: { w: string; h: string } = { w: "4in", h: "6in" }): Promise<void> {
   return new Promise((done, fail) => {
     if (!pages.length) return fail(new Error("Nothing to print."));
     const f = document.createElement("iframe");
@@ -17,11 +17,11 @@ export function printLabelPages(pages: ({ svg: string } | { src: string })[], ti
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     d.open();
     d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-      @page{size:4in 6in;margin:0}
+      @page{size:${size.w} ${size.h};margin:0}
       html,body{margin:0;padding:0;background:#fff}
-      .pg{width:4in;height:6in;display:flex;align-items:center;justify-content:center;overflow:hidden;page-break-after:always;break-after:page}
+      .pg{width:${size.w};height:${size.h};display:flex;align-items:center;justify-content:center;overflow:hidden;page-break-after:always;break-after:page}
       .pg:last-child{page-break-after:auto;break-after:auto}
-      .pg svg,.pg img{width:4in;height:6in;object-fit:contain;display:block}
+      .pg svg,.pg img{width:${size.w};height:${size.h};object-fit:contain;display:block}
     </style></head><body>${pages.map((p) => `<div class="pg">${"svg" in p ? p.svg : `<img src="${esc(p.src)}" alt="">`}</div>`).join("")}</body></html>`);
     d.close();
     const imgs = [...d.images];

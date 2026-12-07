@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { trackingUrl } from "@/lib/goods";
 import { useSticky } from "@/lib/useSticky";
 import { TruckButton, type DashTruckRow } from "./ReceivingDash";
+import InboundLabels from "@/components/InboundLabels";
 
 /**
  * Shipments, the right third of Goods & Receiving (Nick, Dec 1 2026, V2: "shipment should have everything coming to us
@@ -28,6 +29,8 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
   const [chip, setChip] = useSticky<Chip>("receiving.shipChip", "all", AWAY);
   const [q, setQ] = useState("");
   const [moreUnl, setMoreUnl] = useState(false);
+  // box labels for a truck's jobs, or any job (Nick, Dec 7 2026: "go to the S&S truck and on the right… print box labels")
+  const [lbl, setLbl] = useState<{ title: string; rows: DashTruckRow[] } | null>(null);
   const t0 = localDay(new Date().toISOString());
   const isLate = (r: DashTruckRow) => r.state !== "arrived" && (!!r.late || !!r.problem);
   const bucket = useMemo(() => ({
@@ -91,13 +94,19 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
           <div className="shp-seg" role="tablist" aria-label="Who's bringing it">{chips.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={chip === k} className={chip === k ? "on" : ""} onClick={() => setChip(k)} title={k === "unlinked" ? "Not linked to a job yet" : undefined}>{l}{k === "unlinked" && unlN ? <em>{unlN}</em> : null}</button>)}</div>
           <input type="search" className="shp-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: customer, PO, tracking…" aria-label="Search shipments" />
         </div>
+        {lbl ? <InboundLabels title={lbl.title} rows={lbl.rows} onClose={() => setLbl(null)} /> : <>
+        <button type="button" className="shp-lblany" onClick={() => setLbl({ title: "any job", rows: [] })}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="1" /><path d="M7 14h10v7H7z" /></svg>
+          Print box labels<small>for any job: customer, job name or #</small></button>
         {loading ? <div className="empty">Loading the shipments…</div> : <div className="shp-list">
           {groups.map((g) => {
             // the S&S truck always shows on today (its Truck received button lives under it); the others only with something in them
             if (!g.rows.length && !(g.k === "ss" && focus === "today" && !term && (chip === "all" || chip === "ss"))) return null;
             return (
               <div key={g.k} className={"shp-g " + g.cls}>
-                <div className="shp-gh"><b>{g.label}</b><small>{g.rows.length ? `${g.rows.length} ${g.k === "other" ? "shipment" : "order"}${g.rows.length === 1 ? "" : "s"}${boxes(g.rows) ? ` · ${boxes(g.rows)} box${boxes(g.rows) === 1 ? "" : "es"}` : ""}` : "nothing on the manifests"}</small></div>
+                <div className="shp-gh"><b>{g.label}</b><small>{g.rows.length ? `${g.rows.length} ${g.k === "other" ? "shipment" : "order"}${g.rows.length === 1 ? "" : "s"}${boxes(g.rows) ? ` · ${boxes(g.rows)} box${boxes(g.rows) === 1 ? "" : "es"}` : ""}` : "nothing on the manifests"}</small>
+                  <button type="button" className="shp-lbl" onClick={() => setLbl({ title: g.label, rows: g.rows.filter((r) => r.number) })} title={`Print a label for each box ${g.label === "Customer shipments" ? "from these shipments" : `off the ${g.label}`}`}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="1" /><path d="M7 14h10v7H7z" /></svg>Box labels</button></div>
                 {g.rows.map(row)}
                 {g.k === "ss" && focus === "today" && !term && <div className="shp-truck"><TruckButton at={truckAt} onClick={onTruck} sm /></div>}
               </div>
@@ -112,6 +121,7 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
           {chip === "unlinked" && !unlShown.length && <div className="shp-none">Every shipment is linked to a job.</div>}
           {onAll && <button type="button" className="shp-all" onClick={onAll}>Full shipment lists: by carrier, ignored, older ›</button>}
         </div>}
+        </>}
       </div>
     </section>
   );

@@ -990,3 +990,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 11:43am · 1.3.1248 · Amanda · Shop memory: how to process cart and AMS orders all the way, MEI colorways, read every PO page (Amanda, Dec 7)
 - Dec 7 11:49am · 1.3.1250 · Amanda · Print tiles: a garment color that prints as the print does shows the print's own colorway picture (#50311: the red quarter-zip showed the MEI logo in Maroon / Black, it sews Maroon / Off White)
 - Dec 7 11:59am · 1.3.1251 · Nick · Phone alerts kept to their own app: shop alerts only to the portal's home-screen app, Draft Punk timers and alarms only to Draft Punk's (migration 372)
+- Dec 7 1:18pm · 1.3.1252 · Nick · Receiving: inbound box labels (2x1) from each truck in the Shipments pane, numbered as boxes come in

@@ -295,6 +295,8 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   DST Finder, Schedule, Receiving / Issue Center, Fulfillment, Outbound / Shipping Center, Payroll Center, Time Clock,
   crew phones (/crew, /j/<n>), customer portal.
 
+- **Inbound box labels** (Nick, Dec 7 2026): Receiving → Shipments pane on the right → "Box labels" on a truck's heading (S&S, SanMar, Customer shipments/UPS) lists that truck's jobs, or "Print box labels" at the top for any job. 2" × 1": QR, job #, job name, customer, BOX n, the day it came in. Boxes are numbered as they arrive (3 today = BOX 1–3, 2 later = BOX 4–5), never "1 of 3"; reprints keep their number (`inbound_boxes`, `lib/inboundBoxes.ts`, `components/InboundLabels.tsx`).
+
 ## 9. Open items (as of Dec 4 2026)
 
 - Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)

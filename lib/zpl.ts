@@ -32,14 +32,14 @@ class Z {
   pic: string[] = [];
   /** filled boxes so far: text drawn reversed (^FR) over one comes out white */
   private fills: { x: number; y: number; w: number; h: number }[] = [];
-  constructor(public k: number) {}
+  constructor(public k: number, public W = 812, public H = 1218) {}
   n = (v: number) => Math.round(v * this.k);
   /** text at x,y (dots at 203 dpi), height h; w = width for wrapping (lines = max lines), align L/C/R */
   text(x: number, y: number, h: number, s: string, o: { w?: number; lines?: number; align?: "L" | "C" | "R"; reverse?: boolean; wide?: number } = {}) {
     const { n } = this;
     this.out.push(`^FO${n(x)},${n(y)}${o.reverse ? "^FR" : ""}^A0N,${n(h)},${n(o.wide ?? h)}${o.w ? `^FB${n(o.w)},${o.lines || 1},0,${o.align || "L"},0` : ""}${fd(s)}`);
     const white = o.reverse && this.fills.some((f) => x >= f.x - 1 && x < f.x + f.w && y >= f.y - 1 && y < f.y + f.h);
-    const w = o.w || 812 - x, lines = o.lines || 1, al = o.align === "C" ? "center" : o.align === "R" ? "right" : "left";
+    const w = o.w || this.W - x, lines = o.lines || 1, al = o.align === "C" ? "center" : o.align === "R" ? "right" : "left";
     // the Zebra's font is narrow (about half its height per letter): draw Arial squeezed to match, wrapping at the same width
     const sq = 0.74;
     this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${h * lines * 1.05}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w / sq}px;font:800 ${h}px/${h * 1.02}px Arial,'Helvetica Neue',sans-serif;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${h * lines * 1.05}px;transform:scaleX(${sq});transform-origin:${al === "center" ? "center" : al} top;margin-left:${al === "center" ? (w - w / sq) / 2 : al === "right" ? w - w / sq : 0}px">${esc(plain(s))}</div></foreignObject>`);
@@ -67,8 +67,39 @@ class Z {
   }
   /** a picture only the SVG draws (the logo on a custom label, which prints through the print window) */
   raw(svg: string) { this.pic.push(svg); }
-  zpl() { return `^XA^CI28^PW${this.n(812)}^LL${this.n(1218)}^LH0,0\n${this.out.join("\n")}\n^XZ`; }
-  svg() { return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 812 1218" shape-rendering="crispEdges"><rect width="812" height="1218" fill="#fff"/>${this.pic.join("")}</svg>`; }
+  zpl() { return `^XA^CI28^PW${this.n(this.W)}^LL${this.n(this.H)}^LH0,0\n${this.out.join("\n")}\n^XZ`; }
+  svg() { return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.W} ${this.H}" shape-rendering="crispEdges"><rect width="${this.W}" height="${this.H}" fill="#fff"/>${this.pic.join("")}</svg>`; }
+}
+
+/**
+ * The inbound box label (Nick, Dec 7 2026: "when the truck comes in we take each box and put a little label on each box
+ * that puts it towards a job"): 2" × 1" (406 × 203 dots at 203 dpi). A big QR (opens the job), the job # (its invoice
+ * number), the job name, the customer, and the box's number. Boxes are numbered as they come in, BOX 1, 2, 3 today and BOX
+ * 4, 5 when more come later, never "of": a count known only once everything's here would make the first labels wrong
+ * (Nick: "if you did one of three and then you got two more later, that would screw everything up"). The day it came in
+ * is under the number. `inboundBoxes` in lib/inboundBoxes.ts hands out the numbers.
+ */
+export type InboundJob = { number: string | number; name: string; customer: string };
+export const INBOUND = { w: 406, h: 203, inW: "2in", inH: "1in" };
+export function inboundLabelZpl(j: InboundJob, box: number, day: string, dpi = 203): string {
+  return drawInbound(new Z(dpi / 203, INBOUND.w, INBOUND.h), j, box, day).zpl();
+}
+export function inboundLabelSvg(j: InboundJob, box: number, day: string): string {
+  return drawInbound(new Z(1, INBOUND.w, INBOUND.h), j, box, day).svg();
+}
+function drawInbound(z: Z, j: InboundJob, box: number, day: string): Z {
+  // the QR is drawn by the printer a little below its field origin (z.qr measures where it lands): magnification 5 is
+  // about 145 dots for a /j/<number> link, the biggest that fits the label's inch
+  z.qr(6, 0, 5, jobLink(j.number));
+  const X = 166, TW = 406 - X - 8;
+  z.text(X, 8, 50, `#${j.number}`, { w: TW });
+  const nm = plain(j.name || "Untitled job"), two = nm.length * 0.42 * 26 > TW;
+  z.text(X, 64, 26, nm, { w: TW, lines: two ? 2 : 1 });
+  z.line(X, 122, TW, 3);
+  z.text(X, 130, 26, j.customer || "", { w: TW });
+  z.text(X, 162, 34, box ? `BOX ${box}` : "BOX ___", { w: 150 });
+  z.text(X + 150, 170, 22, day ? `IN ${day}` : "", { w: TW - 150, align: "R" });
+  return z;
 }
 
 /** One 4×6 box label: box `box` of `of` (of = 0 → "BOX __ OF __" to write in). */
