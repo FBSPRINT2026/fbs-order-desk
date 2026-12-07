@@ -237,7 +237,7 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   First day posted Dec 7: 16 rows on Capital One.
   **Hit Update first** (Nick, Dec 7: "hitting that update button brings in the transactions for the day"):
   bank_feed_sync for all four banks, wait until done, then review.
-  **Morning bank recap, 7:43 Central every day** (scheduled task "Morning bank recap"; Nick, Dec 7: "here's the morning
+  **Morning bank recap, 7:00 Central every day** (scheduled task "Morning bank recap"; Nick, Dec 7: "here's the morning
   recap from QuickBooks… the ones you know, so if I have to edit them I can… all in one motion"): presses Update, then
   puts EVERY pending row on the recap page (same page, claude.ai/artifact/A29W8VLQDpHoEQK6iT9b9m): status "known"
   (with its category, editable) or "need" (no history), Stax batches as kind "stax_batch" with payment_ids; posts

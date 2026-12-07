@@ -973,3 +973,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 9:32am · 1.3.1229 · Nick · Shop memory: daily bank feed task
 - Dec 7 9:34am · 1.3.1230 · Nick · Shop memory: bank feed Update first
 - Dec 7 9:36am · 1.3.1231 · Nick · Shop memory: morning bank recap with Approve all
+- Dec 7 9:37am · 1.3.1232 · Nick · Shop memory: bank recap at 7:00
