@@ -994,3 +994,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 1:29pm · 1.3.1253 · Nick · Receiving: Inbound labels (renamed), no box numbers: type how many and print, printing again just prints more
 - Dec 7 1:38pm · 1.3.1254 · Nick · Inbound labels are 3x1.5: INBOUND bar with the day, job #, customer and job name bigger
 - Dec 7 1:43pm · 1.3.1255 · Amanda · Shop memory: AMS embroidery is program pricing, never contract (Amanda, Dec 7)
+- Dec 7 2:07pm · 1.3.1256 · Nick · Shop memory: never mark an order Approved without the customer's or Nick's OK

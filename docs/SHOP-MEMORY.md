@@ -308,6 +308,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **Dec 7 (Nick): never mark an order Approved yourself.** Entering an order means a Quote; it goes to Approved only
+  when the customer approves it (their proof/quote answer) or Nick or Amanda says so for that order. "Enter the orders" is
+  never "approve them". An order with no usable art (a missing or 0-byte file) can't be approved at all. (I approved
+  McKenna's #50295 and #50296 on Dec 7, unsent and with their .ai art empty; Nick: "you can't do that.") Tiger Blue's
+  were approved only because Nick said "marked ready to go".
 - **Dec 7 (Amanda): every All My Sons / AMS order is program pricing, embroidery included — never contract
   pricing.** AMS logo jacket = $3.75, not the wholesale list's $8 + stitches + specialty ($10.50); personalization $5 a
   name, not the list's $6; no screens or setup. 16 AMS invoices from Nov 12–Dec 1 had list prices and were repriced
