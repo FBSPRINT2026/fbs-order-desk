@@ -123,11 +123,11 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
     const ogNow = og;
     if (r.carb.harvest && ogNow && last.sg <= ogNow - 0.004 && last.sg > sp.capSg + 0.0005) {
       const h = co2Harvest(ogNow, fg, r.equipment.batchGal || 5, sp.capSg);
-      alarms.push({ key: "harvest", once: true, text: `Start harvesting CO2: ${sgFmt(last.sg)}, fermenting hard and the headspace air is gone. Gas post to a sanitizer-filled keg's liquid post; about ${h.kegs} kegs' worth comes off before the spunding valve goes on at ${sgFmt(sp.capSg)}.` });
+      alarms.push({ key: "harvest", once: true, text: `Hook up the keg purge: ${sgFmt(last.sg)}, fermenting hard and the headspace air is gone. Fermzilla gas post → the empty keg's gas post, the keg's liquid post → the spunding valve set low (2–3 PSI) so the CO2 flushes through the keg. About ${h.kegs} kegs' worth comes off before ${sgFmt(sp.capSg)}, when you turn the valve up to hold.` });
     }
     // keep well under the fermenter's rating (a Fermzilla's 35 PSI → 21) and finish carbonating in the keg
     const maxPsi = r.equipment.fermenterMaxPsi, psi = maxPsi ? Math.min(sp.psi, Math.round(maxPsi * 0.6)) : sp.psi;
-    if (last.sg <= sp.capSg + 0.0005 && last.sg > fg - 0.002) alarms.push({ key: "spund", once: true, text: `Time to spund: ${sgFmt(last.sg)}, ${r1((last.sg - fg) * 1000, 0)} points from FG. Stop harvesting, put the spunding valve on the gas post and set it to ${r1(psi, 0)} PSI${psi < sp.psi ? ` (full carbonation would need ${r1(sp.psi, 0)}; top it up in the keg)` : ""}.` });
+    if (last.sg <= sp.capSg + 0.0005 && last.sg > fg - 0.002) alarms.push({ key: "spund", once: true, text: `Time to spund: ${sgFmt(last.sg)}, ${r1((last.sg - fg) * 1000, 0)} points from FG. Turn the spunding valve (on the end of the keg) up to ${r1(psi, 0)} PSI${psi < sp.psi ? ` (full carbonation would need ${r1(sp.psi, 0)}; top it up in the keg)` : ""}.` });
   }
   return { stage, step: cur, targetF, setF, trim, trimNote, advanced, done: stage >= steps.length - 1, alarms, progress, sg: last?.sg, fg, og };
 }
