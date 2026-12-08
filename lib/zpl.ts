@@ -50,8 +50,10 @@ class Z {
     else { const tt = Math.max(1, t); this.pic.push(`<rect x="${x + tt / 2}" y="${y + tt / 2}" width="${Math.max(0, w - tt)}" height="${Math.max(0, h - tt)}" fill="none" stroke="#000" stroke-width="${tt}"/>`); }
   }
   line(x: number, y: number, w: number, h: number) { this.box(x, y, Math.max(w, 2), Math.max(h, 2), Math.min(Math.max(w, 2), Math.max(h, 2)), true); }
-  qr(x: number, y: number, mag: number, data: string, dy = 40) {
-    const { n } = this; this.out.push(`^FO${n(x)},${n(Math.max(0, y - (40 - dy)))}^BQN,2,${Math.max(2, Math.round(mag * this.k))}^FDMA,${data}^FS`);
+  /** zy: where the Zebra code puts the QR's field, when it's known to print right there (the receiving ZT230, Dec 8 2026:
+   *  a QR at ^FO 11 printed only ~13 dots lower, not 40, so the inbound label's QR sat high) */
+  qr(x: number, y: number, mag: number, data: string, dy = 40, zy?: number) {
+    const { n } = this; this.out.push(`^FO${n(x)},${n(zy ?? Math.max(0, y - (40 - dy)))}^BQN,2,${Math.max(2, Math.round(mag * this.k))}^FDMA,${data}^FS`);
     const q = qrSvg(data, 0), m = Math.max(2, Math.round(mag)), size = q.modules * m;
     // the Zebra prints a QR lower than its field origin (about 40 dots on the ZT230: measured off a printed label, Nov 16
     // 2026, where it ran into the size grid); the preview draws it where it really lands, and anything under it starts
@@ -99,7 +101,9 @@ function drawInbound(z: Z, j: InboundJob, _day: string): Z {
   // Zebra's labels sit a touch left of the page
   const W = INBOUND.w, H = INBOUND.h, P = 36, PL = 48, PR = 36, link = jobLink(j.number);
   const mods = qrModules(link), mag = Math.max(3, Math.min(7, Math.floor((H - 2 * P) / mods))), qs = mods * mag;
-  z.qr(PL, Math.round((H - qs) / 2), mag, link, 0);
+  const qy = Math.round((H - qs) / 2);
+  // the Zebra prints a QR about 13 dots under its field (measured on the receiving ZT230): the field goes that much higher
+  z.qr(PL, qy, mag, link, 0, Math.max(0, qy - 13));
   const X = PL + qs + 16, TW = W - X - PR;
   // how many lines a text takes at a height, by whole words (at most `max`)
   const linesOf = (t: string, h: number, max: number) => {

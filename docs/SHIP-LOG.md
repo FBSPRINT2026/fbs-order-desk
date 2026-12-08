@@ -1012,3 +1012,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 9:19am · 1.3.1271 · Nick · Inbound labels print straight to the computer's Zebra through Zebra Browser Print (free, installed on the receiving computer): Zebra code, no print window; 'Prints straight to <printer>' shows when it's there; computers without it keep the print window
 - Dec 8 9:21am · 1.3.1272 · Nick · Inbound labels: waits up to 8s for Zebra Browser Print (Chrome may be asking to allow it), never remembers a miss, and says what it found ('look for the Zebra' to try again; no default printer)
 - Dec 8 9:24am · 1.3.1273 · Nick · Zebra Browser Print: reached as localhost (its certificate's name), trying https 9101 then http 9100, and 127.0.0.1 after; the one that answers is kept
+- Dec 8 9:28am · 1.3.1274 · Nick · Inbound labels on the Zebra: the QR centred top to bottom (it printed ~25 dots high through Browser Print)
