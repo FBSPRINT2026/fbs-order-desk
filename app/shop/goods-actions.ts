@@ -21,8 +21,10 @@ export async function shopGoods(orderIds: string[]): Promise<{ ok: boolean; erro
   try {
     await staff();
     const admin = createAdminClient();
-    const { data: os } = orderIds.length ? await admin.from("orders").select("id, number, nickname, status, due_date, qty, groups, lines").in("id", orderIds.slice(0, 300)) : { data: [] };
-    return { ok: true, items: await loadGoodsItems(admin, (os || []) as never, "staff", (id) => `/shop/orders/${id}`) };
+    // in batches: Receiving passes every open job's id (it was cut at 300)
+    const os: unknown[] = [];
+    for (let i = 0; i < orderIds.length; i += 200) { const { data } = await admin.from("orders").select("id, number, nickname, status, due_date, qty, groups, lines").in("id", orderIds.slice(i, i + 200)); os.push(...(data || [])); }
+    return { ok: true, items: await loadGoodsItems(admin, os as never, "staff", (id) => `/shop/orders/${id}`) };
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
 }
 

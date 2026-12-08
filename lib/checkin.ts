@@ -103,6 +103,21 @@ export async function checkinJobs(admin: SupabaseClient, from: string, to: strin
   ]);
   if (e1) throw new Error(`Printavo jobs: ${e1.message}`);
   if (e2) throw new Error(`Orders: ${e2.message}`);
+  // a quote or a request whose goods are shipping to us is counted in like any job (Nick, Dec 8 2026: S&S boxes for
+  // #50329, a Nine18 request, and #50321, a quote, came on today's truck and UPS and were nowhere on Receiving)
+  if (!only) {
+    const since = addDays(from, -45);
+    const [{ data: gsh }, { data: bsh }] = await Promise.all([
+      admin.from("goods_shipments").select("order_id").gte("created_at", since).limit(1000),
+      admin.from("blank_shipments").select("order_id").gte("created_at", since).limit(1000),
+    ]);
+    const have = new Set((os || []).map((o) => (o as { id: string }).id));
+    const want = [...new Set([...(gsh || []), ...(bsh || [])].map((x) => (x as { order_id: string | null }).order_id).filter((x): x is string => !!x && !have.has(x)))];
+    for (let i = 0; i < want.length; i += 200) {
+      const { data: more } = await admin.from("orders").select("id, number, nickname, status, due_date, production_date, po_number, qty, groups, lines, customers(company, name, is_test), printavo_id, pv:printavo_state->pv, pv_status:printavo_state->>status, draft").is("discarded_at", null).in("id", want.slice(i, i + 200)).in("status", ["quote", "quote_sent", "request"]);
+      for (const o of (more || []) as unknown as { draft?: boolean }[]) if (!o.draft && os) (os as unknown[]).push(o);
+    }
+  }
   const checkinsReady = !e3;
   const openPv = new Set(((open || []) as { archived_order_id: string | null }[]).map((x) => x.archived_order_id).filter(Boolean) as string[]);
   const openO = new Set(((open || []) as { order_id: string | null }[]).map((x) => x.order_id).filter(Boolean) as string[]);

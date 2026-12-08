@@ -117,7 +117,7 @@ const WH: Record<string, string> = { TX: "Fort Worth", KS: "Kansas", IL: "Illino
  */
 export default function GoodsReceiving() {
   const sb = createClient();
-  const [data, setData] = useState<{ orders: O[]; cust: Record<string, Customer>; blanks: BO[]; bships: BS[]; goods: GoodsItem[]; sups: OpenSupply[]; lead: number } | null>(null);
+  const [data, setData] = useState<{ orders: O[]; /** quotes and requests whose goods are shipping */ early: O[]; cust: Record<string, Customer>; blanks: BO[]; bships: BS[]; goods: GoodsItem[]; sups: OpenSupply[]; lead: number } | null>(null);
   const [tab, setTab] = useSticky<"arriving" | "need" | "ordered" | "received">("receiving.tab", "arriving");
   const [focus, setFocus] = useState<Focus | null>(null);
   const [groupBy, setGroupBy] = useSticky<GroupBy>("receiving.groupBy", "carrier");
@@ -260,15 +260,26 @@ export default function GoodsReceiving() {
       ids.length ? sb.from("blank_shipments").select("*").in("order_id", ids) : Promise.resolve({ data: [] }),
       sb.from("customers").select("*").in("id", [...new Set(orders.map((o) => o.customer_id).filter(Boolean))] as string[]),
     ]);
-    const wholesale = orders.filter((o) => needsGoods({ ...o, type: o.type }));
+    // a quote or a request whose goods are already shipping to us (Nick, Dec 8 2026: #50329's 7 boxes on the S&S truck and
+    // #50321's UPS box were missing from Shipments): their shipments show like any job's, and they stay off the other lists
+    const { data: gsh } = await sb.from("goods_shipments").select("order_id").gte("created_at", new Date(Date.now() - 45 * 864e5).toISOString()).limit(1000);
+    const known = new Set(orders.map((o) => o.id));
+    const want = [...new Set(((gsh || []) as { order_id: string | null }[]).map((x) => x.order_id).filter((x): x is string => !!x && !known.has(x)))];
+    const early: typeof orders = [];
+    for (let i = 0; i < want.length; i += 200) {
+      const { data: more } = await sb.from("orders").select("id, number, nickname, status, type, due_date, production_date, qty, customer_id, price_type, submitted_at, draft").is("discarded_at", null).in("id", want.slice(i, i + 200)).in("status", ["quote", "quote_sent", "request"]);
+      for (const o of (more || []) as (typeof orders[number] & { draft?: boolean })[]) if (!o.draft) early.push(o);
+    }
+    const { data: cs2 } = early.length ? await sb.from("customers").select("*").in("id", [...new Set(early.map((o) => o.customer_id).filter(Boolean))] as string[]) : { data: [] };
+    const wholesale = [...orders, ...early].filter((o) => needsGoods({ ...o, type: o.type }) || early.includes(o));
     const [g, sp] = await Promise.all([wholesale.length ? shopGoods(wholesale.map((o) => o.id)) : Promise.resolve({ items: [] }), openSupplies().catch(() => null)]);
-    setData({ orders, cust: Object.fromEntries(((cs || []) as Customer[]).map((c) => [c.id, c])), blanks, bships: (bs || []) as BS[], goods: g.items || [], sups: sp && sp.ok ? sp.rows : [], lead: mergeSettings(st?.data).ship.goodsLeadDays });
+    setData({ orders, early, cust: Object.fromEntries([...((cs || []) as Customer[]), ...((cs2 || []) as Customer[])].map((c) => [c.id, c])), blanks, bships: (bs || []) as BS[], goods: g.items || [], sups: sp && sp.ok ? sp.rows : [], lead: mergeSettings(st?.data).ship.goodsLeadDays });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
   const v = useMemo(() => {
     if (!data) return null;
-    const byId = new Map(data.orders.map((o) => [o.id, o]));
+    const byId = new Map([...data.orders, ...data.early].map((o) => [o.id, o]));
     const who = (o?: O) => (o ? custLabel(data.cust[o.customer_id || ""]) || "—" : "—");
     const needBy = (o?: O) => (o ? o.production_date || (o.due_date ? bizBefore(o.due_date, data.lead) : null) : null);
     const hasBlanks = new Set(data.blanks.map((b) => b.order_id));

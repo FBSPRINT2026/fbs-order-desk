@@ -58,7 +58,9 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
   const unlShown = (chip === "all" || chip === "unlinked") ? unlinked.filter(hit) : [];
   const byAt = (a: DashTruckRow, b: DashTruckRow) => (a.state === "arrived" ? 1 : 0) - (b.state === "arrived" ? 1 : 0) || (a.at || "9999").localeCompare(b.at || "9999") || a.who.localeCompare(b.who);
   const groups: { k: string; label: string; cls: string; rows: DashTruckRow[] }[] = [
-    { k: "ss", label: "S&S truck", cls: "ss", rows: shown.filter((r) => r.supplier === "ss").sort(byAt) },
+    // S&S sends two ways (Nick, Dec 8 2026): its own truck from Fort Worth, and UPS; each its own list
+    { k: "ss", label: "S&S truck", cls: "ss", rows: shown.filter((r) => r.supplier === "ss" && r.via !== "ups").sort(byAt) },
+    { k: "ssups", label: "S&S by UPS", cls: "ss", rows: shown.filter((r) => r.supplier === "ss" && r.via === "ups").sort(byAt) },
     { k: "sanmar", label: "SanMar", cls: "sm", rows: shown.filter((r) => r.supplier === "sanmar").sort(byAt) },
     { k: "other", label: "Customer shipments", cls: "cs", rows: shown.filter((r) => r.supplier !== "ss" && r.supplier !== "sanmar").sort(byAt) },
   ];
