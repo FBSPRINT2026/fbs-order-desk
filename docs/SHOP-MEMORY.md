@@ -331,6 +331,9 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   (cart / PO / mockup), not from past orders.** Look at each garment's logo on it; when garment colors differ, set the
   print's threads for one and a thread/color change for the other so every thumbnail shows what's sewn. Arning stacked
   (D-10429): Butterscotch + Black on white/light garments, Butterscotch + Super White on black/dark ones.
+  How to set it so every picture is right: the print's threads = the first garment's version, an explicit art-color →
+  thread map (orange → Butterscotch, black → that garment's word color), and a thread change on the other garment that
+  swaps only the word's thread. Then look at the order page: each garment's thumbnail must match the cart.
 - **Dec 7 (Amanda, #50050 Got Her Back): customer supplies their own goods = decoration only.** No garment price and
   no 2XL+ materials charge on any line, even on a retail order (the retail list prices a blank garment at ~$4 when no
   cost is entered). Digitizing goes on as its own line item ("Digitizing: <logo>", $45), not inside setup.
