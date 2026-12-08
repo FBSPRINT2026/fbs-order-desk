@@ -120,7 +120,12 @@ export async function POST(req: Request) {
     else { const open = await openOnMachine(admin, mach, job.id); if (open.length) return NextResponse.json({ ask: { open } }); }
   }
   if (b.action === "setup") { err = await start(`Setup · ${loc}`, press); if (!err) await slotMove("start"); }
-  else if (b.action === "run") { err = await start(`Run · ${loc}`, press); if (!err) await slotMove("start"); }
+  else if (b.action === "run") {
+    // a screen print side runs only once its first shirt is checked (Nick, Dec 8 2026, after #50280: lib/firstShirt.ts)
+    const { spotApproved } = await import("@/lib/firstShirt");
+    if (job.kind === "o" && loc !== "Whole job" && !(await spotApproved(admin, job.id, loc))) return NextResponse.json({ error: "Check the first shirt first: take a photo of it.", needCheck: loc }, { status: 409 });
+    err = await start(`Run · ${loc}`, press); if (!err) await slotMove("start");
+  }
   // some sides now, the rest another day (Nick, Nov 16 2026: "we'll just run the front… come back next day and run the
   // back… it doesn't mean we're splitting it up"): one job, its booking paused with the printed sides counted as done, so
   // the schedule keeps only what's left; starting the next side later picks the same booking back up

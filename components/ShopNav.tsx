@@ -31,6 +31,8 @@ import TimeBubble from "@/components/time/TimeBubble";
 import { useSticky } from "@/lib/useSticky";
 
 const ICONS: Record<string, React.ReactNode> = {
+  // First Shirts (the press's first-shirt checks; Dec 8 2026): a tee with a check
+  shirtok: <svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3" /><path d="M8 3c1 2.5 7 2.5 8 0" /><path d="m9.5 14 2 2 3.5-4" /></svg>,
   // Work Orders (the color printer's page; Nov 13): a printer
   print: <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>,
   home: <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></svg>,
@@ -298,7 +300,7 @@ export default function ShopNav({ email, firstName, fullName = "", brand, shortc
   // the menu, in groups — each group's items are kept in alphabetical order
   const GROUPS: { title: string; items: [string, string, string][] }[] = [
     { title: "Sales", items: [["/shop/customers", "customers", "Customers"], ["/shop/jobs", "proof", "Job Center"], ["/shop/stores", "stores", "Merch Stores"], ["/shop/orders", "orders", "Orders"], ["/shop/projects", "projects", "Projects"]] },
-    { title: "Production", items: [["/shop/artwork", "artwork", "Artwork"], ["/shop/employees", "team", "Employees"], ["/shop/board", "board", "Schedule"], ["/shop/work-orders", "print", "Work Orders"], ["/shop/inks", "ink", "Ink Room"], ["/shop/details", "details", "Reorder Details"], ["/shop/separations", "seps", "Separations"], ["/shop/threads", "spool", "Thread Wall"], ["/shop/embroidery", "needle", "Embroidery Hub"], ["/shop/digitizing", "needle", "Digitizing"], ["/shop/dst-finder", "search", "DST Finder"], ["/shop/gang-sheet", "gang", "Gang Sheets"]] },
+    { title: "Production", items: [["/shop/artwork", "artwork", "Artwork"], ["/shop/employees", "team", "Employees"], ["/shop/board", "board", "Schedule"], ["/shop/work-orders", "print", "Work Orders"], ["/shop/first-shirts", "shirtok", "First Shirts"], ["/shop/inks", "ink", "Ink Room"], ["/shop/details", "details", "Reorder Details"], ["/shop/separations", "seps", "Separations"], ["/shop/threads", "spool", "Thread Wall"], ["/shop/embroidery", "needle", "Embroidery Hub"], ["/shop/digitizing", "needle", "Digitizing"], ["/shop/dst-finder", "search", "DST Finder"], ["/shop/gang-sheet", "gang", "Gang Sheets"]] },
     { title: "Shop Tools", items: [["/shop/ai", "ai", "AI Workbench"], ["/shop/films", "film", "Films"], ["/shop/order-goods", "cart", "Order Goods"], ["/shop/time", "clock", "Time Clock"], ["/shop/gang-sheet/builder", "gang", "Gang Sheet Builder"], ["/shop/art-builder", "artbuild", "Customer Artwork Builder"], ["/shop/receive-payment", "takepay", "Receive a Payment"], ["/shop/box-label", "boxlabel", "Labels"]] },
   ].map((g) => ({ ...g, items: [...g.items].sort((a, b) => a[2].localeCompare(b[2])) as [string, string, string][] }));
   const active = (href: string) => (href === "/shop" ? path === "/shop" : href === "/shop/board" ? path.startsWith("/shop/board") || path.startsWith("/shop/calendar") : href === "/shop/settings" ? path.startsWith("/shop/settings") || path.startsWith("/shop/catalog") : path.startsWith(href));

@@ -658,3 +658,24 @@
 .cr-runl small{color:#9fb3c8}
 .cr-runl span.done{opacity:.5;text-decoration:line-through}
 .jm-tm-hand{display:grid;gap:10px;border:2px solid #E0A020}.jm-tm-hand p{margin:0;font-size:15px}
+
+/* the first-shirt check on the press timer (components/job/FirstShirt.tsx; Dec 8 2026) */
+.fs-box{display:flex;flex-direction:column;gap:10px}
+.fs-ref{position:relative;border-radius:12px;overflow:hidden;background:#1b1f27}.fs-ref img{width:100%;display:block;max-height:340px;object-fit:contain}
+.fs-ref span{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-weight:700;font-size:13px;padding:6px 10px}
+.fs-pic{position:relative;border-radius:12px;overflow:hidden;background:#1b1f27}.fs-pic>img{width:100%;display:block;max-height:420px;object-fit:contain}
+.fs-mini{position:absolute;right:8px;top:8px;width:76px;border:2px solid #fff;border-radius:8px;overflow:hidden;background:#1b1f27}.fs-mini img{width:100%;display:block}
+.fs-mini i{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font:700 9.5px/1.4 inherit;font-style:normal;text-align:center}
+.fs-msg{border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.4;max-width:92%}
+.fs-msg.ai{background:var(--surface);border:1px solid var(--line)}
+.fs-msg.staff{background:#EEF4FF;border:1px solid #BFD3F7}
+.fs-msg.me{background:var(--fbs-blue);color:#fff;margin-left:auto}
+.fs-verdict{border-radius:10px;padding:8px 10px;font-weight:800;font-size:15.5px;background:var(--surface-2,#F1F3F6)}
+.fs-verdict.ok{background:#E3F6EA;color:#16713C}.fs-verdict.ask{background:#FFF3D6;color:#8A5A00}.fs-verdict.held{background:#FDE7E7;color:#B42318}
+.fs-chk{list-style:none;margin:8px 0 0;padding:0;font-size:14.5px}.fs-chk li{position:relative;padding:3px 0 3px 22px}
+.fs-chk li::before{content:"✓";position:absolute;left:2px;color:#16713C;font-weight:900}
+.fs-chk li.w::before{content:"!";left:7px;color:#C27A00}.fs-chk li.x::before{content:"✕";color:#B42318}
+.fs-wait{margin:8px 0 0;font-size:14px;font-weight:700}
+.fs-ask{display:flex;gap:8px}
+.fs-in{flex:1;min-width:0;height:48px;border:1.5px solid var(--line);border-radius:24px;padding:0 14px;font:inherit;font-size:16px;background:var(--surface);color:var(--ink)}
+.fs-send{width:48px;height:48px;border-radius:50%;border:0;background:var(--fbs-blue);color:#fff;font-size:18px;cursor:pointer}.fs-send:disabled{opacity:.4}

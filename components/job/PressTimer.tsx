@@ -5,6 +5,7 @@ import type { JobTime } from "@/lib/timeclock";
 import type { PressOption } from "@/lib/pressActual";
 import { useT } from "./lang";
 import FinishSide, { type Wrap } from "./FinishSide";
+import FirstShirt, { needsShirtCheck } from "./FirstShirt";
 
 /**
  * The press timer: Start setup → Setup done, start running → Finish run (pieces) → set up the next location, with
@@ -152,7 +153,13 @@ export default function PressTimer({ card, presses, myPress = "", mockups = [], 
             </div>
           ) : (
             <div className="jm-tm-btns">
-              {cur!.phase === "setup" && <button type="button" className="jm-go" disabled={!!busy} onClick={() => act("run", { location: cur!.loc })}>{t("Setup done · start running")}</button>}
+              {/* a screen print side runs once its first shirt is checked (Nick, Dec 8 2026, after #50280): the photo, the AI's
+                  read, and Start printing once it's passed (components/job/FirstShirt.tsx) */}
+              {cur!.phase === "setup" && (needsShirtCheck(card, cur!.loc)
+                ? <FirstShirt orderId={card.id} side={cur!.loc} press={onThis.station || press} busy={!!busy}
+                    approved={(() => { const u = (curG != null ? mockups.find((m) => m.name === gname(curG)) || mockups[curG] : mockups[0])?.urls || []; return /back|yoke|nape/i.test(cur!.loc) && u.length > 1 ? [u[1]] : u.slice(0, 1); })()}
+                    onRun={() => act("run", { location: cur!.loc })} />
+                : <button type="button" className="jm-go" disabled={!!busy} onClick={() => act("run", { location: cur!.loc })}>{t("Setup done · start running")}</button>)}
               {/* the one button that matters (Nov 13): the job is printed, the schedule moves on */}
               {/* a side done with another still to print: finish it, then the next side's setup is asked (Nick, Nov 16 2026) */}
               {cur!.phase === "run" && leftAfter.length > 0 && <button type="button" className="jm-go ok" disabled={!!busy} onClick={() => setFinishing(runQty(cur!.loc))}>✓ {sameNext
@@ -225,7 +232,9 @@ export default function PressTimer({ card, presses, myPress = "", mockups = [], 
             <div className="jm-label">{doneRuns.size ? t("Setting up the next side?") : t("What are you setting up?")}</div>
             {locs.length > 1 && <div className="jm-tm-sides" style={{ gridTemplateColumns: `repeat(${Math.min(locs.length, 3)}, minmax(0, 1fr))` }}>{locs.map((l) => <button key={l} type="button" className={"jm-tm-side" + (loc === l ? " on" : "") + (doneRuns.has(l) ? " done" : "")} disabled={doneRuns.has(l)} onClick={() => setLoc(l)}>{doneRuns.has(l) ? "✓ " : ""}{t(multi ? l.replace(/^.* · /, "") : l)}</button>)}</div>}
             <button type="button" className="jm-go" disabled={!!busy || (presses.length > 0 && !press)} onClick={() => guard(() => { void keepAwake(true); act("setup", { location: loc }); })}>▶ {t("Start setup")}{loc !== "Whole job" ? ` · ${t(multi ? loc.replace(/^.* · /, "") : loc)}` : ""}</button>
-            <button type="button" className="jm-link" disabled={!!busy || (presses.length > 0 && !press)} onClick={() => guard(() => { void keepAwake(true); act("run", { location: loc }); })}>{t("Already set up · start printing")}</button>
+            {needsShirtCheck(card, loc)
+              ? <button type="button" className="jm-link" disabled={!!busy || (presses.length > 0 && !press)} onClick={() => guard(() => { void keepAwake(true); act("setup", { location: loc }); })}>{t("Already set up · check the first shirt")}</button>
+              : <button type="button" className="jm-link" disabled={!!busy || (presses.length > 0 && !press)} onClick={() => guard(() => { void keepAwake(true); act("run", { location: loc }); })}>{t("Already set up · start printing")}</button>}
             {/* a side or two now, the rest another day: one job, paused with what's printed (Nick, Nov 16 2026) */}
             {doneRuns.size > 0 && <button type="button" className="jm-ghost" disabled={!!busy} onClick={() => { const left = locs.filter((l) => !doneRuns.has(l)); act("later", { done: doneRuns.size / Math.max(1, locs.length), why: t("{0} later", left.map((l) => t(l)).join(", ")) }); }}>{t("{0} later · not now", locs.filter((l) => !doneRuns.has(l)).map((l) => t(l)).join(", "))}</button>}
           </>}

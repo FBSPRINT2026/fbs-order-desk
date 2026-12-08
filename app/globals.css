@@ -25551,3 +25551,23 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .fj-src{font-size:11px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.02em}
 .fj-acts{display:grid;gap:6px;align-content:start;min-width:150px}
 @media (max-width:900px){.fj-row{grid-template-columns:minmax(0,1fr)}.fj-acts{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.fj-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.fj-ev li{grid-template-columns:minmax(0,1fr)}}
+
+/* First Shirts (the press's first-shirt checks, app/shop/first-shirts; Dec 8 2026) */
+.fsx{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.fsx{grid-template-columns:1fr}}
+.fsx-list .panel-b{display:flex;flex-direction:column;gap:6px}
+.fsx-row{all:unset;cursor:pointer;display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;padding:6px;border-radius:var(--r);border:1px solid transparent}
+.fsx-row:hover{background:var(--surface-2)}.fsx-row.on{border-color:var(--accent);background:var(--accent-soft,#EEF4FF)}
+.fsx-row img{width:56px;height:56px;object-fit:cover;border-radius:6px;background:var(--surface-2)}
+.fsx-row b{display:block;font-size:14px;color:var(--ink)}.fsx-row small{display:block;font-size:12px;color:var(--ink-3)}
+.fsx-st{display:inline-block;font-style:normal;font-size:11.5px;font-weight:700;border-radius:20px;padding:1px 8px;margin-top:3px;white-space:nowrap;background:var(--surface-2);color:var(--ink-2)}
+.fsx-st.ask{background:#FFF3D6;color:#8A5A00}.fsx-st.ok,.fsx-st.approved{background:#E3F6EA;color:#16713C}.fsx-st.held{background:#FDE7E7;color:var(--danger)}
+.fsx-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fsx-two figure{margin:0}.fsx-two img{width:100%;max-height:460px;object-fit:contain;background:#1b1f27;border-radius:var(--r);display:block}
+.fsx-two figcaption{font-size:12px;color:var(--ink-3);text-align:center;margin-top:4px}
+.fsx-verdict{margin:12px 0 6px;padding:8px 12px;border-radius:var(--r);font-weight:700;background:var(--surface-2)}
+.fsx-verdict.ask{background:#FFF3D6;color:#8A5A00}.fsx-verdict.ok,.fsx-verdict.approved{background:#E3F6EA;color:#16713C}.fsx-verdict.held{background:#FDE7E7;color:var(--danger)}
+.fsx-chk{list-style:none;padding:0;margin:0 0 10px;font-size:14px}.fsx-chk li{position:relative;padding:3px 0 3px 22px}
+.fsx-chk li::before{content:"✓";position:absolute;left:2px;color:#16713C;font-weight:900}.fsx-chk li.w::before{content:"!";left:7px;color:#C27A00}.fsx-chk li.x::before{content:"✕";color:var(--danger)}
+.fsx-thread{border-top:1px solid var(--line);padding-top:8px;margin-bottom:10px}.fsx-thread p{margin:4px 0;font-size:13.5px}.fsx-thread p.crew b{color:var(--accent)}
+.fsx-btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
