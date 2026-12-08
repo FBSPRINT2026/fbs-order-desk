@@ -95,9 +95,9 @@ export function inboundLabelSvg(j: InboundJob, day: string): string {
 // as the Zebra's font is), so a long name takes a second line instead of being clipped at the edge.
 const qrModules = (data: string) => qrSvg(data, 0).modules;
 function drawInbound(z: Z, j: InboundJob, _day: string): Z {
-  // the left margin is wider than the right (Nick, Dec 8: "still tight on the left": the Zebra's labels sit a little left
-  // of where the page puts them, and the right side had room to spare)
-  const W = INBOUND.w, H = INBOUND.h, P = 20, PL = 48, PR = 14, link = jobLink(j.number);
+  // a wide margin all round (Nick, Dec 8: "just make it a wide margin all around"), a little more on the left, where the
+  // Zebra's labels sit a touch left of the page
+  const W = INBOUND.w, H = INBOUND.h, P = 36, PL = 48, PR = 36, link = jobLink(j.number);
   const mods = qrModules(link), mag = Math.max(3, Math.min(7, Math.floor((H - 2 * P) / mods))), qs = mods * mag;
   z.qr(PL, Math.round((H - qs) / 2), mag, link, 0);
   const X = PL + qs + 16, TW = W - X - PR;
@@ -116,7 +116,7 @@ function drawInbound(z: Z, j: InboundJob, _day: string): Z {
   const cu = j.customer || "", nm = j.name || "";
   const cl = cu ? linesOf(cu, CH, 2) : 0, jl = nm ? linesOf(nm, JH, 2) : 0;
   const tall = cl * CH * 1.05 + (jl ? 4 + jl * JH * 1.05 : 0) + 14 + NH;
-  let y = Math.max(P - 4, Math.round((H - tall) / 2));
+  let y = Math.max(P, Math.round((H - tall) / 2));
   if (cl) { z.text(X, y, CH, cu, { w: TW, lines: cl }); y += Math.round(cl * CH * 1.05); }
   if (jl) { y += 4; z.text(X, y, JH, nm, { w: TW, lines: jl }); y += Math.round(jl * JH * 1.05); }
   z.line(X, y + 4, TW, 3); y += 14;

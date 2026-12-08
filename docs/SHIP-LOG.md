@@ -1005,3 +1005,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 8:41am · 1.3.1264 · Nick · Inbound labels: customer on top (two lines, never cut off), job name, job # large; no INBOUND bar; wider margin around the QR. Every label printed through the print window is now pure black and white at the Zebra's 203 dpi (no gray edges)
 - Dec 8 8:47am · 1.3.1265 · Nick · Inbound labels search: a customer, job name, PO or # lists every open job still coming in (not printing, not done): not counted yet to tick and add, already counted grayed below with what was counted
 - Dec 8 8:47am · 1.3.1266 · Nick · Inbound labels: everything moved right (left margin 48 dots, right 14): the Zebra prints them a little left of the page
+- Dec 8 8:48am · 1.3.1267 · Nick · Inbound labels: a wide margin all round (left 48 dots, top, right and bottom 36)
