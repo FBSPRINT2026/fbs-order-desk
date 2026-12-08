@@ -292,20 +292,25 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   );
   // the browser's top (Nick, Dec 6 2026): the name big, the tools in one row just over the recipe card, the right
   // column starting level with the name
+  // laid out like the dashboard (Nick, Dec 8 2026, on his iPad): the name big at the top with the style and size on
+  // the right where the dashboard has the date, then the buttons in a box under it like "No brew day planned", and the
+  // right panel starting level with that box
   const wideHead = (
-    <header className="dp-rs-head dp-rd-head">
-      <div className="dp-rd-title">
-        <h1>{r.name || "Untitled"}</h1>
-        <span className="dp-rs-sub">{sub}</span>
-      </div>
+    <div className="dp-dash-hi dp-rd-hi">
+      <h1 className="dp-h1">{r.name || "Untitled"}</h1>
+      <span className="dp-dim">{sub}</span>
+    </div>
+  );
+  const actBox = (
+    <div className="dp-card dp-rd-actbox">
       <div className="dp-rd-acts">
         {chip}
         {onEdit && !viewing && <button type="button" className="dp-rs-ib" onClick={onEdit}>Edit</button>}
-        {onBrewIt && !viewing ? <button type="button" className="dp-btn dp-go" onClick={onBrewIt}><Icon name="brews" />Brew it</button>
-          : <button type="button" className="dp-btn dp-go" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>}
         {moreMenu}
       </div>
-    </header>
+      {onBrewIt && !viewing ? <button type="button" className="dp-btn dp-go" onClick={onBrewIt}><Icon name="brews" />Brew it</button>
+        : <button type="button" className="dp-btn dp-go" onClick={onBrewDay}><Icon name="brewday" />Brew day plan</button>}
+    </div>
   );
   const sizeName = sizes.find((x) => onSize(x.batchGal))?.label || `${r1(r.equipment.batchGal, 1)} gal`;
   const openAsk = () => { setAskOpen(true); setTimeout(() => box.current?.focus(), 50); };
@@ -331,9 +336,11 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
 
       {wide ? (
         <>
-        <div className="dp-rd dp-rd-top"><div className="dp-rd-col">{wideHead}{viewBar || (ver ? null : banner)}</div><div /></div>
-        <div className="dp-rd">
+        {wideHead}
+        <div className="dp-rd dp-rd-lay">
           <div className="dp-rd-col">
+            {actBox}
+            {viewBar || (ver ? null : banner)}
             {list}
             <div className="dp-rd-two">
               <section className="dp-rs-card">

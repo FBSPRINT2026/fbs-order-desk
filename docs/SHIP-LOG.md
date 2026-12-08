@@ -1052,3 +1052,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 4:34pm · 1.3.1313 · Nick · Shop memory: the approval chain, approvers and their numbers
 - Dec 8 5:16pm · 1.3.1314 · Nick · DraftPunk dashboard: Coming up follows the autopilot's real step (Free rise started early, so the crash and packaging dates move with it)
 - Dec 8 5:18pm · 1.3.1315 · Nick · DraftPunk on iPad: no fade at the top of the side menu (page starts below the status bar) and the side menu fills the screen's height
+- Dec 8 5:19pm · 1.3.1316 · Nick · DraftPunk: recipe page laid out like the dashboard (name on top, buttons in a box under it, right panel level with it); fermenters two by two on the dashboard
