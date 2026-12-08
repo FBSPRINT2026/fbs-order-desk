@@ -97,9 +97,9 @@ export function inboundLabelSvg(j: InboundJob, day: string): string {
 // as the Zebra's font is), so a long name takes a second line instead of being clipped at the edge.
 const qrModules = (data: string) => qrSvg(data, 0).modules;
 function drawInbound(z: Z, j: InboundJob, _day: string): Z {
-  // a wide margin all round (Nick, Dec 8: "just make it a wide margin all around"), a little more on the left, where the
-  // Zebra's labels sit a touch left of the page
-  const W = INBOUND.w, H = INBOUND.h, P = 36, PL = 48, PR = 36, link = jobLink(j.number);
+  // a wide margin all round, the same on every side (Nick, Dec 8: "just make it a wide margin all around"); printed as
+  // Zebra code it lands where it's drawn, and each computer can nudge its own Zebra (lib/zebraBrowserPrint.ts zbpNudge)
+  const W = INBOUND.w, H = INBOUND.h, P = 36, PL = 36, PR = 36, link = jobLink(j.number);
   const mods = qrModules(link), mag = Math.max(3, Math.min(7, Math.floor((H - 2 * P) / mods))), qs = mods * mag;
   const qy = Math.round((H - qs) / 2);
   // the Zebra prints a QR about 13 dots under its field (measured on the receiving ZT230): the field goes that much higher

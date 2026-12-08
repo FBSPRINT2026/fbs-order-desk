@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { printLabelPages } from "@/lib/labelPrint";
 import { printRoute } from "@/lib/printRoute";
 import PrintsOn from "@/components/PrintsOn";
-import { zbpPrinter, zbpState, zbpWrite } from "@/lib/zebraBrowserPrint";
+import { nudged, setZbpNudge, zbpNudge, zbpPrinter, zbpState, zbpWrite, type Nudge } from "@/lib/zebraBrowserPrint";
 
 /**
  * Inbound labels (Nick, Dec 7 2026: "when the truck comes in we take each box and put a little label on each box that
@@ -33,6 +33,17 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
   const [q, setQ] = useState("");
   // this computer's Zebra (Zebra Browser Print), when it has one
   const [zebra, setZebra] = useState(""), [zbNote, setZbNote] = useState("");
+  // move where this computer's Zebra prints, by hand (Nick, Dec 8 2026: "it's way off-center"): 1/20" a click
+  const [adj, setAdj] = useState(false), [nud, setNud] = useState<Nudge>({ x: 0, y: 0 });
+  useEffect(() => { setNud(zbpNudge()); }, []);
+  const move = (dx: number, dy: number) => setNud((n) => { const v = { x: Math.max(-120, Math.min(120, n.x + dx)), y: Math.max(-120, Math.min(120, n.y + dy)) }; setZbpNudge(v); return v; });
+  const inch = (d: number) => `${d < 0 ? "−" : ""}${(Math.abs(d) / 203).toFixed(2)}"`;
+  async function testPrint() {
+    const zb = await zbpPrinter(); const num = sel || list[0]?.number;
+    if (!zb || !num) return setMsg({ ok: false, text: "Pick a job first." });
+    const r = await post(num); const z = r.ok ? String(r.j.zpl || "") : "";
+    try { await zbpWrite(zb, nudged(z)); setMsg({ ok: true, text: "1 test label sent." }); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "The Zebra didn't take it." }); }
+  }
   const lookZebra = () => { setZbNote("Looking for the Zebra…"); void zbpPrinter().then((d) => { setZebra(d?.name || ""); setZbNote(d ? "" : zbpState === "noprinter" ? "Zebra Browser Print has no default printer: pick one in its settings." : ""); }); };
   useEffect(lookZebra, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -88,7 +99,7 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
           const r = await post(num);
           const z = r.ok ? String(r.j.zpl || "") : "";
           if (!z) throw new Error(`#${num}: couldn't make its label.`);
-          await zbpWrite(zb, z.repeat(k)); n += k;
+          await zbpWrite(zb, nudged(z).repeat(k)); n += k;
         }
         setBusy("");
         return setMsg({ ok: true, text: `${plural(n)} sent to ${zb.name}.` });
@@ -121,10 +132,22 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
     <div className="ibl">
       <div className="ibl-h">
         <b>{rows.length ? title : "Any job"}</b>
-        {zebra ? <span className="ibl-zb" title="Zebra Browser Print on this computer">Prints straight to {zebra}</span> : <>
+        {zebra ? <span className="ibl-zb" title="Zebra Browser Print on this computer">Prints straight to {zebra} · <button type="button" className="ibl-adjb" onClick={() => setAdj((a) => !a)}>{adj ? "Done" : "Adjust"}</button></span> : <>
           {zbNote ? <span className="ibl-zbn">{zbNote}</span> : <button type="button" className="ibl-zbn" onClick={lookZebra} title="Zebra Browser Print on this computer sends labels straight to the Zebra">Print window · look for the Zebra</button>}
           <PrintsOn kind="labels" /></>}
       </div>
+      {zebra && adj && <div className="ibl-adj">
+        <span>Move the print on the label</span>
+        <div className="ibl-pad">
+          <button type="button" aria-label="Up" onClick={() => move(0, -10)}>↑</button>
+          <button type="button" aria-label="Left" onClick={() => move(-10, 0)}>←</button>
+          <button type="button" aria-label="Right" onClick={() => move(10, 0)}>→</button>
+          <button type="button" aria-label="Down" onClick={() => move(0, 10)}>↓</button>
+        </div>
+        <small>{nud.x || nud.y ? `${nud.x ? `${inch(Math.abs(nud.x))} ${nud.x > 0 ? "right" : "left"}` : ""}${nud.x && nud.y ? ", " : ""}${nud.y ? `${inch(Math.abs(nud.y))} ${nud.y > 0 ? "down" : "up"}` : ""}` : "Where it's drawn"} · this computer only</small>
+        <button type="button" className="btn sm" onClick={() => void testPrint()}>Print 1 test</button>
+        {(nud.x || nud.y) ? <button type="button" className="btn sm ghost" onClick={() => { setNud({ x: 0, y: 0 }); setZbpNudge({ x: 0, y: 0 }); }}>Reset</button> : null}
+      </div>}
       <p className="ibl-why">One 3&quot; × 1.5&quot; label for each box that came in. Every label for a job is the same, so print more any time.</p>
 
       <div className="ibl-find">

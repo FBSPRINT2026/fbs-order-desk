@@ -43,3 +43,18 @@ export async function zbpWrite(dev: ZbpDevice, zpl: string): Promise<void> {
   if (!r.ok) throw new Error((await r.text().catch(() => "")) || `The Zebra didn't take it (${r.status}).`);
   cached = { at: Date.now(), dev };
 }
+
+/**
+ * Nudge: where this computer's Zebra puts the label, moved by hand (Nick, Dec 8 2026: "is there any way to adjust it…
+ * it's way off-center"). In printer dots (203 a inch), right and down; kept in this computer's browser, since it's this
+ * printer's. Sent with every label as ^LS / ^LT, so nothing on the printer itself changes.
+ */
+export type Nudge = { x: number; y: number };
+const NK = "fbs:zbpNudge";
+export function zbpNudge(): Nudge { try { const v = JSON.parse(localStorage.getItem(NK) || "{}"); return { x: +v.x || 0, y: +v.y || 0 }; } catch { return { x: 0, y: 0 }; } }
+export function setZbpNudge(n: Nudge) { try { localStorage.setItem(NK, JSON.stringify(n)); } catch { /* private window */ } }
+/** a label's Zebra code with this computer's nudge in it */
+export function nudged(zpl: string, n = zbpNudge()): string {
+  const x = Math.max(-120, Math.min(120, Math.round(n.x))), y = Math.max(-120, Math.min(120, Math.round(n.y)));
+  return zpl.replace(/\^XA/g, `^XA^LS${-x}^LT${y}`);
+}
