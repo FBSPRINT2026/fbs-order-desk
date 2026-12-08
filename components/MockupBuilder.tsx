@@ -13,7 +13,7 @@ import { bySupplierStyle } from "@/lib/garmentSup";
 import { stockKind, stockSvg, STOCK_LABEL, type GarmentLook, type StockKind } from "@/lib/stockGarments";
 import type { SheetGarment } from "@/app/api/mockup/garment-look/route";
 import { changeVersions, inkChanges, inkKeyOf, inksFor, inksOnColor, setInksFor } from "@/lib/inkBy";
-import { locationsFor, headwearOf, HAT_LOCATIONS, brandHitFor, brandSizeFor, changeWord, colorChanges, hasBrandPrint, puffEach, priceList, FULL_COLOR, inkNames as inkList2, OVERSIZE_IN, NORMAL_MAX_IN, printSizeKey, inkSwaps } from "@/lib/pricing";
+import { locationsFor, headwearOf, HAT_LOCATIONS, brandHitFor, brandSizeFor, changeWord, colorChanges, hasBrandPrint, puffEach, priceList, FULL_COLOR, inkNames as inkList2, OVERSIZE_IN, NORMAL_MAX_IN, PRESS_MAX, SIZE_LIMIT_IN, printSizeKey, inkSwaps } from "@/lib/pricing";
 import { inkOnShirt, onShirtsOf } from "@/components/LogoOnShirts";
 import { Suspense, createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -1161,7 +1161,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   const overFit = (im: Imprint, normal: number, want: number) => {
     const can = im.method === "screen" || im.method === "dtf";
     const over = can && want > normal + 0.01;
-    return { over, cap: over ? Math.max(normal, Math.min(OVERSIZE_IN, (normal * OVERSIZE_IN) / NORMAL_MAX_IN)) : normal };
+    // never held at the spot's max (Nick, Dec 8 2026: "we have to remove that whole logic… we should never do things like
+    // cut off film"): the spot's max is the suggested size, past it the print is oversized and warned about, never shrunk
+    return { over, cap: SIZE_LIMIT_IN };
   };
   /** Resize a sleeve print (sleeves stay a sleeve: capped at the sleeve's max area). */
   const growTo = (im: Imprint, inches: number) => {
@@ -2420,7 +2422,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           return (
             <g key={im.id}>
               <rect x={p.area.x} y={p.area.y} width={p.area.w} height={p.area.h} fill="rgba(10,123,166,.08)" stroke="#0a7ba6" strokeWidth={2} strokeDasharray="8 6" vectorEffect="non-scaling-stroke" />
-              {tag(p.area.x + p.area.w / 2, p.area.y + p.area.h - fs * 0.4, `max ${sp.maxW}" × ${sp.maxH}"`, "#0a7ba6")}
+              {tag(p.area.x + p.area.w / 2, p.area.y + p.area.h - fs * 0.4, `suggested ${sp.maxW}" × ${sp.maxH}"`, "#0a7ba6")}
               <rect x={p.x} y={p.y} width={p.w} height={p.h} fill="none" stroke="#d6336c" strokeWidth={2} vectorEffect="non-scaling-stroke" />
               {tag(p.x + p.w / 2, p.y - fs * 0.4, `${n(p.wIn)}" × ${n(p.hIn)}"`, "#d6336c")}
             </g>
@@ -2936,7 +2938,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       x.font = "700 14px Helvetica, Arial, sans-serif"; x.fillStyle = darkHex(hex) ? "#ffffff" : "#141D2B";
       x.fillText(im.location.toUpperCase(), x0 + 12, y0 + 24);
       x.font = "13px Helvetica, Arial, sans-serif";
-      x.fillText(`max ${sp0.maxW}" × ${sp0.maxH}"`, x0 + 12, y0 + cell - 14);
+      x.fillText(`suggested ${sp0.maxW}" × ${sp0.maxH}"`, x0 + 12, y0 + cell - 14);
       if (!bare) {
         x.fillStyle = "#141D2B"; x.font = "700 15px Helvetica, Arial, sans-serif";
         x.fillText(im.visualOnly && !im.confirmed ? "Printed to match your previous order" : `${wIn.toFixed(2)}" W × ${hIn.toFixed(2)}" H · ${im.drop ? `${im.drop}" drop` : "standard drop"}`, x0, y0 + cell + 24);
@@ -3276,7 +3278,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           x.setLineDash([6 * PX, 4 * PX]); x.lineWidth = 2 * PX; x.strokeStyle = dk ? "rgba(255,255,255,.4)" : "rgba(0,0,0,.3)";
           rrect(x, cxm - mw / 2, y + top, mw, mh, 4 * PX); x.stroke(); x.setLineDash([]);
           x.fillStyle = dk ? "rgba(255,255,255,.7)" : "rgba(0,0,0,.55)"; x.font = body(400, 9);
-          x.fillText(`largest print area ${max.maxW}" × ${max.maxH}"`, cxm - mw / 2, y + top - 19 * PX + 9 * PT);
+          x.fillText(`suggested print area ${max.maxW}" × ${max.maxH}"`, cxm - mw / 2, y + top - 19 * PX + 9 * PT);
         }
         const art = artUrl(im) ? await loadImg(artUrl(im)).catch(() => null) : null;
         // a badge with a tail: the circle in the middle of the panel, the tail off to its side
@@ -3968,7 +3970,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       const ink = lum < 0.55 ? "rgba(255,255,255,0.85)" : "rgba(40,48,60,0.7)";
       g.setLineDash([10 * BD_K, 7 * BD_K]); g.lineWidth = 1.6 * BD_K; g.strokeStyle = ink; g.strokeRect(ax, ay, aw, ah);
       g.setLineDash([]); g.fillStyle = ink; g.font = `600 ${15 * BD_K}px Helvetica, Arial, sans-serif`;
-      g.fillText(`${loc} print area · ${sp.maxW}" × ${sp.maxH}"`, ax + 8 * BD_K, ay - 8 * BD_K);
+      g.fillText(`${loc} suggested area · ${sp.maxW}" × ${sp.maxH}"`, ax + 8 * BD_K, ay - 8 * BD_K);
       let blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.9));
       if (blob && blob.size > 4_200_000) blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.78));
       if (!blob || blob.size > 4_300_000) return null;
@@ -4771,8 +4773,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
             const im = imprints.find((x) => x.id === sizer.ids[sizer.i]);
             if (!im) return null;
             const d = designOf(im), p = place(im), r = ratioIm(im) || 0;
-            const cap = Math.max(1, Math.floor(sizeCap(im, im.location, r) * 4) / 4);
-            const cur = Math.round(p.wIn * 4) / 4;
+            // the list goes to the spot's suggested size (oversized past it), and always as far as the print is now
+            const sug = sideMaxWidth(im.location, r, body, im), cur = Math.round(p.wIn * 4) / 4;
+            const cap = Math.max(1, cur, Math.floor(Math.max(sug, Math.min(OVERSIZE_IN, (sug * OVERSIZE_IN) / NORMAL_MAX_IN)) * 4) / 4);
             const steps = Array.from({ length: Math.round((cap - 0.5) / 0.25) + 1 }, (_, k) => 0.5 + k * 0.25);
             const next = () => { if (sizer.i + 1 < sizer.ids.length) setSizer({ ...sizer, i: sizer.i + 1, pick: null }); else { setSizer(null); setMsg("Drag the design to place it. Pinch or the corner handle to fine-tune."); } };
             const fmt = (w: number) => `${w % 1 ? w.toFixed(2).replace(/0$/, "") : w}"`;
@@ -5208,13 +5211,18 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                         );
                       })()}
                       {capFor(im) && designOf(im) && im.sizeFrom === "customer" && (() => { const r = ratioIm(im) || 0, m = (im.size || "").match(/^([\d.]+)/), want = m ? (/tall/i.test(im.size) ? (r ? +m[1] / r : +m[1]) : +m[1]) : 0, cap = Math.floor(sideMaxWidth(im.location, r, body, im) * 4) / 4; return want > cap + 0.01 ? <div className="mk-cust-size">The customer asked for {im.size}, bigger than fits the {capFor(im)!.size} ({cap}&quot; max). Check with them.</div> : null; })()}
-                      {im.oversize && <div className="mk-over on" title={`Past the normal ${NORMAL_MAX_IN}" max, up to ${OVERSIZE_IN}": marked on the work order and runs slower. Size it back to ${NORMAL_MAX_IN}" or under and it's a normal print`}><b>Oversized</b> <span className="faint">up to {OVERSIZE_IN}&quot; · harder to run: marked on the work order, slower on the schedule</span></div>}
+                      {im.oversize && <div className="mk-over on" title={`Past the suggested size for this spot: marked on the work order and runs slower. Size it back to ${NORMAL_MAX_IN}" or under and it's a normal print`}><b>Oversized</b> <span className="faint">past the suggested size · harder to run: marked on the work order, slower on the schedule</span></div>}
                       {capFor(im) && designOf(im) && (() => {
                         const r = ratioIm(im) || 0, cap = Math.floor(sideMaxWidth(im.location, r, body, im) * 4) / 4, w = printWidth(im, im.location, r), over = w > cap + 0.01;
                         const where = youthOn ? `the ${capFor(im)!.size}, the smallest size on ${onYouth ? "the youth screens" : "these screens"}` : `the ${capFor(im)!.size}, the smallest size ${im.dtf?.sizes?.length ? "the press prints" : "ordered"} (one screen prints every size)`;
                         return over
                           ? <div className="mk-capnote over">{w.toFixed(2)}&quot; × {(w * r).toFixed(2)}&quot; is bigger than fits {where}: up to {cap}&quot; wide. It&apos;s shown and printed at {w.toFixed(2)}&quot;; make it smaller or send the {capFor(im)!.size} to DTF.</div>
-                          : <div className="mk-capnote">Up to {cap}&quot; wide: the largest that fits {where}.</div>;
+                          : <div className="mk-capnote">Suggested up to {cap}&quot; wide: what fits {where}.</div>;
+                      })()}
+                      {designOf(im) && (() => {
+                        // past what the presses print (Nick, Dec 8 2026): said, never shrunk
+                        const p = place(im), big = p.wIn > PRESS_MAX.w + 0.01 || (p.hIn || 0) > PRESS_MAX.h + 0.01;
+                        return big ? <div className="mk-capnote over">{p.wIn.toFixed(2)}&quot; × {(p.hIn || 0).toFixed(2)}&quot; is bigger than the largest print the press makes ({PRESS_MAX.w}&quot; × {PRESS_MAX.h}&quot; on the biggest adult shirt; smaller on small and youth sizes). Kept at this size: check it before it goes to films.</div> : null;
                       })()}
                       {im.dtf?.sizes?.length ? <div className="mk-capnote">DTF transfers for {im.dtf.sizes.join(", ")}{im.dtf.size ? ` at ${im.dtf.size}` : ""}: the screens skip them. Change it on the order&apos;s print.</div> : null}
                       {/* specialty prints (Nick, Nov 24 2026: "a thing that says specialty prints like brand standards is, and then
@@ -5747,7 +5755,7 @@ function CloseUp({ size, title, hex, url, wIn, hIn, maxW, maxH, fold, arm, topAl
     <div className="mk-sleeve" style={{ width: BOX }}>
       {/* the title, size line, colors and center tool line up with the box itself (Nov 1, Nick: on a tall spot the box is
           narrower than its column and the button hung past its right edge) */}
-      <div className="mk-cu-h" style={{ width: W, alignSelf: "center", maxWidth: "100%" }}><span className="lbl">{title.toUpperCase()}</span><span className="mk-cu-max">max {maxW}&quot; × {maxH}&quot;</span>
+      <div className="mk-cu-h" style={{ width: W, alignSelf: "center", maxWidth: "100%" }}><span className="lbl">{title.toUpperCase()}</span><span className="mk-cu-max">suggested {maxW}&quot; × {maxH}&quot;</span>
         {onEyedrop && <span className="mk-cu-eye">
           <button type="button" className="mk-cu-eyeb" title="Shirt color wrong? Click, then click the shirt to pick its color" aria-label="Pick the shirt color" onClick={onEyedrop}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m2 22 1-1h3l9-9M3 21v-3l9-9M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z" /></svg>

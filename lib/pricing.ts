@@ -1316,6 +1316,12 @@ export type SeenScreens = Set<string> & { links?: Map<string, string>; linkScree
 export type SampleRule = { each: number; screens: "free" | "charge"; pms: "free" | "charge"; extras: "free" | "charge"; why?: string; by?: string; from?: "customer" | "shop" | "changed" };
 /** the widest an oversized print can be, and the normal widest (the Mockup Creator's limits) */
 export const OVERSIZE_IN = 15, NORMAL_MAX_IN = 13;
+/** the largest print the presses make, on the biggest adult shirt (Nick, Dec 8 2026: "the actual largest we can print is
+ *  like 13.25 by like 18.5… but it varies per size, youth"). A print past it is warned about, never shrunk or cut; each
+ *  spot's own max is only the suggested size there (lib/mockup LOCATION_SPOTS). */
+export const PRESS_MAX = { w: 13.25, h: 18.5 };
+/** a typo guard only (a 100" print): no size is ever held under this */
+export const SIZE_LIMIT_IN = 30;
 export const SAMPLE_DEFAULT: SampleRule = { each: 40, screens: "free", pms: "charge", extras: "charge" };
 
 export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type?: PriceType; order_type?: Order["order_type"]; sample?: SampleRule | null }, s: Settings, /** the order's screens charged in earlier groups (calcOrder) */ seen?: SeenScreens) {

@@ -894,6 +894,11 @@ export default function SeparationStudio({ id }: { id: string }) {
   /* ---------- separate (a moment after anything changes) ---------- */
   useEffect(() => {
     const px = pxRef.current; if (!px || !inks.length) return;
+    // the frame these pixels were drawn in, taken with them (Dec 8 2026, #50280: the films lost the art's bottom ½"):
+    // a setting changed while vector art was being drawn again in a new frame measured the old picture's ink and laid
+    // it on the new frame. Vector art is only separated, and its frame only measured, in the frame its pixels show.
+    const fr = pxFrame.current;
+    if (vart?.ok && fr !== vart) return; // the picture in this frame is still being drawn: it separates when it lands
     setBusy("Separating…");
     const t = setTimeout(() => {
       const { ks, so } = sepIn(px.w);
@@ -905,7 +910,7 @@ export default function SeparationStudio({ id }: { id: string }) {
       // the whole picture is than its ink, for every size worked out from the picture. Vector art is drawn again from its
       // shapes in just the printing part of its frame (#50128: its 10" was a navy box, the ink 5.4"), so its films,
       // Illustrator file and sizes are the ink; it settles in one step (the next separation fills the frame)
-      if (vart?.ok && pxFrame.current === vart) {
+      if (vart?.ok && fr === vart) {
         const vb = inkBox(r);
         // (this separation still shows; the next one, in the new frame, replaces it)
         if (vb) setInkFrame({ x: vart.x + (vb.x / r.w) * vart.w, y: vart.y + (vb.y / r.h) * vart.h, w: (vb.w / r.w) * vart.w, h: (vb.h / r.h) * vart.h });
@@ -1059,10 +1064,31 @@ export default function SeparationStudio({ id }: { id: string }) {
     side = Math.min(side, OUT_MAX_SIDE, Math.sqrt(OUT_MAX_PX * (long / Math.min(nw, nh))));
     return { side: Math.round(side), ppi: Math.round((side * (nw / long)) / printW) };
   }, [img, vart, printW]);
+  /** what the films would leave off: the whole art (vector, before it's narrowed to its ink) separated on its own,
+   * its printing part measured, and compared with the frame the films use. "" when nothing's cut. */
+  async function artCutOff(): Promise<string> {
+    if (!vart?.ok || !vfit?.ok || vart === vfit) return "";
+    const im = await loadImg(URL.createObjectURL(new Blob([vartSvg(vfit)], { type: "image/svg+xml" }))).catch(() => null);
+    if (!im) return "";
+    const px = pixelsOf(im, false, true, 900);
+    const { ks, so } = sepIn(px.w);
+    const r = separate(px, ks, so, st.method === "spot" ? vectorCover(vfit, px, ks, so, st.blackOver ?? true) : undefined);
+    const b = inkBox(r, 0) || { x: 0, y: 0, w: r.w, h: r.h };
+    const ink = { x0: vfit.x + (b.x / r.w) * vfit.w, y0: vfit.y + (b.y / r.h) * vfit.h, x1: vfit.x + ((b.x + b.w) / r.w) * vfit.w, y1: vfit.y + ((b.y + b.h) / r.h) * vfit.h };
+    const tol = (2 / r.w) * vfit.w + vfit.w * 0.004, inch = printW / vart.w;
+    const off = { top: vart.y - ink.y0, bottom: ink.y1 - (vart.y + vart.h), left: vart.x - ink.x0, right: ink.x1 - (vart.x + vart.w) };
+    const cut = (Object.entries(off) as [string, number][]).filter(([, d]) => d > tol).map(([k, d]) => `${(Math.round(d * inch * 100) / 100).toFixed(2)}" at the ${k}`);
+    return cut.length ? `These films would leave off art (${cut.join(", ")}), so none were made. The Studio is measuring the art again; check the picture shows all of it and make the films again.` : "";
+  }
   async function fullSep() {
     const key = JSON.stringify([inks, st, names, mesh, orderKeys, !!vart?.ok, multiShirt]);
     if (hiRef.current?.key === key) return hiRef.current;
     if (!img || !pxRef.current) throw new Error("The art isn't loaded yet.");
+    if (vart?.ok && imgFrame.get(img) !== vart) throw new Error("The art is still being drawn. Try again in a moment.");
+    // the films never cut the art (Nick, Dec 8 2026: "we should never do things like cut off film"): the whole art is
+    // separated again on its own, and everything that prints must sit inside the films' frame, or no film is made
+    const cut = await artCutOff();
+    if (cut) { setInkFrame(null); hiRef.current = null; throw new Error(cut); }
     setBusy("Separating at full size…"); await new Promise((r) => setTimeout(r, 40));
     const { side, ppi } = outSize();
     const px = pixelsOf(img, st.removeBg && !vart?.ok, !!vart, side);
