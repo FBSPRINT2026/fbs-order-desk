@@ -19,7 +19,7 @@ export const APPROVERS = ["jose@fbsprint.com", "nicholas@fbsprint.com", "amanda@
 export type ShirtLine = { from: "ai" | "crew" | "staff"; who: string; text: string; at: string };
 export type ShirtAi = { verdict: "ok" | "ask" | "more"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[]; /** close-ups it wants before it decides ("the small logo at the bottom right") */ closeups?: string[]; /** what it was compared against */ basis?: string };
 export type ShirtCloseup = { what: string; path: string; at: string };
-export type ShirtCheck = { id: string; order_id: string; location: string; photo_path: string; status: "checking" | "more" | "ok" | "ask" | "approved" | "held"; ai: ShirtAi | null; closeups: ShirtCloseup[]; thread: ShirtLine[]; by_name: string | null; press: string | null; lang: string | null; decided_by: string | null; decided_at: string | null; note: string | null; created_at: string };
+export type ShirtCheck = { id: string; order_id: string; location: string; photo_path: string; status: "checking" | "more" | "ok" | "ask" | "customer" | "approved" | "held"; sewout_id?: string | null; ai: ShirtAi | null; closeups: ShirtCloseup[]; thread: ShirtLine[]; by_name: string | null; press: string | null; lang: string | null; decided_by: string | null; decided_at: string | null; note: string | null; created_at: string };
 export const passed = (s: string) => s === "ok" || s === "approved";
 
 /** a timer side ("Group 2 · Full Back" or "Full Back") → the group (when named) and the print location */
@@ -36,7 +36,7 @@ export function isScreenSide(groups: Group[], side: string): boolean {
 
 /** what the customer approved for this side: each print's spot, size, inks, the shirts, the mockups and logo pictures */
 async function approvedFor(admin: SupabaseClient, orderId: string, side: string) {
-  const { data: o } = await admin.from("orders").select("id, number, nickname, customer_id, groups").eq("id", orderId).maybeSingle();
+  const { data: o } = await admin.from("orders").select("id, number, nickname, customer_id, groups, press_check").eq("id", orderId).maybeSingle();
   if (!o) return null;
   const groups = (o.groups || []) as Group[];
   const { group, loc } = splitSide(side, groups);
@@ -52,7 +52,7 @@ async function approvedFor(admin: SupabaseClient, orderId: string, side: string)
   // passed shirt of the same logo, else the order's mockup; with nothing approved, the customer's own files too
   const ref = await approvedArt(admin, orderId, groups, loc, group);
   const pics = { logos: [...new Set(designIds.map((d) => logos[d]).filter(Boolean))].slice(0, 2), mockups: ref.paths };
-  return { order: o as { id: string; number: number; nickname: string | null; customer_id: string | null }, loc, shirts, lines, pics, ref, designIds };
+  return { order: o as { id: string; number: number; nickname: string | null; customer_id: string | null; press_check?: boolean }, loc, shirts, lines, pics, ref, designIds };
 }
 
 async function asBase64(admin: SupabaseClient, path: string): Promise<{ media_type: "image/jpeg" | "image/png" | "image/gif" | "image/webp"; data: string } | null> {
@@ -167,10 +167,11 @@ export async function runCheck(admin: SupabaseClient, id: string): Promise<Shirt
   const ai = { ...r.data, basis: ap.ref.basis };
   // close-ups only twice: a third ask goes to a person instead of the press going around in circles
   const asked = (c.closeups || []).length;
-  const status = ai.verdict === "ok" ? "ok" : ai.verdict === "more" && ai.closeups?.length && asked < 6 ? "more" : "ask";
+  // a press check job: passed by the check, it waits on the customer's OK (the office sends it to them)
+  const status = ai.verdict === "ok" ? (ap.order.press_check ? "customer" : "ok") : ai.verdict === "more" && ai.closeups?.length && asked < 6 ? "more" : "ask";
   await admin.from("first_shirt_checks").update({ ai, status, updated_at: new Date().toISOString() }).eq("id", id);
   const out = { ...c, ai, status } as ShirtCheck;
-  if (status === "ask") await notify(admin, out, ap.order.number);
+  if (status === "ask" || status === "customer") await notify(admin, out, ap.order.number);
   return out;
 }
 
@@ -209,6 +210,16 @@ export async function decide(admin: SupabaseClient, id: string, who: { email: st
   const { data: row } = await admin.from("first_shirt_checks").select("*").eq("id", id).maybeSingle();
   if (!row) return null;
   const c = row as ShirtCheck, now = new Date().toISOString();
+  // a press check job approved by the office still goes to the customer, unless the office says it's theirs to give
+  if (to === "approved" && !note.startsWith("!") && c.status !== "customer") {
+    const { data: o } = await admin.from("orders").select("press_check").eq("id", c.order_id).maybeSingle();
+    if (o?.press_check) {
+      const thread = [...(c.thread || []), { from: "staff" as const, who: who.name, text: `Looks right. Going to the customer for their press check.${note ? ` ${note}` : ""}`, at: now }];
+      await admin.from("first_shirt_checks").update({ status: "customer", thread, updated_at: now }).eq("id", c.id);
+      return { ...c, status: "customer" as const, thread };
+    }
+  }
+  note = note.replace(/^!\s*/, "");
   const text = (to === "approved" ? "Approved. Run it." : "Hold it. Don't run yet.") + (note ? ` ${note}` : "");
   const thread = [...(c.thread || []), { from: "staff" as const, who: who.name, text, at: now }];
   await admin.from("first_shirt_checks").update({ status: to, decided_by: who.email, decided_at: now, note: note.slice(0, 400) || null, thread, updated_at: now }).eq("id", id);
@@ -217,10 +228,13 @@ export async function decide(admin: SupabaseClient, id: string, who: { email: st
 }
 
 async function notify(admin: SupabaseClient, c: ShirtCheck, number?: number) {
-  const title = `#${number || ""} first shirt waiting on you · ${c.location}`;
+  const title = c.status === "customer" ? `#${number || ""} press check ready to send to the customer · ${c.location}` : `#${number || ""} first shirt waiting on you · ${c.location}`;
   const body = `${c.by_name || "Press"}${c.press ? ` on ${c.press}` : ""}: ${c.ai?.summary || "needs an OK"}`;
   const url = `/shop/first-shirts?id=${c.id}`;
-  await Promise.all(APPROVERS.map(async (email) => {
+  // who approves: the people switched on under "Texts when one waits" (First Shirts page; Jose off while he's away), else all
+  const { textTo } = await import("@/lib/textOutbox");
+  const on = (await textTo(admin).catch(() => [])).filter((p) => p.on && p.email).map((p) => p.email);
+  await Promise.all((on.length ? on : APPROVERS).map(async (email) => {
     const ref = `firstshirt:${c.id}:${email}`;
     const { data: ex } = await admin.from("tasks").select("id").eq("ref", ref).limit(1);
     if (!ex?.length) await admin.from("tasks").insert({ owner: email, title, notes: body, area: "shop", source: "press", status: "open", order_id: c.order_id, created_by: c.by_name || "press", ref, url });
@@ -234,6 +248,40 @@ export async function checksFor(admin: SupabaseClient, orderId: string): Promise
   const out: Record<string, ShirtCheck> = {};
   for (const r of (data || []) as ShirtCheck[]) if (!out[r.location]) out[r.location] = r;
   return out;
+}
+
+/** the office sends the press check to the customer: the first shirt's photo becomes a sew-out of kind "press" (sent and
+ *  answered like any sew-out: lib/sewouts.ts, the Send tool), linked to the check; their answer decides it (pressAnswered) */
+export async function pressCheckSewout(admin: SupabaseClient, id: string, by: string): Promise<{ ok: true; sewoutId: string } | { ok: false; error: string }> {
+  const { data: row } = await admin.from("first_shirt_checks").select("*").eq("id", id).maybeSingle();
+  if (!row) return { ok: false, error: "That check isn't there." };
+  const c = row as ShirtCheck;
+  if (c.sewout_id) return { ok: true, sewoutId: c.sewout_id };
+  const { data: o } = await admin.from("orders").select("groups, press_check_note").eq("id", c.order_id).maybeSingle();
+  const groups = ((o?.groups || []) as Group[]);
+  const { group, loc } = splitSide(c.location, groups);
+  const im = (group == null ? groups : [groups[group]]).flatMap((g) => g.imprints || []).find((x) => x.location === loc);
+  if (!im) return { ok: false, error: "That print isn't on the order anymore." };
+  const { data: prev } = await admin.from("sewouts").select("id, version, archived_at").eq("order_id", c.order_id).eq("imprint_id", im.id);
+  const rows = (prev || []) as { id: string; version: number; archived_at: string | null }[];
+  const live = rows.filter((r) => !r.archived_at);
+  if (live.length) await admin.from("sewouts").update({ archived_at: new Date().toISOString() }).in("id", live.map((r) => r.id));
+  const { data: made, error } = await admin.from("sewouts").insert({ order_id: c.order_id, imprint_id: im.id, design_id: im.design_id || null, kind: "press",
+    version: (rows.length ? Math.max(...rows.map((r) => r.version)) : 0) + 1, photo_path: c.photo_path, note: String(o?.press_check_note || "").slice(0, 1000), created_by: by }).select("id").single();
+  if (error || !made) return { ok: false, error: error?.message || "Couldn't make the press check." };
+  await admin.from("first_shirt_checks").update({ sewout_id: made.id, updated_at: new Date().toISOString() }).eq("id", id);
+  await admin.from("order_events").insert({ order_id: c.order_id, kind: "sewout_saved", detail: `Press check (${c.location}) from the first shirt off the press`, actor: by });
+  return { ok: true, sewoutId: made.id as string };
+}
+
+/** the customer answered a press check (lib/sewouts.ts decideSewout): the press runs, or holds for their changes */
+export async function pressAnswered(admin: SupabaseClient, sewoutId: string, decision: "approved" | "changes", who: string, comment: string) {
+  const { data: row } = await admin.from("first_shirt_checks").select("*").eq("sewout_id", sewoutId).maybeSingle();
+  if (!row) return;
+  const c = row as ShirtCheck, now = new Date().toISOString();
+  const text = decision === "approved" ? `${who} approved the press check. Run it.${comment ? ` "${comment}"` : ""}` : `${who} asked for changes: "${comment}". Don't run yet.`;
+  await admin.from("first_shirt_checks").update({ status: decision === "approved" ? "approved" : "held", decided_by: `customer: ${who}`.slice(0, 120), decided_at: now, thread: [...(c.thread || []), { from: "staff", who: "Customer", text, at: now }], updated_at: now }).eq("id", c.id);
+  await admin.from("tasks").update({ status: "done", done_at: now, done_by: "customer" }).like("ref", `firstshirt:${c.id}:%`).eq("status", "open");
 }
 
 /** may this side start running: not a screen side, or its latest check passed */

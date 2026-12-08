@@ -8,7 +8,7 @@ import { useT } from "./lang";
  * button to start the run once it's passed (by the AI, or Jose / Nick / Amanda).
  */
 type Line = { from: "ai" | "crew" | "staff"; who: string; text: string; at: string };
-type Check = { id: string; location: string; status: "checking" | "more" | "ok" | "ask" | "approved" | "held"; url: string; thread: Line[]; decided_by: string | null; closeups?: { what: string; url?: string }[];
+type Check = { id: string; location: string; status: "checking" | "more" | "ok" | "ask" | "customer" | "approved" | "held"; url: string; thread: Line[]; decided_by: string | null; closeups?: { what: string; url?: string }[];
   ai: { verdict: "ok" | "ask" | "more"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[]; closeups?: string[] } | null };
 
 const NOT_SCREEN = /embroid|dtf|heat|transfer|dtg|sublim|patch|vinyl/i;
@@ -76,7 +76,7 @@ export default function FirstShirt({ orderId, side, press, approved, busy, onRun
   }, [orderId, side]);
   useEffect(() => { load(); }, [load]);
   // waiting on a person: look again every 10 seconds
-  useEffect(() => { if (ck?.status !== "ask") return; const i = setInterval(load, 10_000); return () => clearInterval(i); }, [ck?.status, load]);
+  useEffect(() => { if (ck?.status !== "ask" && ck?.status !== "customer") return; const i = setInterval(load, 10_000); return () => clearInterval(i); }, [ck?.status, load]);
 
   async function send(f: File) {
     setSending(true); setErr("");
@@ -123,19 +123,19 @@ export default function FirstShirt({ orderId, side, press, approved, busy, onRun
       {picker}
       <div className="fs-pic"><img src={ck.url} alt={t("First shirt")} />{approved[0] && <span className="fs-mini"><img src={approved[0]} alt="" /><i>{t("approved")}</i></span>}</div>
       <div className={"fs-msg ai"}>
-        <div className={"fs-verdict " + (ok ? "ok" : ck.status === "held" ? "held" : ck.status === "checking" ? "" : ck.status === "more" ? "more" : "ask")}>
-          {ck.status === "checking" ? t("Checking the shirt…") : ck.status === "more" ? "🔍 " + (ck.ai?.summary || t("Need a closer look")) : ck.status === "approved" ? "✓ " + t("Approved. Run it.") : ck.status === "ok" ? "✓ " + (ck.ai?.summary || t("Looks good. Run it.")) : ck.status === "held" ? "✕ " + t("Held: don't run yet") : "! " + (ck.ai?.summary || t("Needs an OK before you run"))}
+        <div className={"fs-verdict " + (ok ? "ok" : ck.status === "held" ? "held" : ck.status === "checking" ? "" : ck.status === "more" ? "more" : ck.status === "customer" ? "more" : "ask")}>
+          {ck.status === "checking" ? t("Checking the shirt…") : ck.status === "more" ? "🔍 " + (ck.ai?.summary || t("Need a closer look")) : ck.status === "customer" ? "⏳ " + t("Looks right. Waiting on the customer's press check") : ck.status === "approved" ? "✓ " + t("Approved. Run it.") : ck.status === "ok" ? "✓ " + (ck.ai?.summary || t("Looks good. Run it.")) : ck.status === "held" ? "✕ " + t("Held: don't run yet") : "! " + (ck.ai?.summary || t("Needs an OK before you run"))}
         </div>
         {ck.ai?.checks?.length ? <ul className="fs-chk">{ck.ai.checks.map((c, i) => <li key={i} className={c.ok ? (c.warn ? "w" : "") : "x"}>{c.text}</li>)}</ul> : null}
         {ck.ai?.fix?.length ? <ul className="fs-chk">{ck.ai.fix.map((c, i) => <li key={i} className="w">{c}</li>)}</ul> : null}
         {/* the check asks for close-ups of what it can't make out (Nick, Dec 8 2026): one button each */}
         {ck.status === "more" && (ck.ai?.closeups || []).map((w) => <button key={w} type="button" className="jm-go fs-close" disabled={sending || busy} onClick={() => shoot(w)}>📷 {t("Close-up")}: {w}</button>)}
-        {ck.status === "ask" && <p className="fs-wait">{t("Sent to Jose, Nick and Amanda. Wait here for their answer.")}</p>}
+        {ck.status === "ask" && <p className="fs-wait">{t("Sent to the office for an OK. Wait here for their answer.")}</p>}
       </div>
       {(ck.closeups || []).length > 0 && <div className="fs-cps">{(ck.closeups || []).map((x, i) => <figure key={i}>{x.url && <img src={x.url} alt="" />}<figcaption>{x.what}</figcaption></figure>)}</div>}
       {ck.thread.map((l, i) => <div key={i} className={"fs-msg " + (l.from === "crew" ? "me" : l.from === "staff" ? "staff" : "ai")}>{l.from !== "crew" && <b>{l.who} · </b>}{l.text}</div>)}
       {ok && <button type="button" className="jm-go ok" disabled={busy} onClick={onRun}>✓ {t("Approved · start printing")}</button>}
-      {ck.status === "ask" && <button type="button" className="jm-ghost" disabled>{t("Waiting on approval…")}</button>}
+      {(ck.status === "ask" || ck.status === "customer") && <button type="button" className="jm-ghost" disabled>{t("Waiting on approval…")}</button>}
       <div className="fs-ask">
         <input className="fs-in" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={t("Ask about it…")} onKeyDown={(e) => { if (e.key === "Enter") void ask(); }} />
         <button type="button" className="fs-send" disabled={sending || !msg.trim()} onClick={() => void ask()} aria-label={t("Send")}>➤</button>

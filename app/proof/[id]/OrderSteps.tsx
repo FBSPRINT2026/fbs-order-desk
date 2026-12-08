@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { StepView } from "@/lib/customerSend";
+import { sewWords } from "@/lib/sewWords";
 import ProofAnswer from "./ProofAnswer";
 import { PREVIEW_OFF, PreviewCtx, usePreview } from "./previewCtx";
 import { answerProof, answerQuote, approveAll } from "./actions";
@@ -60,7 +61,7 @@ function Steps({ id, orderId, steps }: { id: string; orderId: string; steps: Ste
   const quote = todo.find((s) => s.kind === "quote" || s.kind === "invoice");
   const showFinal = !doneMsg && (final || ((step.kind === "quote" || step.kind === "invoice") && (step.state === "todo" || step.state === "locked")));
   const pdfStep = showFinal && quote ? quote : step;
-  const name0 = (s: StepView) => (s.kind === "art" ? "the proof" : s.kind === "sewout" ? "the sew-out" : s.kind === "invoice" ? "the invoice" : "the quote");
+  const name0 = (s: StepView) => (s.kind === "art" ? "the proof" : s.kind === "sewout" ? `the ${sewWords(s.press ? "press" : "").a}` : s.kind === "invoice" ? "the invoice" : "the quote");
   // the right side follows what they did on the left (Oct 29, Nick: "when you do something on the left, it needs to affect
   // the view on the right, whether it's approved, revisions"): sent back → grayed with what they asked; approved or looked
   // over → the approved check across it
@@ -68,7 +69,7 @@ function Steps({ id, orderId, steps }: { id: string; orderId: string; steps: Ste
   const pane: "" | "ok" | "looks" | "changes" | "declined" = sentBack ? sentBack.kind : doneMsg || pdfStep.state === "done" ? "ok" : pdfStep.key in ok ? "looks" : "";
   paneNow.current = pane; fullNow.current = full;
   if (typeof window !== "undefined") queueMicrotask(tell);
-  const what0 = pdfStep.kind === "art" ? "proof" : pdfStep.kind === "sewout" ? "sew-out" : pdfStep.kind === "invoice" ? "invoice" : "quote";
+  const what0 = pdfStep.kind === "art" ? "proof" : pdfStep.kind === "sewout" ? sewWords(pdfStep.press ? "press" : "").a : pdfStep.kind === "invoice" ? "invoice" : "quote";
   const goNext = (note: string) => {
     setOk((o) => ({ ...o, [step.key]: note }));
     if (next) { setCur(next.key); setFinal(false); } else setFinal(true);
@@ -81,7 +82,7 @@ function Steps({ id, orderId, steps }: { id: string; orderId: string; steps: Ste
             <li key={s.key}>
               <button type="button" className={"pfl-step-b " + st + (s.key === step.key ? " on" : "")} onClick={() => { setCur(s.key); setFinal(false); }} aria-current={s.key === step.key}>
                 <span className="pfl-num">{s.state === "done" || good ? "✓" : i + 1}</span>
-                <span><span className="pfl-stepno">Step {i + 1}</span><span className="pfl-stepshort">Step {i + 1} · {SHORT[s.kind] || s.title}</span><b>{s.title}</b><small>{good ? "Looks good" : s.sub}</small></span>
+                <span><span className="pfl-stepno">Step {i + 1}</span><span className="pfl-stepshort">Step {i + 1} · {s.press ? "Press check" : SHORT[s.kind] || s.title}</span><b>{s.title}</b><small>{good ? "Looks good" : s.sub}</small></span>
               </button>
             </li>); })}
         </ol>
@@ -125,7 +126,7 @@ function Steps({ id, orderId, steps }: { id: string; orderId: string; steps: Ste
 
 /** one proof or sew-out: Looks good (a note is a small change, no new proof), or Needs changes (a new one comes) */
 function LookOver({ id, step, note0, nextLabel, isLast, onGood, onChanges }: { id: string; step: StepView; note0: string; nextLabel: string; isLast: boolean; onGood: (note: string) => void; onChanges: (note: string) => void }) {
-  const what = step.kind === "art" ? "proof" : "sew-out";
+  const what = step.kind === "art" ? "proof" : sewWords(step.press ? "press" : "").a;
   const pv = usePreview();
   const [note, setNote] = useState(note0), [mode, setMode] = useState<"" | "changes">(""), [err, setErr] = useState(""), [sent, setSent] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false); // on a phone the notes box opens from "Add a note"
@@ -179,7 +180,7 @@ function Final({ id, orderId, todo, ok, goTo, onDone, onBack }: { id: string; or
   const payFirst = !!quote?.payFirst && !isInv;
   const looks = todo.filter((s) => s.kind !== "quote" && s.kind !== "invoice");
   const missing = looks.find((s) => !(s.key in ok));
-  const parts = [...(looks.some((s) => s.kind === "art") ? ["art"] : []), ...(looks.some((s) => s.kind === "sewout") ? ["sew-out"] : [])];
+  const parts = [...(looks.some((s) => s.kind === "art") ? ["art"] : []), ...(looks.some((s) => s.kind === "sewout" && !s.press) ? ["sew-out"] : []), ...(looks.some((s) => s.kind === "sewout" && s.press) ? ["press check"] : [])];
   const priceWord = isInv ? "invoice" : "quote";
   const label = quote ? (parts.length ? `${priceWord} and ${listOf(parts)}` : priceWord) : listOf(parts);
   const chs = (!isInv && quote?.choices) || [];
@@ -206,7 +207,7 @@ function Final({ id, orderId, todo, ok, goTo, onDone, onBack }: { id: string; or
     setSent(k); onBack(k, why.trim());
   });
   if (missing) return (
-    <div className="pfl-ans"><div className="pfl-q">Look over {missing.kind === "art" ? "your proof" : "your sew-out"} first, then come back to approve everything together.</div>
+    <div className="pfl-ans"><div className="pfl-q">Look over {missing.kind === "art" ? "your proof" : `your ${sewWords(missing.press ? "press" : "").a}`} first, then come back to approve everything together.</div>
       <button type="button" className="btn primary pfl-big" onClick={() => goTo(missing.key)}>Go to {missing.title.toLowerCase()}</button></div>
   );
   return (
@@ -214,7 +215,7 @@ function Final({ id, orderId, todo, ok, goTo, onDone, onBack }: { id: string; or
       {mode === "" ? <>
         <div className="pfl-q">{quote ? `Review your ${isInv ? "final invoice" : "quote"}, then approve everything.` : "Ready to approve?"}</div>
         <ul className="pfl-sum">
-          {looks.map((s) => <li key={s.key}><span className="pfl-tick">✓</span><span><b>{s.kind === "art" ? "Proof" : "Sew-out"}</b><small>{s.sub}</small>{ok[s.key] ? <small>Your note: “{ok[s.key]}”</small> : null}</span><button type="button" className="linkbtn" onClick={() => goTo(s.key)}>View</button></li>)}
+          {looks.map((s) => <li key={s.key}><span className="pfl-tick">✓</span><span><b>{s.kind === "art" ? "Proof" : sewWords(s.press ? "press" : "").A}</b><small>{s.sub}</small>{ok[s.key] ? <small>Your note: “{ok[s.key]}”</small> : null}</span><button type="button" className="linkbtn" onClick={() => goTo(s.key)}>View</button></li>)}
           {quote && <li><span className="pfl-tick">✓</span><span><b>{isInv ? "Final invoice" : "Quote"}</b>{quote.sub.split(" · ").map((x, i) => <small key={i}>{x}</small>)}</span></li>}
         </ul>
         {/* options: they pick one of each, then approve (Nick, Nov 19 2026) */}

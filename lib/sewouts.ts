@@ -189,7 +189,7 @@ async function emailSewout(admin: SupabaseClient, p: { o: Order; to: string; sho
   const url = p.send === false ? `${siteUrl()}/proof/preview` : proofUrl(await proofLinkFor(admin, { kind: "sewout", orderId: p.o.id, sewoutId: p.id, to: p.to, by: p.by }));
   const { data: su } = await admin.storage.from("proofs").createSignedUrl(p.photoPath, 60 * 60 * 24 * 30);
   const { settings } = await load(admin, p.o.id);
-  const em = proofEmail({ settings, first: p.first || "", kind: "sewout", o: p.o, picture: su?.signedUrl || undefined, rows: proofRows(p.o, "sewout", sw as never), url, reminder: p.reminder, note: p.note });
+  const em = proofEmail({ settings, first: p.first || "", kind: "sewout", sewKind: (sw as { kind?: string } | null)?.kind, o: p.o, picture: su?.signedUrl || undefined, rows: proofRows(p.o, "sewout", sw as never), url, reminder: p.reminder, note: p.note });
   if (p.send === false) return { ok: false, url, ...em };
   // to whoever at the customer gets proofs and approvals (lib/customerEmails.ts)
   const list = await (await import("@/lib/customerEmailServer")).approvalsList(admin, p.o.customer_id, p.to);
@@ -257,7 +257,9 @@ export async function decideSewout(admin: SupabaseClient, s: Sewout, o: Order, d
   const at = new Date().toISOString();
   await admin.from("sewouts").update({ status: decision, customer_comment: note, decided_at: at, decided_name: who || actor, approved_via: decision === "approved" ? "customer" : "" }).eq("id", s.id);
   await admin.from("order_events").insert({ order_id: o.id, kind: decision === "approved" ? "sewout_approved" : "sewout_changes", detail: `Sew-out v${s.version}${note ? `: ${note.slice(0, 200)}` : ""}`, actor });
-  if (decision === "approved") await keepOnLogo(admin, s, who, o.number);
+  if (decision === "approved" && (s as { kind?: string }).kind !== "press") await keepOnLogo(admin, s, who, o.number);
+  // a press check: the press is waiting on this answer (lib/firstShirt.ts)
+  if ((s as { kind?: string }).kind === "press") await (await import("@/lib/firstShirt")).pressAnswered(admin, s.id, decision, who || actor, note).catch(() => null);
   const { settings } = await load(admin, o.id);
   if (SHOP_NOTIFY_EMAIL && !quiet) await (await import("@/lib/shopNotice")).notifyShopAbout(admin, o.id, { did: decision === "approved" ? "approved the sew-out" : "wants sew-out changes", head: decision === "approved" ? `${who} approved the sew-out` : `${who || "The customer"} wants changes to the sew-out`, body: note || (decision === "approved" ? "Good to run." : "No comment."), shopName: settings.shop.name });
   return { ok: true as const };
@@ -273,6 +275,7 @@ export async function approveSewoutAnotherWay(admin: SupabaseClient, id: string,
   const { o } = await load(admin, s.order_id);
   const name = `${me.name} (${h})`.slice(0, 200);
   await admin.from("sewouts").update({ status: "approved", approved_via: "staff", decided_at: new Date().toISOString(), decided_name: name }).eq("id", s.id);
+  if ((s as { kind?: string }).kind === "press") await (await import("@/lib/firstShirt")).pressAnswered(admin, s.id, "approved", name, how).catch(() => null);
   await admin.from("order_events").insert({ order_id: o.id, kind: "sewout_approved", detail: `Sew-out v${s.version}: ${me.name}: ${h}`, actor: me.email });
   await keepOnLogo(admin, s, name, o.number);
   return { ok: true as const };

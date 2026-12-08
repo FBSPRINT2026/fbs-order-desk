@@ -1,4 +1,5 @@
 import "server-only";
+import { sewWords } from "@/lib/sewWords";
 import { orderSubject } from "@/lib/orderSubject";
 import { randomBytes } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -113,7 +114,7 @@ export async function decideByLink(admin: SupabaseClient, id: string, decision: 
   if (decision !== "approved" && !text) return { ok: false as const, error: "Tell us what to change." };
   const actor = p.link.sent_to || p.customer?.email || "customer";
   const at = new Date().toISOString();
-  const label = p.link.kind === "art" ? `Proof version ${p.link.version}` : `Sew-out v${p.sewout!.version}`;
+  const label = p.link.kind === "art" ? `Proof version ${p.link.version}` : `${sewWords((p.sewout as { kind?: string }).kind).A} v${p.sewout!.version}`;
   if (p.link.kind === "art") {
     const live = p.proofs.filter((x) => !x.archived_at && x.status === "pending");
     const status = decision === "changes" ? "changes" : "approved";
@@ -158,16 +159,17 @@ const esc = (s: string) => (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;",
  * one heading, a short note, a small picture of it with what it is, one button to the proof page, and the ask to use the
  * button rather than a reply.
  */
-export function proofEmail(x: { settings: Settings; first: string; kind: LinkKind; o: Order; picture?: string; rows: [string, string][]; url: string; reminder?: boolean; note?: string }) {
+export function proofEmail(x: { settings: Settings; first: string; kind: LinkKind; o: Order; picture?: string; rows: [string, string][]; url: string; reminder?: boolean; note?: string; /** a sew-out's kind ("press": a press check) */ sewKind?: string | null }) {
+  const sw = sewWords(x.sewKind);
   const sh = x.settings.shop;
   const logo = sh.logoUrl ? (/^https?:/.test(sh.logoUrl) ? sh.logoUrl : `${siteUrl()}${sh.logoUrl.startsWith("/") ? "" : "/"}${sh.logoUrl}`) : `${siteUrl()}/brand/fbs-logo.png`;
-  const what = x.kind === "art" ? "proof" : "sew-out";
+  const what = x.kind === "art" ? "proof" : sw.a;
   const job = x.o.nickname || `order #${x.o.number}`;
-  const head = x.reminder ? `Your ${what} is waiting for you` : x.kind === "art" ? "Your proof is ready to approve" : "Your sew-out is ready to approve";
+  const head = x.reminder ? `Your ${what} is waiting for you` : x.kind === "art" ? "Your proof is ready to approve" : `Your ${sw.a} is ready to approve`;
   // plain words, the same as the proof-and-quote email (Nov 2, Nick)
   const intro = x.kind === "art"
     ? `please see your proof below for <b>${esc(job)}</b> (order #${x.o.number}). Let us know if this is approved.`
-    : `please see your sew-out below for <b>${esc(job)}</b> (order #${x.o.number}), stitched the same way the whole run will sew. Let us know if this is approved.`;
+    : `please see your ${sw.a} below for <b>${esc(job)}</b> (order #${x.o.number}), ${sw.made}. Let us know if this is approved.`;
   const rows = x.rows.map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0;color:#6B7686;font-size:13px;white-space:nowrap">${esc(k)}</td><td style="padding:2px 0;font-size:13px;font-weight:600;color:#141D2B">${esc(v)}</td></tr>`).join("");
   const pic = x.picture ? `<td style="width:84px;padding-right:14px;vertical-align:top">${emailThumb(x.picture, 84, x.url)}</td>` : "";
   const contact = [fmtPhone(sh.phone), sh.email].filter(Boolean).map(esc).join(" · ");
@@ -184,7 +186,7 @@ ${x.note ? `<div style="font-size:14px;line-height:1.5;color:#3C475A;margin-top:
 <tr><td style="padding:8px 24px 18px;text-align:center;font-size:12px;color:#6B7686">Please use the button to approve, not a reply, so it goes straight onto your order.</td></tr>
 <tr><td style="padding:12px 24px;border-top:1px solid #EEF1F5;font-size:12px;color:#6B7686">${esc(sh.name)}${contact ? ` · ${contact}` : ""}</td></tr>
 </table></div>`;
-  const subject = orderSubject(x.o.number, `${x.reminder ? "Reminder: " : ""}${x.kind === "art" ? "Proof" : "Sew-out"} ready for approval`, x.o.nickname);
+  const subject = orderSubject(x.o.number, `${x.reminder ? "Reminder: " : ""}${x.kind === "art" ? "Proof" : sw.A} ready for approval`, x.o.nickname);
   return { subject, html };
 }
 

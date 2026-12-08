@@ -19,3 +19,11 @@ export async function saveTextTo(list: TextTo[]): Promise<{ ok: boolean; error?:
   const { error } = await admin.from("settings").update({ data: { ...d, firstShirt: { ...((d.firstShirt || {}) as object), textTo: clean } }, updated_at: new Date().toISOString() }).eq("id", 1);
   return error ? { ok: false, error: error.message } : { ok: true };
 }
+
+/** a press check job's first shirt, made into the press check the customer approves (lib/firstShirt.ts pressCheckSewout) */
+export async function makePressCheck(checkId: string): Promise<{ ok: true; sewoutId: string } | { ok: false; error: string }> {
+  const v = await getViewer();
+  if (!v.user || !v.isStaff) return { ok: false, error: "Staff only." };
+  const { pressCheckSewout } = await import("@/lib/firstShirt");
+  return pressCheckSewout(createAdminClient(), checkId, v.email);
+}

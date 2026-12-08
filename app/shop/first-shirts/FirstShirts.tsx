@@ -2,14 +2,15 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSticky } from "@/lib/useSticky";
-import { getTextTo, saveTextTo } from "./actions";
+import { getTextTo, makePressCheck, saveTextTo } from "./actions";
+import SendProofTool from "@/components/tools/SendProofTool";
 import type { TextTo } from "@/lib/textOutbox";
 
 type Line = { from: "ai" | "crew" | "staff"; who: string; text: string; at: string };
-type Row = { id: string; order_id: string; number: number | null; job: string; location: string; status: "checking" | "more" | "ok" | "ask" | "approved" | "held"; url: string; ref: string; closeups?: { what: string; url?: string }[];
+type Row = { id: string; order_id: string; number: number | null; job: string; location: string; status: "checking" | "more" | "ok" | "ask" | "customer" | "approved" | "held"; sewout_id?: string | null; url: string; ref: string; closeups?: { what: string; url?: string }[];
   by_name: string | null; press: string | null; created_at: string; decided_by: string | null; thread: Line[];
   ai: { verdict: "ok" | "ask" | "more"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[] } | null };
-const WORD: Record<Row["status"], string> = { checking: "Checking", more: "Asked the press for close-ups", ok: "Passed by AI", ask: "Waiting on you", approved: "Approved", held: "Held" };
+const WORD: Record<Row["status"], string> = { checking: "Checking", more: "Asked the press for close-ups", customer: "Press check: waiting on the customer", ok: "Passed by AI", ask: "Waiting on you", approved: "Approved", held: "Held" };
 const when = (s: string) => new Date(s).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
 
 /** the office's side of the first-shirt check: approve or hold, and write back to the press */
@@ -27,7 +28,7 @@ export default function FirstShirts({ pick }: { pick: string }) {
     setRows(j.checks || []);
   }, []);
   useEffect(() => { load(); const i = setInterval(load, 15_000); return () => clearInterval(i); }, [load]);
-  const waiting = rows.filter((r) => r.status === "ask");
+  const waiting = rows.filter((r) => r.status === "ask" || (r.status === "customer" && !r.sewout_id));
   const list = tab === "waiting" ? waiting : rows;
   const cur = rows.find((r) => r.id === sel) || list[0] || null;
 
@@ -78,6 +79,16 @@ export default function FirstShirts({ pick }: { pick: string }) {
             {cur.thread.length > 0 && <div className="fsx-thread">{cur.thread.map((l, i) => <p key={i} className={l.from}><b>{l.who}</b> {l.text}</p>)}</div>}
             <div className="field"><label htmlFor="fsx-note">Note to the press (optional)</label>
             <input id="fsx-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Tighten the registration on the pink" /></div>
+            {/* a press check job: the first shirt goes to the customer to approve (Nick, Dec 8 2026), sent like a sew-out */}
+            {cur.status === "customer" && <div className="fsx-press">
+              <b>Press check</b><span className="faint">{cur.sewout_id ? "Made: send it, or it's out and waiting on their answer. The press waits until they approve." : "This job needs the customer's OK on the first shirt. Send them this photo."}</span>
+              <div className="fsx-btns">
+                {cur.sewout_id
+                  ? <SendProofTool target={{ kind: "sewout", orderId: cur.order_id, sewoutId: cur.sewout_id }} label="Send the press check" onDone={() => void load()} />
+                  : <button type="button" className="btn primary" disabled={busy} onClick={async () => { setBusy(true); const r = await makePressCheck(cur.id); setBusy(false); if (!r.ok) return setErr(r.error); await load(); }}>Make the press check</button>}
+                <button type="button" className="btn" disabled={busy} onClick={() => post({ decide: "approved", note: "!" + (note || "Approved for the customer") })}>They approved it another way</button>
+              </div>
+            </div>}
             <div className="fsx-btns">
               <button type="button" className="btn primary" disabled={busy || cur.status === "approved"} onClick={() => post({ decide: "approved", note })}>Approve, run it</button>
               <button type="button" className="btn" disabled={busy || cur.status === "held"} onClick={() => post({ decide: "held", note })}>Hold: fix first</button>
@@ -88,7 +99,7 @@ export default function FirstShirts({ pick }: { pick: string }) {
         </div>}
       </div>
       <div className="panel" style={{ marginTop: 16 }}>
-        <div className="panel-h"><h2>Texts when one waits</h2><span className="faint">A first shirt waiting on a person 2 minutes is texted from the shop&apos;s Mac mini (Messages), once</span></div>
+        <div className="panel-h"><h2>Texts when one waits</h2><span className="faint">Who approves first shirts (a to-do and a phone notice right away, a text from the shop&apos;s Mac mini after 2 minutes). Untick someone who&apos;s away</span></div>
         <div className="panel-b fsx-tt">
           {tt.map((p, i) => (
             <div key={i} className="fsx-ttr">

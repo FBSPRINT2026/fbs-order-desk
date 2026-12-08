@@ -1,3 +1,4 @@
+import { sewWords } from "@/lib/sewWords";
 import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import { notFound } from "next/navigation";
@@ -26,6 +27,7 @@ export default async function SewoutReview({ params, searchParams }: { params: P
   const { data: sw } = await admin.from("sewouts").select("*").eq("id", sid).eq("order_id", id).maybeSingle();
   if (!sw) notFound();
   const s = sw as Sewout;
+  const sww = sewWords((sw as { kind?: string }).kind);
   if (!ctx.isStaff && !s.archived_at) await sewoutViewed(admin, s.id).catch(() => null);
   const { data: newer } = s.archived_at ? await admin.from("sewouts").select("id").eq("order_id", id).eq("imprint_id", s.imprint_id).is("archived_at", null).maybeSingle() : { data: null };
   const pr = printOf(o, s.imprint_id);
@@ -41,10 +43,10 @@ export default async function SewoutReview({ params, searchParams }: { params: P
 
   return (
     <>
-      {ctx.preview && <div className="preview-bar">Preview of {ctx.preview.company || ctx.preview.name}&apos;s sew-out approval. Buttons are turned off in preview.</div>}
+      {ctx.preview && <div className="preview-bar">Preview of {ctx.preview.company || ctx.preview.name}&apos;s {sww.a} approval. Buttons are turned off in preview.</div>}
       <main className="p-main ar">
         <BackLink href={`/portal/orders/${id}${qs}`} label={`Order #${o.number}`} trail={false} />
-        <div className="page-head" style={{ margin: 0 }}><div><h1>Approve your sew-out</h1>
+        <div className="page-head" style={{ margin: 0 }}><div><h1>Approve your {sww.a}</h1>
           <div className="muted" style={{ marginTop: 10 }}>{g?.name || o.nickname || `Order #${o.number}`} · version {s.version}{s.sent_at ? ` · sent ${fmtStamp(s.sent_at)}` : ""} · this is your logo stitched on our machine. Check it, then tell us how to go ahead.</div></div></div>
         {newer && <div className="ar-ann" style={{ marginTop: 12 }}>There&apos;s a newer sew-out of this logo. <Link href={`/portal/orders/${id}/sewout/${newer.id}${qs}`}>See the newest one</Link>.</div>}
 
@@ -55,7 +57,7 @@ export default async function SewoutReview({ params, searchParams }: { params: P
               {pending
                 ? <SewoutDecision id={s.id} orderId={o.id} disabled={!!ctx.preview} />
                 : <div className={"ar-done " + s.status}>
-                    <b>{s.status === "approved" ? "Approved" : s.status === "changes" ? "Changes requested" : "Replaced by a newer sew-out"}</b>
+                    <b>{s.status === "approved" ? "Approved" : s.status === "changes" ? "Changes requested" : `Replaced by a newer ${sww.a}`}</b>
                     {s.decided_name && <span>{s.decided_name}{s.decided_at ? ` · ${fmtStamp(s.decided_at)}` : ""}</span>}
                     {s.customer_comment && <p>{s.customer_comment}</p>}
                     {s.status !== "pending" && <span className="muted">{s.status === "approved" ? "We'll run your order. This sew-out is kept on file for reorders." : "We'll fix it and send you a new sew-out."}</span>}
@@ -65,7 +67,7 @@ export default async function SewoutReview({ params, searchParams }: { params: P
           </section>
 
           <section className="panel ar-view">
-            <div className="panel-h"><h2>Sew-out</h2></div>
+            <div className="panel-h"><h2>{sww.A}</h2></div>
             <div className="panel-b">
               <div className="ar-stage">
                 <a className="ar-mk" href={photo || undefined} target="_blank" rel="noreferrer" title="Open full size">{photo ? <img src={photo} alt="Your sew-out" /> : <span className="muted">No picture</span>}</a>

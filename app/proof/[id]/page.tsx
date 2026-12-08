@@ -5,6 +5,7 @@ import { customerView } from "@/lib/customerView";
 import { inkNames, lineQty, orderGroups, printHow, sizeLabel } from "@/lib/pricing";
 import { fmtPhone } from "@/lib/phone";
 import ProofAnswer from "./ProofAnswer";
+import { sewWords } from "@/lib/sewWords";
 import OrderSteps from "./OrderSteps";
 import FrameFit from "@/components/FrameFit";
 import { orderSteps } from "@/lib/customerSend";
@@ -62,7 +63,7 @@ export default async function ProofPage({ params, searchParams }: { params: Prom
   const groups = orderGroups(o);
   const due = o.due_date ? new Date(`${o.due_date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "";
   const pdf = link.kind === "art" ? `/print/${o.id}?proof=1&link=${id}` : `/print/${o.id}?sewout=${sewout?.id}&link=${id}`;
-  const what = link.kind === "art" ? `Proof version ${link.version}` : `Sew-out version ${sewout?.version || 1}`;
+  const what = link.kind === "art" ? `Proof version ${link.version}` : `${sewWords((sewout as { kind?: string } | null)?.kind).A} version ${sewout?.version || 1}`;
   // the sew-out's print, for its details
   const im = sewout ? groups.flatMap((g) => g.imprints || []).find((x) => x.id === sewout.imprint_id) : null;
   const sg = sewout ? groups.find((g) => (g.imprints || []).some((x) => x.id === sewout.imprint_id)) : null;
@@ -102,7 +103,7 @@ export default async function ProofPage({ params, searchParams }: { params: Prom
             </div>
           ))}
           {link.kind === "sewout" && sewout?.note && <div className="pfl-note">{sewout.note}</div>}
-          <ProofAnswer id={id} kind={link.kind === "sewout" ? "sewout" : "art"} status={p.status as "pending" | "approved" | "changes" | "replaced" | "gone"} decidedName={p.decidedName} decidedAt={p.decidedAt} comment={p.comment} />
+          <ProofAnswer id={id} kind={link.kind === "sewout" ? "sewout" : "art"} sewKind={(sewout as { kind?: string } | null)?.kind} status={p.status as "pending" | "approved" | "changes" | "replaced" | "gone"} decidedName={p.decidedName} decidedAt={p.decidedAt} comment={p.comment} />
         </aside>
         <section className="pfl-pdf">
           <div className="pfl-bar"><span>{what}</span><span className="pfl-sp" /><a href={pdf}>View full size</a></div>

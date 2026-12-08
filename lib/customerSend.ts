@@ -1,4 +1,5 @@
 import "server-only";
+import { sewWords } from "@/lib/sewWords";
 import { approveItems } from "@/lib/simpleOrdersServer";
 import { orderSubject } from "@/lib/orderSubject";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -245,7 +246,7 @@ export async function sendOptions(admin: SupabaseClient, orderId: string) {
   const [{ data: mk }, { data: ps }, { data: sw }] = await Promise.all([
     admin.from("mockups").select("id").eq("order_id", orderId).is("archived_at", null),
     admin.from("proofs").select("id, version, status, mockup_id, archived_at, approved_via, decided_name, decided_at").eq("order_id", orderId).not("version", "is", null),
-    admin.from("sewouts").select("id, order_id, imprint_id, version, status, sent_at, sent_to, archived_at, photo_path, created_at").eq("order_id", orderId).is("archived_at", null),
+    admin.from("sewouts").select("id, order_id, imprint_id, version, status, sent_at, sent_to, archived_at, photo_path, created_at, kind").eq("order_id", orderId).is("archived_at", null),
   ]);
   const mocks = (mk || []) as { id: string }[], proofs = (ps || []) as (Pick<Proof, "id" | "version" | "status" | "mockup_id" | "archived_at"> & { approved_via?: string | null; decided_name?: string | null; decided_at?: string | null })[];
   const live = proofs.filter((p) => !p.archived_at);
@@ -258,7 +259,7 @@ export async function sendOptions(admin: SupabaseClient, orderId: string) {
   const invoiceOpen = !quoteOpen && !["completed", "void"].includes(o.status);
   const { data: invSent } = invoiceOpen ? await admin.from("order_events").select("id").eq("order_id", orderId).eq("kind", "invoice_sent").limit(1) : { data: [] };
   const where = (imprintId: string) => { for (const g of orderGroups(o)) for (const im of g.imprints || []) if (im.id === imprintId) return `${im.location}${im.size ? `, ${im.size}` : ""}`; return "Sew-out"; };
-  const sews = ((sw || []) as SewRow[]).filter((x) => x.status === "pending").map((x) => ({ id: x.id, label: `Sew-out v${x.version} · ${where(x.imprint_id)}`, sent: !!x.sent_at }));
+  const sews = ((sw || []) as SewRow[]).filter((x) => x.status === "pending").map((x) => ({ id: x.id, label: `${sewWords((x as { kind?: string }).kind).A} v${x.version} · ${where(x.imprint_id)}`, sent: !!x.sent_at }));
   const rc = await recipientsFor(admin, o, customer);
   return {
     to: await approvalsTo(admin, o, customer), name: customer?.company || customer?.name || "",
@@ -290,11 +291,12 @@ async function emailFor(admin: SupabaseClient, o: Order, customer: { name: strin
     blocks.push({ k: "proof", title: "Approve your proof", sub: [prints], pic: su?.signedUrl || undefined });
   }
   for (const id of pick.sewouts || []) {
-    const { data: sw } = await admin.from("sewouts").select("imprint_id, version, photo_path").eq("id", id).maybeSingle();
+    const { data: sw } = await admin.from("sewouts").select("imprint_id, version, photo_path, kind").eq("id", id).maybeSingle();
     if (!sw) continue;
     const { data: su } = await admin.storage.from("proofs").createSignedUrl(sw.photo_path, 60 * 60 * 24 * 30);
     let where = ""; for (const g of groups) for (const im of g.imprints || []) if (im.id === sw.imprint_id) where = `${im.location}${im.size ? `, ${im.size}` : ""}`;
-    blocks.push({ k: "sewout", title: "Approve your sew-out", sub: ["A photo of your logo stitched on our machine", where], pic: su?.signedUrl || undefined });
+    const sww = sewWords(sw.kind as string | null);
+    blocks.push({ k: "sewout", title: `Approve your ${sww.a}`, sub: [sww.photo, where], pic: su?.signedUrl || undefined });
   }
   // a bill: its own card, and its button opens their portal to pay (never Review and approve)
   let bill: { amount: number; url: string; label: string } | null = null;
@@ -545,7 +547,7 @@ export async function decideQuote(admin: SupabaseClient, orderId: string, decisi
 
 export type StepView = {
   key: string; kind: "art" | "sewout" | "quote" | "invoice" | "deposit"; title: string; sub: string;
-  state: "todo" | "done" | "changes" | "locked"; pdf: string; sewoutId?: string;
+  state: "todo" | "done" | "changes" | "locked"; pdf: string; sewoutId?: string; /** a sew-out that is a screen print press check */ press?: boolean;
   who?: string; when?: string; comment?: string; amount?: number;
   /** the quote is paid (in full or a deposit) as soon as it's approved: its button says so (Nov 3, Nick) */ payFirst?: boolean;
   /** options on the quote to pick from before approving (lib/quoteOptions.ts): each choice, its options and what each comes to */
@@ -560,7 +562,7 @@ export async function orderSteps(admin: SupabaseClient, linkId: string) {
   const o = withoutShopPieces(raw);
   const [{ data: ps }, { data: sw }] = await Promise.all([
     admin.from("proofs").select("id, version, status, sent_at, decided_at, decided_name, customer_comment, archived_at, approved_via").eq("order_id", o.id).not("version", "is", null).is("archived_at", null),
-    admin.from("sewouts").select("id, imprint_id, version, status, sent_at, decided_at, decided_name, customer_comment, archived_at").eq("order_id", o.id).is("archived_at", null).not("sent_at", "is", null).order("created_at"),
+    admin.from("sewouts").select("id, imprint_id, version, status, sent_at, decided_at, decided_name, customer_comment, archived_at, kind").eq("order_id", o.id).is("archived_at", null).not("sent_at", "is", null).order("created_at"),
   ]);
   const base = `/print/${o.id}`, q = `link=${linkId}`;
   const steps: StepView[] = [];
@@ -571,10 +573,11 @@ export async function orderSteps(admin: SupabaseClient, linkId: string) {
     const prints = [...new Set(orderGroups(o).flatMap((g) => (g.imprints || []).map((x) => x.location).filter(Boolean)))].join(", ");
     steps.push({ key: "art", kind: "art", title: st === "done" ? "Proof approved" : st === "changes" ? "Proof: changes asked" : "Approve your proof", sub: `Version ${live[0].version}${prints ? ` · ${prints}` : ""}`, state: st, pdf: `${base}?proof=1&${q}`, who: d?.decided_name || "", when: d?.decided_at || "", comment: d?.customer_comment || "" });
   }
-  for (const s of (sw || []) as { id: string; imprint_id: string; version: number; status: string; decided_at: string | null; decided_name: string | null; customer_comment: string }[]) {
+  for (const s of (sw || []) as { id: string; imprint_id: string; version: number; status: string; decided_at: string | null; decided_name: string | null; customer_comment: string; kind?: string | null }[]) {
+    const sww = sewWords(s.kind);
     let where = ""; for (const g of orderGroups(o)) for (const im of g.imprints || []) if (im.id === s.imprint_id) where = im.location;
     const st = s.status === "pending" ? "todo" : s.status === "changes" ? "changes" : "done";
-    steps.push({ key: `sew:${s.id}`, kind: "sewout", sewoutId: s.id, title: st === "done" ? "Sew-out approved" : st === "changes" ? "Sew-out: changes asked" : "Approve your sew-out", sub: `Version ${s.version}${where ? ` · ${where}` : ""}`, state: st, pdf: `${base}?sewout=${s.id}&${q}`, who: s.decided_name || "", when: s.decided_at || "", comment: s.customer_comment || "" });
+    steps.push({ key: `sew:${s.id}`, kind: "sewout", sewoutId: s.id, press: s.kind === "press", title: st === "done" ? `${sww.A} approved` : st === "changes" ? `${sww.A}: changes asked` : `Approve your ${sww.a}`, sub: `Version ${s.version}${where ? ` · ${where}` : ""}`, state: st, pdf: `${base}?sewout=${s.id}&${q}`, who: s.decided_name || "", when: s.decided_at || "", comment: s.customer_comment || "" });
   }
   const proofOpen = steps.some((x) => x.state === "todo");
   const c = calcOrder(o, settings, pays);

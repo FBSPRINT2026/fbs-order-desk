@@ -92,7 +92,7 @@ export default async function PortalOrder({ params, searchParams }: { params: Pr
   if (itemPaths.length) { const { data: sg } = await createAdminClient().storage.from("proofs").createSignedUrls(itemPaths, 3600); itemPaths.forEach((pth, i) => { if (sg?.[i]?.signedUrl) itemUrls[pth] = sg[i].signedUrl!; }); }
   const messages = (m.data || []) as Message[];
   // sew-outs: the photo of their logo stitched on our machine, to approve (lib/sewouts.ts)
-  const { data: swData } = await ctx.db.from("sewouts").select("id, version, photo_path, status, sent_at, decided_name, decided_at").eq("order_id", id).is("archived_at", null).order("created_at", { ascending: false });
+  const { data: swData } = await ctx.db.from("sewouts").select("id, version, photo_path, status, sent_at, decided_name, decided_at, kind").eq("order_id", id).is("archived_at", null).order("created_at", { ascending: false });
   const sewouts = (swData || []) as { id: string; version: number; photo_path: string; status: string; sent_at: string | null; decided_name: string | null; decided_at: string | null }[];
   const swSigned = sewouts.length ? (await createAdminClient().storage.from("proofs").createSignedUrls(sewouts.map((x) => x.photo_path), 3600)).data || [] : [];
   const pendingSew = sewouts.filter((x) => x.status === "pending");
@@ -206,7 +206,7 @@ export default async function PortalOrder({ params, searchParams }: { params: Pr
           </div>
         ) : cs && (cs.key === "waiting" || cs.key === "delayed") && <div className={"callout" + (cs.key === "waiting" ? " warn" : "")}><h2>{cs.label}</h2><div className="muted">{cs.text}</div></div>}
         {reviewed && <div className="callout good"><h2>{reviewed === "approved" ? "Thanks, your artwork is approved" : reviewed === "approved_changes" ? "Thanks, approved with your changes" : "Thanks, we got your changes"}</h2><div className="muted">{reviewed === "approved" ? "We'll start printing." : reviewed === "approved_changes" ? "We'll make those changes and print. You won't get another proof." : "We'll send you a new proof to look over."}</div></div>}
-        {sewDone && <div className="callout good"><h2>{sewDone === "approved" ? "Thanks, your sew-out is approved" : "Thanks, we got your changes"}</h2><div className="muted">{sewDone === "approved" ? "We'll run your order. It's kept on file for reorders." : "We'll fix it and send you a new sew-out."}</div></div>}
+        {sewDone && <div className="callout good"><h2>{sewDone === "approved" ? "Thanks, it's approved" : "Thanks, we got your changes"}</h2><div className="muted">{sewDone === "approved" ? "We'll run your order. It's kept on file for reorders." : "We'll fix it and send you a new sew-out."}</div></div>}
         {justPaid && <div className="callout good"><h2>Thank you, payment received</h2><div className="muted">It can take a minute to show below. You&apos;ll get a receipt by email from our payment processor.</div></div>}
         {intake && <div className="pod-in-st" role="status"><i aria-hidden />{justSent ? "Thanks, we got it." : "We got it."} We&apos;re reviewing your order and will send you a quote to approve. Questions? Message us below.</div>}
         {isReq && !intake && (
@@ -354,12 +354,12 @@ export default async function PortalOrder({ params, searchParams }: { params: Pr
 
             {sewouts.length > 0 && (
               <section className="panel" id="sewouts">
-                <div className="panel-h"><h2>Sew-outs</h2></div>
+                <div className="panel-h"><h2>{sewouts.every((x) => (x as { kind?: string }).kind === "press") ? "Press checks" : sewouts.some((x) => (x as { kind?: string }).kind === "press") ? "Sew-outs and press checks" : "Sew-outs"}</h2></div>
                 <div className="panel-b">
                   <div className="proofs">{sewouts.map((x, i) => (
                     <a key={x.id} className="sow-card" href={`/portal/orders/${o.id}/sewout/${x.id}${qsAs}`}>
                       {swSigned[i]?.signedUrl ? <img src={swSigned[i].signedUrl!} alt={`Sew-out version ${x.version}`} /> : null}
-                      <b>Sew-out v{x.version}</b>
+                      <b>{(x as { kind?: string }).kind === "press" ? "Press check" : "Sew-out"} v{x.version}</b>
                       <span className="muted">{x.status === "approved" ? `Approved${x.decided_name ? ` by ${x.decided_name}` : ""}` : x.status === "changes" ? "Changes requested" : "Waiting for your approval"}</span>
                     </a>
                   ))}</div>

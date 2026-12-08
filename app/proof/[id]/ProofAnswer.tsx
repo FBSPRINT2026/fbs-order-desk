@@ -1,5 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
+import { sewWords } from "@/lib/sewWords";
 import { answerProof } from "./actions";
 import { PREVIEW_OFF, usePreview } from "./previewCtx";
 
@@ -10,7 +11,7 @@ type Status = "pending" | "approved" | "changes" | "replaced" | "gone";
  * changes. When you say requires changes… make a minor change, but no need to reproof, or…"). Approving asks for their
  * name; a change asks which kind and what.
  */
-export default function ProofAnswer({ id, kind, status, decidedName, decidedAt, comment, target, onAnswered }: { id: string; kind: "art" | "sewout"; status: Status; decidedName: string; decidedAt: string; comment: string;
+export default function ProofAnswer({ id, kind, status, decidedName, decidedAt, comment, target, onAnswered, sewKind }: { id: string; kind: "art" | "sewout"; /** "press": a press check */ sewKind?: string | null; status: Status; decidedName: string; decidedAt: string; comment: string;
   /** on an order's page: which of its steps this answers */ target?: import("@/lib/proofLinks").Step; onAnswered?: () => void }) {
   const [step, setStep] = useState<"" | "approve" | "changes">("");
   const [small, setSmall] = useState(true);
@@ -18,7 +19,7 @@ export default function ProofAnswer({ id, kind, status, decidedName, decidedAt, 
   const [err, setErr] = useState(""), [done, setDone] = useState<"" | "approved" | "approved_changes" | "changes">("");
   const [pending, start] = useTransition();
   const pv = usePreview();
-  const what = kind === "art" ? "proof" : "sew-out";
+  const what = kind === "art" ? "proof" : sewWords(sewKind).a;
   const when = (s: string) => (s ? new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 
   if (done || status === "approved" || status === "changes") {

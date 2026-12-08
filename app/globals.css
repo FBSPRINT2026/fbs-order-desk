@@ -25585,3 +25585,4 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .spc-list b{margin-right:4px}
 .spc-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .fsx-tt{display:flex;flex-direction:column;gap:8px}.fsx-ttr{display:grid;grid-template-columns:minmax(120px,160px) minmax(0,240px);gap:10px;align-items:center}.fsx-tton{display:flex;align-items:center;gap:6px;font-weight:600}
+.fsx-press{border:1px solid #BFD3F7;background:#EEF4FF;border-radius:var(--r);padding:10px 12px;margin:10px 0;display:flex;flex-direction:column;gap:4px}.fsx-st.customer,.fsx-verdict.customer{background:#EEF4FF;color:#1F4FB0}
