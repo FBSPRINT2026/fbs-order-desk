@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { printLabelPages } from "@/lib/labelPrint";
 import { printRoute } from "@/lib/printRoute";
 import PrintsOn from "@/components/PrintsOn";
-import { zbpPrinter, zbpWrite } from "@/lib/zebraBrowserPrint";
+import { zbpPrinter, zbpState, zbpWrite } from "@/lib/zebraBrowserPrint";
 
 /**
  * Inbound labels (Nick, Dec 7 2026: "when the truck comes in we take each box and put a little label on each box that
@@ -32,8 +32,9 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
   const [busy, setBusy] = useState(""), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [q, setQ] = useState("");
   // this computer's Zebra (Zebra Browser Print), when it has one
-  const [zebra, setZebra] = useState("");
-  useEffect(() => { void zbpPrinter().then((d) => setZebra(d?.name || "")); }, []);
+  const [zebra, setZebra] = useState(""), [zbNote, setZbNote] = useState("");
+  const lookZebra = () => { setZbNote("Looking for the Zebra…"); void zbpPrinter().then((d) => { setZebra(d?.name || ""); setZbNote(d ? "" : zbpState === "noprinter" ? "Zebra Browser Print has no default printer: pick one in its settings." : ""); }); };
+  useEffect(lookZebra, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list: Job[] = useMemo(() => [
     ...rows.filter((r) => r.number).map((r) => ({ number: String(r.number), name: r.sub || "", customer: r.who })),
@@ -120,7 +121,9 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
     <div className="ibl">
       <div className="ibl-h">
         <b>{rows.length ? title : "Any job"}</b>
-        {zebra ? <span className="ibl-zb" title="Zebra Browser Print on this computer">Prints straight to {zebra}</span> : <PrintsOn kind="labels" />}
+        {zebra ? <span className="ibl-zb" title="Zebra Browser Print on this computer">Prints straight to {zebra}</span> : <>
+          {zbNote ? <span className="ibl-zbn">{zbNote}</span> : <button type="button" className="ibl-zbn" onClick={lookZebra} title="Zebra Browser Print on this computer sends labels straight to the Zebra">Print window · look for the Zebra</button>}
+          <PrintsOn kind="labels" /></>}
       </div>
       <p className="ibl-why">One 3&quot; × 1.5&quot; label for each box that came in. Every label for a job is the same, so print more any time.</p>
 

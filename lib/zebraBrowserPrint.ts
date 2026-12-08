@@ -9,18 +9,21 @@ export type ZbpDevice = { name: string; uid: string; connection: string; deviceT
 const base = () => (location.protocol === "https:" ? "https://127.0.0.1:9101" : "http://127.0.0.1:9100");
 const timed = (ms: number) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 
-let cached: { at: number; dev: ZbpDevice | null } | null = null;
-/** this computer's Zebra through Browser Print, or null when the program isn't there (asked once a minute at most) */
+let cached: { at: number; dev: ZbpDevice } | null = null;
+/** what the last look found: "none" = Browser Print didn't answer; "noprinter" = it answered with no default printer */
+export let zbpState: "unknown" | "ok" | "none" | "noprinter" = "unknown";
+/** this computer's Zebra through Browser Print, or null when the program isn't there. A printer found is kept a minute;
+ *  a miss is never kept, so the next print looks again (Chrome may be waiting on "allow this site to reach apps on this
+ *  device", the first time). */
 export async function zbpPrinter(): Promise<ZbpDevice | null> {
   if (cached && Date.now() - cached.at < 60_000) return cached.dev;
-  let dev: ZbpDevice | null = null;
   try {
-    const r = await fetch(base() + "/default?type=printer", { signal: timed(1500) });
+    const r = await fetch(base() + "/default?type=printer", { signal: timed(8000) });
     const t = r.ok ? (await r.text()).trim() : "";
-    if (t) { const d = JSON.parse(t) as ZbpDevice; if (d?.uid) dev = d; }
-  } catch { dev = null; }
-  cached = { at: Date.now(), dev };
-  return dev;
+    const d = t ? (JSON.parse(t) as ZbpDevice) : null;
+    if (d?.uid) { cached = { at: Date.now(), dev: d }; zbpState = "ok"; return d; }
+    zbpState = "noprinter"; return null;
+  } catch { zbpState = "none"; return null; }
 }
 
 /** send Zebra code to the printer; throws with a reason when it doesn't take it */
