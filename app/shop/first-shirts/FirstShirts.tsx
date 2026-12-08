@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSticky } from "@/lib/useSticky";
+import { getTextTo, saveTextTo } from "./actions";
+import type { TextTo } from "@/lib/textOutbox";
 
 type Line = { from: "ai" | "crew" | "staff"; who: string; text: string; at: string };
 type Row = { id: string; order_id: string; number: number | null; job: string; location: string; status: "checking" | "more" | "ok" | "ask" | "approved" | "held"; url: string; ref: string; closeups?: { what: string; url?: string }[];
@@ -15,6 +17,9 @@ export default function FirstShirts({ pick }: { pick: string }) {
   const [rows, setRows] = useState<Row[]>([]), [sel, setSel] = useState(pick), [err, setErr] = useState("");
   const [tab, setTab] = useSticky<"waiting" | "all">("firstshirts.tab", "waiting");
   const [note, setNote] = useState(""), [busy, setBusy] = useState(false);
+  // who's texted (from the shop's Mac mini) when a first shirt waits on a person 2 minutes (lib/textOutbox.ts)
+  const [tt, setTt] = useState<TextTo[]>([]), [ttMsg, setTtMsg] = useState("");
+  useEffect(() => { getTextTo().then(setTt); }, []);
   const load = useCallback(async () => {
     const r = await fetch("/api/jobs/first-shirt?list=1", { cache: "no-store" }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
@@ -81,6 +86,18 @@ export default function FirstShirts({ pick }: { pick: string }) {
             <p className="faint">What you decide here is kept: the next check sees when a person approved something it flagged, or held something it passed.</p>
           </div>
         </div>}
+      </div>
+      <div className="panel" style={{ marginTop: 16 }}>
+        <div className="panel-h"><h2>Texts when one waits</h2><span className="faint">A first shirt waiting on a person 2 minutes is texted from the shop&apos;s Mac mini (Messages), once</span></div>
+        <div className="panel-b fsx-tt">
+          {tt.map((p, i) => (
+            <div key={i} className="fsx-ttr">
+              <label className="fsx-tton"><input type="checkbox" checked={p.on} onChange={(e) => setTt(tt.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} /> {p.name}</label>
+              <input value={p.phone} placeholder="Phone number" inputMode="tel" onChange={(e) => setTt(tt.map((x, j) => (j === i ? { ...x, phone: e.target.value } : x)))} />
+            </div>
+          ))}
+          <div className="fsx-btns"><button type="button" className="btn" onClick={async () => { const r = await saveTextTo(tt); setTtMsg(r.ok ? "Saved." : r.error || "Couldn't save."); setTt(await getTextTo()); }}>Save</button>{ttMsg && <span className="faint">{ttMsg}</span>}</div>
+        </div>
       </div>
     </div>
   );

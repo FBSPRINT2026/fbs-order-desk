@@ -21,6 +21,25 @@ if ! sqlite3 -readonly "$DB" "select 1" >/dev/null 2>&1; then
   exit 0
 fi
 
+# 0. texts the portal asks this Mac to send from Messages (a first shirt waiting on Jose, Nick or Amanda; Dec 8 2026).
+#    The first one asks once on this Mac: "FBS Texts wants to control Messages": click OK.
+if api "$URL/api/texts/outbox" -o outbox.txt 2>/dev/null; then
+  while IFS=$'\t' read -r tid tto tbody; do
+    [ -n "$tid" ] && [ -n "$tto" ] || continue
+    if osascript - "$tto" "$tbody" >/dev/null 2>osa.err <<'OSA'
+on run argv
+  tell application "Messages"
+    set s to 1st account whose service type = iMessage
+    send (item 2 of argv) to participant (item 1 of argv) of s
+  end tell
+end run
+OSA
+    then api -X POST -F "id=$tid" -F "ok=1" "$URL/api/texts/outbox" >/dev/null 2>&1; log "sent text $tid"
+    else api -X POST -F "id=$tid" --form-string "error=$(head -c 200 osa.err)" "$URL/api/texts/outbox" >/dev/null 2>&1; log "text $tid failed: $(head -c 200 osa.err)"; fi
+  done < outbox.txt
+fi
+rm -f outbox.txt osa.err
+
 # 1. the customers' numbers and emails (first line: "v <version>")
 api "$URL/api/texts/handles" -o handles.new || { log "handles: portal didn't answer"; exit 0; }
 V=$(head -1 handles.new | sed 's/^v //')

@@ -25584,3 +25584,4 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .spc-list li::before{content:"!";position:absolute;left:7px;color:#C27A00;font-weight:900}.spc-list li.stop::before{content:"✕";left:3px;color:var(--danger)}
 .spc-list b{margin-right:4px}
 .spc-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fsx-tt{display:flex;flex-direction:column;gap:8px}.fsx-ttr{display:grid;grid-template-columns:minmax(120px,160px) minmax(0,240px);gap:10px;align-items:center}.fsx-tton{display:flex;align-items:center;gap:6px;font-weight:600}
