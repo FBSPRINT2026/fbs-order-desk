@@ -1029,3 +1029,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 11:30am · 1.3.1288 · Nick · Shop memory: youth fronts max 9x12
 - Dec 8 11:46am · 1.3.1289 · Nick · Gang sheets: a file over the size limit is cut into the fewest, fullest sheets (was halved again and again)
 - Dec 8 11:52am · 1.3.1290 · Nick · Receiving: Find a job tab (where uncounted goods are, read from mail, suppliers, S&S live, portal, texts, ClickUp). Gang sheets: art goes in at its own pixels, never blown up past them
+- Dec 8 11:59am · 1.3.1291 · Nick · Find a job: an arrival day is only shown when a source gives one

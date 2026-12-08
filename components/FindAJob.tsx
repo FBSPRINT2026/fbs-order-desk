@@ -100,7 +100,7 @@ export default function FindAJob({ onCount }: { onCount?: (n: number) => void })
                 <div className="fj-what">
                   {r.counted ? <div className="fj-say"><span className="fj-tag here">Counted</span>Already counted in.</div> : r.read ? (
                     <>
-                      <div className="fj-say"><span className={"fj-tag " + k!.tone}>{r.read.kind === "way" && r.read.when ? `Due ${r.read.when}` : k!.label}</span>{r.read.say}</div>
+                      <div className="fj-say"><span className={"fj-tag " + k!.tone}>{r.read.kind === "way" && /\d/.test(r.read.when || "") && !/unknown/i.test(r.read.when || "") ? `Due ${r.read.when}` : k!.label}</span>{r.read.say}</div>
                       {r.read.look && <div className="fj-look">Look for: {r.read.look}</div>}
                     </>
                   ) : <div className="fj-say faint">Reading the sources…</div>}

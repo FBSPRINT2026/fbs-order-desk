@@ -203,7 +203,7 @@ async function readOne(admin: SupabaseClient, o: O, customer: string, ev: FindEv
       kind: { type: "string", enum: ["here", "way", "elsewhere", "none"], description: "here: they're most likely in the building already (delivered, dropped off), just not counted; way: shipped or ordered and still coming; elsewhere: they came in but were counted or linked to another job or under another PO; none: nothing says where they are." },
       say: { type: "string", description: "ONE line for the receiving crew, plain words, under 90 characters, the finding: \"They dropped off a box Mon 11/23. Never counted.\", \"Under PO089: S&S delivered 2,040 F260 on 12/3 and 12/7.\", \"SanMar, 1 box, out for delivery today.\"" },
       look: { type: "string", description: "What to look for on the floor or who to ask, one short line: \"1 box from Amazing Life, black long sleeves, at the front\", \"S&S boxes marked PO089\". Empty when it's still on the way." },
-      when: { type: "string", description: "way only: the day it should arrive, as \"Tue 12/8\"; else empty." },
+      when: { type: "string", description: "way only: the day it should arrive when a source gives one, as \"Tue 12/8\"; else an empty string (never a placeholder)." },
     }, required: ["kind", "say", "look"] } },
     system: `${SHOP_CONTEXT(s)}
 
@@ -215,7 +215,7 @@ What the sources say (newest first where dated):
 ${ev.length ? ev.map((e) => `- [${e.src}${e.who ? ` · ${e.who}` : ""}${e.at ? ` · ${e.at}` : ""}] ${e.text}`).join("\n") : "(nothing found anywhere)"}`,
   });
   if (!r.ok) return { kind: "none", say: "Couldn't read this one: see the sources below.", look: "", at, err: r.error };
-  return { kind: r.data.kind, say: clip(r.data.say || "", 140), look: clip(r.data.look || "", 160), when: r.data.when || "", at };
+  return { kind: r.data.kind, say: clip(r.data.say || "", 140), look: clip(r.data.look || "", 160), when: /\d/.test(r.data.when || "") && !/unknown/i.test(r.data.when || "") ? r.data.when : "", at };
 }
 
 const sigOf = (ev: FindEv[]) => createHash("sha1").update(JSON.stringify(ev.map((e) => [e.src, e.at, e.text]))).digest("hex").slice(0, 16);
