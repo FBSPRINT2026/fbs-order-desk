@@ -6,6 +6,7 @@ import { boxLabelSvg, boxLabelZpl, testLabelZpl } from "@/lib/zpl";
 import { printers, printSettings, queueLabels } from "@/lib/printQueue";
 import { shopNetwork } from "@/lib/shopNetwork";
 import { inboundFind, inboundLabel } from "@/lib/inboundBoxes";
+import { pnPrint, pnPrinters, printNodeOn } from "@/lib/printNode";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,6 +68,27 @@ export async function POST(req: Request) {
     return NextResponse.json(r, { status: r.ok ? 200 : 202 });
   }
   // inbound labels (lib/inboundBoxes.ts): { action: "inbound", job } gives the job and its label; every box's is the same
+  // PrintNode (lib/printNode.ts): this account's printers, for a computer to pick its own
+  if ((b.action === "pnList" || b.action === "inboundPn") && who.kind !== "staff") return NextResponse.json({ error: "Staff only." }, { status: 403 });
+  if (b.action === "pnList") {
+    if (!printNodeOn()) return NextResponse.json({ on: false, printers: [] });
+    try { return NextResponse.json({ on: true, printers: await pnPrinters() }); } catch (e) { return NextResponse.json({ on: true, printers: [], error: e instanceof Error ? e.message : "PrintNode didn't answer." }); }
+  }
+  // inbound labels straight to a picked Zebra: { jobs: [{ job, copies }], printer }
+  if (b.action === "inboundPn") {
+    const pid = +b.printer, jobs = (Array.isArray(b.jobs) ? b.jobs : []).slice(0, 40) as { job: unknown; copies?: number }[];
+    if (!pid || !jobs.length) return NextResponse.json({ error: "Pick a printer and a job." }, { status: 400 });
+    let n = 0;
+    for (const x of jobs) {
+      const r = await inboundLabel(admin, x.job, ps.dpi);
+      if (!r) return NextResponse.json({ error: `No job ${String(x.job)}.` }, { status: 404 });
+      const k = Math.max(1, Math.min(99, Math.round(+(x.copies || 1))));
+      const sent = await pnPrint(pid, { title: `#${r.job.number} inbound label${k > 1 ? ` ×${k}` : ""}`, zpl: r.zpl, copies: k });
+      if (!sent.ok) return NextResponse.json({ error: sent.error, printed: n }, { status: 502 });
+      n += k;
+    }
+    return NextResponse.json({ ok: true, printed: n });
+  }
   if (b.action === "inboundFind") return NextResponse.json({ ok: true, ...(await inboundFind(admin, String(b.q || ""))) });
   if (b.action === "inbound") {
     const r = await inboundLabel(admin, b.job, ps.dpi);

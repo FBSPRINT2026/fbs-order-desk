@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { printLabelPages } from "@/lib/labelPrint";
+import { printRoute } from "@/lib/printRoute";
+import PrintsOn from "@/components/PrintsOn";
 
 /**
  * Inbound labels (Nick, Dec 7 2026: "when the truck comes in we take each box and put a little label on each box that
@@ -71,6 +73,15 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
   // print the given jobs' labels in one print window
   async function print(nums: string[]) {
     setBusy(nums.length > 1 ? "all" : nums[0]); setMsg(null);
+    // a Zebra picked for this computer (PrintNode): straight to it, no print window
+    const to = printRoute().labels;
+    if (to) {
+      const jobs = nums.map((n) => ({ job: n, copies: count[n] || 0 })).filter((x) => x.copies > 0);
+      const r = await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "inboundPn", printer: to, jobs }) })
+        .then(async (x) => ({ ok: x.ok, j: await x.json().catch(() => ({})) })).catch(() => ({ ok: false, j: { error: "Offline. Try again." } as Record<string, unknown> }));
+      setBusy("");
+      return setMsg(r.ok ? { ok: true, text: `${plural(+r.j.printed || 0)} sent to the label printer.` } : { ok: false, text: String(r.j.error || "Couldn't print.") });
+    }
     const pages: { svg: string }[] = [];
     for (const n of nums) {
       const k = count[n] || 0; if (!k) continue;
@@ -89,6 +100,7 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
     <div className="ibl">
       <div className="ibl-h">
         <b>{rows.length ? title : "Any job"}</b>
+        <PrintsOn kind="labels" />
       </div>
       <p className="ibl-why">One 3&quot; × 1.5&quot; label for each box that came in. Every label for a job is the same, so print more any time.</p>
 

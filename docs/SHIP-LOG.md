@@ -1008,3 +1008,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 8:48am · 1.3.1267 · Nick · Inbound labels: a wide margin all round (left 48 dots, top, right and bottom 36)
 - Dec 8 8:54am · 1.3.1268 · Nick · Receiving: the right panel has two tabs, Shipments and Inbound labels (like Counting and Issue Center on the left); every job in the Counting list has an Inbound label button beside Work order and Count in that opens the labels tab with that job
 - Dec 8 9:06am · 1.3.1269 · Nick · Inbound labels: customer bigger (50 dots, 44 on two lines); a one-line customer leaves room for a third line of job name (no more cut-off cart numbers)
+- Dec 8 9:09am · 1.3.1270 · Nick · PrintNode for shop computers: once PRINTNODE_API_KEY is in Vercel, Inbound labels gets a Prints on picker (that computer's printers, kept in its browser); a picked Zebra gets the labels straight away as Zebra code, no print window
