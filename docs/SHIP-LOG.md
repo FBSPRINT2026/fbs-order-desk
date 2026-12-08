@@ -1043,3 +1043,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 3:48pm · 1.3.1303 · Nick · First-shirt check asks for close-ups: when it can't make out a small logo, text or fine lines it asks the press for a close-up of exactly that (a button each), looks again with them, and only then passes it or sends it to a person
 - Dec 8 3:48pm · 1.3.1304 · Nick · Shop memory: the first-shirt check, and judging a finished job by the shirt
 - Dec 8 3:52pm · 1.3.1305 · Nick · First-shirt check: a shirt of another color or with another job's print is a test shirt, judged on the print only (the live test held the ROULETTES test print for being on a green pallet shirt)
+- Dec 8 4:01pm · 1.3.1306 · Amanda · Shop memory: how Nine18's AMS requests are processed (Amanda, Dec 8)

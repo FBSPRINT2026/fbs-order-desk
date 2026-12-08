@@ -394,6 +394,12 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   like Super White: the thumbnail and threads then match the cart mockup.
 - **Dec 7 (Amanda, #40415): read every page of a PO** (page 3 had 5 more garments) and check the piece total against
   the supplier's confirmation.
+- Dec 8 (Amanda: "upload all of the AMS helper T orders"): Nine18's AMS requests come in empty with the PO and the
+  supplier's confirmation attached. **Process each one all the way**: garments, sizes and color from the confirmation
+  (its color name, e.g. "TNF Black Heather" where the PO says BLACK); ship-to with the ATTN from the PO; FedEx Ground on
+  Nine18's account; program price per piece, setup included. Helper (screen print) = Left Chest 4" White + Full Back
+  12" White. AMS embroidery on jackets, fleece, polos, hats and beanies = **D-10303** (its placement says so); D-10301 is
+  shorts and polos. Then Approved (#50328, #50329, #50332, #50337).
 - Dec 7 (Nick: "they go to look at an embroidery order and it's already approved"): the portal read the order's approval
   (a PO, a quote OK, a request accepted) as the art's, and ignored sew-outs, so an embroidery job with a sew-out or
   proof out showed "approved". Now the Proof step comes only from proofs and sew-outs (`artState` in lib/portalJobs.ts);
