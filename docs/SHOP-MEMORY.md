@@ -309,6 +309,12 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   crew phones (/crew, /j/<n>), customer portal.
 
 - **Inbound labels** (Nick, Dec 7 2026; "inbound", never "box labels"): Receiving → Shipments pane on the right → "Inbound labels" on a truck's heading (S&S, SanMar, Customer shipments) lists that truck's jobs, or "Print inbound labels" at the top for any job. 3" × 1.5": QR, customer on top (2 lines), job name, job # large at the bottom; printed pure black and white. **No box numbers and nothing tracked** (Nick: "I don't like how it adds a box each time"): type how many, Print; printing again just prints more of the same label (`lib/inboundBoxes.ts`, `components/InboundLabels.tsx`). Printing (Nick, Dec 8): the receiving computer has **Zebra Browser Print** (Zebra's free program; Nick picked it over paid PrintNode), so its labels go straight to its Zebra with no print window (`lib/zebraBrowserPrint.ts`); work orders print the normal way to that computer's default printer. A computer without Browser Print gets the print window.
+- **Label print quality** (Nick, Dec 8 2026: "our label quality went way down" since Printavo): through the print window
+  the Zebra driver's Dithering must be **None** (speckled gray edges otherwise); still a little rough. Zebra Browser Print
+  (free; receiving has it: Default Device set, `https://localhost:9101/ssl_support` opened once, Allow) sends every
+  label straight to the Zebra, crisp (`printLabelPages` → `lib/zebraBrowserPrint.ts`). Test page `/shop/label-test`:
+  A sharp text, B dots, C Bahnschrift Condensed; waiting on Nick's photo of the three to pick the print-window way.
+- **FBS-REC resets to its home page after 5 minutes left alone** (`Station.idleHome`, StationShell; Nick, Dec 8).
 
 ## 9. Open items (as of Dec 4 2026)
 
