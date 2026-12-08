@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { emailButton } from "@/lib/emailParts";
 import { bundleCopy, bundlePreview, bundleSend, orderLinkAction, sendFromChoices, sendOptionsAction } from "@/app/shop/proof-send-actions";
+import { runProofCheck, sendAnyway } from "@/app/shop/proof-check-actions";
+import type { ProofResult } from "@/lib/proofCheck";
 
 /**
  * THE Send to customer, from anywhere (the order, the Proof Center, the Digitizing page's sew-outs). Oct 29, Nick:
@@ -40,10 +42,22 @@ export default function SendProofTool({ target, label = "Send to customer", mode
   const [box, setBox] = useState(""), [choices, setChoices] = useState<Choice[]>([]);
   const [busy, setBusy] = useState(""), [err, setErr] = useState(""), [copied, setCopied] = useState("");
   const what = target.kind === "sewout" ? "sew-out" : "proof";
+  // the check on Send (lib/proofCheck.ts; Nick, Dec 8 2026): a proof going out is read once more against what the customer
+  // sent, spelling and the year included; a mistake stops it until it's fixed or sent anyway with a reason
+  const [chk, setChk] = useState<null | { busy: true } | { busy?: false; r: ProofResult & { id: string | null }; next: () => void }>(null);
+  const [why, setWhy] = useState(""), passed = useRef(false);
+  async function gate(next: () => void) {
+    if (!pick.proof || passed.current) return next();
+    setErr(""); setChk({ busy: true });
+    const r = await runProofCheck(target.orderId);
+    if (!r.ok) { setChk(null); passed.current = true; return next(); }
+    if (r.check.ok && !r.check.issues.length) { setChk(null); passed.current = true; return next(); }
+    setWhy(""); setChk({ r: r.check, next });
+  }
 
   async function start() {
     if (before && !(await before())) return;
-    setErr(""); setPv(null); setOpts(null); setOpen(true); setBusy("load"); setTyped({ note: false, after: false });
+    setErr(""); setPv(null); setOpts(null); setOpen(true); setChk(null); passed.current = false; setBusy("load"); setTyped({ note: false, after: false });
     const r = await sendOptionsAction(target.orderId);
     setBusy("");
     if (!r.ok) { setErr(r.error); return; }
@@ -136,8 +150,8 @@ export default function SendProofTool({ target, label = "Send to customer", mode
   }
 
   const copyBtns = (dis: boolean) => <>
-    <button type="button" className="btn sm" disabled={!!busy || dis || disabled} title="Copies a blue Review and approve button to paste into your own email" onClick={() => void copy("button")}>{busy === "button" ? "Copying…" : copied === "button" ? "Copied" : "Copy as a button"}</button>
-    <button type="button" className="btn sm" disabled={!!busy || dis || disabled} title="Copies the link to the customer's page" onClick={() => void copy("link")}>{busy === "link" ? "Copying…" : copied === "link" ? "Copied" : "Copy link"}</button>
+    <button type="button" className="btn sm" disabled={!!busy || dis || disabled} title="Copies a blue Review and approve button to paste into your own email" onClick={() => void (mode === "copy" ? copy("button") : gate(() => void copy("button")))}>{busy === "button" ? "Copying…" : copied === "button" ? "Copied" : "Copy as a button"}</button>
+    <button type="button" className="btn sm" disabled={!!busy || dis || disabled} title="Copies the link to the customer's page" onClick={() => void (mode === "copy" ? copy("link") : gate(() => void copy("link")))}>{busy === "link" ? "Copying…" : copied === "link" ? "Copied" : "Copy link"}</button>
   </>;
   if (mode === "copy") return <span className="spt-copy">{copyBtns(false)}{err && <span className="pv-err" style={{ margin: 0 }}>{err}</span>}</span>;
 
@@ -218,11 +232,23 @@ export default function SendProofTool({ target, label = "Send to customer", mode
             </div>
             </div>}
             {err && <div className="pv-err">{err}</div>}
+            {chk && <div className="spc" role="alertdialog" aria-label="Proof check">
+              {chk.busy ? <div className="spc-busy"><span className="spc-spin" aria-hidden />Checking the proof against what the customer sent: spelling, the year, names, inks, sizes…</div> : <>
+                <div className={"spc-h " + (chk.r.ok ? "warn" : "stop")}>{chk.r.ok ? "Worth a look before it goes" : "Hold on: this proof has a mistake"}</div>
+                <p className="faint">{chk.r.summary}{chk.r.compared ? ` · Compared with ${chk.r.compared}` : ""}</p>
+                <ul className="spc-list">{chk.r.issues.map((x, i) => <li key={i} className={x.level}><b>{x.where}</b> {x.text}</li>)}</ul>
+                {!chk.r.ok && <div className="field"><label htmlFor="spc-why">Sending it anyway? Why</label><input id="spc-why" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="The customer spelled it this way on purpose" /></div>}
+                <div className="spc-btns">
+                  <button type="button" className="btn primary" onClick={() => { setChk(null); setOpen(false); }}>Fix it first</button>
+                  <button type="button" className="btn" disabled={!chk.r.ok && !why.trim()} onClick={async () => { const go = chk.next, id = chk.r.id; if (id && !chk.r.ok) await sendAnyway(id, why.trim()); passed.current = true; setChk(null); go(); }}>{chk.r.ok ? "Looks fine, send it" : "Send anyway"}</button>
+                </div>
+              </>}
+            </div>}
             <div className="spt-foot">
               {!pick.bill && copyBtns(!any)}
               <span className="spacer" />
               <button type="button" className="btn" onClick={() => setOpen(false)} disabled={busy === "send"}>Cancel</button>
-              <button type="button" className="btn primary" disabled={!!busy || !any || !pv?.to} onClick={() => void send()}>{busy === "send" ? "Sending…" : pick.fromMe ? "Send from my email" : "Send"}</button>
+              <button type="button" className="btn primary" disabled={!!busy || !!chk || !any || !pv?.to} onClick={() => void gate(() => void send())}>{chk?.busy ? "Checking…" : busy === "send" ? "Sending…" : pick.fromMe ? "Send from my email" : "Send"}</button>
             </div>
           </div>
         </div>, document.body)}

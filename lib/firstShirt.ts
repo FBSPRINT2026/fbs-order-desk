@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiState, askClaude, imageTypeOf } from "@/lib/ai/claude";
 import { SHOP_CONTEXT } from "@/lib/ai/tasks";
-import { groupPictures } from "@/lib/mockupFresh";
+import { approvedFor as approvedArt } from "@/lib/approvedArt";
+import { customerMaterial } from "@/lib/customerMaterial";
 import { pushTo } from "@/lib/push";
 import type { Group } from "@/lib/pricing";
 
@@ -16,7 +17,7 @@ import type { Group } from "@/lib/pricing";
  */
 export const APPROVERS = ["jose@fbsprint.com", "nicholas@fbsprint.com", "amanda@fbsprint.com"];
 export type ShirtLine = { from: "ai" | "crew" | "staff"; who: string; text: string; at: string };
-export type ShirtAi = { verdict: "ok" | "ask" | "more"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[]; /** close-ups it wants before it decides ("the small logo at the bottom right") */ closeups?: string[] };
+export type ShirtAi = { verdict: "ok" | "ask" | "more"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[]; /** close-ups it wants before it decides ("the small logo at the bottom right") */ closeups?: string[]; /** what it was compared against */ basis?: string };
 export type ShirtCloseup = { what: string; path: string; at: string };
 export type ShirtCheck = { id: string; order_id: string; location: string; photo_path: string; status: "checking" | "more" | "ok" | "ask" | "approved" | "held"; ai: ShirtAi | null; closeups: ShirtCloseup[]; thread: ShirtLine[]; by_name: string | null; press: string | null; lang: string | null; decided_by: string | null; decided_at: string | null; note: string | null; created_at: string };
 export const passed = (s: string) => s === "ok" || s === "approved";
@@ -47,8 +48,11 @@ async function approvedFor(admin: SupabaseClient, orderId: string, side: string)
   const designName = new Map(((ds || []) as { id: string; name: string }[]).map((d) => [d.id, d.name]));
   const shirts = [...new Set(gs.flatMap((g) => (g.lines || []).map((l) => [l.style, l.color].filter(Boolean).join(" "))))].slice(0, 8);
   const lines = prints.map(({ g, im }) => `- ${g.name || "Group"}: ${loc}, ${im.size || "size not set"}, ${im.colors || "?"} color${im.colors === 1 ? "" : "s"}: ${im.inks || "inks not named"}${im.underbase === false ? ", no underbase" : ""}${im.design_id ? `, logo "${designName.get(im.design_id) || ""}"` : ""}${im.notes ? `. Notes: ${im.notes}` : ""}`);
-  const pics = { logos: [...new Set(designIds.map((d) => logos[d]).filter(Boolean))].slice(0, 2), mockups: [...new Set(gs.flatMap((g) => groupPictures(g, true)))].slice(0, 2) };
-  return { order: o as { id: string; number: number; nickname: string | null; customer_id: string | null }, loc, shirts, lines, pics };
+  // what it's compared against, in the order the shop trusts (lib/approvedArt.ts): the approved proof, else the last
+  // passed shirt of the same logo, else the order's mockup; with nothing approved, the customer's own files too
+  const ref = await approvedArt(admin, orderId, groups, loc, group);
+  const pics = { logos: [...new Set(designIds.map((d) => logos[d]).filter(Boolean))].slice(0, 2), mockups: ref.paths };
+  return { order: o as { id: string; number: number; nickname: string | null; customer_id: string | null }, loc, shirts, lines, pics, ref, designIds };
 }
 
 async function asBase64(admin: SupabaseClient, path: string): Promise<{ media_type: "image/jpeg" | "image/png" | "image/gif" | "image/webp"; data: string } | null> {
@@ -139,21 +143,28 @@ export async function runCheck(admin: SupabaseClient, id: string): Promise<Shirt
   const photo = await asBase64(admin, c.photo_path);
   if (!photo) return fail("Couldn't read the photo. A person needs to look.");
   const refs = (await Promise.all([...ap.pics.logos.map((p) => asBase64(admin, p).then((x) => x && { ...x, label: "The approved art (the logo as it prints):" })),
-    ...ap.pics.mockups.map((p) => asBase64(admin, p).then((x) => x && { ...x, label: "The approved mockup the customer saw:" }))])).filter(Boolean) as { media_type: "image/jpeg"; data: string; label: string }[];
+    ...ap.pics.mockups.map((p) => asBase64(admin, p).then((x) => x && { ...x, label: ap.ref.kind === "proof" ? `THE APPROVED PROOF (${ap.ref.basis}): this is what it must match:` : ap.ref.kind === "reorder" ? `The same print as it ran before (${ap.ref.basis}): match this:` : "The order's mockup (not approved by the customer):" }))])).filter(Boolean) as { media_type: "image/jpeg"; data: string; label: string }[];
+  // nothing approved: the customer's own files and words count too
+  const cm = ap.ref.kind === "mockup" || ap.ref.kind === "none" ? await customerMaterial(admin, c.order_id, ap.order.number, { maxPics: 2, maxDocs: 1 }).catch(() => null) : null;
+  if (cm) refs.push(...cm.pics.map((p) => ({ ...p, media_type: p.media_type as "image/jpeg" })));
   if (!refs.length) return fail("This print has no approved art or mockup on file to compare with. A person needs to look.");
+  // the logos on it, so a reorder of the same logo compares to this shirt
+  if (ap.designIds.length) await admin.from("first_shirt_checks").update({ design_ids: ap.designIds }).eq("id", id);
   const learned = await lessons(admin);
   const r = await askClaude<ShirtAi>({
     task: "first_shirt", model: settings.assistant.ai.model, admin, maxTokens: 1200, timeoutMs: 60_000, ctx: { order_id: c.order_id, by: c.by_name || "crew" },
     system: SYSTEM(SHOP_CONTEXT(settings), c.lang || "en"),
     images: [...refs, { ...photo, label: "The FIRST SHIRT off the press (the photo to check):" }, ...(await Promise.all((c.closeups || []).slice(-6).map((x) => asBase64(admin, x.path).then((p) => p && { ...p, label: `A close-up you asked for (${x.what}):` })))).filter(Boolean) as { media_type: "image/jpeg"; data: string; label: string }[]],
-    prompt: [`Job #${ap.order.number} ${ap.order.nickname || ""}, print spot: ${ap.loc}.`, `Shirts on this job: ${ap.shirts.join(", ") || "?"}.`, `What the order says for this spot:`, ...ap.lines,
+    documents: cm?.docs,
+    prompt: [`Job #${ap.order.number} ${ap.order.nickname || ""}, print spot: ${ap.loc}.`, `Compare against: ${ap.ref.basis || "the art on file"}. Start your summary's reasoning from that; say in one check line what you compared against.`,
+      ap.ref.comment ? `What the customer wrote when approving: "${ap.ref.comment}"` : "", cm?.text ? `What the customer sent (no proof was approved):\n${cm.text.slice(0, 3000)}` : "", `Shirts on this job: ${ap.shirts.join(", ") || "?"}.`, `What the order says for this spot:`, ...ap.lines,
       learned ? `\nWhat people decided on past checks (follow these):\n${learned}` : "",
       c.thread.length ? `\nThe conversation so far:\n${c.thread.map((t) => `${t.who}: ${t.text}`).join("\n")}` : "",
       `\nCheck the first shirt.`].filter(Boolean).join("\n"),
     tool: TOOL,
   });
   if (!r.ok) return fail(r.off ? "The AI check is off: a person needs to look." : "The AI check didn't answer. A person needs to look.");
-  const ai = r.data;
+  const ai = { ...r.data, basis: ap.ref.basis };
   // close-ups only twice: a third ask goes to a person instead of the press going around in circles
   const asked = (c.closeups || []).length;
   const status = ai.verdict === "ok" ? "ok" : ai.verdict === "more" && ai.closeups?.length && asked < 6 ? "more" : "ask";

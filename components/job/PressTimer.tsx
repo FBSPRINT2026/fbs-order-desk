@@ -156,7 +156,7 @@ export default function PressTimer({ card, presses, myPress = "", mockups = [], 
               {/* a screen print side runs once its first shirt is checked (Nick, Dec 8 2026, after #50280): the photo, the AI's
                   read, and Start printing once it's passed (components/job/FirstShirt.tsx) */}
               {cur!.phase === "setup" && (needsShirtCheck(card, cur!.loc)
-                ? <FirstShirt orderId={card.id} side={cur!.loc} press={onThis.station || press} busy={!!busy}
+                ? <FirstShirt orderId={card.id} side={cur!.loc} press={onThis.station || press} busy={!!busy} who={st.me.name}
                     approved={(() => { const u = (curG != null ? mockups.find((m) => m.name === gname(curG)) || mockups[curG] : mockups[0])?.urls || []; return /back|yoke|nape/i.test(cur!.loc) && u.length > 1 ? [u[1]] : u.slice(0, 1); })()}
                     onRun={() => act("run", { location: cur!.loc })} />
                 : <button type="button" className="jm-go" disabled={!!busy} onClick={() => act("run", { location: cur!.loc })}>{t("Setup done · start running")}</button>)}

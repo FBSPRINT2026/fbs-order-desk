@@ -31,9 +31,35 @@ async function shrink(f: File): Promise<Blob> {
   } catch { return f; }
 }
 
-export default function FirstShirt({ orderId, side, press, approved, busy, onRun }: { orderId: string; side: string; press: string;
-  /** the approved mockup picture(s) for this side */ approved: string[]; busy: boolean; onRun: () => void }) {
+/** the new process, explained once to each press operator, in Spanish (Nick, Dec 8 2026: "none of them speak English…
+ *  Ana, Miguel, Juan, Kelsey"): four short steps, then never again on that phone for that person */
+const INTRO = [
+  { i: "📸", h: "Nuevo: la foto de la primera camisa", p: "Antes de correr cada trabajo, le tomas una foto a la primera camisa. La computadora la compara con lo que aprobó el cliente." },
+  { i: "👕", h: "Cómo tomar la foto", p: "Pon la camisa plana. Que salga todo el estampado en la foto, con buena luz. Una camisa de prueba está bien. Una foto por cada lugar: frente, espalda, manga." },
+  { i: "✅", h: "Qué pasa después", p: "Verde: está bien, empieza a imprimir. Azul: te pide una foto de cerca de algo pequeño, tómala. Amarillo: Jose, Nick o Amanda lo revisan y te contestan aquí. Espera su respuesta." },
+  { i: "💬", h: "Puedes preguntar", p: "Si tienes una duda, escríbela abajo (por ejemplo: \"¿el gris se ve bien?\") y te contesta. Así no se imprime un trabajo con errores." },
+];
+function Intro({ onDone }: { onDone: () => void }) {
+  const [n, setN] = useState(0), s = INTRO[n], last = n === INTRO.length - 1;
+  return (
+    <div className="jm-ask-bg"><div className="jm-card jm-ask fs-intro" role="dialog" aria-label={s.h} lang="es" data-notranslate>
+      <div className="fs-intro-i" aria-hidden>{s.i}</div>
+      <h2 className="jm-h">{s.h}</h2>
+      <p>{s.p}</p>
+      <div className="fs-intro-dots" aria-hidden>{INTRO.map((_, i) => <span key={i} className={i === n ? "on" : ""} />)}</div>
+      <button type="button" className="jm-go" onClick={() => (last ? onDone() : setN(n + 1))}>{last ? "Entendido · empezar" : "Siguiente"}</button>
+      {n > 0 && <button type="button" className="jm-link" onClick={() => setN(n - 1)}>Atrás</button>}
+    </div></div>
+  );
+}
+const INTRO_KEY = "fbs:firstshirt-intro";
+
+export default function FirstShirt({ orderId, side, press, approved, busy, onRun, who = "" }: { orderId: string; side: string; press: string;
+  /** the approved mockup picture(s) for this side */ approved: string[]; busy: boolean; onRun: () => void; /** who's signed in (the intro is once per person) */ who?: string }) {
   const { t, lang } = useT();
+  const [intro, setIntro] = useState(false);
+  useEffect(() => { try { const seen = JSON.parse(localStorage.getItem(INTRO_KEY) || "[]") as string[]; if (!seen.includes(who || "*")) setIntro(true); } catch { setIntro(true); } }, [who]);
+  const introDone = () => { setIntro(false); try { const seen = JSON.parse(localStorage.getItem(INTRO_KEY) || "[]") as string[]; localStorage.setItem(INTRO_KEY, JSON.stringify([...new Set([...seen, who || "*"])])); } catch { /* private mode */ } };
   const [ck, setCk] = useState<Check | null>(null), [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState(false), [err, setErr] = useState(""), [msg, setMsg] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -73,6 +99,7 @@ export default function FirstShirt({ orderId, side, press, approved, busy, onRun
     setMsg(""); setCk(j.check);
   }
 
+  if (intro) return <Intro onDone={introDone} />;
   if (!loaded) return <p className="jm-faint">{t("Loading…")}</p>;
   const ok = ck && (ck.status === "ok" || ck.status === "approved");
   const picker = <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void send(f); }} />;
