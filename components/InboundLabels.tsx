@@ -1,7 +1,5 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { custLabel } from "@/lib/format";
 import { printLabelPages } from "@/lib/labelPrint";
 
 /**
@@ -26,7 +24,7 @@ export default function InboundLabels({ title, rows, onClose }: { title: string;
   const [extra, setExtra] = useState<Job[]>([]);
   const [sel, setSel] = useState<string>(rows[0] ? String(rows[0].number) : "");
   const [busy, setBusy] = useState(""), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [q, setQ] = useState(""), [jobs, setJobs] = useState<Job[]>([]);
+  const [q, setQ] = useState("");
 
   const list: Job[] = useMemo(() => [
     ...rows.filter((r) => r.number).map((r) => ({ number: String(r.number), name: r.sub || "", customer: r.who })),
@@ -43,22 +41,29 @@ export default function InboundLabels({ title, rows, onClose }: { title: string;
   }
   useEffect(() => { if (sel) void label(sel); }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // the open jobs to search (any job, not on this truck)
+  // search: open jobs still coming in (not printing, not done), not counted first, already counted under them
+  // (lib/inboundBoxes.ts inboundFind; Nick, Dec 8 2026)
+  type Hit = Job & { due: string | null; counted: null | { day: string; got: number; of: number; issue: boolean } };
+  const [hits, setHits] = useState<{ open: Hit[]; counted: Hit[] } | null>(null);
+  const [tick, setTick] = useState<Record<string, Hit>>({});
   useEffect(() => {
-    void (async () => {
-      const sb = createClient();
-      const { data } = await sb.from("orders").select("number, nickname, customer_id").is("discarded_at", null).in("status", ["quote", "quote_sent", "approved", "production", "fulfillment"]).gt("number", 0).order("number", { ascending: false }).limit(600);
-      type O = { number: number; nickname: string; customer_id: string | null };
-      const os = (data || []) as O[];
-      const ids = [...new Set(os.map((x) => x.customer_id).filter(Boolean))] as string[];
-      const cust = new Map<string, string>();
-      for (let i = 0; i < ids.length; i += 200) { const { data: cs } = await sb.from("customers").select("id, company, name").in("id", ids.slice(i, i + 200)); for (const c of (cs || []) as { id: string; company: string; name: string }[]) cust.set(c.id, custLabel(c)); }
-      setJobs(os.map((x) => ({ number: String(x.number), name: x.nickname || "", customer: cust.get(x.customer_id || "") || "" })));
-    })();
-  }, []);
-  const t = q.trim().toLowerCase().replace(/^#/, "");
-  const found = !t ? [] : jobs.filter((j) => (/^\d+$/.test(t) ? j.number.startsWith(t) : `${j.customer} ${j.name}`.toLowerCase().includes(t))).slice(0, 8);
-  function add(j: Job) { setExtra((e) => (e.some((x) => x.number === j.number) ? e : [...e, j])); setCount((c) => ({ ...c, [j.number]: c[j.number] || 1 })); setQ(""); setSel(j.number); }
+    const t = q.trim();
+    if (t.replace(/^#/, "").length < 2) { setHits(null); return; }
+    let live = true;
+    const h = setTimeout(() => {
+      void fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "inboundFind", q: t }) })
+        .then((r) => r.json()).then((j) => { if (live && j.ok) setHits({ open: j.open || [], counted: j.counted || [] }); }).catch(() => {});
+    }, 250);
+    return () => { live = false; clearTimeout(h); };
+  }, [q]);
+  const inList = (n: string) => list.some((j) => j.number === n);
+  function add(js: Job[]) {
+    if (!js.length) return;
+    setExtra((e) => [...e, ...js.filter((j) => !e.some((x) => x.number === j.number))]);
+    setCount((c) => { const n = { ...c }; for (const j of js) n[j.number] = n[j.number] || 1; return n; });
+    setSel(js[0].number); setQ(""); setHits(null); setTick({});
+  }
+  const md = (d: string | null) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
 
   // print the given jobs' labels in one print window
   async function print(nums: string[]) {
@@ -86,9 +91,33 @@ export default function InboundLabels({ title, rows, onClose }: { title: string;
       <p className="ibl-why">One 3&quot; × 1.5&quot; label for each box that came in. Every label for a job is the same, so print more any time.</p>
 
       <div className="ibl-find">
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add any job: customer, job name or #" aria-label="Find a job" />
-        {found.length > 0 && <div className="ibl-hits">{found.map((j) => <button key={j.number} type="button" onClick={() => add(j)}><b>#{j.number}</b> <span data-notranslate>{j.customer}</span> <small data-notranslate>{j.name}</small></button>)}</div>}
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add a job: customer, job name, PO or #" aria-label="Find a job" />
       </div>
+      {hits && <div className="ibl-res">
+        {!hits.open.length && !hits.counted.length && <div className="shp-none">No open jobs coming in for that.</div>}
+        {hits.open.length > 0 && <>
+          <div className="ibl-sec"><span>Not counted yet · {hits.open.length}</span><span>tick to add</span></div>
+          <div className="ibl-hl">{hits.open.map((h) => {
+            const on = !!tick[h.number], had = inList(h.number);
+            return <label key={h.number} className={"ibl-hit" + (had ? " had" : "")}>
+              <input type="checkbox" checked={on || had} disabled={had} onChange={() => setTick((t) => { const n = { ...t }; if (n[h.number]) delete n[h.number]; else n[h.number] = h; return n; })} />
+              <span><b className="ordno">#{h.number}</b> <span data-notranslate>{h.name}</span><small data-notranslate>{h.customer}{had ? " · on the list" : ""}</small></span>
+              <span className="ibl-due">{h.due ? `Due ${md(h.due)}` : ""}</span>
+            </label>;
+          })}</div>
+        </>}
+        {hits.counted.length > 0 && <>
+          <div className="ibl-sec"><span>Already counted · {hits.counted.length}</span><span>tap one to print anyway</span></div>
+          <div className="ibl-hl">{hits.counted.map((h) => (
+            <button key={h.number} type="button" className="ibl-hit done" onClick={() => add([h])}>
+              <span />
+              <span><b className="ordno">#{h.number}</b> <span data-notranslate>{h.name}</span><small>Counted {h.counted!.day} · {h.counted!.got} of {h.counted!.of}{h.counted!.issue ? " · problem" : ""}</small></span>
+              <span className={"ibl-ok" + (h.counted!.issue ? " bad" : "")}>{h.counted!.issue ? "! Problem" : "✓ Counted"}</span>
+            </button>
+          ))}</div>
+        </>}
+        {Object.keys(tick).length > 0 && <button type="button" className="btn primary ibl-all" onClick={() => add(Object.values(tick))}>Add {Object.keys(tick).length} job{Object.keys(tick).length === 1 ? "" : "s"} ›</button>}
+      </div>}
 
       {!list.length ? <div className="shp-none">Nothing on this truck yet. Find the job above.</div> : <div className="ibl-list">
         {list.map((j) => {

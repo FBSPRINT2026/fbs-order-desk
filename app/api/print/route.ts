@@ -5,7 +5,7 @@ import { loadJobCard, parseJobCode } from "@/lib/jobCard";
 import { boxLabelSvg, boxLabelZpl, testLabelZpl } from "@/lib/zpl";
 import { printers, printSettings, queueLabels } from "@/lib/printQueue";
 import { shopNetwork } from "@/lib/shopNetwork";
-import { inboundLabel } from "@/lib/inboundBoxes";
+import { inboundFind, inboundLabel } from "@/lib/inboundBoxes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,6 +67,7 @@ export async function POST(req: Request) {
     return NextResponse.json(r, { status: r.ok ? 200 : 202 });
   }
   // inbound labels (lib/inboundBoxes.ts): { action: "inbound", job } gives the job and its label; every box's is the same
+  if (b.action === "inboundFind") return NextResponse.json({ ok: true, ...(await inboundFind(admin, String(b.q || ""))) });
   if (b.action === "inbound") {
     const r = await inboundLabel(admin, b.job, ps.dpi);
     if (!r) return NextResponse.json({ error: "No job with that number." }, { status: 404 });
