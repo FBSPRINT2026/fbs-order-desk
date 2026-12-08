@@ -21,7 +21,7 @@ import { setChamberTemp } from "@/app/draftpunk/actions";
  * what's on tap, the inventory (Grains / Hops / Yeast) and competitions coming up.
  */
 type Ch = { id: string; name: string; kind: string; vessel: Vessel; sort: number; device_id: string | null };
-type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: string; plan: { label?: string } | null; recipe_snapshot: Recipe; measured: { day?: { startedAt?: string; finishedAt?: string }; og?: number; fg?: number; chamberId?: string; vessel?: Vessel; autopilot?: { on: boolean; stage: number } } };
+type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: string; plan: { label?: string } | null; recipe_snapshot: Recipe; measured: { day?: { startedAt?: string; finishedAt?: string }; og?: number; fg?: number; chamberId?: string; vessel?: Vessel; autopilot?: { on: boolean; stage: number; stageStart?: string } } };
 type Keg = { id: string; beer: string; color: string; size_gal: number; left_gal: number; status: string };
 type Ing = { id: string; kind: string; name: string; in_stock: number | null; data: Record<string, unknown> };
 type Entry = { id: string; competition: string; held_on: string | null; entry_name: string };
@@ -241,9 +241,13 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
     for (const b of brews) if (b.status === "planned") add(b.brewed_on, `Brew ${b.recipe_snapshot?.name || "a beer"}${b.plan?.label ? ` ${b.plan.label}` : ""}`, `/draftpunk/brews/${b.id}`);
     for (const b of live) {
       const steps = (b.recipe_snapshot?.ferment || []).filter((x) => x && x.name);
+      // with the autopilot on, the steps run from where it really is (a step moved early or late, Nick, Dec 8 2026:
+      // Free rise started on day 2 and Coming up still said Dec 10); otherwise the plan from brew day
+      const ap = b.measured?.autopilot, from = ap?.on && ap.stageStart ? Math.min(steps.length - 1, Math.max(0, ap.stage)) : 0;
       let acc = 0;
-      const at = (d: number) => new Date(day0(b.brewed_on) + d * 86400000).toISOString().slice(0, 10);
-      steps.forEach((st, i) => { acc += st.days || 0; add(at(acc), i < steps.length - 1 ? `${b.recipe_snapshot?.name}: ${steps[i + 1].name} at ${steps[i + 1].tempF}°` : `Package ${b.recipe_snapshot?.name}`, `/draftpunk/brews/${b.id}`); });
+      const base = ap?.on && ap.stageStart ? new Date(ap.stageStart).getTime() : day0(b.brewed_on);
+      const at = (d: number) => { const t = new Date(base + d * 86400000); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+      steps.forEach((st, i) => { if (i < from) return; acc += st.days || 0; add(at(acc), i < steps.length - 1 ? `${b.recipe_snapshot?.name}: ${steps[i + 1].name} at ${steps[i + 1].tempF}°` : `Package ${b.recipe_snapshot?.name}`, `/draftpunk/brews/${b.id}`); });
     }
     for (const e of entries) if (e.held_on) add(e.held_on, `${e.competition || "Competition"}${e.entry_name ? ` · ${e.entry_name}` : ""}`, "/draftpunk/competitions");
     return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 6);
