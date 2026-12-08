@@ -105,7 +105,17 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
     if (go) { stage += 1; const nx = steps[stage]; advanced = `${step.name} → ${nx.name}: ${why}${nx.psi && nx.psi !== step.psi ? `. Set the spunding valve to ${nx.psi} PSI` : ""}`; }
   }
   const cur = steps[stage];
-  const targetF = cur ? clampSet(cur.tempF) : undefined;
+  // a warming step rises gradually: the first degree right away, then one more every riseHrsPerF hours, and never
+  // under the beer's own temperature (if the yeast is warming it faster, follow it up), capped at the step's
+  // temperature. A cooling step (a crash) goes straight there.
+  let targetF = cur ? clampSet(cur.tempF) : undefined;
+  const prevF = stage > 0 ? steps[stage - 1]?.tempF : undefined, per = cur?.riseHrsPerF ?? 3;
+  if (cur && prevF != null && cur.tempF > prevF && per > 0) {
+    let t = Math.min(cur.tempF, prevF + 1 + Math.floor((advanced ? 0 : hrs(st.stageStart, now)) / per));
+    const bt = tilt.slice(-3).map((x) => x.temp_f).filter((v): v is number => v != null);
+    if (bt.length && hrs(tilt[tilt.length - 1].read_at, now) < 1) t = Math.max(t, Math.min(cur.tempF, Math.floor(bt.reduce((a, v) => a + v, 0) / bt.length)));
+    targetF = clampSet(t);
+  }
 
   // hold the beer, not the air: a fermentation makes its own heat, so when the Tilt says the beer runs warm (or cold) of
   // the step's temperature the chamber goes a degree under (or over) it, one degree at most every 45 minutes, up to 6°F

@@ -380,13 +380,14 @@ export function FermentTab({ r, c, set }: Props) {
     <>
       <Win title="Fermentation">
         <table className="dp-tbl" data-nofit>
-          <thead><tr><th>Step</th><th className="dp-num">°F</th><th className="dp-num">PSI</th><th>Moves on</th><th className="dp-num">Days / value</th><th /></tr></thead>
+          <thead><tr><th>Step</th><th className="dp-num">°F</th><th className="dp-num">PSI</th><th className="dp-num" title="A warming step climbs 1°F every this many hours (a guided free rise); 0 jumps straight there">Rise h/°F</th><th>Moves on</th><th className="dp-num">Days / value</th><th /></tr></thead>
           <tbody>
             {r.ferment.map((s, i) => (
               <tr key={i}>
                 <td><input value={s.name} onChange={(e) => set((x) => { x.ferment[i].name = e.target.value; return x; })} /></td>
                 <td className="dp-num"><Num value={s.tempF} onChange={(n) => set((x) => { x.ferment[i].tempF = n; return x; })} /></td>
                 <td className="dp-num"><Num value={s.psi} title="Spunding valve pressure during this step (pressure fermentation); blank for none" onChange={(n) => set((x) => { x.ferment[i].psi = n || undefined; return x; })} /></td>
+                <td className="dp-num">{i > 0 && s.tempF > r.ferment[i - 1].tempF ? <Num value={s.riseHrsPerF ?? 3} title="Hours per 1°F as it warms to this step (a guided free rise, following the beer up if the yeast warms it faster); 0 jumps straight there" onChange={(n) => set((x) => { x.ferment[i].riseHrsPerF = n; return x; })} /> : <span className="dp-dim">–</span>}</td>
                 <td>
                   <select value={s.until || "days"} onChange={(e) => set((x) => { const u = e.target.value as NonNullable<typeof s.until>; x.ferment[i].until = u; x.ferment[i].untilVal = u === "progress" ? 75 : u === "near_fg" ? 3 : u === "stable" ? 48 : undefined; return x; })}>
                     <option value="days">After a number of days</option>

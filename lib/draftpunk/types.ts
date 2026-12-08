@@ -64,7 +64,11 @@ export type Mash = { name: string; grainTempF: number; /** qt water per lb for t
  */
 export type FermStep = { name: string; days: number; tempF: number; until?: "days" | "progress" | "near_fg" | "stable"; untilVal?: number;
   /** pressure fermentation: the spunding valve's PSI during this step (Fermzilla; Nick, Nov 24 2026) */
-  psi?: number };
+  psi?: number;
+  /** a warming step climbs to its temperature 1°F at a time, this many hours apart (default 3), following the beer
+   *  up sooner if the yeast warms it faster: a guided free rise, never a jump (Nick, Dec 8 2026: "if we're 63… go a
+   *  couple hours and set 64… a couple hours…"). 0 jumps straight there. */
+  riseHrsPerF?: number };
 
 /**
  * One batch size a system brews. Each size can be brewed on its own gear (Nick, Dec 1 2026: "each size is brewed on
