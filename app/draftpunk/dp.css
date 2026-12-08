@@ -1390,3 +1390,10 @@
 .dp-bb-idle .dp-bb-go, .dp-bb-idle .dp-bb-where { width: 100%; }
 .dp-bb-idle .dp-bb-go { padding: 13px 14px; font-size: 16px; text-align: center; }
 .dp-bb-idle .dp-bb-where .dp-bb-go { flex: 1; }
+/* iPad / computer from the Home Screen (Nick, Dec 8 2026, his new iPad): the page starts under the status bar, so iOS
+   faded the top of the orange header; keep everything below it on the page's own color, and the side menu the full
+   height of the screen (100dvh: the visible height, toolbars and all) */
+@media (min-width: 761px) {
+  .dp-shell { padding-top: env(safe-area-inset-top); min-height: 100dvh; }
+  .dp-side { top: env(safe-area-inset-top); height: calc(100dvh - env(safe-area-inset-top)); }
+}
