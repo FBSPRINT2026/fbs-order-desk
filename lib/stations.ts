@@ -5,9 +5,11 @@
  * Being a real login, each one also gets the portal's search and the Orders list (look up a customer, a job that isn't
  * scheduled), limited by its role. Change what one sees on Settings → User Access, like any person.
  */
-export type Station = { key: "rec" | "press" | "ship" | "po" | "emb"; name: string; label: string; role: "receiving" | "production" | "shipping"; home: string; note: string; /** other pages it works on (StationShell keeps it on these) */ pages?: string[]; /** a person's own login that opens as this computer too */ login?: string };
+export type Station = { key: "rec" | "press" | "ship" | "po" | "emb"; name: string; label: string; role: "receiving" | "production" | "shipping"; home: string; note: string; /** other pages it works on (StationShell keeps it on these) */ pages?: string[]; /** a person's own login that opens as this computer too */ login?: string; /** minutes left alone before it goes back to its home page, as it first opens */ idleHome?: number };
 export const STATIONS: Station[] = [
-  { key: "rec", name: "FBS-REC", label: "Receiving", role: "receiving", home: "/shop/receiving", note: "Goods & Receiving: count-in list and trucks" },
+  // back to its home page, as it first opens, after 5 minutes left alone (Nick, Dec 8 2026: "a lot of people using that…
+  // if they don't see the regular page how it pulls up every time… they get really confused")
+  { key: "rec", name: "FBS-REC", label: "Receiving", role: "receiving", home: "/shop/receiving", note: "Goods & Receiving: count-in list and trucks", idleHome: 5 },
   { key: "press", name: "FBS-PRESS", label: "Press", role: "production", home: "/crew", note: "Each press's schedule; a job opens its mockup, inks, setup and work order" },
   { key: "ship", name: "FBS-SHIP", label: "Shipping", role: "shipping", home: "/shop/outbound", pages: ["/shop/shipping"], note: "The door: who's picking up, box labels, shipping" },
   // the embroidery room's iPad (Nick, Dec 2 2026: "an extra iPad… it can stay in the embroidery room… everyone can see")

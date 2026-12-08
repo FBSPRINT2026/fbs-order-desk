@@ -28,6 +28,31 @@ export default function StationShell({ station, page }: { station: Station; page
   useEffect(() => { if (path.startsWith("/shop") && !ours(path)) router.replace(station.home); }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [peek, setPeek] = useState<{ kind: "o" | "a"; id: string } | null>(null);
+
+  // left alone a few minutes: back to the home page as it first opens, every tab and filter at its start (station.idleHome).
+  // Only after someone has used it (a screen nobody touched stays put), and never while a window is open over the page
+  // (a count half done waits for whoever is doing it).
+  useEffect(() => {
+    const mins = station.idleHome;
+    if (!mins) return;
+    let last = Date.now(), used = false;
+    const touch = () => { last = Date.now(); used = true; };
+    const evs = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    for (const e of evs) window.addEventListener(e, touch, { passive: true, capture: true });
+    const t = setInterval(() => {
+      if (!used || Date.now() - last < mins * 60_000) return;
+      if (document.querySelector('[aria-modal="true"], [role="dialog"]')) return;
+      try {
+        for (const k of Object.keys(localStorage)) {
+          if (!k.startsWith("fbs:") || k.startsWith("fbs:nav.")) continue;
+          // only the remembered tabs and filters (useSticky's { v, t }), never this computer's own settings
+          try { const v = JSON.parse(localStorage.getItem(k) || "null"); if (v && typeof v === "object" && "v" in v && "t" in v) localStorage.removeItem(k); } catch { /* not one of ours */ }
+        }
+      } catch { /* storage blocked */ }
+      window.location.assign(station.home);
+    }, 20_000);
+    return () => { clearInterval(t); for (const e of evs) window.removeEventListener(e, touch, { capture: true }); };
+  }, [station.idleHome, station.home]);
   // links: a job's page opens the job here; any other page that isn't theirs does nothing; printing still opens
   useEffect(() => {
     const on = (e: MouseEvent) => {
