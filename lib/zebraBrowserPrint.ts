@@ -6,7 +6,11 @@
  * computer without it keeps the print window. Its default printer is the one labels go to.
  */
 export type ZbpDevice = { name: string; uid: string; connection: string; deviceType: string; provider: string; manufacturer: string; version?: number };
-const base = () => (location.protocol === "https:" ? "https://127.0.0.1:9101" : "http://127.0.0.1:9100");
+// Browser Print answers as "localhost" (its certificate is made out to that name; the receiving computer, Dec 8 2026,
+// never answered at 127.0.0.1). Each address is tried in turn and the one that answers is kept.
+const BASES = ["https://localhost:9101", "http://localhost:9100", "https://127.0.0.1:9101", "http://127.0.0.1:9100"];
+let good = "";
+const base = () => good || BASES[0];
 const timed = (ms: number) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 
 let cached: { at: number; dev: ZbpDevice } | null = null;
@@ -17,13 +21,19 @@ export let zbpState: "unknown" | "ok" | "none" | "noprinter" = "unknown";
  *  device", the first time). */
 export async function zbpPrinter(): Promise<ZbpDevice | null> {
   if (cached && Date.now() - cached.at < 60_000) return cached.dev;
-  try {
-    const r = await fetch(base() + "/default?type=printer", { signal: timed(8000) });
-    const t = r.ok ? (await r.text()).trim() : "";
-    const d = t ? (JSON.parse(t) as ZbpDevice) : null;
-    if (d?.uid) { cached = { at: Date.now(), dev: d }; zbpState = "ok"; return d; }
-    zbpState = "noprinter"; return null;
-  } catch { zbpState = "none"; return null; }
+  zbpState = "none";
+  for (const b of good ? [good, ...BASES.filter((x) => x !== good)] : BASES) {
+    try {
+      const r = await fetch(b + "/default?type=printer", { signal: timed(6000) });
+      if (!r.ok) continue;
+      good = b;
+      const t = (await r.text()).trim();
+      const d = t ? (JSON.parse(t) as ZbpDevice) : null;
+      if (d?.uid) { cached = { at: Date.now(), dev: d }; zbpState = "ok"; return d; }
+      zbpState = "noprinter"; return null;
+    } catch { /* the next address */ }
+  }
+  return null;
 }
 
 /** send Zebra code to the printer; throws with a reason when it doesn't take it */
