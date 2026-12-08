@@ -327,7 +327,7 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - **Uploading files to a website from Chrome** (Dec 8): Claude's upload tool takes files up to 10 MB that are in this
   session (stage from nm-ai-pc's Downloads first). Gang sheet PDFs now keep art at its own pixels, so they're far smaller
   (#50227's 22×200 went from 30 MB to 7 MB). DTF Dallas's upload box is a picker (Filestack): its hidden file field is
-  made on click; catch it and upload into it. Shop Pay checkout needs Amanda (or Nick) to sign in with the code.
+  made on click; catch it and upload into it. DTF Dallas: **always Local Pickup, Richardson** (801 Alpha Dr Ste 112, our business park) and pay with the **5488 card** in Shop Pay (Nick, Dec 8: "no reason you couldn't order it… I just hit pay"). On Nick's devices Shop Pay is already signed in; nm-ai-pc's Chrome wasn't (it asked for a sign-in code), so #50227 was paid by Nick from the checkout link.
 
 ## 9. Open items (as of Dec 4 2026)
 

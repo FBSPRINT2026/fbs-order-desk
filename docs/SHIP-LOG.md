@@ -1032,3 +1032,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 11:59am · 1.3.1291 · Nick · Find a job: an arrival day is only shown when a source gives one
 - Dec 8 11:59am · 1.3.1292 · Nick · Shop memory: Find a job, file uploads
 - Dec 8 12:00pm · 1.3.1293 · Nick · DraftPunk autopilot: a fermentation step changed by hand now sets the chamber too
+- Dec 8 12:41pm · 1.3.1294 · Nick · Shop memory: DTF Dallas pickup and 5488 card
