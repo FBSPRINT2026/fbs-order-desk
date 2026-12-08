@@ -340,6 +340,15 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **First-shirt check before every screen print run** (Nick, Dec 8 2026, after #50280: "this is real dollars and cents…
+  can it just check for us?"). On the press timer, every screen print spot needs a photo of its first shirt before Start
+  printing (the server refuses a run without one). The AI compares it to the approved art and mockup: everything there,
+  nothing cut off, colors about right, size about right. Registration targets, test shirts and glare are told, not failed.
+  Can't make out something small: it asks for close-ups (a button each). Not sure: it goes to Jose, Nick and Amanda (a
+  to-do, a phone notice, Production → First Shirts) and the press waits. The operator can talk to it on the phone. What
+  people decide against it is shown to the next check. lib/firstShirt.ts, components/job/FirstShirt.tsx.
+  Lesson from #50227: the Studio's film records and pictures aren't proof of what went on press (ROULETTES and VIVA
+  printed right with films the records didn't match). Judge a finished job by the shirt.
 - **Films never cut art; print sizes are never held at a spot's max** (Nick, Dec 8 2026: "we should never do things like
   cut off film… we have to remove that whole logic"). #50280's films lost the bottom ½" and #50227 ROULETTES' films lost
   the bottom of the CA (13" × 10.88" instead of 12.4" × 16.5"): the Separation Studio measured the ink on the old picture
