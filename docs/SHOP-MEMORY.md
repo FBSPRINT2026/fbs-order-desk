@@ -340,6 +340,15 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **The approval chain (Nick, Dec 8 2026: "from there out the proof is the bible").** (1) Send: before a proof goes, a
+  separate AI read compares the mockups with what the customer sent (email, PO, art) and checks spelling, the year (2026
+  typed in early 2027), names, inks, sizes, spots and quantities; a mistake stops it until fixed or sent anyway with a
+  reason (lib/proofCheck.ts). (2) First shirt: compared to the approved proof, else the last passed shirt of the same logo,
+  else the customer's own files (lib/approvedArt.ts). (3) Press check: tick Press check in Job details and the passed first
+  shirt goes to the customer like a sew-out (sewouts.kind "press"); the press waits for their Approve.
+  Approvers: Nick (817-657-6266) and Amanda (817-657-4216); Jose (972-872-0845) is off the list while on vacation until
+  Dec 17 (First Shirts page → Texts when one waits). A shirt waiting 2 minutes is texted from the Mac mini's Messages.
+  The crew's walkthrough is in Spanish (Ana, Miguel, Juan, Kelsey speak Spanish only).
 - **First-shirt check before every screen print run** (Nick, Dec 8 2026, after #50280: "this is real dollars and cents…
   can it just check for us?"). On the press timer, every screen print spot needs a photo of its first shirt before Start
   printing (the server refuses a run without one). The AI compares it to the approved art and mockup: everything there,
