@@ -273,6 +273,14 @@ export const kegPsi = (vols: number, tempF: number) => Math.max(0, -16.6999 - 0.
  * valve's PSI to hold the CO2 target at the fermenting temperature. Each gravity point left makes about 0.5 g/L of CO2,
  * about 0.25 volumes: 3 points covers a beer that starts near 1 volume going to 2.4–2.6.
  */
+/** what the spunding valve can be set to on this gear: under the fermenter's rating (60% of it) and the valve's own top */
+export function valvePsi(want: number, e: { fermenterMaxPsi?: number; valveMaxPsi?: number }) {
+  let p = want;
+  if (e.fermenterMaxPsi) p = Math.min(p, Math.round(e.fermenterMaxPsi * 0.6));
+  if (e.valveMaxPsi) p = Math.min(p, e.valveMaxPsi);
+  return p;
+}
+
 export function spundPlan(fg: number, vols: number, fermF: number, pts?: number) {
   const residual = residualCo2(fermF);
   const needPts = pts ?? Math.max(2, Math.ceil((vols - residual) / 0.25));

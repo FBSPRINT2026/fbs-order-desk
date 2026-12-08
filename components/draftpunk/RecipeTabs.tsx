@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { readAll } from "@/lib/readAll";
-import { cellsNeeded, isAid, perGallon, clSo4, co2Harvest, fromPercents, toPercents, scaleGravity, kegPsi, lacticFor, primingOz, spundPlan, r1, residualAlk, SALT_LABEL, saltsFor, sgFmt, smbGrams, starterGrowth, treatWater, viability, waterSplit } from "@/lib/draftpunk/calc";
+import { cellsNeeded, isAid, perGallon, clSo4, co2Harvest, fromPercents, toPercents, scaleGravity, kegPsi, lacticFor, primingOz, spundPlan, valvePsi, r1, residualAlk, SALT_LABEL, saltsFor, sgFmt, smbGrams, starterGrowth, treatWater, viability, waterSplit } from "@/lib/draftpunk/calc";
 import { asFerm, asHop, asMisc, asYeast } from "@/lib/draftpunk/defaults";
 import { FERMENTABLES, HOPS, MASH_PROFILES, MISCS, WATERS, YEASTS } from "@/lib/draftpunk/library";
 import type { Calc, Carb, Fermentable, FermType, Hop, HopForm, HopUse, Misc, MashStep, Recipe, Salts, WaterProfile, Yeast } from "@/lib/draftpunk/types";
@@ -428,7 +428,7 @@ export function FermentTab({ r, c, set }: Props) {
             {r.carb.method === "spund" && <F label="Cap at +pts"><Num value={r.carb.spundPts ?? spundPlan(c.fg, r.carb.vols, warm).pts} onChange={(n) => setCarb({ spundPts: n })} /></F>}
           </div>
           {r.carb.method === "spund" && (() => { const sp = spundPlan(c.fg, r.carb.vols, warm, r.carb.spundPts); return (
-            <p className="dp-v" style={{ fontSize: 24 }}>Spund at {sgFmt(sp.capSg)} · valve {r1(sp.psi, 1)} PSI @ {warm}°F · top up {r1(kegPsi(r.carb.vols, r.carb.tempF), 1)} PSI @ {r.carb.tempF}°F</p>
+            <p className="dp-v" style={{ fontSize: 24 }}>Spund at {sgFmt(sp.capSg)} · valve {r1(valvePsi(sp.psi, r.equipment), 1)} PSI @ {warm}°F · top up {r1(kegPsi(r.carb.vols, r.carb.tempF), 1)} PSI @ {r.carb.tempF}°F</p>
           ); })()}
           <p className="dp-v" style={{ fontSize: 26 }} hidden={r.carb.method === "spund"}>
             {r.carb.method === "keg" ? `${r1(kegPsi(r.carb.vols, r.carb.tempF), 1)} PSI at ${r.carb.tempF}°F` : `${r1(primingOz(c.packagedGal, r.carb.vols, warm, r.carb.method as "corn_sugar"), 2)} oz ${r.carb.method.replace("_", " ")}`}

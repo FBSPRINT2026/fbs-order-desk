@@ -81,7 +81,7 @@ export type SizeGear = {
   name: string;
   boilMin?: number; boilOffGal?: number; trubGal?: number; fermLossGal?: number; tunDeadGal?: number; mashEff?: number;
   shrinkPct?: number; hopUtilPct?: number; mashEvapGalPerHr?: number; kettleGal?: number; mashTunGal?: number;
-  fermenterName?: string; fermenterGal?: number; fermenterMaxPsi?: number; notes?: string;
+  fermenterName?: string; fermenterGal?: number; fermenterMaxPsi?: number; valveMaxPsi?: number; notes?: string;
   /** how the grain is rinsed on this gear (Nick, Dec 1 2026: the small batch is batch sparged, no RIMS) */
   sparge?: "batch" | "fly" | "none";
   /** what heats the water and holds the mash ("Sous vide in the HLT", "RIMS tube") */
@@ -106,7 +106,7 @@ export type SizeGear = {
   /** this gear's own brew days' boil-off, newest first (it learns from its own brews, never the system's) */
   boilLog?: { date: string; galHr: number; weather?: Weather }[];
 };
-export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi", "sparge", "heats", "mashRatio", "absorbGalPerLb", "indoors", "lodo", "transferGal", "heatPot", "deox"] as const;
+export const GEAR_KEYS = ["boilMin", "boilOffGal", "trubGal", "fermLossGal", "tunDeadGal", "mashEff", "shrinkPct", "hopUtilPct", "mashEvapGalPerHr", "kettleGal", "fermenterName", "fermenterGal", "fermenterMaxPsi", "valveMaxPsi", "sparge", "heats", "mashRatio", "absorbGalPerLb", "indoors", "lodo", "transferGal", "heatPot", "deox"] as const;
 
 export type Equipment = {
   name: string;
@@ -148,6 +148,8 @@ export type Equipment = {
   kettleGal?: number; fermenterGal?: number; notes?: string;
   /** the fermenter's pressure rating, PSI (a Fermzilla All Rounder is rated 35); spunding above it is flagged */
   fermenterMaxPsi?: number; fermenterName?: string;
+  /** the most the spunding valve can be set to (Nick, Dec 8 2026: his Duotight goes to 15 PSI) */
+  valveMaxPsi?: number;
   /** where this system brews (its brew-day weather comes from here, no phone location needed) */
   place?: { name: string; lat: number; lon: number };
   /** how the grain is rinsed on this system; a recipe brewed on it (or a size of it) takes this */

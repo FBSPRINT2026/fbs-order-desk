@@ -4,7 +4,7 @@
  * setpoint, a silent Tilt, a stalled fermentation, time to spund). Pure: the cron (app/api/cron/draftpunk) loads the
  * readings, calls decide(), and does the setting, logging and emailing.
  */
-import { calcRecipe, co2Harvest, r1, sgFmt, spundPlan } from "./calc";
+import { calcRecipe, co2Harvest, r1, sgFmt, spundPlan, valvePsi } from "./calc";
 import type { FermStep, Recipe } from "./types";
 
 export type Reading = { sg: number | null; temp_f: number | null; set_f?: number | null; source: string; read_at: string };
@@ -159,7 +159,7 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
       alarms.push({ key: "harvest", once: true, text: `Hook up the keg purge: ${sgFmt(last.sg)}, fermenting hard and the headspace air is gone. Fermzilla gas post → the empty keg's gas post, the keg's liquid post → the spunding valve set low (2–3 PSI) so the CO2 flushes through the keg. About ${h.kegs} kegs' worth comes off before ${sgFmt(sp.capSg)}, when you turn the valve up to hold.` });
     }
     // keep well under the fermenter's rating (a Fermzilla's 35 PSI → 21) and finish carbonating in the keg
-    const maxPsi = r.equipment.fermenterMaxPsi, psi = maxPsi ? Math.min(sp.psi, Math.round(maxPsi * 0.6)) : sp.psi;
+    const psi = valvePsi(sp.psi, r.equipment);
     // looking ahead (Nick, Dec 8 2026: "I can't add at 2 o'clock in the morning… you should've sent me that at lunch
     // saying OK tonight you need to have this spunding valve on before you go to bed"): from the gravity's pace, when it
     // reaches the spund point; when that's while he's asleep (or soon), say so while he's up, with a time to do it by.

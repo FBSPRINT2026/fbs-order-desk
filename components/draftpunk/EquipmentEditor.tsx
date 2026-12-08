@@ -17,7 +17,7 @@ const FIELDS: [keyof Equipment, string][] = [
   ["batchGal", "Into fermenter gal"], ["boilMin", "Boil min"], ["boilOffGal", "Boil-off gal/hr (calm 70°F)"], ["mashEff", "Mash efficiency %"],
   ["trubGal", "Left in kettle gal"], ["fermLossGal", "Fermenter loss gal"], ["tunDeadGal", "Mash tun dead space gal"], ["transferGal", "Lost moving strike water to the mash gal"], ["absorbGalPerLb", "Grain absorbs gal/lb"],
   ["mashEvapGalPerHr", "Mash evaporation gal/hr"], ["shrinkPct", "Cooling shrink %"], ["hopUtilPct", "Hop utilization %"], ["elevationFt", "Elevation ft"],
-  ["kettleGal", "Kettle size gal"], ["fermenterGal", "Fermenter size gal"], ["fermenterMaxPsi", "Fermenter max PSI"],
+  ["kettleGal", "Kettle size gal"], ["fermenterGal", "Fermenter size gal"], ["fermenterMaxPsi", "Fermenter max PSI"], ["valveMaxPsi", "Spunding valve max PSI"],
 ];
 
 /** a brew system drawn at its batch size: mash tun, kettle and fermenter, bigger for a bigger batch */
