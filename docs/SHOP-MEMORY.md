@@ -319,6 +319,16 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   A sharp text, B dots, C Bahnschrift Condensed; Nick picked **B** (Dec 8), which is how every label already prints through the print window: keep it.
 - **FBS-REC resets to its home page after 5 minutes left alone** (`Station.idleHome`, StationShell; Nick, Dec 8).
 
+- **Find a job** (Nick, Dec 8 2026): Goods & Receiving's third tab (after Counting and Issue Center). Every open job whose goods
+  aren't counted, with where they most likely are (Probably here / On the way / Under another job / No trace) and what to look
+  for, read by the AI from Nick's, Amanda's and Claudia's mail, S&S and SanMar shipping lists, S&S live order status,
+  tracking, the customer portal, texts, ClickUp and the goods note (`lib/findJob.ts`). Buttons: Count in, Found it here,
+  Not here · tell Amanda (a to-do for her). Re-read hourly.
+- **Uploading files to a website from Chrome** (Dec 8): Claude's upload tool takes files up to 10 MB that are in this
+  session (stage from nm-ai-pc's Downloads first). Gang sheet PDFs now keep art at its own pixels, so they're far smaller
+  (#50227's 22×200 went from 30 MB to 7 MB). DTF Dallas's upload box is a picker (Filestack): its hidden file field is
+  made on click; catch it and upload into it. Shop Pay checkout needs Amanda (or Nick) to sign in with the code.
+
 ## 9. Open items (as of Dec 4 2026)
 
 - Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)
