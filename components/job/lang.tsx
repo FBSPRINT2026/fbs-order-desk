@@ -553,6 +553,8 @@ const ES: Record<string, string> = {
   "Setup done · start running": "Preparación lista · empezar a correr",
   "First shirt check": "Revisión de la primera camisa",
   "Send": "Enviar",
+  "Need a closer look": "Necesito verlo más de cerca",
+  "Close-up": "De cerca",
   "What the customer approved": "Lo que aprobó el cliente",
   "Take a photo of the first shirt": "Toma una foto de la primera camisa",
   "Checking the shirt…": "Revisando la camisa…",

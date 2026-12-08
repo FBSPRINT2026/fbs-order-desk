@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useSticky } from "@/lib/useSticky";
 
 type Line = { from: "ai" | "crew" | "staff"; who: string; text: string; at: string };
-type Row = { id: string; order_id: string; number: number | null; job: string; location: string; status: "checking" | "ok" | "ask" | "approved" | "held"; url: string; ref: string;
+type Row = { id: string; order_id: string; number: number | null; job: string; location: string; status: "checking" | "more" | "ok" | "ask" | "approved" | "held"; url: string; ref: string; closeups?: { what: string; url?: string }[];
   by_name: string | null; press: string | null; created_at: string; decided_by: string | null; thread: Line[];
-  ai: { verdict: "ok" | "ask"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[] } | null };
-const WORD: Record<Row["status"], string> = { checking: "Checking", ok: "Passed by AI", ask: "Waiting on you", approved: "Approved", held: "Held" };
+  ai: { verdict: "ok" | "ask" | "more"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[] } | null };
+const WORD: Record<Row["status"], string> = { checking: "Checking", more: "Asked the press for close-ups", ok: "Passed by AI", ask: "Waiting on you", approved: "Approved", held: "Held" };
 const when = (s: string) => new Date(s).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
 
 /** the office's side of the first-shirt check: approve or hold, and write back to the press */
@@ -67,6 +67,7 @@ export default function FirstShirts({ pick }: { pick: string }) {
               <figure><img src={cur.ref} alt="" /><figcaption>What the customer approved</figcaption></figure>
               <figure><a href={cur.url} target="_blank" rel="noreferrer"><img src={cur.url} alt="" /></a><figcaption>First shirt off the press</figcaption></figure>
             </div>
+            {(cur.closeups || []).length > 0 && <div className="fsx-cps">{(cur.closeups || []).map((x, i) => <figure key={i}><a href={x.url} target="_blank" rel="noreferrer"><img src={x.url} alt="" /></a><figcaption>{x.what}</figcaption></figure>)}</div>}
             <div className={"fsx-verdict " + cur.status}>{WORD[cur.status]}{cur.ai?.summary ? `: ${cur.ai.summary}` : ""}</div>
             {cur.ai?.checks?.length ? <ul className="fsx-chk">{cur.ai.checks.map((c, i) => <li key={i} className={c.ok ? (c.warn ? "w" : "") : "x"}>{c.text}</li>)}{(cur.ai.fix || []).map((c, i) => <li key={"f" + i} className="w">{c}</li>)}</ul> : null}
             {cur.thread.length > 0 && <div className="fsx-thread">{cur.thread.map((l, i) => <p key={i} className={l.from}><b>{l.who}</b> {l.text}</p>)}</div>}

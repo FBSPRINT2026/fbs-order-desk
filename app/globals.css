@@ -25571,3 +25571,4 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .fsx-chk li::before{content:"✓";position:absolute;left:2px;color:#16713C;font-weight:900}.fsx-chk li.w::before{content:"!";left:7px;color:#C27A00}.fsx-chk li.x::before{content:"✕";color:var(--danger)}
 .fsx-thread{border-top:1px solid var(--line);padding-top:8px;margin-bottom:10px}.fsx-thread p{margin:4px 0;font-size:13.5px}.fsx-thread p.crew b{color:var(--accent)}
 .fsx-btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.fsx-cps{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}.fsx-cps figure{margin:0}.fsx-cps img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block}.fsx-cps figcaption{font-size:12px;color:var(--ink-3)}

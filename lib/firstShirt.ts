@@ -16,8 +16,9 @@ import type { Group } from "@/lib/pricing";
  */
 export const APPROVERS = ["jose@fbsprint.com", "nicholas@fbsprint.com", "amanda@fbsprint.com"];
 export type ShirtLine = { from: "ai" | "crew" | "staff"; who: string; text: string; at: string };
-export type ShirtAi = { verdict: "ok" | "ask"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[] };
-export type ShirtCheck = { id: string; order_id: string; location: string; photo_path: string; status: "checking" | "ok" | "ask" | "approved" | "held"; ai: ShirtAi | null; thread: ShirtLine[]; by_name: string | null; press: string | null; lang: string | null; decided_by: string | null; decided_at: string | null; note: string | null; created_at: string };
+export type ShirtAi = { verdict: "ok" | "ask" | "more"; summary: string; checks: { ok: boolean; warn?: boolean; text: string }[]; fix: string[]; /** close-ups it wants before it decides ("the small logo at the bottom right") */ closeups?: string[] };
+export type ShirtCloseup = { what: string; path: string; at: string };
+export type ShirtCheck = { id: string; order_id: string; location: string; photo_path: string; status: "checking" | "more" | "ok" | "ask" | "approved" | "held"; ai: ShirtAi | null; closeups: ShirtCloseup[]; thread: ShirtLine[]; by_name: string | null; press: string | null; lang: string | null; decided_by: string | null; decided_at: string | null; note: string | null; created_at: string };
 export const passed = (s: string) => s === "ok" || s === "approved";
 
 /** a timer side ("Group 2 · Full Back" or "Full Back") → the group (when named) and the print location */
@@ -74,7 +75,8 @@ const TOOL = {
   input_schema: {
     type: "object",
     properties: {
-      verdict: { type: "string", enum: ["ok", "ask"], description: "ok: run it. ask: a person needs to look before the run." },
+      verdict: { type: "string", enum: ["ok", "ask", "more"], description: "ok: run it. ask: a person needs to look before the run. more: you need close-up photos before you can tell (list them in closeups)." },
+      closeups: { type: "array", items: { type: "string" }, description: "With verdict more: each close-up to take, short and plain, where on the shirt and what (\"the small ILSU logo at the bottom right\"). At most 3." },
       summary: { type: "string", description: "One short line for the press operator, in their language." },
       checks: { type: "array", items: { type: "object", properties: { ok: { type: "boolean" }, warn: { type: "boolean", description: "fine to run, but something to do or know" }, text: { type: "string" } }, required: ["ok", "text"] }, description: "3 to 6 short lines: what's there, colors, size and placement, anything to fix." },
       fix: { type: "array", items: { type: "string" }, description: "Simple things the operator should do before running (tape off registration marks), if any." },
@@ -111,6 +113,11 @@ Send it to a person (verdict ask) when something is missing or cut off, a color 
 size or way off placement, it's the wrong art or wrong shirt, it's printed backwards or upside down, or the photo doesn't
 show the print well enough to tell (ask for a better photo in that case, still verdict ask).
 
+When the photo is too far away, blurry or dark to tell whether a small part printed right (small text, a small logo or
+mark, fine lines, a halftone area), don't guess and don't send it to a person: ask for a close-up of exactly that
+(verdict more, closeups: where it is and what it is), up to 3 at a time. Once the close-ups are in, decide ok or ask.
+Never ask for a close-up of something you can already see well enough.
+
 Keep every line short and plain, for someone standing at a press with gloves on. Write in ${lang === "es" ? "Spanish (Mexican, simple words)" : "English"}.`;
 
 /** run the AI on a check's photo (and everything said in its thread so far) */
@@ -137,7 +144,7 @@ export async function runCheck(admin: SupabaseClient, id: string): Promise<Shirt
   const r = await askClaude<ShirtAi>({
     task: "first_shirt", model: settings.assistant.ai.model, admin, maxTokens: 1200, timeoutMs: 60_000, ctx: { order_id: c.order_id, by: c.by_name || "crew" },
     system: SYSTEM(SHOP_CONTEXT(settings), c.lang || "en"),
-    images: [...refs, { ...photo, label: "The FIRST SHIRT off the press (the photo to check):" }],
+    images: [...refs, { ...photo, label: "The FIRST SHIRT off the press (the photo to check):" }, ...(await Promise.all((c.closeups || []).slice(-6).map((x) => asBase64(admin, x.path).then((p) => p && { ...p, label: `A close-up you asked for (${x.what}):` })))).filter(Boolean) as { media_type: "image/jpeg"; data: string; label: string }[]],
     prompt: [`Job #${ap.order.number} ${ap.order.nickname || ""}, print spot: ${ap.loc}.`, `Shirts on this job: ${ap.shirts.join(", ") || "?"}.`, `What the order says for this spot:`, ...ap.lines,
       learned ? `\nWhat people decided on past checks (follow these):\n${learned}` : "",
       c.thread.length ? `\nThe conversation so far:\n${c.thread.map((t) => `${t.who}: ${t.text}`).join("\n")}` : "",
@@ -146,7 +153,9 @@ export async function runCheck(admin: SupabaseClient, id: string): Promise<Shirt
   });
   if (!r.ok) return fail(r.off ? "The AI check is off: a person needs to look." : "The AI check didn't answer. A person needs to look.");
   const ai = r.data;
-  const status = ai.verdict === "ok" ? "ok" : "ask";
+  // close-ups only twice: a third ask goes to a person instead of the press going around in circles
+  const asked = (c.closeups || []).length;
+  const status = ai.verdict === "ok" ? "ok" : ai.verdict === "more" && ai.closeups?.length && asked < 6 ? "more" : "ask";
   await admin.from("first_shirt_checks").update({ ai, status, updated_at: new Date().toISOString() }).eq("id", id);
   const out = { ...c, ai, status } as ShirtCheck;
   if (status === "ask") await notify(admin, out, ap.order.number);

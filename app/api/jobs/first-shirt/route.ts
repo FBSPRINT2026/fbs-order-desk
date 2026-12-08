@@ -18,7 +18,10 @@ export const maxDuration = 90;
 const sign = async (admin: ReturnType<typeof createAdminClient>, cs: ShirtCheck[]) => {
   const paths = cs.map((c) => c.photo_path);
   const { data } = paths.length ? await admin.storage.from("proofs").createSignedUrls(paths, 3600) : { data: [] };
-  return cs.map((c, i) => ({ ...c, url: (data as { signedUrl: string | null }[] | null)?.[i]?.signedUrl || "" }));
+  const cps = cs.flatMap((c) => (c.closeups || []).map((x) => x.path));
+  const { data: cd } = cps.length ? await admin.storage.from("proofs").createSignedUrls(cps, 3600) : { data: [] };
+  const cu = new Map(cps.map((p, i) => [p, (cd as { signedUrl: string | null }[] | null)?.[i]?.signedUrl || ""]));
+  return cs.map((c, i) => ({ ...c, url: (data as { signedUrl: string | null }[] | null)?.[i]?.signedUrl || "", closeups: (c.closeups || []).map((x) => ({ ...x, url: cu.get(x.path) || "" })) }));
 };
 
 export async function GET(req: Request) {
@@ -66,6 +69,19 @@ export async function POST(req: Request) {
     if (!/^[0-9a-f-]{36}$/i.test(order) || !side) return NextResponse.json({ error: "Which job?" }, { status: 400 });
     if (!(photo instanceof Blob) || !photo.size) return NextResponse.json({ error: "Take a photo first." }, { status: 400 });
     if (photo.size > 8_000_000) return NextResponse.json({ error: "That photo is too big. Try again." }, { status: 400 });
+    // a close-up the check asked for: added to that check, which looks again with it
+    const onto = String(f.get("check") || "");
+    if (/^[0-9a-f-]{36}$/i.test(onto)) {
+      const { data: ex } = await admin.from("first_shirt_checks").select("id, order_id, closeups").eq("id", onto).maybeSingle();
+      if (!ex || ex.order_id !== order) return NextResponse.json({ error: "Which check?" }, { status: 400 });
+      const cp = `first-shirt/${order}/${onto}-${Date.now().toString(36)}.jpg`;
+      const u = await admin.storage.from("proofs").upload(cp, photo, { contentType: photo.type || "image/jpeg", upsert: false });
+      if (u.error) return NextResponse.json({ error: "Couldn't save the photo. Try again." }, { status: 500 });
+      const closeups = [...((ex.closeups || []) as unknown[]), { what: String(f.get("what") || "close-up").slice(0, 120), path: cp, at: new Date().toISOString() }];
+      await admin.from("first_shirt_checks").update({ closeups, status: "checking", updated_at: new Date().toISOString() }).eq("id", onto);
+      const c = await runCheck(admin, onto);
+      return NextResponse.json({ check: c ? (await sign(admin, [c]))[0] : null });
+    }
     const id = crypto.randomUUID(), path = `first-shirt/${order}/${id}.jpg`;
     const up = await admin.storage.from("proofs").upload(path, photo, { contentType: photo.type || "image/jpeg", upsert: false });
     if (up.error) return NextResponse.json({ error: "Couldn't save the photo. Try again." }, { status: 500 });
