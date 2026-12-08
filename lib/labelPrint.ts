@@ -10,8 +10,56 @@ export async function printLabelPages(pages: ({ svg: string } | { src: string })
   // every label prints in pure black and white at the Zebra's own dots (Nick, Dec 8 2026: "you've got some grayscale…
   // it's just all black-and-white"): each drawn label is turned into a 203-dpi picture of black or white dots, so the
   // printer driver has no grays to dither into fuzzy edges
+  // a computer with Zebra Browser Print (Nick, Dec 8 2026: "the labels look so much better"): every label goes straight to
+  // its Zebra as the printer's own dots, no print window and no Windows driver in between; anything that fails there
+  // falls back to the print window
+  const { zbpPrinter, zbpWrite, nudged } = await import("@/lib/zebraBrowserPrint");
+  const zb = await zbpPrinter().catch(() => null);
+  if (zb) {
+    try {
+      const zpl: string[] = [];
+      for (const p of pages) { const c = await toCanvas(p, size); if (!c) throw new Error("couldn't draw a label"); zpl.push(nudged(canvasZpl(c))); }
+      await zbpWrite(zb, zpl.join("\n"));
+      return;
+    } catch { /* the print window below */ }
+  }
   const mono = await Promise.all(pages.map((p) => ("svg" in p ? toDots(p.svg, size).then((src) => (src ? { src } : p)) : Promise.resolve(p))));
   return framePrint(mono, title, size);
+}
+
+/** a label (SVG or a picture) drawn black and white at 203 dpi on a canvas the label's size */
+async function toCanvas(p: { svg: string } | { src: string }, size: { w: string; h: string }): Promise<HTMLCanvasElement | null> {
+  try {
+    const W = Math.round(inches(size.w) * DPI), H = Math.round(inches(size.h) * DPI);
+    if (!W || !H) return null;
+    const img = new Image();
+    if ("svg" in p) img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(p.svg.replace(/<svg\b/, `<svg width="${W}" height="${H}" preserveAspectRatio="xMidYMid meet"`));
+    else { img.crossOrigin = "anonymous"; img.src = p.src; }
+    await img.decode();
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d", { willReadFrequently: true })!;
+    x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+    // fit the picture inside the label, centred (a 4x6 PDF page onto a 4x6 label is the whole label)
+    const r = Math.min(W / (img.naturalWidth || W), H / (img.naturalHeight || H)), dw = (img.naturalWidth || W) * r, dh = (img.naturalHeight || H) * r;
+    x.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    return c;
+  } catch { return null; }
+}
+/** a canvas as one Zebra graphic (^GFA): every dark dot printed, nothing else */
+function canvasZpl(c: HTMLCanvasElement): string {
+  const W = c.width, H = c.height, px = c.getContext("2d")!.getImageData(0, 0, W, H).data, bpr = Math.ceil(W / 8);
+  const hex: string[] = [];
+  for (let y = 0; y < H; y++) {
+    let row = "";
+    for (let b = 0; b < bpr; b++) {
+      let v = 0;
+      for (let k = 0; k < 8; k++) { const xx = b * 8 + k; if (xx < W) { const i = (y * W + xx) * 4; if ((px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000 < 150) v |= 0x80 >> k; } }
+      row += v.toString(16).padStart(2, "0");
+    }
+    hex.push(row.toUpperCase());
+  }
+  const total = bpr * H;
+  return `^XA^PW${W}^LL${H}^LH0,0^FO0,0^GFA,${total},${total},${bpr},${hex.join("")}^FS^XZ`;
 }
 
 const DPI = 203;
