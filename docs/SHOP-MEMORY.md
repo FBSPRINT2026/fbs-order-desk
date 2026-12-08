@@ -244,6 +244,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   rows isn't proof. A bank is updated only when its feeds' last_updated moves past the time Update was pressed; if not,
   wait a few minutes and press Update for that bank again (up to 30 min). Dec 8: BofA said "done, 0 rows" at 7:00 with
   last_updated still 3:57 AM; pressed again it brought 11 rows, a mobile check deposit among them.
+  **Two passes** (Nick, Dec 8: "wake up at 6:30 and refresh, and then come back at like 7 and see has everything
+  changed… if you haven't seen any changes to especially the Bank of America account and the Capital One, you should
+  investigate"): the scheduled task "Bank feed early update (6:30)" presses Update and writes what each feed showed to
+  the recap page's `config/feedcheck`; the 7:00 recap compares, presses again, and investigates (needs_attention,
+  reconnect link, when the feed last brought anything) any BofA or Capital One feed that hasn't changed.
   A **mobile check deposit** matches the check payment recorded in the portal (Dec 7 $660.70 = ALL IN DESIGNS #40478).
   **Stax deposits mix ACH and card, customers and days** (Dec 7 $25,187.39 = Dear Heart's 15 ACH of Dec 2 + ILLUSIVE 3
   ACH + Purple Stitch; $6,560.75 = Cowboy Cool + Tiger Blue cards of Dec 4). The **BofA card autopay** shows on both

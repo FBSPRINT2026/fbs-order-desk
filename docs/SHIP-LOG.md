@@ -1000,3 +1000,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 7 3:58pm · 1.3.1259 · Amanda · Shop memory: #50319 note corrected (transfers were right)
 - Dec 7 6:52pm · 1.3.1260 · Amanda · Shop memory: customer supplied goods are decoration only, no 2XL+ materials (Amanda, Dec 7, #50050)
 - Dec 8 7:16am · 1.3.1261 · Nick · Shop memory: bank recap waits until each bank has really updated; check deposits, mixed Stax batches, card autopay both sides
+- Dec 8 7:49am · 1.3.1262 · Nick · Shop memory: bank feed updates in two passes, 6:30 and 7:00, and investigates a bank that didn't change
