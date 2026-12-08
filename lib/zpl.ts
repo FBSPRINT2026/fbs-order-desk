@@ -95,10 +95,12 @@ export function inboundLabelSvg(j: InboundJob, day: string): string {
 // as the Zebra's font is), so a long name takes a second line instead of being clipped at the edge.
 const qrModules = (data: string) => qrSvg(data, 0).modules;
 function drawInbound(z: Z, j: InboundJob, _day: string): Z {
-  const W = INBOUND.w, H = INBOUND.h, P = 20, link = jobLink(j.number);
+  // the left margin is wider than the right (Nick, Dec 8: "still tight on the left": the Zebra's labels sit a little left
+  // of where the page puts them, and the right side had room to spare)
+  const W = INBOUND.w, H = INBOUND.h, P = 20, PL = 48, PR = 14, link = jobLink(j.number);
   const mods = qrModules(link), mag = Math.max(3, Math.min(7, Math.floor((H - 2 * P) / mods))), qs = mods * mag;
-  z.qr(P, Math.round((H - qs) / 2), mag, link, 0);
-  const X = P + qs + 16, TW = W - X - P;
+  z.qr(PL, Math.round((H - qs) / 2), mag, link, 0);
+  const X = PL + qs + 16, TW = W - X - PR;
   // how many lines a text takes at a height, by whole words (at most `max`)
   const linesOf = (t: string, h: number, max: number) => {
     const per = Math.max(1, Math.floor(TW / (0.46 * h)));
