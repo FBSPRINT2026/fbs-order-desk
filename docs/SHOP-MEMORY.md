@@ -308,6 +308,9 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **Dec 7 (Amanda, #50050 Got Her Back): customer supplies their own goods = decoration only.** No garment price and
+  no 2XL+ materials charge on any line, even on a retail order (the retail list prices a blank garment at ~$4 when no
+  cost is entered). Digitizing goes on as its own line item ("Digitizing: <logo>", $45), not inside setup.
 - **Dec 7 (Amanda, #50319): look at the customer's document first.** The cart picture shows each garment's logo
   colors; use what it shows over any light/dark rule. #50319: Maroon / Black only on the White dress shirt and Saddle
   jacket; Gusty Grey, Graphite Gray, navy and black were Maroon / Off White (the heat transfers were already right). When the picture
