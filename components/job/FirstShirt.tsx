@@ -33,10 +33,10 @@ async function shrink(f: File): Promise<Blob> {
 
 /** the new process, explained once to each press operator, in Spanish (Nick, Dec 8 2026: "none of them speak English…
  *  Ana, Miguel, Juan, Kelsey"): four short steps, then never again on that phone for that person */
-const INTRO = [
-  { i: "📸", h: "Nuevo: la foto de la primera camisa", p: "Antes de correr cada trabajo, le tomas una foto a la primera camisa. La computadora la compara con lo que aprobó el cliente." },
+const INTRO: { i: string; h: string; p: string; ex?: boolean; ok?: boolean }[] = [
+  { i: "📸", h: "Nuevo: la foto de la primera camisa", p: "Antes de correr cada trabajo, le tomas una foto a la primera camisa. La computadora la compara con lo que aprobó el cliente.", ex: true },
   { i: "👕", h: "Cómo tomar la foto", p: "Pon la camisa plana. Que salga todo el estampado en la foto, con buena luz. Una camisa de prueba está bien. Una foto por cada lugar: frente, espalda, manga." },
-  { i: "✅", h: "Qué pasa después", p: "Verde: está bien, empieza a imprimir. Azul: te pide una foto de cerca de algo pequeño, tómala. Amarillo: Jose, Nick o Amanda lo revisan y te contestan aquí. Espera su respuesta." },
+  { i: "✅", ok: true, h: "Qué pasa después", p: "Verde: está bien, empieza a imprimir. Azul: te pide una foto de cerca de algo pequeño, tómala. Amarillo: Jose, Nick o Amanda lo revisan y te contestan aquí. Espera su respuesta." },
   { i: "💬", h: "Puedes preguntar", p: "Si tienes una duda, escríbela abajo (por ejemplo: \"¿el gris se ve bien?\") y te contesta. Así no se imprime un trabajo con errores." },
 ];
 function Intro({ onDone }: { onDone: () => void }) {
@@ -45,6 +45,9 @@ function Intro({ onDone }: { onDone: () => void }) {
     <div className="jm-ask-bg"><div className="jm-card jm-ask fs-intro" role="dialog" aria-label={s.h} lang="es" data-notranslate>
       <div className="fs-intro-i" aria-hidden>{s.i}</div>
       <h2 className="jm-h">{s.h}</h2>
+      {/* the ROULETTES job (#50227) as the example: what the customer approved, the photo of the first shirt */}
+      {s.ex && <div className="fs-intro-ex"><figure><img src="/tour/firstshirt-proof.jpg" alt="" /><figcaption>Lo que aprobó el cliente</figcaption></figure><figure><img src="/tour/firstshirt-photo.jpg" alt="" /><figcaption>Tu foto de la primera camisa</figcaption></figure></div>}
+      {s.ok && <div className="fs-intro-ok"><b>✓ Se ve bien. Córrelo.</b><span>Está todo: leopardo, Roulettes, Cali Bullets, labios, la estrella CA.</span><span>! Tapa las marcas de registro arriba y abajo.</span></div>}
       <p>{s.p}</p>
       <div className="fs-intro-dots" aria-hidden>{INTRO.map((_, i) => <span key={i} className={i === n ? "on" : ""} />)}</div>
       <button type="button" className="jm-go" onClick={() => (last ? onDone() : setN(n + 1))}>{last ? "Entendido · empezar" : "Siguiente"}</button>
