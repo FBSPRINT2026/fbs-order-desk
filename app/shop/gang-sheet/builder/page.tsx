@@ -755,10 +755,20 @@ export default function GangSheet() {
         const bytes = await makePdf(pieces, arts, p, W, g);
         const rowsY = [...new Set(p.rects.map((r) => r.y))].sort((a, b) => a - b);
         if (bytes.byteLength > limit && rowsY.length > 1) {
-          const cut = rowsY[Math.ceil(rowsY.length / 2)];
-          const a = p.rects.filter((r) => r.y < cut), b = p.rects.filter((r) => r.y >= cut).map((r) => ({ ...r, y: r.y - cut }));
-          const la = Math.max(...a.map((r) => r.y + r.h)), lb = Math.max(...b.map((r) => r.y + r.h));
-          queue.unshift({ rects: a, length: la, buy: sheetFor(la) }, { rects: b, length: lb, buy: sheetFor(lb) });
+          // Over the file limit (Dec 8 2026, #50227: halving a 30 MB sheet again and again made 7 files and 7 short sheets,
+          // $110.70 against $78 for one): the first file takes as many rows from the top as fit the limit, worked out from
+          // the size per inch and checked by making it, so the film is cut into the fewest, fullest sheets.
+          const part = (cut: number) => { const a = p.rects.filter((r) => r.y < cut), b = p.rects.filter((r) => r.y >= cut).map((r) => ({ ...r, y: r.y - cut })); const la = Math.max(...a.map((r) => r.y + r.h)), lb = Math.max(...b.map((r) => r.y + r.h)); return { a: { rects: a, length: la, buy: sheetFor(la) }, b: { rects: b, length: lb, buy: sheetFor(lb) } }; };
+          let k = Math.max(1, Math.min(rowsY.length - 1, Math.floor(rowsY.length * (limit / bytes.byteLength) * 0.95)));
+          let first: { bytes: Uint8Array; p: Part } | null = null;
+          while (k >= 1) {
+            const { a } = part(rowsY[k]);
+            const ab = await makePdf(pieces, arts, a, W, g);
+            if (ab.byteLength <= limit || k === 1) { first = { bytes: ab, p: a }; break; }
+            k = Math.max(1, Math.min(k - 1, Math.floor(k * (limit / ab.byteLength) * 0.97)));
+          }
+          files.push(first!);
+          queue.unshift(part(rowsY[k]).b);
           continue;
         }
         files.push({ bytes, p });

@@ -1027,3 +1027,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 10:39am · 1.3.1286 · Amanda · Shop memory: how to set a thread change so every thumbnail matches the cart (Amanda, Dec 8, #50307)
 - Dec 8 11:07am · 1.3.1287 · Nick · Shop memory: youth plate 11in, youth DTF sizing by height
 - Dec 8 11:30am · 1.3.1288 · Nick · Shop memory: youth fronts max 9x12
+- Dec 8 11:46am · 1.3.1289 · Nick · Gang sheets: a file over the size limit is cut into the fewest, fullest sheets (was halved again and again)
