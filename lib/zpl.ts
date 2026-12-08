@@ -44,11 +44,16 @@ class Z {
     const w = o.w || this.W - x, lines = o.lines || 1, al = o.align === "C" ? "center" : o.align === "R" ? "right" : "left";
     // the Zebra's font is narrow (about half its height per letter): draw Arial squeezed to match, wrapping at the same width
     const sq = 0.74;
+    // room under the last line for the tails of g, p, y, j and q (Nick, Dec 8 2026: "G is getting cut off": the box
+    // was exactly the lines' height, so a descender past it was clipped)
+    // (Arial at this line height: a tail ends ~0.07 of the height under its line; the next line's capitals start ~0.14 under
+    // it, so 0.1 shows every tail and never the top of a line that doesn't fit)
+    const tall = h * 1.02 * lines + h * 0.1;
     if (this.narrow) {
-      this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${h * lines * 1.05}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;font:700 ${h}px/${h * 1.02}px 'Bahnschrift Condensed','Bahnschrift','Arial Narrow','Roboto Condensed',sans-serif;font-stretch:condensed;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${h * lines * 1.05}px">${esc(plain(s))}</div></foreignObject>`);
+      this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${tall}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;font:700 ${h}px/${h * 1.02}px 'Bahnschrift Condensed','Bahnschrift','Arial Narrow','Roboto Condensed',sans-serif;font-stretch:condensed;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${tall}px">${esc(plain(s))}</div></foreignObject>`);
       return;
     }
-    this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${h * lines * 1.05}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w / sq}px;font:800 ${h}px/${h * 1.02}px Arial,'Helvetica Neue',sans-serif;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${h * lines * 1.05}px;transform:scaleX(${sq});transform-origin:${al === "center" ? "center" : al} top;margin-left:${al === "center" ? (w - w / sq) / 2 : al === "right" ? w - w / sq : 0}px">${esc(plain(s))}</div></foreignObject>`);
+    this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${tall}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w / sq}px;font:800 ${h}px/${h * 1.02}px Arial,'Helvetica Neue',sans-serif;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${tall}px;transform:scaleX(${sq});transform-origin:${al === "center" ? "center" : al} top;margin-left:${al === "center" ? (w - w / sq) / 2 : al === "right" ? w - w / sq : 0}px">${esc(plain(s))}</div></foreignObject>`);
   }
   box(x: number, y: number, w: number, h: number, t = 2, fill = false) {
     const { n } = this; this.out.push(`^FO${n(x)},${n(y)}^GB${n(w)},${n(h)},${fill ? n(Math.min(w, h)) : Math.max(1, n(t))}^FS`);
@@ -130,7 +135,7 @@ function drawInbound(z: Z, j: InboundJob, _day: string): Z {
   const cl = cu ? linesOf(cu, CH, 2) : 0, jl = nm ? linesOf(nm, JH, cl > 1 ? 2 : 3) : 0;
   const tall = cl * CH * 1.05 + (jl ? 4 + jl * JH * 1.05 : 0) + 14 + NH;
   let y = Math.max(P, Math.round((H - tall) / 2));
-  if (cl) { z.text(X, y, CH, cu, { w: TW, lines: cl }); y += Math.round(cl * CH * 1.05); }
+  if (cl) { z.text(X, y, CH, cu, { w: TW, lines: cl }); y += Math.round(cl * CH * 1.05 + (cl > 1 ? CH * 0.15 : 0)); }
   if (jl) { y += 4; z.text(X, y, JH, nm, { w: TW, lines: jl }); y += Math.round(jl * JH * 1.05); }
   z.line(X, y + 4, TW, 3); y += 14;
   z.text(X, y, NH, `#${j.number}`, { w: TW });

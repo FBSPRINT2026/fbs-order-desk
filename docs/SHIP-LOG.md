@@ -1021,3 +1021,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 9:47am · 1.3.1280 · Nick · Label print test: C, the box label in a font made narrow (Windows' Bahnschrift Condensed) instead of Arial squeezed, sharp text through the print window
 - Dec 8 9:52am · 1.3.1281 · Nick · Shop memory: label print quality (dithering, Browser Print, test page) and FBS-REC's 5-minute reset
 - Dec 8 9:52am · 1.3.1282 · Nick · Shop memory: B (dots) is the print-window way for labels
+- Dec 8 9:54am · 1.3.1283 · Nick · Labels: the tails of g, p, y, j, q are never cut off (every label's text box had no room under the line); a cut-off line never peeks in
