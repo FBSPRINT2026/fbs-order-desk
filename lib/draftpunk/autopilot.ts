@@ -9,6 +9,8 @@ import type { FermStep, Recipe } from "./types";
 
 export type Reading = { sg: number | null; temp_f: number | null; set_f?: number | null; source: string; read_at: string };
 export type AutoState = { on: boolean; stage: number; stageStart: string; startedAt: string; events: { at: string; text: string }[]; lastAlert?: Record<string, string>;
+  /** the setpoint the autopilot last sent the chamber */
+  sentF?: number;
   /** holding the beer on its step's temperature (Nick, Dec 7 2026: "monitor that and make those adjustments"): how far the
    *  chamber is set under the step's temperature (above, if negative) to keep the beer itself there, and when it last moved */
   trim?: number; trimAt?: string; hold?: boolean };

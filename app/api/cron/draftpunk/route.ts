@@ -60,7 +60,7 @@ async function runGET(req: Request) {
       st.stage = d.stage; st.stageStart = now;
       st.events = [{ at: now, text: d.advanced }, ...st.events].slice(0, 100);
       if (ch?.device_id && tuyaReady() && d.targetF != null) {
-        try { await inkbirdSet(ch.device_id as string, d.targetF); st.trim = 0; st.trimAt = now; st.events.unshift({ at: now, text: `Set ${ch.name} to ${d.targetF}°F` }); }
+        try { await inkbirdSet(ch.device_id as string, d.targetF); st.sentF = d.targetF; st.trim = 0; st.trimAt = now; st.events.unshift({ at: now, text: `Set ${ch.name} to ${d.targetF}°F` }); }
         catch (e) { st.events.unshift({ at: now, text: `Couldn't set ${ch.name}: ${(e as Error).message}` }); d.alarms.push({ key: "set-failed", text: `Couldn't set ${ch.name} to ${d.targetF}°F. Set it by hand.` }); }
       } else if (d.targetF != null) d.alarms.push({ key: `step-${d.stage}`, text: `${d.advanced}. Set the chamber to ${d.targetF}°F now.` });
     }
@@ -68,10 +68,18 @@ async function runGET(req: Request) {
     // between moves is an alarm, not a fight)
     const cs = ch ? live.get(ch.id as string) : undefined;
     st.trim = d.trim;
+    // the plan changed some other way (a step moved by hand on the brew page or here, a schedule edited): send the
+    // chamber what the plan wants now. sentF is what the autopilot last sent, so a chamber changed by hand at the
+    // controller still shows as set-mismatch below instead of being overwritten (Nick, Dec 8 2026: moved to Free rise
+    // by hand and the Inkbird stayed at 63°F)
+    if (!d.advanced && !d.trimNote && d.setF != null && st.sentF !== d.setF && ch?.device_id && tuyaReady()) {
+      try { await inkbirdSet(ch.device_id as string, d.setF); st.sentF = d.setF; st.events = [{ at: now, text: `Set ${ch.name} to ${d.setF}°F for ${d.step?.name}` }, ...st.events].slice(0, 100); if (cs) cs.setF = d.setF; }
+      catch (e) { st.events = [{ at: now, text: `Couldn't set ${ch.name}: ${(e as Error).message}` }, ...st.events].slice(0, 100); d.alarms.push({ key: "set-failed", text: `Couldn't set ${ch.name} to ${d.setF}°F. Set it by hand.` }); }
+    }
     if (d.trimNote && !d.advanced) {
       st.trimAt = now;
       if (ch?.device_id && tuyaReady() && d.setF != null) {
-        try { await inkbirdSet(ch.device_id as string, d.setF); st.events = [{ at: now, text: d.trimNote }, ...st.events].slice(0, 100); if (cs) cs.setF = d.setF; }
+        try { await inkbirdSet(ch.device_id as string, d.setF); st.sentF = d.setF; st.events = [{ at: now, text: d.trimNote }, ...st.events].slice(0, 100); if (cs) cs.setF = d.setF; }
         catch (e) { st.events = [{ at: now, text: `Couldn't set ${ch.name}: ${(e as Error).message}` }, ...st.events].slice(0, 100); }
       }
     }
