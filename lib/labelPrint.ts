@@ -134,7 +134,7 @@ export async function printLabelPdf(url: string, title = "Labels"): Promise<numb
 }
 
 /** box labels for a job as pages to print (lib/zpl.ts boxLabelSvg, drawn on the server) */
-export async function boxLabelPages(body: { job: unknown; boxes: number; known?: boolean; only?: number }): Promise<{ svg: string }[]> {
+export async function boxLabelPages(body: { job: unknown; boxes: number; known?: boolean; only?: number; font?: "narrow" }): Promise<{ svg: string }[]> {
   const r = await fetch("/api/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, action: "boxsvgs" }) });
   const j = await r.json().catch(() => ({})) as { svgs?: string[]; error?: string };
   if (!r.ok || !j.svgs?.length) throw new Error(j.error || "Couldn't make the labels.");

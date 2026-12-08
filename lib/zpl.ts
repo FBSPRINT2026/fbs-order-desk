@@ -28,6 +28,8 @@ const esc = (s: string) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&a
  * preview), so what's shown is always what prints. The SVG is on the 203 dpi grid (812 × 1218).
  */
 class Z {
+  /** text in a font made narrow (Windows' own Bahnschrift Condensed) instead of Arial squeezed (Dec 8 2026 label test C) */
+  narrow = false;
   out: string[] = [];
   pic: string[] = [];
   /** filled boxes so far: text drawn reversed (^FR) over one comes out white */
@@ -42,6 +44,10 @@ class Z {
     const w = o.w || this.W - x, lines = o.lines || 1, al = o.align === "C" ? "center" : o.align === "R" ? "right" : "left";
     // the Zebra's font is narrow (about half its height per letter): draw Arial squeezed to match, wrapping at the same width
     const sq = 0.74;
+    if (this.narrow) {
+      this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${h * lines * 1.05}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;font:700 ${h}px/${h * 1.02}px 'Bahnschrift Condensed','Bahnschrift','Arial Narrow','Roboto Condensed',sans-serif;font-stretch:condensed;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${h * lines * 1.05}px">${esc(plain(s))}</div></foreignObject>`);
+      return;
+    }
     this.pic.push(`<foreignObject x="${x}" y="${y}" width="${w}" height="${h * lines * 1.05}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w / sq}px;font:800 ${h}px/${h * 1.02}px Arial,'Helvetica Neue',sans-serif;color:${white ? "#fff" : "#000"};text-align:${al};white-space:${lines > 1 ? "normal" : "nowrap"};overflow:hidden;max-height:${h * lines * 1.05}px;transform:scaleX(${sq});transform-origin:${al === "center" ? "center" : al} top;margin-left:${al === "center" ? (w - w / sq) / 2 : al === "right" ? w - w / sq : 0}px">${esc(plain(s))}</div></foreignObject>`);
   }
   box(x: number, y: number, w: number, h: number, t = 2, fill = false) {
@@ -136,8 +142,9 @@ export function boxLabelZpl(j: JobCard, box: number, of: number, dpi = 203): str
   return drawBoxLabel(new Z(dpi / 203), j, box, of).zpl();
 }
 /** The same box label as a picture (SVG), for the preview before it prints. */
-export function boxLabelSvg(j: JobCard, box: number, of: number): string {
-  return drawBoxLabel(new Z(1), j, box, of).svg();
+export function boxLabelSvg(j: JobCard, box: number, of: number, narrow = false): string {
+  const z = new Z(1); z.narrow = narrow;
+  return drawBoxLabel(z, j, box, of).svg();
 }
 
 function drawBoxLabel(z: Z, j: JobCard, box: number, of: number): Z {

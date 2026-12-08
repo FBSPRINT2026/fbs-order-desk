@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     const count = Math.max(1, Math.min(99, Math.round(+b.boxes || 0))), of = b.known === false ? 0 : count;
     const only = of ? Math.round(+b.only || 0) : 0;
     const list = only ? [only] : Array.from({ length: count }, (_, i) => i + 1);
-    return NextResponse.json({ ok: true, svgs: list.map((n) => boxLabelSvg(card, of ? n : 0, of)) });
+    return NextResponse.json({ ok: true, svgs: list.map((n) => boxLabelSvg(card, of ? n : 0, of, b.font === "narrow")) });
   }
   if (b.action === "box") {
     const ref = typeof b.job === "object" && b.job && (b.job.kind === "o" || b.job.kind === "a") ? { kind: b.job.kind as "o" | "a", id: String(b.job.id) } : parseJobCode(String(b.job || ""));
