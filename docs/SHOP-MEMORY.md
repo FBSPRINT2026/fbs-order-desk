@@ -184,6 +184,9 @@ DTF transfers: Gang Sheet Builder from the order (`/shop/gang-sheet/builder?orde
 PDF on the order) → dtfdallas.com gang sheets, pick the size the builder says, upload the PDF, "FBS #<job>" in notes →
 checkout is Amanda's Shop Pay; **always Local Pickup** (Richardson, 801 Alpha Dr Ste 112, next door), never shipping.
 "DTF Express" = DTF Dallas.
+Youth transfers (Nick, Dec 8 2026): the heat press's **youth plate is 11" wide**. A real YXS tee measures about 12" across
+the chest and 13.75" from the collar to the hem, so a tall adult front (16.5") can't go on it. For a tall design, the
+youth size is set by its height, not the plate (about 10" tall on a YXS); never size youth transfers the same as the adults.
 
 **Quick embroidered-garment quotes (retail, we supply the goods):** our SanMar cost × 1.2 + $10 per piece (the $10 covers
 the embroidery); quote 2XL+ at their own cost. The portal's SanMar lookup (/api/ss/lookup?supplier=sanmar) gives our
