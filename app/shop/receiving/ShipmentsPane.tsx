@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { trackingUrl } from "@/lib/goods";
 import { useSticky } from "@/lib/useSticky";
 import { TruckButton, type DashTruckRow } from "./ReceivingDash";
-import InboundLabels from "@/components/InboundLabels";
+import InboundLabels, { INBOUND_LABEL_EVENT } from "@/components/InboundLabels";
 
 /**
  * Shipments, the right third of Goods & Receiving (Nick, Dec 1 2026, V2: "shipment should have everything coming to us
@@ -30,7 +30,16 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
   const [q, setQ] = useState("");
   const [moreUnl, setMoreUnl] = useState(false);
   // inbound labels for a truck's jobs, or any job (Nick, Dec 7 2026: "go to the S&S truck and on the right… print inbound labels")
-  const [lbl, setLbl] = useState<{ title: string; rows: DashTruckRow[] } | null>(null);
+  // the pane's two tabs, like Counting · Issue Center on the left (Nick, Dec 8 2026: "on the right panel make it shipments
+  // and inbound labels"); a truck's "Inbound labels", or a job's from the Counting list, opens the labels tab with them
+  const [tab, setTab] = useSticky<"ship" | "labels">("receiving.shipTab", "ship", AWAY);
+  const [lbl, setLbl] = useState<{ title: string; rows: DashTruckRow[]; n: number }>({ title: "any job", rows: [], n: 0 });
+  const openLabels = (title: string, rows: DashTruckRow[]) => { setLbl((l) => ({ title, rows, n: l.n + 1 })); setTab("labels"); };
+  useEffect(() => {
+    const on = (e: Event) => { const d = (e as CustomEvent<{ number: number; who: string; sub?: string }>).detail; if (d?.number) openLabels(`#${d.number}`, [{ key: `job:${d.number}`, number: d.number, who: d.who, sub: d.sub } as DashTruckRow]); };
+    window.addEventListener(INBOUND_LABEL_EVENT, on);
+    return () => window.removeEventListener(INBOUND_LABEL_EVENT, on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const t0 = localDay(new Date().toISOString());
   const isLate = (r: DashTruckRow) => r.state !== "arrived" && (!!r.late || !!r.problem);
   const bucket = useMemo(() => ({
@@ -83,7 +92,14 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
   const unlN = unlinked.length;
   return (
     <section className={"panel shp" + (phone ? " phone" : "")}>
-      {!phone && <div className="rv2-h"><h2>Shipments</h2><span className="rv2-d">Everything coming to us · trucks, UPS, customers</span></div>}
+      {!phone && <div className="rv2-h">
+        <div className="rv2-sw" role="tablist" aria-label="Shipments or inbound labels">
+          <button type="button" role="tab" aria-selected={tab === "ship"} className={tab === "ship" ? "on" : ""} onClick={() => setTab("ship")}>Shipments</button>
+          <button type="button" role="tab" aria-selected={tab === "labels"} className={tab === "labels" ? "on" : ""} onClick={() => { if (tab !== "labels") setLbl((l) => ({ ...l })); setTab("labels"); }}>Inbound labels</button>
+        </div>
+        <span className="rv2-d">{tab === "labels" ? "A label for each box that came in" : "Everything coming to us · trucks, UPS, customers"}</span>
+      </div>}
+      {!phone && tab === "labels" ? <div className="rv2-b"><InboundLabels key={lbl.n} title={lbl.title} rows={lbl.rows} onClose={() => setTab("ship")} /></div> :
       <div className="rv2-b">
         <div className="rvd-dcards shp-cards" role="tablist" aria-label="Shipments">
           {cards.map(([k, l, n, s]) => <button key={k} type="button" role="tab" aria-selected={focus === k && !term} className={"rvd-dc" + (focus === k && !term ? " on" : "") + (k === "late" && n ? " st-issue" : k === "arrived" ? " ok" : "")} onClick={() => { setFocus(k); setQ(""); if (chip === "unlinked") setChip("all"); }}>
@@ -94,10 +110,6 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
           <div className="shp-seg" role="tablist" aria-label="Who's bringing it">{chips.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={chip === k} className={chip === k ? "on" : ""} onClick={() => setChip(k)} title={k === "unlinked" ? "Not linked to a job yet" : undefined}>{l}{k === "unlinked" && unlN ? <em>{unlN}</em> : null}</button>)}</div>
           <input type="search" className="shp-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: customer, PO, tracking…" aria-label="Search shipments" />
         </div>
-        {lbl ? <InboundLabels title={lbl.title} rows={lbl.rows} onClose={() => setLbl(null)} /> : <>
-        <button type="button" className="shp-lblany" onClick={() => setLbl({ title: "any job", rows: [] })}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="1" /><path d="M7 14h10v7H7z" /></svg>
-          Print inbound labels<small>for any job: customer, job name or #</small></button>
         {loading ? <div className="empty">Loading the shipments…</div> : <div className="shp-list">
           {groups.map((g) => {
             // the S&S truck always shows on today (its Truck received button lives under it); the others only with something in them
@@ -105,7 +117,7 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
             return (
               <div key={g.k} className={"shp-g " + g.cls}>
                 <div className="shp-gh"><b>{g.label}</b><small>{g.rows.length ? `${g.rows.length} ${g.k === "other" ? "shipment" : "order"}${g.rows.length === 1 ? "" : "s"}${boxes(g.rows) ? ` · ${boxes(g.rows)} box${boxes(g.rows) === 1 ? "" : "es"}` : ""}` : "nothing on the manifests"}</small>
-                  <button type="button" className="shp-lbl" onClick={() => setLbl({ title: g.label, rows: g.rows.filter((r) => r.number) })} title={`Print an inbound label for each box ${g.label === "Customer shipments" ? "from these shipments" : `off the ${g.label}`}`}>
+                  <button type="button" className="shp-lbl" onClick={() => openLabels(g.label, g.rows.filter((r) => r.number))} title={`Print an inbound label for each box ${g.label === "Customer shipments" ? "from these shipments" : `off the ${g.label}`}`}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="1" /><path d="M7 14h10v7H7z" /></svg>Inbound labels</button></div>
                 {g.rows.map(row)}
                 {g.k === "ss" && focus === "today" && !term && <div className="shp-truck"><TruckButton at={truckAt} onClick={onTruck} sm /></div>}
@@ -121,8 +133,7 @@ export default function ShipmentsPane({ rows, localDay, truckAt, onTruck, onLink
           {chip === "unlinked" && !unlShown.length && <div className="shp-none">Every shipment is linked to a job.</div>}
           {onAll && <button type="button" className="shp-all" onClick={onAll}>Full shipment lists: by carrier, ignored, older ›</button>}
         </div>}
-        </>}
-      </div>
+      </div>}
     </section>
   );
 }

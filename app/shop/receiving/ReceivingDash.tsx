@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import CheckinModal from "@/components/CheckinModal";
 import WorkOrderView, { PrinterIcon } from "@/components/WorkOrderView";
+import { askInboundLabel } from "@/components/InboundLabels";
+const TagIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>;
 import { useSticky } from "@/lib/useSticky";
 import { createClient } from "@/lib/supabase/client";
 import { countSections, type CheckJob, type JobKind, type JobState } from "@/lib/checkinShared";
@@ -63,6 +65,9 @@ export default function ReceivingDash({ shipments, issues, top, onCount }: {
   const [msg, setMsg] = useState("");
   // old Printavo jobs (pv:) have no work order of ours
   const woBtn = (j: CheckJob) => j.ref.startsWith("pv:") ? null : <button type="button" className="btn sm rvd-wo" onClick={() => setWo(j)} title="Open this job's work order to print" aria-label="Work order"><PrinterIcon /><span>Work order</span></button>;
+  // its boxes' inbound labels, in the Shipments pane's labels tab (Nick, Dec 8 2026: "you got the button for counting and
+  // work order. There should be a button for inbound label")
+  const lblBtn = (j: CheckJob) => <button type="button" className="btn sm rvd-wo" onClick={() => askInboundLabel({ number: j.number, who: j.customer, sub: j.nickname })} title="Print a label for each box of this job" aria-label="Inbound label"><TagIcon /><span>Inbound label</span></button>;
   const today = ymd(new Date()), d1 = nextWork(today), d2 = nextWork(d1);
   // a phone gets its own view (Nick, Nov 12, option A: "needs to be really good on the phone… that's where we will use it")
   const [phone, setPhone] = useState(false);
@@ -268,7 +273,7 @@ export default function ReceivingDash({ shipments, issues, top, onCount }: {
                     <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b><div className="sub" data-notranslate>{[j.nickname, supOf(j) || "No manifest"].filter(Boolean).join(" · ")}</div>{j.due && <div className="sub rvd-due2">Due {short(j.due)}</div>}</td>
                     <td className="rvd-from rvd-c-due" data-label=""><span className="rvd-ph">Due </span>{j.due ? short(j.due) : "—"}</td>
                     <td className="rvd-c-mt" data-label=""><div className="rvd-mts">{hereCell(j)}{cntCell(j)}</div></td>
-                    <td className="rvd-act" data-label="">{woBtn(j)}<button type="button" className={"btn sm" + (j.state === "ready" || j.state === "partial" || j.state === "none" ? " primary" : "")} onClick={() => setCount(j)}>{j.state === "issue" ? "Recount" : "Count in"}</button></td>
+                    <td className="rvd-act" data-label="">{lblBtn(j)}{woBtn(j)}<button type="button" className={"btn sm" + (j.state === "ready" || j.state === "partial" || j.state === "none" ? " primary" : "")} onClick={() => setCount(j)}>{j.state === "issue" ? "Recount" : "Count in"}</button></td>
                   </tr>
                 );
               })}</Fragment>)}
@@ -279,7 +284,7 @@ export default function ReceivingDash({ shipments, issues, top, onCount }: {
                   <td className="rvd-c-cu" data-label=""><b data-notranslate>{j.customer}</b><div className="sub" data-notranslate>{[j.nickname, supOf(j) || "No manifest"].filter(Boolean).join(" · ")}</div>{j.due && <div className="sub rvd-due2">Due {short(j.due)}</div>}</td>
                   <td className="rvd-from rvd-c-due" data-label=""><span className="rvd-ph">Due </span>{j.due ? short(j.due) : "—"}</td>
                   <td className="rvd-c-mt" data-label=""><div className="rvd-mts">{hereCell(j)}{cntCell(j, last)}</div></td>
-                  <td className="rvd-act" data-label="">{woBtn(j)}<button type="button" className="btn sm ghost" onClick={() => setCount(j)}>Recount</button></td>
+                  <td className="rvd-act" data-label="">{lblBtn(j)}{woBtn(j)}<button type="button" className="btn sm ghost" onClick={() => setCount(j)}>Recount</button></td>
                 </tr>
               ); })}</tbody>
             </table></div>

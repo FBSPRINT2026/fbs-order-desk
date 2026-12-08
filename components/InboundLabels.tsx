@@ -10,6 +10,9 @@ import { printLabelPages } from "@/lib/labelPrint";
  * job #, name, customer, the day it came in); no box numbers and nothing counted (Nick: "I don't like how it adds a box
  * each time"), so printing again only prints more. Prints through the browser's own print window on the computer's Zebra.
  */
+/** a job's "Inbound label" button anywhere on the Receiving page sends this; the Shipments pane opens its labels tab with it */
+export const INBOUND_LABEL_EVENT = "fbs:inbound-label";
+export function askInboundLabel(j: { number: number; who: string; sub?: string }) { window.dispatchEvent(new CustomEvent(INBOUND_LABEL_EVENT, { detail: j })); }
 export type InboundRow = { number: number; who: string; sub?: string; boxes?: number };
 type Job = { number: string; name: string; customer: string };
 
@@ -18,7 +21,7 @@ const post = (job: string) => fetch("/api/print", { method: "POST", headers: { "
 const SIZE = { w: "3in", h: "1.5in" };
 const plural = (n: number) => `${n} label${n === 1 ? "" : "s"}`;
 
-export default function InboundLabels({ title, rows, onClose }: { title: string; rows: InboundRow[]; onClose: () => void }) {
+export default function InboundLabels({ title, rows }: { title: string; rows: InboundRow[]; /** no longer used: the pane's tabs go back */ onClose?: () => void }) {
   const [svg, setSvg] = useState<Record<string, string>>({});
   const [count, setCount] = useState<Record<string, number>>(() => Object.fromEntries(rows.filter((r) => r.number).map((r) => [String(r.number), Math.max(1, r.boxes || 1)])));
   const [extra, setExtra] = useState<Job[]>([]);
@@ -85,8 +88,7 @@ export default function InboundLabels({ title, rows, onClose }: { title: string;
   return (
     <div className="ibl">
       <div className="ibl-h">
-        <button type="button" className="btn sm" onClick={onClose} aria-label="Back to the shipments">‹ Shipments</button>
-        <b>Inbound labels · {title}</b>
+        <b>{rows.length ? title : "Any job"}</b>
       </div>
       <p className="ibl-why">One 3&quot; × 1.5&quot; label for each box that came in. Every label for a job is the same, so print more any time.</p>
 
