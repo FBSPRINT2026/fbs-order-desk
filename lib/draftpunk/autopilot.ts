@@ -56,7 +56,28 @@ export function untilText(s: FermStep) {
   }
 }
 
-export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Reading[], opts: { og?: number; now?: number; beerTolF?: number; chamberTolF?: number }): Decision {
+/** the brewer's clock: hour of the day where they are */
+const localHour = (t: number, tz: string) => Number(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(t));
+const clock = (t: number, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" }).format(t);
+/** asleep or not around to do anything: 10 PM to 7 AM */
+export const quietAt = (t: number, tz = "America/Chicago") => { const h = localHour(t, tz); return h >= 22 || h < 7; };
+
+/**
+ * How fast the gravity is falling, points per hour, from a straight line through the last 8 hours of Tilt readings
+ * (a single Tilt reading jumps a few points; the line through 30 of them doesn't). Undefined with too few readings.
+ */
+export function gravityPace(grav: { sg: number; read_at: string }[], now: number) {
+  const pts = grav.filter((g) => now - new Date(g.read_at).getTime() <= 8 * 3600000);
+  if (pts.length < 8) return undefined;
+  const xs = pts.map((g) => new Date(g.read_at).getTime() / 3600000), ys = pts.map((g) => g.sg * 1000);
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+  let num = 0, den = 0; xs.forEach((x, i) => { num += (x - mx) * (ys[i] - my); den += (x - mx) ** 2; });
+  if (!den) return undefined;
+  const slope = num / den; // points per hour (negative while fermenting)
+  return { perHr: -slope, nowSg: (my + slope * (now / 3600000 - mx)) / 1000 };
+}
+
+export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Reading[], opts: { og?: number; now?: number; beerTolF?: number; chamberTolF?: number; tz?: string }): Decision {
   const now = opts.now ?? Date.now();
   const fg = calcRecipe(r).fg;
   const steps = r.ferment;
@@ -127,6 +148,20 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
     }
     // keep well under the fermenter's rating (a Fermzilla's 35 PSI → 21) and finish carbonating in the keg
     const maxPsi = r.equipment.fermenterMaxPsi, psi = maxPsi ? Math.min(sp.psi, Math.round(maxPsi * 0.6)) : sp.psi;
+    // looking ahead (Nick, Dec 8 2026: "I can't add at 2 o'clock in the morning… you should've sent me that at lunch
+    // saying OK tonight you need to have this spunding valve on before you go to bed"): from the gravity's pace, when it
+    // reaches the spund point; when that's while he's asleep (or soon), say so while he's up, with a time to do it by.
+    // A few points early costs nothing; late loses the carbonation.
+    const tz = opts.tz || "America/Chicago", pace = gravityPace(grav, now);
+    if (pace && pace.perHr > 0.05 && pace.nowSg > sp.capSg + 0.0005) {
+      const at = now + ((pace.nowSg - sp.capSg) * 1000 / pace.perHr) * 3600000, hrsTo = (at - now) / 3600000;
+      if (hrsTo <= 20) {
+        // a young fermentation speeds up (Dec 7: 1 PM's pace said 7:36 AM; it got there at 2 AM), so plan on the early side
+        const early = at - Math.max(2, hrsTo * 0.3) * 3600000;
+        const by = quietAt(early, tz) ? "before bed tonight" : `by about ${clock(early, tz)}`;
+        alarms.push({ key: "spund-soon", once: true, text: `Spunding valve on ${by}: at ${sgFmt(pace.nowSg)} and dropping about ${r1(pace.perHr * 24, 0)} points a day, it reaches ${sgFmt(sp.capSg)} around ${clock(at, tz)}, maybe as early as ${clock(early, tz)}. A few points early is fine; late loses carbonation.` });
+      }
+    }
     if (last.sg <= sp.capSg + 0.0005 && last.sg > fg - 0.002) alarms.push({ key: "spund", once: true, text: `Time to spund: ${sgFmt(last.sg)}, ${r1((last.sg - fg) * 1000, 0)} points from FG. Turn the spunding valve (on the end of the keg) up to ${r1(psi, 0)} PSI${psi < sp.psi ? ` (full carbonation would need ${r1(sp.psi, 0)}; top it up in the keg)` : ""}.` });
   }
   return { stage, step: cur, targetF, setF, trim, trimNote, advanced, done: stage >= steps.length - 1, alarms, progress, sg: last?.sg, fg, og };

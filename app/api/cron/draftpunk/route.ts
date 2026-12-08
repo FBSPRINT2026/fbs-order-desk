@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allRows } from "@/lib/readAll";
-import { decide, type AutoState, type Reading } from "@/lib/draftpunk/autopilot";
+import { decide, quietAt, type AutoState, type Reading } from "@/lib/draftpunk/autopilot";
 import { inkbirdSet, inkbirdStatus, tuyaReady } from "@/lib/draftpunk/tuya";
 import { normalize } from "@/lib/draftpunk/defaults";
 import { sendEmail } from "@/lib/email";
@@ -78,7 +78,7 @@ async function runGET(req: Request) {
     // a chamber set by hand to something else
     if (cs?.setF != null && d.setF != null && Math.abs(cs.setF - d.setF) > 1 && !d.advanced && !d.trimNote) d.alarms.push({ key: "set-mismatch", text: `${ch!.name} is set to ${cs.setF}°F; ${d.step?.name} wants ${d.setF}°F.` });
     // alarms: email the brewer, once per 6 hours per kind
-    const fresh = d.alarms.filter((a) => !(m.alarmsOff || []).includes(a.key) && (!st.lastAlert?.[a.key] || (!a.once && Date.now() - new Date(st.lastAlert[a.key]).getTime() > 6 * 3600000)));
+    const fresh = d.alarms.filter((a) => !(m.alarmsOff || []).includes(a.key) && !(a.once && quietAt(Date.now())) && (!st.lastAlert?.[a.key] || (!a.once && Date.now() - new Date(st.lastAlert[a.key]).getTime() > 6 * 3600000)));
     if (fresh.length) {
       const { data: u } = await admin.auth.admin.getUserById(b.owner_id as string);
       const to = u?.user?.email;

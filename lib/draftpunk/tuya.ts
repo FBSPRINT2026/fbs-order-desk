@@ -54,7 +54,16 @@ export async function inkbirdStatus(deviceId: string) {
   const unitOf = (code: string) => (/_f$/.test(code) ? "f" : codes.includes(`${code}_f`) ? "c" : unit);
   const curCode = pick(/temp_current|cur_temp|temp_cur/);
   const setCode = pick(/temp_set|set_temp|temp_target/);
-  const val = (code?: string) => { const v = status.find((s) => s.code === code)?.value; return typeof v === "number" ? v / 10 ** scaleOf(code!) : undefined; };
+  // a code with no scale in the device's spec comes back in tenths sometimes (Dec 7 2026: a setpoint of 63°F read as 630):
+  // no fermentation controller holds anything past 250°F / 120°C, so a reading out there is tenths
+  const val = (code?: string) => {
+    const v = status.find((s) => s.code === code)?.value;
+    if (typeof v !== "number") return undefined;
+    let x = v / 10 ** scaleOf(code!);
+    const max = unitOf(code!) === "f" ? 250 : 120;
+    while (Math.abs(x) > max) x /= 10;
+    return x;
+  };
   const cur = val(curCode), set = val(setCode);
   return { tempF: cur != null ? toF(cur, unitOf(curCode!)) : undefined, setF: set != null ? toF(set, unitOf(setCode!)) : undefined, unit: setCode ? unitOf(setCode) : unit, curCode, setCode, setScale: setCode ? scaleOf(setCode) : 0, codes };
 }

@@ -1023,3 +1023,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 9:52am · 1.3.1282 · Nick · Shop memory: B (dots) is the print-window way for labels
 - Dec 8 9:54am · 1.3.1283 · Nick · Labels: the tails of g, p, y, j, q are never cut off (every label's text box had no room under the line); a cut-off line never peeks in
 - Dec 8 10:08am · 1.3.1284 · Amanda · Shop memory: threads come from the customer's document; Arning colorways (Amanda, Dec 8, #50307)
+- Dec 8 10:17am · 1.3.1285 · Nick · DraftPunk autopilot: forecasts the spund point from the gravity's pace and warns ahead ('before bed tonight'); heads-ups wait for waking hours; Inkbird readings in tenths fixed (630°F)
