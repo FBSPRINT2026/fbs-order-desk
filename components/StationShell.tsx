@@ -21,7 +21,7 @@ export default function StationShell({ station, page }: { station: Station; page
   const path = usePathname() || "";
   const router = useRouter();
   // a job's full page is open to every shop computer too (View full order in the job's details; Nick, Nov 23 2026)
-  const pages = [station.home, ...(station.pages || []), "/shop/orders/", "/shop/archive/"];
+  const pages = [station.home, ...(station.pages || []), "/shop/orders/", "/shop/archive/", "/shop/label-test"];
   const ours = (p: string) => pages.some((h) => p === h || p.startsWith(h.endsWith("/") ? h : h + "/"));
 
   // a page that isn't the station's: back home at once

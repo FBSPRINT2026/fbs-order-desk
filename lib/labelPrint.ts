@@ -6,7 +6,12 @@
  */
 
 /** print 4×6 pages: each an SVG's markup, or a picture's address (a data: URL or our own /api address) */
-export async function printLabelPages(pages: ({ svg: string } | { src: string })[], title = "Labels", size: { w: string; h: string } = { w: "4in", h: "6in" }): Promise<void> {
+export async function printLabelPages(pages: ({ svg: string } | { src: string })[], title = "Labels", size: { w: string; h: string } = { w: "4in", h: "6in" },
+  /** the label test page (/shop/label-test): "vector" sends the label as drawn (sharp text, the printer driver makes the
+   *  dots), "dots" as a 203-dpi black and white picture; both through the print window */
+  mode?: "vector" | "dots"): Promise<void> {
+  if (mode === "vector") return framePrint(pages, title, size);
+  if (mode === "dots") return framePrint(await Promise.all(pages.map((p) => ("svg" in p ? toDots(p.svg, size).then((src) => (src ? { src } : p)) : Promise.resolve(p)))), title, size);
   // every label prints in pure black and white at the Zebra's own dots (Nick, Dec 8 2026: "you've got some grayscale…
   // it's just all black-and-white"): each drawn label is turned into a 203-dpi picture of black or white dots, so the
   // printer driver has no grays to dither into fuzzy edges
