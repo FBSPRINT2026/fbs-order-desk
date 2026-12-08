@@ -313,7 +313,7 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   the Zebra driver's Dithering must be **None** (speckled gray edges otherwise); still a little rough. Zebra Browser Print
   (free; receiving has it: Default Device set, `https://localhost:9101/ssl_support` opened once, Allow) sends every
   label straight to the Zebra, crisp (`printLabelPages` → `lib/zebraBrowserPrint.ts`). Test page `/shop/label-test`:
-  A sharp text, B dots, C Bahnschrift Condensed; waiting on Nick's photo of the three to pick the print-window way.
+  A sharp text, B dots, C Bahnschrift Condensed; Nick picked **B** (Dec 8), which is how every label already prints through the print window: keep it.
 - **FBS-REC resets to its home page after 5 minutes left alone** (`Station.idleHome`, StationShell; Nick, Dec 8).
 
 ## 9. Open items (as of Dec 4 2026)

@@ -1020,3 +1020,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 9:45am · 1.3.1279 · Nick · Label print test (/shop/label-test, open to the shop computers): the same 4x6 box label through the print window as drawn (A, sharp text) or as 203-dpi dots (B), to find which prints best without Browser Print
 - Dec 8 9:47am · 1.3.1280 · Nick · Label print test: C, the box label in a font made narrow (Windows' Bahnschrift Condensed) instead of Arial squeezed, sharp text through the print window
 - Dec 8 9:52am · 1.3.1281 · Nick · Shop memory: label print quality (dithering, Browser Print, test page) and FBS-REC's 5-minute reset
+- Dec 8 9:52am · 1.3.1282 · Nick · Shop memory: B (dots) is the print-window way for labels
