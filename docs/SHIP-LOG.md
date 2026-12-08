@@ -1007,3 +1007,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 8:47am · 1.3.1266 · Nick · Inbound labels: everything moved right (left margin 48 dots, right 14): the Zebra prints them a little left of the page
 - Dec 8 8:48am · 1.3.1267 · Nick · Inbound labels: a wide margin all round (left 48 dots, top, right and bottom 36)
 - Dec 8 8:54am · 1.3.1268 · Nick · Receiving: the right panel has two tabs, Shipments and Inbound labels (like Counting and Issue Center on the left); every job in the Counting list has an Inbound label button beside Work order and Count in that opens the labels tab with that job
+- Dec 8 9:06am · 1.3.1269 · Nick · Inbound labels: customer bigger (50 dots, 44 on two lines); a one-line customer leaves room for a third line of job name (no more cut-off cart numbers)

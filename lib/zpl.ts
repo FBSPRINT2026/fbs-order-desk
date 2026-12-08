@@ -112,9 +112,12 @@ function drawInbound(z: Z, j: InboundJob, _day: string): Z {
     }
     return Math.min(max, n);
   };
-  const NH = 70, CH = 40, JH = 30;
+  // the customer big (Nick, Dec 8: "the company name seems small"): 50 dots, 44 when it takes two lines
+  const NH = 64, JH = 30;
   const cu = j.customer || "", nm = j.name || "";
-  const cl = cu ? linesOf(cu, CH, 2) : 0, jl = nm ? linesOf(nm, JH, 2) : 0;
+  const CH = cu && linesOf(cu, 50, 2) > 1 ? 44 : 50;
+  // a one-line customer leaves room for a third line of job name (Nick, Dec 8: #50229's second cart # was cut off)
+  const cl = cu ? linesOf(cu, CH, 2) : 0, jl = nm ? linesOf(nm, JH, cl > 1 ? 2 : 3) : 0;
   const tall = cl * CH * 1.05 + (jl ? 4 + jl * JH * 1.05 : 0) + 14 + NH;
   let y = Math.max(P, Math.round((H - tall) / 2));
   if (cl) { z.text(X, y, CH, cu, { w: TW, lines: cl }); y += Math.round(cl * CH * 1.05); }
