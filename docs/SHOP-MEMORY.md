@@ -394,6 +394,9 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   like Super White: the thumbnail and threads then match the cart mockup.
 - **Dec 7 (Amanda, #40415): read every page of a PO** (page 3 had 5 more garments) and check the piece total against
   the supplier's confirmation.
+- Dec 8 (Amanda, #50292): **an underbase can print without being charged**: in the print's Screens line, with
+  Underbase ticked, tick **Don't charge** (`Imprint.underbaseFree`): it still prints (work order, separations), but the
+  price per piece counts only the art's colors and its screen isn't charged.
 - Dec 8 (Amanda: "upload all of the AMS helper T orders"): Nine18's AMS requests come in empty with the PO and the
   supplier's confirmation attached. **Process each one all the way**: garments, sizes and color from the confirmation
   (its color name, e.g. "TNF Black Heather" where the PO says BLACK); ship-to with the ATTN from the PO; FedEx Ground on

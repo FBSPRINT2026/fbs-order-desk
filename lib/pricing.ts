@@ -260,6 +260,9 @@ export type Imprint = { /** a sample run's copy of this print: the order's print
   /** PMS charge per ink set by hand (lowercase ink name → charge or not): "standard, no charge" for a customer's
    *  regular PMS 186, or a match on an ink that isn't named as a PMS */ pmsCharge?: Record<string, boolean>;
   /** underbase on a dark garment: set by hand (true / false); not set = decided from the inks (black, navy, dark reds don't need one) */ underbase?: boolean;
+  /** the underbase prints but isn't charged (Amanda, Dec 8, #50292: "print it with an underbase, but I don't want to
+   *  charge for that"): no extra color in the price per piece and no screen charge for it; it still prints, on the work
+   *  order and the separations like any underbase */ underbaseFree?: boolean;
   /** screens set by hand (else colors + underbase) */ screens?: number;
   /** a reorder's mockup is visual only (Oct 20, Nick): the print details wait for production to confirm on the print
    *  run; greyed out with a stamp for staff, and the customer sees just the mockup (no guessed colors, inks or size) */
@@ -1210,13 +1213,16 @@ export function needsUnderbase(d: Pick<Imprint, "inks" | "underbase" | "method" 
   return names.some((n) => { const L = inkL(n); return L == null || L > 40; });
 }
 /** screens for a screen print: set by hand, else its colors plus the underbase when it gets one */
-export function screensFor(d: Imprint, s: Pick<PriceList, "darkAddsColor">, light: boolean): { n: number; under: boolean; auto: number; hit2: boolean } {
+export function screensFor(d: Imprint, s: Pick<PriceList, "darkAddsColor">, light: boolean): { n: number; under: boolean; auto: number; hit2: boolean; free: boolean; chg: number } {
   const k0 = Math.max(1, num(d.colors) || 1);
   const under = !!s.darkAddsColor && !light && k0 < FULL_COLOR && needsUnderbase(d);
   // a fashion hit on a dark shirt: no underbase screen, but the second round on press is priced like the underbase color
   const hit2 = d.printStyle === "fashion" && !!s.darkAddsColor && !light && k0 < FULL_COLOR && needsUnderbase({ ...d, printStyle: undefined });
   const auto = k0 + (under ? 1 : 0);
-  return { n: d.screens != null && d.screens > 0 ? d.screens : auto, under, auto, hit2 };
+  const n = d.screens != null && d.screens > 0 ? d.screens : auto;
+  // an underbase printed at no charge: its screen isn't charged (chg = the screens charged)
+  const free = under && !!d.underbaseFree;
+  return { n, under, auto, hit2, free, chg: Math.max(0, n - (free ? 1 : 0)) };
 }
 
 /** one screen's price: a program's screen price is for every screen, new or remake (Nov 10, Nick: Tiger Blue "always
@@ -1235,12 +1241,13 @@ function imprintPrice(d: Imprint, ti: number, s: PriceList, light = false, dtgLi
     // the underbase on a dark garment is one more color (not under black, navy, dark reds; or as set by hand)
     const sc = screensFor(d, s, light);
     const under = sc.under ? 1 : 0;
-    const k = k0 + under + (sc.hit2 ? 1 : 0);
+    // an underbase at no charge prints but isn't counted as a color (Imprint.underbaseFree)
+    const k = k0 + under - (sc.free ? 1 : 0) + (sc.hit2 ? 1 : 0);
     const row = (light && s.screenLight ? s.screenLight : s.screen)[ti] || [];
     const n = Math.min(row.length || 6, k);
     const dtg = s.dtg ? num((dtgLight && s.dtgLight ? s.dtgLight : s.dtg)[ti]) : 0;
     const fee = screenFeeOf(s, !!(d.remake ?? x.remake), x.screenFee);
-    return { each: num(row[n - 1]), setup: Math.min(sc.n, 15) * num(fee), inkFee, dtg, full: false, under, screens: sc.n, custom: k > (row.length || 99) };
+    return { each: num(row[n - 1]), setup: Math.min(sc.chg, 15) * num(fee), inkFee, dtg, full: false, under, screens: sc.n, chgScreens: sc.chg, custom: k > (row.length || 99) };
   }
   if (d.method === "embroidery") {
     const eti = x.eti ?? ti;
@@ -1539,20 +1546,22 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
   // screens: no underbase screen when every garment is light
   const anyDark = !pl.darkAddsColor || (g.lines || []).some((l) => billQty(l) > 0 && !isLightColor(l.color, pl));
   const setups0 = anyDark ? imprints : (g.imprints || []).map((d) => ({ id: d.id, ...imprintPrice(d, tiOf(d), pl, true, true, ixOf(d)) }));
+  // the screens a print is charged for (an underbase at no charge isn't one)
+  const chgOf = (d: object) => { const x = d as { screens?: number; chgScreens?: number }; return num(x.chgScreens ?? x.screens); };
   const setups = setups0.map((d, i) => {
     const im = (g.imprints || [])[i], k = im ? screenKey(im, num((d as { screens?: number }).screens)) : "";
     // a color change across variations: the pair prints from one set of screens. The first of the two pays its setup;
     // the other pays only for screens beyond those (a color the first doesn't have)
     const lk = im && im.method === "screen" ? seen?.links?.get(im.id) : undefined;
     if (lk && seen) {
-      const n = num((d as { screens?: number }).screens), had = seen.linkScreens?.get(lk);
+      const n = chgOf(d), had = seen.linkScreens?.get(lk);
       if (had == null) { (seen.linkScreens ||= new Map()).set(lk, n); if (k) { seen.add(k); (seen.paidN ||= new Map()).set(k, Math.max(n, seen.paidN?.get(k) || 0)); } return d; }
       if (k) { seen.add(k); (seen.paidN ||= new Map()).set(k, Math.max(n, seen.paidN?.get(k) || 0)); }
       const extra = Math.max(0, n - had), per = n ? d.setup / Math.min(n, 15) : 0;
       return { ...d, setup: r2(extra * per), shared: true };
     }
     if (!k || !seen) return d;
-    const n = num((d as { screens?: number }).screens);
+    const n = chgOf(d);
     if (seen.has(k)) {
       // the screens are made: pay only for screens this print needs beyond them (an underbase on a dark shirt)
       const had = seen.paidN?.get(k) ?? n, extra = Math.max(0, n - had), per = n ? d.setup / Math.min(n, 15) : 0;
