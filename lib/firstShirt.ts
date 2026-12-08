@@ -104,8 +104,9 @@ Pass it (verdict ok) when:
 
 Things that are normal on a first shirt and never a reason to hold it, only something to tell them:
 - registration targets / crop marks / crosshairs printed outside the art: tell them to tape them off on the screen
-- a test shirt or pallet shirt (another color, another job's print on it): judge the print only, note the real shirts will
-  look a little different
+- a test shirt or pallet shirt: a shirt of another color than the order's, or with another job's print or a stamp on it,
+  is almost always a test shirt. Judge the print only, say it's a test shirt, never hold it for the shirt's color (the
+  wrong blanks are caught when goods are counted in); note the real shirts will look a little different
 - glare, wrinkles, the shirt at an angle, the photo cut a little short at the edge of the shirt itself
 - slight registration (colors a hair off) that a press operator fixes with micro adjustments: tell them to tighten it
 
