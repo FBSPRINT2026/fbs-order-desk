@@ -521,6 +521,8 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   const [delAsk, setDelAsk] = useState<string | null>(null);
   // art copied in Illustrator and pasted anywhere on the page but a box (helperPaste)
   const pasteRef = useRef<(p: PastedSvg) => void>(() => {});
+  /** a picture pasted anywhere on the page (helperRead, set below) */
+  const pasteFileRef = useRef<(f: File) => void>(() => {});
   useEffect(() => {
     if (portal) return;
     const on = (e: ClipboardEvent) => {
@@ -530,7 +532,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       if (p) { e.preventDefault(); pasteRef.current(p); return; }
       const pic = [...(e.clipboardData?.files || [])].find((f) => /^image\//.test(f.type));
       if (pic && backPasteRef.current) { e.preventDefault(); backPasteRef.current(pic); return; }
-      if (pic) setMsg("That came in from Illustrator as a picture, not art. In Illustrator turn on Preferences → File Handling → Clipboard → Copy As: SVG Code, then copy it again and paste here.");
+      // a pasted picture (a logo copied from an email, a PDF, a website or a screenshot) goes into the Mockup Helper like
+      // a dropped file, read and put on the same way (Amanda, Dec 8 2026: pasting a logo did nothing but a message)
+      if (pic) { e.preventDefault(); pasteFileRef.current(new File([pic], pic.name && pic.name !== "image.png" ? pic.name : `pasted logo ${new Date().toLocaleTimeString()}.png`, { type: pic.type || "image/png" })); }
     };
     window.addEventListener("paste", on);
     return () => window.removeEventListener("paste", on);
@@ -2598,6 +2602,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     await helperApply({ name: "pasted art", kind: "art", plain: true, logoName: () => `${job} ${loc}`, rows: [{ ...a.row, location: loc, side: sideOf(loc), widthIn, heightIn: Math.round(widthIn * k * 100) / 100, ...(isReal ? { sizeFrom: "film" as const } : {}) }] });
   }
   pasteRef.current = (p) => void helperPaste(p);
+  pasteFileRef.current = (f) => { setHelpOpen(true); void helperRead(f); };
   /** the Paste from Illustrator button: the clipboard read (the browser asks once to allow it) */
   async function pasteBtn() {
     try {
@@ -2605,6 +2610,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       for (const it of items) {
         for (const t of ["image/svg+xml", "text/plain"]) if (it.types.includes(t)) { const p = pastedSvg(await (await it.getType(t)).text()); if (p) return void helperPaste(p); }
       }
+      for (const it of items) { const t = it.types.find((x) => /^image\/(png|jpe?g|webp)$/.test(x)); if (t) return void pasteFileRef.current(new File([await it.getType(t)], `pasted logo.${t.split("/")[1]}`, { type: t })); }
       setMsg(items.some((it) => it.types.some((t) => /^image\//.test(t))) ? "That came in from Illustrator as a picture, not art. In Illustrator turn on Preferences → File Handling → Clipboard → Copy As: SVG Code, then copy it again." : "Nothing to paste: copy the art in Illustrator first.");
     } catch { setMsg("Allow this page to see the clipboard (the browser asks), or press Ctrl+V on the page."); }
   }
