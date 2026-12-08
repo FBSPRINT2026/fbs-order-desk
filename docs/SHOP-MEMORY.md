@@ -327,6 +327,10 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **Dec 8 (Amanda, #50307, said several times): threads and colorways come from the customer's production document
+  (cart / PO / mockup), not from past orders.** Look at each garment's logo on it; when garment colors differ, set the
+  print's threads for one and a thread/color change for the other so every thumbnail shows what's sewn. Arning stacked
+  (D-10429): Butterscotch + Black on white/light garments, Butterscotch + Super White on black/dark ones.
 - **Dec 7 (Amanda, #50050 Got Her Back): customer supplies their own goods = decoration only.** No garment price and
   no 2XL+ materials charge on any line, even on a retail order (the retail list prices a blank garment at ~$4 when no
   cost is entered). Digitizing goes on as its own line item ("Digitizing: <logo>", $45), not inside setup.
