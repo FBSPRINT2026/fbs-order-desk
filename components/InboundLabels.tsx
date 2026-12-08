@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { printLabelPages } from "@/lib/labelPrint";
 import { printRoute } from "@/lib/printRoute";
 import PrintsOn from "@/components/PrintsOn";
+import { zbpPrinter, zbpWrite } from "@/lib/zebraBrowserPrint";
 
 /**
  * Inbound labels (Nick, Dec 7 2026: "when the truck comes in we take each box and put a little label on each box that
@@ -30,6 +31,9 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
   const [sel, setSel] = useState<string>(rows[0] ? String(rows[0].number) : "");
   const [busy, setBusy] = useState(""), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [q, setQ] = useState("");
+  // this computer's Zebra (Zebra Browser Print), when it has one
+  const [zebra, setZebra] = useState("");
+  useEffect(() => { void zbpPrinter().then((d) => setZebra(d?.name || "")); }, []);
 
   const list: Job[] = useMemo(() => [
     ...rows.filter((r) => r.number).map((r) => ({ number: String(r.number), name: r.sub || "", customer: r.who })),
@@ -73,6 +77,22 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
   // print the given jobs' labels in one print window
   async function print(nums: string[]) {
     setBusy(nums.length > 1 ? "all" : nums[0]); setMsg(null);
+    // this computer's Zebra through Zebra Browser Print (free, on the computer): straight to it, no print window
+    const zb = await zbpPrinter();
+    if (zb) {
+      try {
+        let n = 0;
+        for (const num of nums) {
+          const k = count[num] || 0; if (!k) continue;
+          const r = await post(num);
+          const z = r.ok ? String(r.j.zpl || "") : "";
+          if (!z) throw new Error(`#${num}: couldn't make its label.`);
+          await zbpWrite(zb, z.repeat(k)); n += k;
+        }
+        setBusy("");
+        return setMsg({ ok: true, text: `${plural(n)} sent to ${zb.name}.` });
+      } catch (e) { setBusy(""); return setMsg({ ok: false, text: e instanceof Error ? e.message : "The Zebra didn't take it." }); }
+    }
     // a Zebra picked for this computer (PrintNode): straight to it, no print window
     const to = printRoute().labels;
     if (to) {
@@ -100,7 +120,7 @@ export default function InboundLabels({ title, rows }: { title: string; rows: In
     <div className="ibl">
       <div className="ibl-h">
         <b>{rows.length ? title : "Any job"}</b>
-        <PrintsOn kind="labels" />
+        {zebra ? <span className="ibl-zb" title="Zebra Browser Print on this computer">Prints straight to {zebra}</span> : <PrintsOn kind="labels" />}
       </div>
       <p className="ibl-why">One 3&quot; × 1.5&quot; label for each box that came in. Every label for a job is the same, so print more any time.</p>
 

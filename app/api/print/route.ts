@@ -93,7 +93,7 @@ export async function POST(req: Request) {
   if (b.action === "inbound") {
     const r = await inboundLabel(admin, b.job, ps.dpi);
     if (!r) return NextResponse.json({ error: "No job with that number." }, { status: 404 });
-    return NextResponse.json({ ok: true, job: r.job, day: r.day, svg: r.svg });
+    return NextResponse.json({ ok: true, job: r.job, day: r.day, svg: r.svg, zpl: r.zpl });
   }
   if (b.action === "dpi") return NextResponse.json({ dpi: ps.dpi });
   return NextResponse.json({ error: "Print what?" }, { status: 400 });
