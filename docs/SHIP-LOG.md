@@ -1035,3 +1035,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 12:41pm · 1.3.1294 · Nick · Shop memory: DTF Dallas pickup and 5488 card
 - Dec 8 12:45pm · 1.3.1295 · Nick · DraftPunk autopilot: warming steps rise 1°F every 3 hours (a guided free rise, following the beer up), set per step on the recipe's Fermentation
 - Dec 8 1:16pm · 1.3.1296 · Nick · DraftPunk: spunding valve's max PSI on the gear (Nick's Duotight: 15); spund alerts and the recipe's valve setting stay under it
+- Dec 8 1:33pm · 1.3.1297 · Nick · DraftPunk autopilot: a heads-up before a cold crash to keep CO2 on the fermenter (keg on the gas line or the CO2 line), so it can't pull a vacuum

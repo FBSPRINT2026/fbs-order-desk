@@ -58,6 +58,9 @@ export function untilText(s: FermStep) {
   }
 }
 
+/** a step that chills a fermenting beer hard (a cold crash): the beer takes up CO2 as it cools and can suck back */
+const crashing = (from: FermStep, to: FermStep) => to.tempF <= 40 && from.tempF - to.tempF >= 15;
+
 /** the brewer's clock: hour of the day where they are */
 const localHour = (t: number, tz: string) => Number(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(t));
 const clock = (t: number, tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit" }).format(t);
@@ -102,7 +105,7 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
       const old = since.filter((x) => hrs(x.read_at, last.read_at) >= h).pop();
       go = !!old && Math.abs(old.sg - last.sg) <= 0.001; why = `gravity steady at ${sgFmt(last.sg)} for ${h} h`;
     }
-    if (go) { stage += 1; const nx = steps[stage]; advanced = `${step.name} → ${nx.name}: ${why}${nx.psi && nx.psi !== step.psi ? `. Set the spunding valve to ${nx.psi} PSI` : ""}`; }
+    if (go) { stage += 1; const nx = steps[stage]; advanced = `${step.name} → ${nx.name}: ${why}${nx.psi && nx.psi !== step.psi ? `. Set the spunding valve to ${nx.psi} PSI` : ""}${crashing(step, nx) ? ". Keep the keg on the gas line or open the CO2 to the fermenter (about 12 PSI) so it can't pull a vacuum as it chills" : ""}`; }
   }
   const cur = steps[stage];
   // a warming step rises gradually: the first degree right away, then one more every riseHrsPerF hours, and never
@@ -131,6 +134,13 @@ export function decide(r: Recipe, st: AutoState, tilt: Reading[], chamber: Readi
 
   // alarms
   const alarms: Alarm[] = [];
+  // before a cold crash (Nick, Dec 8 2026: his chamber has a CO2 line in so the crash "has CO2 to suck back"): a
+  // heads-up while he's awake, up to 18 hours ahead, to open the CO2 to the fermenter before it starts chilling
+  const nxt = steps[stage + 1];
+  if (cur && nxt && crashing(cur, nxt) && (!cur.until || cur.until === "days")) {
+    const at = new Date(st.stageStart).getTime() + cur.days * 24 * 3600000, hrsTo = advanced ? 0 : (at - now) / 3600000;
+    if (hrsTo > 0 && hrsTo <= 18) alarms.push({ key: `crash-co2-${stage}`, once: true, text: `Cold crash around ${clock(at, opts.tz || "America/Chicago")}: the beer takes up CO2 as it chills to ${nxt.tempF}°F. Leave the purged keg on the gas line (it gives its CO2 back) or open the CO2 line to the fermenter at about 12 PSI before then, so it never pulls a vacuum.` });
+  }
   const beerTol = opts.beerTolF ?? 4, chTol = opts.chamberTolF ?? 5;
   const tl = tilt.slice(-3);
   if (targetF != null && tl.length >= 2 && !advanced) {
