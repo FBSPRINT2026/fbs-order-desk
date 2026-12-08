@@ -246,14 +246,14 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   last_updated still 3:57 AM; pressed again it brought 11 rows, a mobile check deposit among them.
   **Two passes** (Nick, Dec 8: "wake up at 6:30 and refresh, and then come back at like 7 and see has everything
   changed… if you haven't seen any changes to especially the Bank of America account and the Capital One, you should
-  investigate"): the scheduled task "Bank feed early update (6:30)" presses Update and writes what each feed showed to
+  investigate"): weekdays, the scheduled task "Bank feed early update (6:30)" presses Update and writes what each feed showed to
   the recap page's `config/feedcheck`; the 7:00 recap compares, presses again, and investigates (needs_attention,
   reconnect link, when the feed last brought anything) any BofA or Capital One feed that hasn't changed.
   A **mobile check deposit** matches the check payment recorded in the portal (Dec 7 $660.70 = ALL IN DESIGNS #40478).
   **Stax deposits mix ACH and card, customers and days** (Dec 7 $25,187.39 = Dear Heart's 15 ACH of Dec 2 + ILLUSIVE 3
   ACH + Purple Stitch; $6,560.75 = Cowboy Cool + Tiger Blue cards of Dec 4). The **BofA card autopay** shows on both
   feeds (card +, checking −, a day or two apart): record it once as a card payment, match the other side.
-  **Morning bank recap, 7:00 Central every day** (scheduled task "Morning bank recap"; Nick, Dec 7: "here's the morning
+  **Morning bank recap, 7:00 Central, Monday to Friday** (Nick, Dec 8: "this is a Monday through Friday thing"; Monday picks up the weekend) (scheduled task "Morning bank recap"; Nick, Dec 7: "here's the morning
   recap from QuickBooks… the ones you know, so if I have to edit them I can… all in one motion"): presses Update, then
   puts EVERY pending row on the recap page (same page, claude.ai/artifact/A29W8VLQDpHoEQK6iT9b9m): status "known"
   (with its category, editable) or "need" (no history), Stax batches as kind "stax_batch" with payment_ids; posts
