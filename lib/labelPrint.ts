@@ -6,7 +6,36 @@
  */
 
 /** print 4×6 pages: each an SVG's markup, or a picture's address (a data: URL or our own /api address) */
-export function printLabelPages(pages: ({ svg: string } | { src: string })[], title = "Labels", size: { w: string; h: string } = { w: "4in", h: "6in" }): Promise<void> {
+export async function printLabelPages(pages: ({ svg: string } | { src: string })[], title = "Labels", size: { w: string; h: string } = { w: "4in", h: "6in" }): Promise<void> {
+  // every label prints in pure black and white at the Zebra's own dots (Nick, Dec 8 2026: "you've got some grayscale…
+  // it's just all black-and-white"): each drawn label is turned into a 203-dpi picture of black or white dots, so the
+  // printer driver has no grays to dither into fuzzy edges
+  const mono = await Promise.all(pages.map((p) => ("svg" in p ? toDots(p.svg, size).then((src) => (src ? { src } : p)) : Promise.resolve(p))));
+  return framePrint(mono, title, size);
+}
+
+const DPI = 203;
+const inches = (v: string) => { const m = /^([\d.]+)\s*(in|mm|cm)?$/.exec(v.trim()); if (!m) return 0; const n = +m[1]; return m[2] === "mm" ? n / 25.4 : m[2] === "cm" ? n / 2.54 : n; };
+/** an SVG label as a black-and-white picture, one pixel a printer dot; "" when the browser won't draw it (then the SVG prints as is) */
+async function toDots(svg: string, size: { w: string; h: string }): Promise<string> {
+  try {
+    const W = Math.round(inches(size.w) * DPI), H = Math.round(inches(size.h) * DPI);
+    if (!W || !H) return "";
+    const img = new Image();
+    const sized = svg.replace(/<svg\b/, `<svg width="${W}" height="${H}" preserveAspectRatio="xMidYMid meet"`);
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(sized);
+    await img.decode();
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d", { willReadFrequently: true })!;
+    x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H), px = d.data;
+    for (let i = 0; i < px.length; i += 4) { const v = (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000 < 150 ? 0 : 255; px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = 255; }
+    x.putImageData(d, 0, 0);
+    return c.toDataURL("image/png");
+  } catch { return ""; }
+}
+
+function framePrint(pages: ({ svg: string } | { src: string })[], title: string, size: { w: string; h: string }): Promise<void> {
   return new Promise((done, fail) => {
     if (!pages.length) return fail(new Error("Nothing to print."));
     const f = document.createElement("iframe");
@@ -21,7 +50,7 @@ export function printLabelPages(pages: ({ svg: string } | { src: string })[], ti
       html,body{margin:0;padding:0;background:#fff}
       .pg{width:${size.w};height:${size.h};display:flex;align-items:center;justify-content:center;overflow:hidden;page-break-after:always;break-after:page}
       .pg:last-child{page-break-after:auto;break-after:auto}
-      .pg svg,.pg img{width:${size.w};height:${size.h};object-fit:contain;display:block}
+      .pg svg,.pg img{width:${size.w};height:${size.h};object-fit:contain;display:block;image-rendering:pixelated}
     </style></head><body>${pages.map((p) => `<div class="pg">${"svg" in p ? p.svg : `<img src="${esc(p.src)}" alt="">`}</div>`).join("")}</body></html>`);
     d.close();
     const imgs = [...d.images];

@@ -1002,3 +1002,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 7:16am · 1.3.1261 · Nick · Shop memory: bank recap waits until each bank has really updated; check deposits, mixed Stax batches, card autopay both sides
 - Dec 8 7:49am · 1.3.1262 · Nick · Shop memory: bank feed updates in two passes, 6:30 and 7:00, and investigates a bank that didn't change
 - Dec 8 7:52am · 1.3.1263 · Nick · Shop memory: bank recap runs Monday to Friday
+- Dec 8 8:41am · 1.3.1264 · Nick · Inbound labels: customer on top (two lines, never cut off), job name, job # large; no INBOUND bar; wider margin around the QR. Every label printed through the print window is now pure black and white at the Zebra's 203 dpi (no gray edges)

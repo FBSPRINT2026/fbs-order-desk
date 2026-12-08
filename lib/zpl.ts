@@ -88,26 +88,37 @@ export function inboundLabelSvg(j: InboundJob, day: string): string {
   return drawInbound(new Z(1, INBOUND.w, INBOUND.h), j, day).svg();
 }
 // no box numbers (Nick, Dec 7 2026): the label only ties a box to its job, so any number of them can print any time.
-// 3" × 1.5" (Nick, Dec 7: "make customer and job name bigger"): the QR down the left, as big as the height allows; on the
-// right an INBOUND bar with the day, the job #, then the customer and the job name, big, two lines each when they need it.
+// 3" × 1.5" (Nick, Dec 8: "you don't even need that top part… just the number, the customer on two lines, the name
+// underneath"): the QR down the left with a wide margin (a label that sits a little off on the roll still shows all of
+// it); on the right, centred top to bottom, the job #, the customer (two lines when it needs them, never cut off) and the
+// job name under a rule. Line counts are worked out from Arial Bold's real width (about 0.46 × height a letter, squeezed
+// as the Zebra's font is), so a long name takes a second line instead of being clipped at the edge.
 const qrModules = (data: string) => qrSvg(data, 0).modules;
-function drawInbound(z: Z, j: InboundJob, day: string): Z {
-  const W = INBOUND.w, H = INBOUND.h, P = 12, link = jobLink(j.number);
-  const mag = Math.max(3, Math.min(7, Math.floor((H - 2 * P) / qrModules(link)))), qs = qrModules(link) * mag;
-  // printed through the print window, the QR lands where it's drawn (dy = 0, no Zebra offset)
+function drawInbound(z: Z, j: InboundJob, _day: string): Z {
+  const W = INBOUND.w, H = INBOUND.h, P = 20, link = jobLink(j.number);
+  const mods = qrModules(link), mag = Math.max(3, Math.min(7, Math.floor((H - 2 * P) / mods))), qs = mods * mag;
   z.qr(P, Math.round((H - qs) / 2), mag, link, 0);
-  const X = P + qs + 14, TW = W - X - P;
-  z.line(X, P, TW, 40);
-  z.text(X + 8, P + 6, 30, "INBOUND", { w: TW / 2, reverse: true });
-  z.text(X + TW / 2, P + 6, 30, day ? `IN ${day}` : "", { w: TW / 2 - 8, align: "R", reverse: true });
-  z.text(X, P + 50, 56, `#${j.number}`, { w: TW });
-  const two = (s: string, h: number) => plain(s).length * 0.32 * h > TW;
-  const cu = j.customer || "", cl = two(cu, 44) ? 2 : 1;
-  let y = P + 108;
-  z.text(X, y, 44, cu, { w: TW, lines: cl }); y += 46 * cl + 2;
-  z.line(X, y, TW, 3); y += 9;
-  const nm = j.name || "Untitled job", left = Math.floor((H - P + 4 - y) / 36);
-  z.text(X, y, 36, nm, { w: TW, lines: Math.max(1, Math.min(2, left, two(nm, 36) ? 2 : 1)) });
+  const X = P + qs + 16, TW = W - X - P;
+  // how many lines a text takes at a height, by whole words (at most `max`)
+  const linesOf = (t: string, h: number, max: number) => {
+    const per = Math.max(1, Math.floor(TW / (0.46 * h)));
+    let n = 1, cur = 0;
+    for (const w of plain(t).split(/\s+/).filter(Boolean)) {
+      const len = w.length;
+      if (!cur) cur = len; else if (cur + 1 + len <= per) cur += 1 + len; else { n++; cur = len; }
+      while (cur > per) { n++; cur -= per; }
+    }
+    return Math.min(max, n);
+  };
+  const NH = 70, CH = 40, JH = 30;
+  const cu = j.customer || "", nm = j.name || "";
+  const cl = cu ? linesOf(cu, CH, 2) : 0, jl = nm ? linesOf(nm, JH, 2) : 0;
+  const tall = cl * CH * 1.05 + (jl ? 4 + jl * JH * 1.05 : 0) + 14 + NH;
+  let y = Math.max(P - 4, Math.round((H - tall) / 2));
+  if (cl) { z.text(X, y, CH, cu, { w: TW, lines: cl }); y += Math.round(cl * CH * 1.05); }
+  if (jl) { y += 4; z.text(X, y, JH, nm, { w: TW, lines: jl }); y += Math.round(jl * JH * 1.05); }
+  z.line(X, y + 4, TW, 3); y += 14;
+  z.text(X, y, NH, `#${j.number}`, { w: TW });
   return z;
 }
 

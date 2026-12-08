@@ -308,7 +308,7 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   DST Finder, Schedule, Receiving / Issue Center, Fulfillment, Outbound / Shipping Center, Payroll Center, Time Clock,
   crew phones (/crew, /j/<n>), customer portal.
 
-- **Inbound labels** (Nick, Dec 7 2026; "inbound", never "box labels"): Receiving → Shipments pane on the right → "Inbound labels" on a truck's heading (S&S, SanMar, Customer shipments) lists that truck's jobs, or "Print inbound labels" at the top for any job. 3" × 1.5": QR, INBOUND bar with the day, job #, customer (big), job name. **No box numbers and nothing tracked** (Nick: "I don't like how it adds a box each time"): type how many, Print; printing again just prints more of the same label (`lib/inboundBoxes.ts`, `components/InboundLabels.tsx`). Prints through the print window on the receiving Zebra (192.168.50.113, already installed there).
+- **Inbound labels** (Nick, Dec 7 2026; "inbound", never "box labels"): Receiving → Shipments pane on the right → "Inbound labels" on a truck's heading (S&S, SanMar, Customer shipments) lists that truck's jobs, or "Print inbound labels" at the top for any job. 3" × 1.5": QR, customer on top (2 lines), job name, job # large at the bottom; printed pure black and white. **No box numbers and nothing tracked** (Nick: "I don't like how it adds a box each time"): type how many, Print; printing again just prints more of the same label (`lib/inboundBoxes.ts`, `components/InboundLabels.tsx`). Prints through the print window on the receiving Zebra (192.168.50.113, already installed there).
 
 ## 9. Open items (as of Dec 4 2026)
 
