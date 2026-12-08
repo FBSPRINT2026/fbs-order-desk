@@ -239,7 +239,15 @@ account's prices, the same as being logged in. For schools, budget picks only (n
     COGS; computers and computer gear → Office Expenses; phone cases / screen protectors → Office Supplies.
   First day posted Dec 7: 16 rows on Capital One.
   **Hit Update first** (Nick, Dec 7: "hitting that update button brings in the transactions for the day"):
-  bank_feed_sync for all four banks, wait until done, then review.
+  bank_feed_sync for all four banks, wait until done, then review. **Wait until each bank has really updated** (Nick, Dec 8:
+  "you'll see the account spinning and it won't stop spinning until it's updated… you did it too quick"): "done" or 0
+  rows isn't proof. A bank is updated only when its feeds' last_updated moves past the time Update was pressed; if not,
+  wait a few minutes and press Update for that bank again (up to 30 min). Dec 8: BofA said "done, 0 rows" at 7:00 with
+  last_updated still 3:57 AM; pressed again it brought 11 rows, a mobile check deposit among them.
+  A **mobile check deposit** matches the check payment recorded in the portal (Dec 7 $660.70 = ALL IN DESIGNS #40478).
+  **Stax deposits mix ACH and card, customers and days** (Dec 7 $25,187.39 = Dear Heart's 15 ACH of Dec 2 + ILLUSIVE 3
+  ACH + Purple Stitch; $6,560.75 = Cowboy Cool + Tiger Blue cards of Dec 4). The **BofA card autopay** shows on both
+  feeds (card +, checking −, a day or two apart): record it once as a card payment, match the other side.
   **Morning bank recap, 7:00 Central every day** (scheduled task "Morning bank recap"; Nick, Dec 7: "here's the morning
   recap from QuickBooks… the ones you know, so if I have to edit them I can… all in one motion"): presses Update, then
   puts EVERY pending row on the recap page (same page, claude.ai/artifact/A29W8VLQDpHoEQK6iT9b9m): status "known"
