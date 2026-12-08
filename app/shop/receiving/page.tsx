@@ -1,5 +1,6 @@
 "use client";
 import IssueCenter from "@/components/IssueCenter";
+import FindAJob from "@/components/FindAJob";
 import Link from "next/link";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -26,7 +27,7 @@ import { useUrlSearch } from "@/lib/useUrlSearch";
 type O = { id: string; number: number; nickname: string; status: string; due_date: string | null; production_date: string | null; qty: number; customer_id: string | null; price_type: string | null };
 type BO = { id: string; order_id: string; supplier: string; supplier_order: string; status: string; expected_date: string | null; total: number | null; placed_via: string; created_at: string; received_at: string | null; note: string };
 type BS = { id: string; order_id: string; blank_order_id: string | null; carrier: string; tracking: string; boxes: number | null; pcs: number | null; note: string; eta: string | null; track_status: string; track_detail: string; est_delivery: string | null; delivered_at: string | null };
-type View = "dash" | "issues" | "today" | "goods" | "resolve" | "settings";
+type View = "dash" | "issues" | "find" | "today" | "goods" | "resolve" | "settings";
 /** Shipments → Arriving & tracking: which carrier (or SanMar, by supplier) (Nov 19, Nick, A+) */
 type ViaPick = "all" | "ss" | "ups" | "fedex" | "sanmar" | "freight" | "other";
 const VIA_CHIPS: [ViaPick, string][] = [["all", "All"], ["ss", "S&S truck"], ["ups", "UPS"], ["fedex", "FedEx"], ["sanmar", "SanMar"], ["freight", "Freight"], ["other", "Other"]];
@@ -178,6 +179,7 @@ export default function GoodsReceiving() {
   const [view, setViewState] = useState<View>("dash");
   // open issues, on the Issue Center button (counted by the center itself once opened; first from the issues list)
   const [issueN, setIssueN] = useState(0), [issuePick, setIssuePick] = useState("");
+  const [findN, setFindN] = useState(0);
   const [countN, setCountN] = useState<number | null>(null);
   // a phone gets the Counting tool's own phone view, with Shipments and Issues as its bottom tabs
   const [phone, setPhone] = useState(false);
@@ -219,7 +221,7 @@ export default function GoodsReceiving() {
   useEffect(() => { const sp = new URLSearchParams(window.location.search), v = sp.get("view");
     // a link to one issue (?issue=<id>) opens the Issue Center at it
     if (sp.get("issue")) { setIssuePick(sp.get("issue")!); setViewState("issues"); return; }
-    if (v === "issues" || v === "today" || v === "goods" || v === "resolve" || v === "settings") setViewState(v);
+    if (v === "issues" || v === "find" || v === "today" || v === "goods" || v === "resolve" || v === "settings") setViewState(v);
     // the old Shipments tabs' links open Goods on the same goods
     else if (v === "fbs" || v === "customer" || v === "ignored") { setViewState("goods"); if (v === "ignored") setGPick("ignored"); else setGSide(v); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -345,18 +347,19 @@ export default function GoodsReceiving() {
         <section className="panel rv2-l">
           <div className="rv2-h">
             <div className="rv2-sw" role="tablist" aria-label="Counting or Issue Center">
-              <button type="button" role="tab" aria-selected={view !== "issues"} className={view !== "issues" ? "on" : ""} onClick={() => setView("dash")}>Counting{countN !== null && <em>{countN}</em>}</button>
+              <button type="button" role="tab" aria-selected={view === "dash"} className={view === "dash" ? "on" : ""} onClick={() => setView("dash")}>Counting{countN !== null && <em>{countN}</em>}</button>
               <button type="button" role="tab" aria-selected={view === "issues"} className={view === "issues" ? "on" : ""} onClick={() => setView("issues")}>Issue Center{issueN ? <em className="bad">{issueN}</em> : null}</button>
+              <button type="button" role="tab" aria-selected={view === "find"} className={view === "find" ? "on" : ""} onClick={() => setView("find")}>Find a job{findN ? <em>{findN}</em> : null}</button>
             </div>
-            <span className="rv2-d">{view === "issues" ? "Short, damaged or wrong goods · tell them, fix it" : "Jobs to count in · today first"}</span>
+            <span className="rv2-d">{view === "issues" ? "Short, damaged or wrong goods · tell them, fix it" : view === "find" ? "Where the goods should be · from email, suppliers and the portal" : "Jobs to count in · today first"}</span>
           </div>
-          <div className="rv2-b">{view === "issues" ? issuesEl : <ReceivingDash onCount={setCountN} />}</div>
+          <div className="rv2-b">{view === "issues" ? issuesEl : view === "find" ? <FindAJob onCount={setFindN} /> : <ReceivingDash onCount={setCountN} />}</div>
         </section>
         {shipEl}
       </div>
     </>
   );
-  const twoPaneView = view === "dash" || view === "issues";
+  const twoPaneView = view === "dash" || view === "issues" || view === "find";
   if ((!data || !v) && twoPaneView) return (
     <>
       {twoPane(<ShipmentsPane rows={[]} localDay={dayHere} truckAt={truckAt} onTruck={() => setTruck(true)} onLink={() => {}} loading phone={phone} />)}

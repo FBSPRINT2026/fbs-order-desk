@@ -411,3 +411,22 @@ export async function ssOtherPhotos(styleID: number, color: string): Promise<{ l
   return ([["On a model, back", p.colorOnModelBackImage], ["On a model, side", p.colorOnModelSideImage], ["On a model, front", p.colorOnModelFrontImage], ["Side", p.colorSideImage || p.colorDirectSideImage]] as [string, string | undefined][])
     .filter(([, s]) => !!s).map(([label, s]) => ({ label, path: big(s) }));
 }
+
+/**
+ * An S&S order on our account, looked up live by its order number or our PO (Find a job, Dec 8 2026): where it is and its
+ * tracking. S&S answers /v2/orders/{order # or PO}; anything it doesn't know comes back empty.
+ */
+export type SSOrderLook = { orderNumber: string; po: string; status: string; shipDate: string; warehouse: string; tracking: string[]; boxes: number };
+export async function ssOrderLook(id: string): Promise<SSOrderLook[]> {
+  if (!ssConfigured() || !id.trim()) return [];
+  try {
+    const rows = await ssGet<Record<string, unknown>[] | Record<string, unknown>>(`/orders/${encodeURIComponent(id.trim())}?lines=false&Boxes=true`);
+    const list = Array.isArray(rows) ? rows : [rows];
+    return list.filter(Boolean).slice(0, 6).map((r) => {
+      const s = (k: string) => String(r[k] ?? "");
+      const boxes = Array.isArray(r.boxes) ? (r.boxes as Record<string, unknown>[]) : [];
+      const tr = [s("trackingNumber"), ...boxes.map((b) => String(b.trackingNumber ?? ""))].filter(Boolean);
+      return { orderNumber: s("orderNumber"), po: s("poNumber"), status: s("orderStatus") || s("status"), shipDate: s("shipDate").slice(0, 10), warehouse: s("warehouseAbbr"), tracking: [...new Set(tr)], boxes: boxes.length };
+    });
+  } catch { return []; }
+}

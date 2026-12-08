@@ -249,7 +249,11 @@ async function makePdf(pieces: Piece[], arts: Record<string, HTMLImageElement>, 
   for (const i of new Set(p.rects.map((r) => r.piece))) {
     const pc = pieces[i];
     // the version at 300 dpi of its print size, its knocked-out colors taken out
-    const img = arts[pc.logo.id], bx = boxFor(pc.ver), ow = Math.max(1, Math.round(pc.wIn * DPI)), oh = Math.max(1, Math.round(pc.hIn * DPI));
+    // never more pixels than the art has (Dec 8 2026, #50227: 160-dpi art blown up to 300 dpi made a 30 MB file of
+    // nothing sharper): art smaller than 300 dpi at its print size goes in at its own pixels, placed at full size
+    const img = arts[pc.logo.id], bx = boxFor(pc.ver);
+    const own = Math.min(1, ((img?.naturalWidth || 0) * Math.max(0.01, bx[2] - bx[0])) / Math.max(1, pc.wIn * DPI)) || 1;
+    const ow = Math.max(1, Math.round(pc.wIn * DPI * own)), oh = Math.max(1, Math.round(pc.hIn * DPI * own));
     const fw = Math.max(1, Math.round(ow / Math.max(0.01, bx[2] - bx[0]))), fh = Math.max(1, Math.round(oh / Math.max(0.01, bx[3] - bx[1])));
     const full = knocked(img, pc.ver.knock, fw, fh);
     const c = document.createElement("canvas"); c.width = ow; c.height = oh;
