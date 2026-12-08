@@ -340,6 +340,13 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **Films never cut art; print sizes are never held at a spot's max** (Nick, Dec 8 2026: "we should never do things like
+  cut off film… we have to remove that whole logic"). #50280's films lost the bottom ½" and #50227 ROULETTES' films lost
+  the bottom of the CA (13" × 10.88" instead of 12.4" × 16.5"): the Separation Studio measured the ink on the old picture
+  of the art and laid it on the new frame. Fixed (1.3.1300): it only measures in the frame its picture shows, and before
+  any film it separates the whole art again and refuses films that would leave any of it off. In the Mockup Creator a
+  spot's max is only "suggested"; the press's largest is about 13.25" × 18.5" (less on small and youth sizes): past it
+  warns, never shrinks.
 - **Dec 8 (Amanda, #50307, said several times): threads and colorways come from the customer's production document
   (cart / PO / mockup), not from past orders.** Look at each garment's logo on it; when garment colors differ, set the
   print's threads for one and a thread/color change for the other so every thumbnail shows what's sewn. Arning stacked
