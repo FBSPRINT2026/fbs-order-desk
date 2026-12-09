@@ -1060,3 +1060,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 6:23pm · 1.3.1321 · Amanda · Shop memory: Amanda's Outlook signature is FBS Portal
 - Dec 8 6:23pm · 1.3.1322 · Nick · Shop memory: the email signatures (the right files, each person's lines, how the portal keeps them, Outlook rules) so Amanda's sessions use them instead of rebuilding
 - Dec 8 6:24pm · 1.3.1323 · Nick · Shop memory: signatures in Outlook differ by computer (Nick's cloud: paste; Amanda's: the signature file), in line with Amanda's note
+- Dec 8 6:25pm · 1.3.1324 · Nick · Shop memory: the signature size problem (pictures are exactly the size they show; never the -2x files)

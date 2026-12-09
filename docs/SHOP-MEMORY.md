@@ -118,6 +118,12 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   - Amanda McCoy, FBS Print (**no title**: Nick's call) · 972-487-7858 *102 | Mobile 817-657-4216 · amanda@fbsprint.com | fbsprint.com
   - Claudia Garcia, Client Services, FBS Print · 972-487-7858 *104 | Mobile 945-264-4730 · claudia@fbsprint.com | fbsprint.com
   - FBS Print Shipping, Shipping & Receiving · 972-487-7858 · shipping@fbsprint.com | fbsprint.com · 811 Alpha Dr., Suite 343, Richardson, TX 75081
+  **The size problem (Nick, Nov 11; 1.3.376): the logo and banner showed huge** in replies and forwards, because
+  Outlook and Gmail drop the width/height tags when an email is replied to and the pictures then show at their real
+  pixel size. Fix: the pictures ARE the size they show: `fbs-logo-sig.png` is exactly 52px tall and
+  `fbs-portal-banner.png` exactly 480×48, so nothing can blow them up. **Never use the `-2x` files**
+  (`fbs-logo-sig-2x.png`, `fbs-portal-banner-2x.png`) in a signature, and never swap in a bigger or "sharper" logo:
+  that brings the huge pictures back. If a signature looks blown up, check its img src first.
   **What the portal sends with:** `mail_accounts.signature_html` for each mailbox, set from those files (Dec 1–2), with
   `signature_at` set so the automatic "read the signature from Sent Items" pass (lib/mail/signature.ts, `detectSignature`,
   only when `signature_at` is empty) never replaces it. To fix one: copy the file's table into `signature_html` and set
