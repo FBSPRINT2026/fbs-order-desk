@@ -1057,6 +1057,25 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     for (const c of cards) if (c.slot && c.day < today && c.slot.status === "scheduled" && !c.slot.started_at && !c.slot.hold_id) m.set(c.job.key + ":" + c.need.type, c.slot);
     return m;
   }, [cards, today]);
+  /**
+   * A person moved or took off a job a customer's weekly run booked (Dec 9 2026, Nick: #50213 Junk.com "should not be part
+   * of the weekly run, it's a different art… it keeps moving it"): the job is out of the weekly run for good
+   * (orders.flags.notInRun), so lib/weeklyRun.ts never pulls it back. Their move is the shop teaching it.
+   */
+  async function outOfRun(slotIds: (string | null | undefined)[]) {
+    const ids = slotIds.filter(Boolean) as string[];
+    if (!ids.length) return;
+    const sb = createClient();
+    const { data } = await sb.from("production_slots").select("id, order_id, source").in("id", ids).eq("source", "weekly_run");
+    const rows = (data || []) as { id: string; order_id: string | null }[];
+    if (!rows.length) return;
+    await sb.from("production_slots").update({ source: "manual" }).in("id", rows.map((r) => r.id));
+    for (const oid of [...new Set(rows.map((r) => r.order_id).filter(Boolean) as string[])]) {
+      const { data: o } = await sb.from("orders").select("flags").eq("id", oid).maybeSingle();
+      const flags = (o?.flags && typeof o.flags === "object" ? o.flags : {}) as Record<string, unknown>;
+      if (!flags.notInRun) await sb.from("orders").update({ flags: { ...flags, notInRun: { by: me.name || me.email, at: new Date().toISOString() } } }).eq("id", oid);
+    }
+  }
   /** a missed booking of this job's kind of work goes away once it's booked again (after the new booking is saved) */
   async function dropMissed(keys: { job: Job; type: string }[]) {
     const ids = keys.map((k) => missed.get(k.job.key + ":" + k.type)?.id).filter(Boolean) as string[];
@@ -1164,6 +1183,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     const minutes = estimate(s, need, machine).minutes;
     const sb = createClient();
     const pos = cards.filter((c) => c.machine.id === machine.id && c.day === d).length;
+    if (slot && (slot.machine !== machine.id || slot.day !== d)) await outOfRun([slot.id]);
     const r = slot
       ? await sb.from("production_slots").update({ machine: machine.id, day: d, minutes, start_min: startMin, position: pos, updated_at: new Date().toISOString() }).eq("id", slot.id)
       : await sb.from("production_slots").insert({ ...ownerCols(job), machine: machine.id, day: d, minutes, start_min: startMin, position: pos, kind: need.type, label: need.label, source, locations: locsFor(job, need) });
@@ -1295,6 +1315,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   async function unbookMany(cs: Card[]) {
     const ids = [...new Set(cs.filter((c) => c.slot && c.slot.status === "scheduled").map((c) => c.slot!.id))];
     if (!ids.length) { setMsg("Started jobs stay on the calendar."); return; }
+    await outOfRun(ids);
     const r = await createClient().from("production_slots").delete().in("id", ids);
     setMsg(r.error ? r.error.message : `${ids.length === 1 ? "Moved back" : `${ids.length} jobs moved back`} to Ready To Schedule.`);
     load();
@@ -1381,6 +1402,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
       const c = cards.find((x) => x.slot?.id === sl.id);
       if (h.created_by) await addTask({ owner: h.created_by, title: `#${c?.job.number || ""} ${h.customer}: its held press spot was given away`, notes: `Bumped by ${me.name || me.email}${h.details_due ? ` (details were due ${h.details_due})` : ""}. Hold the spot again from the quote when the details are in.`, area: "customer" }).catch(() => null);
     }
+    await outOfRun([sl.id]);
     await sb.from("production_slots").delete().eq("id", sl.id); setOpen(null); load();
   }
 
@@ -2065,6 +2087,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     let id = c.card?.slot?.id || (await openSlotOf(job, need, locsFor(job, need))) || undefined;
     const minutes = estimate(s, need, mach).minutes;
     if (id) {
+      if (c.card?.slot && (c.card.slot.machine !== mach.id || c.card.slot.day !== d)) await outOfRun([id]);
       const r = await sb.from("production_slots").update({ machine: mach.id, day: d, minutes, start_min: notBefore(d, null), position: idx, updated_at: new Date().toISOString() }).eq("id", id);
       if (r.error) { setMsg(r.error.message); return; }
     } else {
@@ -2307,6 +2330,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     const sb = createClient(), when = Math.round(min / 15) * 15;
     const pos = at(mach, d).filter((x) => x.part === 1 && x.start < when && x.c.key !== dr.card?.key).length;
     const have = dr.card?.slot?.id || (await openSlotOf(job, need));
+    if (have && dr.card?.slot && (dr.card.slot.machine !== mach.id || dr.card.slot.day !== d)) await outOfRun([have]);
     const r = have
       ? await sb.from("production_slots").update({ machine: mach.id, day: d, start_min: when, position: pos, locked: "spot", updated_at: new Date().toISOString() }).eq("id", have)
       : await sb.from("production_slots").insert({ ...ownerCols(job), machine: mach.id, day: d, minutes: dr.card?.minutes || estimate(s, need, mach).minutes, start_min: when, position: pos, kind: need.type, label: need.label, source: "manual", locked: "spot", locations: locsFor(job, need) });

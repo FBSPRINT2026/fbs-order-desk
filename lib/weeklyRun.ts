@@ -20,7 +20,7 @@ import type { Group, Order } from "@/lib/pricing";
  * the same job twice and goes. Run by the hourly goods pass and whenever the schedule opens.
  */
 type Train = { id: string; customer_id: string; name: string; when_words: string | null; defaults: TrainingDefaults | null };
-type SlotRow = { id: string; machine: string; day: string; status: string; started_at: string | null; locations: string[] | null; issue_id: string | null; locked: string | null; position: number | null };
+type SlotRow = { id: string; machine: string; day: string; source?: string | null; status: string; started_at: string | null; locations: string[] | null; issue_id: string | null; locked: string | null; position: number | null };
 
 const shopToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
 const addDay = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -47,9 +47,11 @@ async function keep(admin: SupabaseClient, out: { booked: number; moved: number;
   for (const t of runs) {
     const run = t.defaults!.run!, m = s.machines.find((x) => x.id === run.press);
     if (!m) { out.errors.push(`${t.name}: its press isn't on the schedule any more`); continue; }
-    const { data: os } = await admin.from("orders").select("id, number, nickname, po_number, status, production_date, groups, lines")
+    const { data: os } = await admin.from("orders").select("id, number, nickname, po_number, status, production_date, groups, lines, flags")
       .eq("customer_id", t.customer_id).eq("type", "invoice").in("status", ["approved", "production"]).is("discarded_at", null).is("declined_at", null).order("number");
-    const mine = ((os || []) as (Pick<Order, "groups" | "lines" | "number" | "nickname"> & { id: string; po_number: string | null; production_date: string | null })[])
+    const mine = ((os || []) as (Pick<Order, "groups" | "lines" | "number" | "nickname"> & { id: string; po_number: string | null; production_date: string | null; flags?: { notInRun?: unknown } | null })[])
+      // a person moved it off the run or took it off the schedule (Dec 9 2026, #50213 Junk.com): never pulled back
+      .filter((o) => !o.flags?.notInRun)
       .filter((o) => !trainingWords(t.when_words || "").length || trainingSaid({ when_words: t.when_words || "" }, `${o.nickname || ""} ${o.po_number || ""}`));
     // a run already started (or done) that day isn't joined after the fact: the next week's (Nick, Nov 19 2026: a PO left
     // unchecked at the end of the run moves to next week's run, and must not come back to today's)
@@ -64,10 +66,10 @@ async function keep(admin: SupabaseClient, out: { booked: number; moved: number;
       if (!need) continue;
       let day = runDayFrom(o.production_date && o.production_date > today ? o.production_date : today, run.day);
       for (let i = 0; i < 8 && started.has(day); i++) day = runDayFrom(addDay(day, 1), run.day);
-      const { data: sl } = await admin.from("production_slots").select("id, machine, day, status, started_at, locations, issue_id, locked, position").eq("order_id", o.id);
+      const { data: sl } = await admin.from("production_slots").select("id, machine, day, source, status, started_at, locations, issue_id, locked, position").eq("order_id", o.id);
       const ours = ((sl || []) as SlotRow[]).filter((x) => typeOf(x.machine) === m.type && !x.issue_id);
-      // started, printed or split by hand: the floor has it
-      if (ours.some((x) => x.status !== "scheduled" || x.started_at || (x.locations || []).length)) continue;
+      // started, printed or split by hand: the floor has it; so is a booking a person placed or moved (source isn't the run)
+      if (ours.some((x) => x.status !== "scheduled" || x.started_at || (x.locations || []).length || (x.source && x.source !== "weekly_run"))) continue;
       pos++;
       const [keep, ...extra] = ours.sort((a, b) => a.day.localeCompare(b.day));
       if (extra.length) { const r = await admin.from("production_slots").delete().in("id", extra.map((x) => x.id)); if (r.error) out.errors.push(r.error.message); else out.removed += extra.length; }
