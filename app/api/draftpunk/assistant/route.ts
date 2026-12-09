@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { calcRecipe, r1 } from "@/lib/draftpunk/calc";
 import { entryScore, type Sheet } from "@/lib/draftpunk/judging";
 import { asProposal, PROPOSAL_SCHEMA, type Proposal } from "@/lib/draftpunk/proposal";
+import { knowledgeFor } from "@/lib/draftpunk/knowledge";
 import { getBrewer } from "@/lib/draftpunk/server";
 import { styleById, STYLES } from "@/lib/draftpunk/styles";
 import { styleTarget, type Point } from "@/lib/draftpunk/targets";
@@ -31,7 +32,12 @@ How you work:
 - For competition beers aim gravity at the upper part of the style's range unless the style rewards restraint; say why.
 - Base advice on what wins: BJCP guidelines, published NHC winning recipes and well-known award-winning approaches, and above all the brewer's own results given to you (their scores and judges' comments). When you lean on general knowledge rather than their data, it's fine; don't invent specific competition results, people or quotes.
 - Grain bills by percent of the grist (adding to 100). Hops: bittering ounces are scaled to the IBU target by the app, so get the schedule and proportions right.
-- When you change a recipe, change only what the reasons call for and list each change.`;
+- When you change a recipe, change only what the reasons call for and list each change.
+The club's library comes with each question, and it is how you work:
+- <knowledge> files are the club's brewing knowledge base, from their own books and trusted sources (Jamil Zainasheff's Brewing Classic Styles and Mr Malty, Gordon Strong, Brew Like a Monk, the Water book, Braukaiser, Bru'n Water). "recipe-formulation" is the master: follow its method (their own winner first, targets with BU:GU, the references side by side, round grain percents, why for each choice, yeast and fermentation as part of the recipe, water from RO with gypsum/CaCl2 first, competition faults).
+- <reference> recipes are on file for the style (NHC winners, Zymurgy, Brewing Classic Styles): name them and compare against them.
+- Never say there's nothing to reference when the library has the style; start from what's there and name the source for each choice (e.g. "Jamil's Munich Madness uses…", "Braukaiser's Hochkurz…"). Where sources disagree, say so and pick.
+- The library's notes are the club's; don't quote long passages back, use them.`;
 
 export async function POST(req: NextRequest) {
   const me = await getBrewer();
@@ -154,7 +160,26 @@ async function styleContext(admin: ReturnType<typeof createAdminClient>, userId:
   const t = styleTarget(style, goal, points);
   const theirs = (recs || []).map((r) => { const p = asProposal(r.data as Recipe); return `- ${r.name} (${r.status}): OG ${p.og}, ${p.ibu} IBU, BU:GU ${r1(p.ibu / Math.max(1, (p.og - 1) * 1000), 2)}; ${p.ferms.slice(0, 5).map((f) => `${f.pct}% ${f.name}`).join(", ")}; yeast ${p.yeasts.map((y) => y.name).join(", ")}`; }).join("\n");
   const best = (bfe || []).map((b) => `${b.kind}: ${JSON.stringify((b.data as { proposal?: Proposal }).proposal || {})}`).join("\n");
+  const [kb, refs] = await Promise.all([knowledgeFor(admin, style.id), refsFor(admin, style.id)]);
   return `\nStyle ${style.id} ${style.name} (BJCP 2021): OG ${style.og.join("–")}, FG ${style.fg.join("–")}, IBU ${style.ibu.join("–")}, SRM ${style.srm.join("–")}, ABV ${style.abv.join("–")}%.
 Target for a ${goal} beer: BU:GU ${r1(t.buGu, 2)} (sweet spot ${r1(t.band[0], 2)}–${r1(t.band[1], 2)}, ${t.from === "learned" ? `learned from ${t.n} of their scored or dialed-in beers` : "from the guide's middle"}), OG ${t.og[0].toFixed(3)}–${t.og[1].toFixed(3)}.
-${theirs ? `Their recipes in this style:\n${theirs}\n` : ""}${best ? `The club's best-ever recipes for this style:\n${best}\n` : ""}`;
+${theirs ? `Their recipes in this style:\n${theirs}\n` : ""}${best ? `The club's best-ever recipes for this style:\n${best}\n` : ""}${refs}${kb}`;
+}
+
+type RefRow = { collection: string; year: number | null; name: string; medal: string | null; data: Recipe & { award?: Record<string, unknown>; notes?: string } };
+/** the reference recipes on file for a style (Recipe database: NHC winners, Zymurgy, Brewing Classic Styles), short */
+async function refsFor(admin: ReturnType<typeof createAdminClient>, styleId: string) {
+  const { data } = await admin.from("dp_refs").select("collection, year, name, medal, data").eq("style_id", styleId).limit(20);
+  if (!data?.length) return "";
+  return (data as RefRow[]).map((r) => {
+    const d = r.data, a = d.award || {};
+    const total = (d.ferms || []).reduce((t, f) => t + (Number(f.lb) || 0), 0) || 1;
+    const grist = (d.ferms || []).map((f) => `${Math.round((Number(f.lb) / total) * 200) / 2}% ${f.name}`).join(", ");
+    const hops = (d.hops || []).map((h) => `${h.name} ${h.oz} oz ${h.use === "boil" ? `@${h.min}` : h.use}`).join(", ");
+    const yeast = (d.yeasts || []).map((y) => `${y.lab || ""} ${y.code || ""} ${y.name}`.trim()).join(" / ");
+    const mash = (d.mash?.steps || []).map((m) => `${m.tempF}°F ${m.min} min`).join(" → ");
+    const ferm = (d.ferment || []).map((x) => `${x.name} ${x.tempF}°F ${x.days} d`).join("; ");
+    const stats = [a.og && `OG ${a.og}`, a.fg && `FG ${a.fg}`, a.ibu && `${a.ibu} IBU`, a.srm && `${a.srm} SRM`, a.abv && `${a.abv}%`].filter(Boolean).join(", ");
+    return `<reference source="${r.collection}${r.year ? ` ${r.year}` : ""}" name="${r.name}"${r.medal ? ` medal="${r.medal}"` : ""}${a.brewer ? ` brewer="${a.brewer}"` : ""}>\n${stats}\nGrist: ${grist}\nHops: ${hops}\nYeast: ${yeast}\nMash: ${mash}\nFerment: ${ferm}${d.notes ? `\nNotes: ${d.notes}` : ""}\n</reference>`;
+  }).join("\n") + "\n";
 }
