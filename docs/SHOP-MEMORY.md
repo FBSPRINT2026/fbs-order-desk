@@ -108,6 +108,26 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   **Nichole Kirk — Dear Heart Designs**; **Kenna Davidson — theMcKennagroup**; **Tiffany Burris — Logotology**;
   **Mari Kawamura — The--Bar**; **Tera Murphy — Aubrey ISD**; **Jordan Hertzog — 33 iNK**.
 
+- **Email signatures: the one right version, don't rebuild them** (Nick, Dec 8 2026: "Amanda's portal can't seem to get it
+  right"). The finished signatures are files in the repo; copy them, never redraw one from memory or from an old email:
+  `public/brand/email/signature-nick.html`, `signature-amanda.html`, `signature-claudia.html`, `signature-shipping.html`
+  (live at portal.fbsprint.com/brand/email/signature-<name>.html). Each is: the 52px FBS logo
+  (`/brand/email/fbs-logo-sig.png`, fixed size), three lines, then the one-picture banner "Check out our new FBS Customer
+  Portal · Log in" (`/brand/email/fbs-portal-banner.png`, 480×48) linking to portal.fbsprint.com/login?next=/portal.
+  - Nick McCoy, Owner, FBS Print · 972-487-7858 *101 | Mobile 817-657-6266 · nicholas@fbsprint.com | fbsprint.com
+  - Amanda McCoy, FBS Print (**no title**: Nick's call) · 972-487-7858 *102 | Mobile 817-657-4216 · amanda@fbsprint.com | fbsprint.com
+  - Claudia Garcia, Client Services, FBS Print · 972-487-7858 *104 | Mobile 945-264-4730 · claudia@fbsprint.com | fbsprint.com
+  - FBS Print Shipping, Shipping & Receiving · 972-487-7858 · shipping@fbsprint.com | fbsprint.com · 811 Alpha Dr., Suite 343, Richardson, TX 75081
+  **What the portal sends with:** `mail_accounts.signature_html` for each mailbox, set from those files (Dec 1–2), with
+  `signature_at` set so the automatic "read the signature from Sent Items" pass (lib/mail/signature.ts, `detectSignature`,
+  only when `signature_at` is empty) never replaces it. To fix one: copy the file's table into `signature_html` and set
+  `signature_at`; never clear `signature_at` (that lets an old Outlook signature come back from Sent Items).
+  **In Outlook** (classic, Microsoft 365 cloud signatures): open the person's page, Ctrl+A, Ctrl+C, paste into File →
+  Options → Mail → Signatures. Files dropped in %APPDATA%\Microsoft\Signatures are ignored. Outlook rules, or it breaks:
+  one table with no tables inside it, a font-family on every span and link, paragraphs margin:0in 0in .0001pt (not
+  margin:0), an exact height on the top row, the banner a picture (not table cells, which Outlook stretches). The Gmail
+  iPhone app shows a gap above the banner from Outlook's own code: Nick chose to keep it (Nov 6).
+
 ## 4. Biggest customers (Jun 2025 – Dec 2026, invoices)
 
 Brandegroup (AU, retail, ~$829k, 35 jobs) · Cedar Promos (wholesale, 1,462 jobs) · Dear Heart Designs (wholesale) ·
@@ -354,7 +374,6 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Armstrong embroidery $3.25 vs $3.75 (Nick's call).
 - Velvet Hammer flyers (10,000) — waiting on Sharon's art.
 - #50300 (Illusive CRUSH): only 7 of 13 Comfort Colors 3023CL arrived — count before printing.
-- Nick's Outlook signatures (Nick / Amanda / Claudia) — he said they were wrong; not resolved.
 - Mockup sizing on boxy/women's/long-body styles (prints too small and high) — "not now".
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
