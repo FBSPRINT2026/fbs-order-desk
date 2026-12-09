@@ -122,8 +122,10 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   `signature_at` set so the automatic "read the signature from Sent Items" pass (lib/mail/signature.ts, `detectSignature`,
   only when `signature_at` is empty) never replaces it. To fix one: copy the file's table into `signature_html` and set
   `signature_at`; never clear `signature_at` (that lets an old Outlook signature come back from Sent Items).
-  **In Outlook** (classic, Microsoft 365 cloud signatures): open the person's page, Ctrl+A, Ctrl+C, paste into File →
-  Options → Mail → Signatures. Files dropped in %APPDATA%\Microsoft\Signatures are ignored. Outlook rules, or it breaks:
+  **In Outlook** it's different per computer. Nick's (classic, Microsoft 365 cloud signatures): open his page, Ctrl+A,
+  Ctrl+C, paste into File → Options → Mail → Signatures; files dropped in %APPDATA%\Microsoft\Signatures are ignored.
+  Amanda's (am-ai-pc) is the opposite: its signature is the file "FBS Portal (amanda@fbsprint.com).htm" in that folder
+  with its `_files` pictures (her note under People, Dec 8); pasting drops the pictures there. Outlook rules, or it breaks:
   one table with no tables inside it, a font-family on every span and link, paragraphs margin:0in 0in .0001pt (not
   margin:0), an exact height on the top row, the banner a picture (not table cells, which Outlook stretches). The Gmail
   iPhone app shows a gap above the banner from Outlook's own code: Nick chose to keep it (Nov 6).
