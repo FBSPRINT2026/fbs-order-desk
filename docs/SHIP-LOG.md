@@ -1062,3 +1062,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 6:24pm · 1.3.1323 · Nick · Shop memory: signatures in Outlook differ by computer (Nick's cloud: paste; Amanda's: the signature file), in line with Amanda's note
 - Dec 8 6:25pm · 1.3.1324 · Nick · Shop memory: the signature size problem (pictures are exactly the size they show; never the -2x files)
 - Dec 8 6:26pm · 1.3.1325 · Amanda · Shop memory: read and write it before and after every task (Amanda, Dec 8)
+- Dec 8 6:27pm · 1.3.1326 · Amanda · Shop memory: am-ai-pc's Dropbox path, connected to Claude's file tools
