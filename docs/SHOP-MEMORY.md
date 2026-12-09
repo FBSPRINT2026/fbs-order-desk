@@ -76,6 +76,13 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   do was open chrome… remember you have full computer access there"). Amazon is blocked for the browser tools. On it: never use "open app" on Outlook when
   it's already running (each call opens another Outlook window); click the one on the taskbar. Clipboard write is
   granted (long text pastes through it). DTF Dallas checkout is Amanda's Shop Pay, local pickup.
+  **Amanda's is am-ai-pc ("AMAIPC")** (set up Dec 8 2026 evening: "this is your AI workshop… you have full control here
+  to be Amanda's assistant… this never sleeps… you can do things like make proofs or mockups"): Windows, an ultrawide
+  screen, Chrome (Claude extension, portal signed in; on Dec 8 it was the only Chrome connected, "Browser 1", deviceId
+  688d9ace-832a-45bc-a530-a1db558739b2), Outlook classic (amanda@fbsprint.com), Illustrator 2027, Photoshop 2027,
+  Acrobat, Creative Cloud, Word, Excel, Dropbox. **Amanda's sessions work on am-ai-pc, Nick's on nm-ai-pc**; go by the
+  deviceId, never the other person's computer. On Dec 8 Dropbox was installed but not running and there was no Dropbox
+  folder on the PC yet (it needs signing in and syncing; whoever owns the account does that, not Claude).
 
 **Outside people who come up**
 - **Jake Istnick — Ice Bro Promos LLC** (QuickBooks vendor 22309): gets **commission on Arcis heat-press
