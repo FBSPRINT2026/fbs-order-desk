@@ -309,6 +309,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   the recap page's `config/feedcheck`; the 7:00 recap compares, presses again, and investigates (needs_attention,
   reconnect link, when the feed last brought anything) any BofA or Capital One feed that hasn't changed.
   A **mobile check deposit** matches the check payment recorded in the portal (Dec 7 $660.70 = ALL IN DESIGNS #40478).
+  **A Zelle from a customer** that pays an open invoice gets recorded in the portal first (Receive a Payment's Venmo /
+  Zelle, method "Zelle", on that order), then the deposit is matched to that payment in Undeposited Funds, never matched
+  straight to the QuickBooks invoice (Nick, Dec 9: Angie Keen $340.44 #40473, Robert Quesada $404.90 #50046).
+  **A Zelle to Jose Moreno** with no note is a check advance against Friday's paycheck → Repayment:Check Advance (140),
+  payee Jose R. Moreno (Nick, Dec 9: $2,326.50).
   **Stax deposits mix ACH and card, customers and days** (Dec 7 $25,187.39 = Dear Heart's 15 ACH of Dec 2 + ILLUSIVE 3
   ACH + Purple Stitch; $6,560.75 = Cowboy Cool + Tiger Blue cards of Dec 4). The **BofA card autopay** shows on both
   feeds (card +, checking −, a day or two apart): record it once as a card payment, match the other side.
