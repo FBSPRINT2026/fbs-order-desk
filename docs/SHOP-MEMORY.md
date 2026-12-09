@@ -14,6 +14,10 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
 - **Be the assistant who remembers.** Nick counts on Claude to know the programs, pricing and how the site is built
   the way he does. Before quoting, invoicing or building: look it up (this file, the customer's Programs page, their
   order training, past invoices). "Have you lost your memory?" means Claude skipped this step.
+- **Read and write this file constantly** (Amanda, Dec 8 2026: "you need to be reading and writing the memory file
+  constantly"). Before each task: `git pull` and read the parts that touch it (the customer, the tool, the computer), not
+  just at the start of a session; the other person's Claude may have added something an hour ago. After each correction,
+  setup or new fact: write it here right then and ship it, before moving on.
 - **Use the site like a human first.** When asked to make an order, invoice, payment or change, do it in the portal
   the way staff would (Chrome, the built-in tools, the right order type). Don't build new features to do a one-off
   ("you have access to the computer… just make the order like a human, don't need to build it into the site", Dec 4).
