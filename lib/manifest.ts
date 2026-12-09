@@ -780,6 +780,17 @@ export async function applyGroup(admin: SupabaseClient, supplier: string, g: Gro
   }
 }
 
+/**
+ * Supplier customers whose shipments come on our manifest but aren't ours (a neighbor at our address the supplier mixes
+ * up with us). app_keys "manifest_not_ours": [{ supplier?, name, account?, why?, by, at }]. Matched by account number
+ * when there is one, else by name.
+ */
+export type NotOurs = { supplier?: string; name: string; account?: string; why?: string; by?: string; at?: string };
+export async function notOurs(admin: SupabaseClient): Promise<NotOurs[]> {
+  const { data } = await admin.from("app_keys").select("value").eq("name", "manifest_not_ours").maybeSingle();
+  return Array.isArray(data?.value) ? (data!.value as NotOurs[]) : [];
+}
+
 /** Save a manifest's lines (skipping ones we already have), then match and apply every shipment we can. */
 export async function importManifest(admin: SupabaseClient, supplier: string, lines: ManifestLine[], fileName: string,
   /** a vendor's shipping email (lib/portalInbox.ts): its customer, and the job when the email names it ("FBS #50090") */
@@ -794,8 +805,16 @@ export async function importManifest(admin: SupabaseClient, supplier: string, li
     if (!groups.has(key)) groups.set(key, { key, supplier, customer_name: l.customer_name, customer_account: l.customer_account, customer_po: l.customer_po, supplier_order: l.supplier_order, lines: [] });
     groups.get(key)!.lines.push(l);
   }
-  const out = { lines: lines.length, new: fresh.length, shipments: groups.size, matched: 0, blanks: 0, suggested: 0, unmatched: 0 };
+  const out = { lines: lines.length, new: fresh.length, shipments: groups.size, matched: 0, blanks: 0, suggested: 0, unmatched: 0, notOurs: 0 };
+  const others = await notOurs(admin);
   for (const g of groups.values()) {
+    // another business at our address (Dec 9, Nick: Betelgeuse is our neighbor at 811 Alpha; S&S lists their shipments
+    // on our manifest): kept, set aside as ignored, never matched, tracked or shown as ours
+    const other = others.find((x) => (!x.supplier || x.supplier === supplier) && (x.account ? x.account === g.customer_account : norm(x.name) === norm(g.customer_name)));
+    if (other) {
+      await admin.from("supplier_manifest_lines").update({ kind: "ignored", match_how: `not ours: ${other.name} (${other.why || "another business at our address"})` }).in("id", g.lines.map((l) => (l as { id: string }).id));
+      out.notOurs++; continue;
+    }
     if (opts.orderId) { await applyGroup(admin, supplier, g, opts.orderId, "goods", opts.how || "named in the email"); out.matched++; continue; }
     if (isUs(g.customer_name)) {
       const m = await matchBlanks(admin, g).catch(() => null);

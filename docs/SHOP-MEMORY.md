@@ -354,6 +354,16 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   (fbs-home-pc), copy each piece → Mockup Creator → Helper → **Paste From Illustrator** → Full Front / Full Back.
   **Match their mockups' size and placement visually**, set the inks to the PMS on their sheet (pasting picks a stock
   ink — change it). Goods usually come from S&S/SanMar already delivered; count them.
+- **S&S manifests (Nick, Dec 9 2026):** S&S emails the "Contract Network Decorator Manifest" each morning for the day
+  before's shipments (to receiving@, nicholas@ and our S&S rep; shipping@ gets it and the hourly import reads it).
+  To see **every client's S&S order inbound to us, shipped or not**, log in to ssactivewear.com on nm-ai-pc Chrome
+  (saved login) → My Account → **Contract Decorator Network Summary** (`/myaccount/freightadvantage`): customer, S&S
+  order, warehouse, PO, ship date, status, tracking, and a **Resend Manifest Email** button. Use it before saying a
+  manifest is wrong (Dec 9: the 12/7 and 12/8 files were short because S&S shipped little, not a fault). It also shows
+  a client's orders they didn't email us about (Dear Heart's Great Day, Count and Shep Blue tees on Dec 9).
+- **Not our shipments:** **Betelgeuse Global LLC** is our neighbor at 811 Alpha; S&S lists their goods on our manifest.
+  They're on the "not ours" list (`app_keys.manifest_not_ours`), so the import sets them aside as ignored. Add any
+  other neighbor the same way (POST `/api/goods/manifest` `{ notOurs: { name, account? } }`), never by hand per line.
 - **Files from Dropbox / filepicker** to Nick's computer: the **Portal Quick Drop** Dropbox folder syncs; the cloud
   workspace can't download from Dropbox or filepicker directly.
 - **Emails:** the portal mirrors mailboxes (`mail_cache`); an email's activity id opens Create order at

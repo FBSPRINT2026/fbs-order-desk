@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readXlsx } from "@/lib/xlsx";
-import { applyGroup, importManifest, linkByHand, markReceived, openOrdersFor, receiveFreight, receiveTruck, searchManifests, truckPending, parseManifest, printavoGoods, rememberAccount, resolvePending, saveGoodsLesson, unlinkLines, mixedBoxes, unmatchedGroups, type ManifestLine, type Waiting } from "@/lib/manifest";
+import { applyGroup, importManifest, notOurs, linkByHand, markReceived, openOrdersFor, receiveFreight, receiveTruck, searchManifests, truckPending, parseManifest, printavoGoods, rememberAccount, resolvePending, saveGoodsLesson, unlinkLines, mixedBoxes, unmatchedGroups, type ManifestLine, type Waiting } from "@/lib/manifest";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -121,6 +121,20 @@ export async function POST(req: Request) {
         return NextResponse.json({ lines: ls.map((l) => ({ ...l, job: job.get(l.archived_order_id || l.order_id || "") || null })), mixed: [...mix.values()] });
       }
       if (b.retry) return NextResponse.json({ ok: true, ...(await resolvePending(admin, Date.now() + 45000)) });
+      // { notOurs: { supplier, name, account } }: this supplier customer is never ours (a neighbor at our address); its
+      // shipments now and from now on are set aside as ignored
+      if (b.notOurs && typeof b.notOurs.name === "string") {
+        const n = b.notOurs as { supplier?: string; name: string; account?: string; why?: string };
+        const list = await notOurs(admin);
+        const v = await staff();
+        const by = String(v?.email || "staff");
+        if (!list.some((x) => x.name === n.name && (x.account || "") === (n.account || ""))) list.push({ supplier: n.supplier || "", name: n.name, account: n.account || "", why: n.why || "another business at our address", by, at: new Date().toISOString() });
+        await admin.from("app_keys").upsert({ name: "manifest_not_ours", value: list }, { onConflict: "name" });
+        let q = admin.from("supplier_manifest_lines").update({ kind: "ignored", match_how: `not ours: ${n.name}` }).is("order_id", null);
+        q = n.account ? q.eq("customer_account", n.account) : q.eq("customer_name", n.name);
+        await (n.supplier ? q.eq("supplier", n.supplier) : q);
+        return NextResponse.json({ ok: true, list });
+      }
       if (Array.isArray(b.ignore)) { await admin.from("supplier_manifest_lines").update({ kind: "ignored", match_how: "ignored by staff" }).in("id", b.ignore); return NextResponse.json({ ok: true }); }
       const a = b.assign as { lineIds: string[]; orderId: string; kind: "goods" | "blanks" };
       if (!a?.lineIds?.length || !a.orderId) return NextResponse.json({ error: "Pick an order." }, { status: 400 });
