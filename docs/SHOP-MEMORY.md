@@ -96,7 +96,8 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   file tools: Dropbox, Documents, OneDrive (its Desktop/Pictures), Downloads, Outlook's Signatures folder.
   am-ai-pc stays signed in (Amanda, Dec 9: "set windows to never log out"): screen off, sleep and hibernate Never
   (plugged in); Sign-in options → "If you've been away… sign in again?" Never (Windows asks for her PIN to change it;
-  she types it); Dynamic lock off. Check which computer the chat is linked to first: on Dec 9 it was briefly
+  she types it); Dynamic lock off. A dummy monitor (HDMI) dongle was ordered Dec 9, arriving that night, so the desktop keeps
+  one fixed size when nobody's monitor is on it (Amanda: "so you won't have an issue with resizing the desktop"). Check which computer the chat is linked to first: on Dec 9 it was briefly
   linked to Amanda's laptop **amanda-yoga16** instead; never change her laptop's settings for am-ai-pc's.
   **Outlook asks "Sign in" over and over** (Microsoft box: "This username may be incorrect", Dec 8 on am-ai-pc): our mail
   is Intermedia hosted Exchange, not Microsoft 365, so that box can never work; mail stays connected. Fix: two

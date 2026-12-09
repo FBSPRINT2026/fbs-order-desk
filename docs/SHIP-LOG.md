@@ -1073,3 +1073,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 9 1:57pm · 1.3.1335 · Nick · Goods: a read-only look at the shipping mailbox's supplier emails and every sheet in each manifest file (/api/goods/manifest-inspect), to find what S&S sent that didn't come in
 - Dec 9 2:11pm · 1.3.1336 · Nick · Goods: a 'not ours' list for supplier manifests — another business at our address (Betelgeuse, our neighbor at 811 Alpha) is set aside as ignored on import, now and going forward; staff can add one with { notOurs } on /api/goods/manifest. Shop memory: S&S Contract Decorator Network Summary
 - Dec 9 2:20pm · 1.3.1337 · Amanda · Shop memory: am-ai-pc never signs out; check the linked computer first
+- Dec 9 2:21pm · 1.3.1338 · Amanda · Shop memory: am-ai-pc dummy monitor dongle
