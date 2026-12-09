@@ -494,6 +494,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   "same print"), Run Together. Every piece then prices at the combined break (5 + 8 + 37 = 50 pcs: embroidery $12.25 →
   $8.00 each), each keeps its own invoice and PO, and the schedule books them as one run. Open each linked order once so
   its saved total updates. Done in the portal, not the database.
+- **Personalization with a title** (Amanda, Dec 9, #50312): added on the order page with Add personalization, one per
+  piece. The text reads top line first: the line she gives first goes in Name, the second in Title ("DIRECTOR OF FINE
+  ARTS / Joseph Figarelli": title in caps on top, name in upper and lower case under it, exactly as she typed). Where it
+  goes and its thread go in Location ("Left Chest, under the logo · White thread (Madeira 1801 Super White)"); the
+  personalization has no thread field. Thread: white on dark garments, black on a white one. $6.00 a name wholesale.
 - **Barcode sheets → 3" × 1" Zebra labels** (Amanda, Dec 9: "something that I have to do constantly"). She uploads a
   letter-size PDF of barcodes (e.g. "Highest Neck Barcodes FBS": 3 across × 4 down, each cell 2.83" × 1" with the item,
   the SKU and a Code 128 number). Make one 3" × 1" PDF per barcode named by its SKU, plus one PDF with all of them, by
