@@ -1068,3 +1068,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 9 7:59am · 1.3.1330 · Nick · DraftPunk assistant reads the club's library: the reference recipes on file for the style (NHC, Zymurgy, BCS) and the brewing knowledge base (Recipe formulation master + process, water, yeast, hops, style files; dp_knowledge, migration 382); never says there's nothing to reference
 - Dec 9 8:02am · 1.3.1331 · Nick · Shop memory: customer Zelles recorded in the portal first; Zelle to Jose = check advance
 - Dec 9 8:03am · 1.3.1332 · Nick · Shop memory: recap page renamed Daily Transactions, grouped by day
+- Dec 9 10:03am · 1.3.1333 · Amanda · Shop memory: barcode sheets into 3x1 Zebra labels (Amanda, Dec 9)

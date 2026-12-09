@@ -463,6 +463,12 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   like Super White: the thumbnail and threads then match the cart mockup.
 - **Dec 7 (Amanda, #40415): read every page of a PO** (page 3 had 5 more garments) and check the piece total against
   the supplier's confirmation.
+- **Barcode sheets → 3" × 1" Zebra labels** (Amanda, Dec 9: "something that I have to do constantly"). She uploads a
+  letter-size PDF of barcodes (e.g. "Highest Neck Barcodes FBS": 3 across × 4 down, each cell 2.83" × 1" with the item,
+  the SKU and a Code 128 number). Make one 3" × 1" PDF per barcode named by its SKU, plus one PDF with all of them, by
+  cutting each cell out of the PDF at full size (vector, never redrawn or scaled, so the bars stay exact), and check
+  every label by reading its barcode at the Zebra's 203 dpi against the number printed under it. A portal tool for it
+  was offered (drop the PDF in, print the labels on the shop Zebra), not built yet.
 - Dec 8 (Amanda, #50292): **an underbase can print without being charged**: in the print's Screens line, with
   Underbase ticked, tick **Don't charge** (`Imprint.underbaseFree`): it still prints (work order, separations), but the
   price per piece counts only the art's colors and its screen isn't charged.
