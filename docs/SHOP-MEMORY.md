@@ -85,6 +85,12 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   files may not all be there yet; check its folder before saying a file is missing). Its Dropbox (in File Explorer's left pane) holds: Amanda Backup Folder, FBS
   Embroidery Folder, FBS Film Folder, FILM DIRECT TO PRINT, FILM PRINTED ARCHIVE, Nick Backup Folder, Portal backups,
   Portal Quick Drop. Some folders are online-only (cloud icon): opening a file downloads it first.
+  **Outlook asks "Sign in" over and over** (Microsoft box: "This username may be incorrect", Dec 8 on am-ai-pc): our mail
+  is Intermedia hosted Exchange, not Microsoft 365, so that box can never work; mail stays connected. Fix: two
+  HKCU registry DWORDs = 1, `Software\Microsoft\Office\16.0\Outlook\AutoDiscover\ExcludeExplicitO365Endpoint` and
+  `Software\Microsoft\Office\16.0\Common\Identity\DisableAADWAM`, then restart Outlook (the regular Intermedia
+  password if asked). The file `Outlook-Intermedia-sign-in-fix.reg` (in am-ai-pc's Downloads) sets both on a double-click;
+  Claude can't type in Registry Editor, so a person runs it.
 
 **Outside people who come up**
 - **Jake Istnick — Ice Bro Promos LLC** (QuickBooks vendor 22309): gets **commission on Arcis heat-press
