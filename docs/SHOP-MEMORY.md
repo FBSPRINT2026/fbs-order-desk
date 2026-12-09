@@ -81,8 +81,8 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   screen, Chrome (Claude extension, portal signed in; on Dec 8 it was the only Chrome connected, "Browser 1", deviceId
   688d9ace-832a-45bc-a530-a1db558739b2), Outlook classic (amanda@fbsprint.com), Illustrator 2027, Photoshop 2027,
   Acrobat, Creative Cloud, Word, Excel, Dropbox. **Amanda's sessions work on am-ai-pc, Nick's on nm-ai-pc**; go by the
-  deviceId, never the other person's computer. On Dec 8 Dropbox was installed but not running and there was no Dropbox
-  folder on the PC yet (it needs signing in and syncing; whoever owns the account does that, not Claude).
+  deviceId, never the other person's computer. Dropbox is signed in (it was still doing its first sync on Dec 8 evening, so
+  files may not all be there yet; check its folder before saying a file is missing).
 
 **Outside people who come up**
 - **Jake Istnick — Ice Bro Promos LLC** (QuickBooks vendor 22309): gets **commission on Arcis heat-press
