@@ -498,6 +498,10 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   without it the order page shows "No mockup yet" and hides them (fixed on #50329, #50332, #50341). Midway's logo is
   one color, Super White: a white garment on a Midway cart (#50343 DG20 White) needs the cart picture or Amanda's word
   before it's approved.
+- **A location change shows on every printed page** (Amanda, Dec 9, #50121: the Perth Essential Quarter-Zip sews the
+  logo on the Left Sleeve, everything else Left Chest): set it on the order as a location change on the print (one
+  logo, one file), never a second print. The quote says each garment's own spot, the proof "Left Chest + Left Sleeve"
+  with which garments go where, the work order an amber LOCATION CHANGE flag and both spots in its headings (1.3.1346).
 - **Separate POs with the same logo = Run together** (Amanda, Dec 9, theMcKennagroup GISD Fine Arts #50312 / #50313 /
   #50315, 120126A/B/C): on one order's Job details tick "Run together with other orders", tick the others (the list marks
   "same print"), Run Together. Every piece then prices at the combined break (5 + 8 + 37 = 50 pcs: embroidery $12.25 →
