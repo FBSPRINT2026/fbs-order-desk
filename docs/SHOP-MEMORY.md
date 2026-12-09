@@ -82,7 +82,9 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   688d9ace-832a-45bc-a530-a1db558739b2), Outlook classic (amanda@fbsprint.com), Illustrator 2027, Photoshop 2027,
   Acrobat, Creative Cloud, Word, Excel, Dropbox. **Amanda's sessions work on am-ai-pc, Nick's on nm-ai-pc**; go by the
   deviceId, never the other person's computer. Dropbox is signed in (it was still doing its first sync on Dec 8 evening, so
-  files may not all be there yet; check its folder before saying a file is missing).
+  files may not all be there yet; check its folder before saying a file is missing). Its Dropbox (in File Explorer's left pane) holds: Amanda Backup Folder, FBS
+  Embroidery Folder, FBS Film Folder, FILM DIRECT TO PRINT, FILM PRINTED ARCHIVE, Nick Backup Folder, Portal backups,
+  Portal Quick Drop. Some folders are online-only (cloud icon): opening a file downloads it first.
 
 **Outside people who come up**
 - **Jake Istnick — Ice Bro Promos LLC** (QuickBooks vendor 22309): gets **commission on Arcis heat-press

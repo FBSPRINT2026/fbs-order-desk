@@ -1055,3 +1055,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 5:19pm · 1.3.1316 · Nick · DraftPunk: recipe page laid out like the dashboard (name on top, buttons in a box under it, right panel level with it); fermenters two by two on the dashboard
 - Dec 8 6:12pm · 1.3.1317 · Amanda · Shop memory: Amanda's Claude computer is am-ai-pc
 - Dec 8 6:12pm · 1.3.1318 · Amanda · Shop memory: am-ai-pc's Dropbox is signed in, first sync running
+- Dec 8 6:12pm · 1.3.1319 · Amanda · Shop memory: am-ai-pc's Dropbox folders
