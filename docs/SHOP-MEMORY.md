@@ -89,6 +89,11 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   files may not all be there yet; check its folder before saying a file is missing). Its Dropbox is `C:\Users\amand\Dropbox` (connected to Claude's file tools Dec 8, so files can be read, copied in and saved there directly; Downloads too) and holds: Amanda Backup Folder, FBS
   Embroidery Folder, FBS Film Folder, FILM DIRECT TO PRINT, FILM PRINTED ARCHIVE, Nick Backup Folder, Portal backups,
   Portal Quick Drop. Some folders are online-only (cloud icon): opening a file downloads it first.
+  What Claude has on am-ai-pc (granted Dec 8; app grants lapse after a while, so ask again with one request for all):
+  full control of Illustrator, Photoshop, Acrobat (+ Distiller), Creative Cloud, Outlook, Word, Excel, PowerPoint,
+  OneNote, Dropbox, Notepad, Paint, Snipping Tool, Calculator, clipboard read/write; Chrome through the Claude extension
+  (the screen view of Chrome is look-only); File Explorer and Registry Editor click-only (no typing). Folders for the
+  file tools: Dropbox, Documents, OneDrive (its Desktop/Pictures), Downloads, Outlook's Signatures folder.
   **Outlook asks "Sign in" over and over** (Microsoft box: "This username may be incorrect", Dec 8 on am-ai-pc): our mail
   is Intermedia hosted Exchange, not Microsoft 365, so that box can never work; mail stays connected. Fix: two
   HKCU registry DWORDs = 1, `Software\Microsoft\Office\16.0\Outlook\AutoDiscover\ExcludeExplicitO365Endpoint` and
