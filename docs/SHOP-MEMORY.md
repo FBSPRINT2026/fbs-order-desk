@@ -478,6 +478,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   like Super White: the thumbnail and threads then match the cart mockup.
 - **Dec 7 (Amanda, #40415): read every page of a PO** (page 3 had 5 more garments) and check the piece total against
   the supplier's confirmation.
+- **Separate POs with the same logo = Run together** (Amanda, Dec 9, theMcKennagroup GISD Fine Arts #50312 / #50313 /
+  #50315, 120126A/B/C): on one order's Job details tick "Run together with other orders", tick the others (the list marks
+  "same print"), Run Together. Every piece then prices at the combined break (5 + 8 + 37 = 50 pcs: embroidery $12.25 →
+  $8.00 each), each keeps its own invoice and PO, and the schedule books them as one run. Open each linked order once so
+  its saved total updates. Done in the portal, not the database.
 - **Barcode sheets → 3" × 1" Zebra labels** (Amanda, Dec 9: "something that I have to do constantly"). She uploads a
   letter-size PDF of barcodes (e.g. "Highest Neck Barcodes FBS": 3 across × 4 down, each cell 2.83" × 1" with the item,
   the SKU and a Code 128 number). Make one 3" × 1" PDF per barcode named by its SKU, plus one PDF with all of them, by

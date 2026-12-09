@@ -1075,3 +1075,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 9 2:20pm · 1.3.1337 · Amanda · Shop memory: am-ai-pc never signs out; check the linked computer first
 - Dec 9 2:21pm · 1.3.1338 · Amanda · Shop memory: am-ai-pc dummy monitor dongle
 - Dec 9 2:42pm · 1.3.1339 · Nick · Schedule: a job a person moves off a customer's weekly run (or takes off the schedule) is out of that run for good (orders.flags.notInRun) and the weekly run never moves it back; bookings placed or moved by hand are left alone (#50213 Junk.com kept being pulled into All My Sons' Tuesday run)
+- Dec 9 3:00pm · 1.3.1340 · Amanda · Shop memory: separate POs with the same logo run together (Amanda, Dec 9)
