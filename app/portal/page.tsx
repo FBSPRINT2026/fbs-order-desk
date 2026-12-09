@@ -222,7 +222,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
   const programExtras = (() => {
     if (!program) return [] as { name: string; price: number }[];
     const ex = { ...(program.rate_card?.extraPrices || {}) } as Record<string, number>;
-    const named = finishingList(ctx.settings, priceList(ctx.settings, "wholesale"));
+    const named = finishingList(ctx.settings, priceList(ctx.settings, "wholesale", ctx.customers[0]?.id));
     return Object.entries(ex).filter(([, v]) => +v > 0).map(([id, v]) => ({ name: (named.find((f) => f.id === id)?.name || id).replace(/\s*\(embroidery\)\s*/i, ""), price: +v }));
   })();
   const programImages: Record<string, string> = {};
@@ -497,7 +497,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
             messagesPanel={<PortalMessages initial={hubMsgs} orders={hubOrders} projects={projects.map((p) => ({ id: p.id, name: p.name, href: `/portal/projects/${p.id}${qs}` }))} shopName={ctx.settings.shop.name} as={ctx.preview?.id} canAct={!ctx.preview} start={startConvo} />}
             orders={aOrders} payments={payments} moreOrders={moreOld ? portalOlderOrders.bind(null, as || "") : undefined} designs={designs} designUrls={designUrls} logoShirts={logoShirts} logoLooks={logoLooks} mockups={mockups} messages={messages}
             attention={attention} homeTop={<StartPanel compact preview={!!ctx.preview} mockupHref={`/portal/mockup${qs}`} />} hrefBase="/portal/orders/" hrefQuery={qs} canAct={!ctx.preview}
-            onSend={customerGeneralMessage} onStar={starMyDesign} usedIds={usedIds} onDelete={deleteDesign} onArchive={archiveDesign} onStarMockup={starMyMockup} onArchiveMockup={archiveMyMockup} drafts={drafts} onDiscardDraft={discardRequest} settingsHref={`/portal/settings${qs}`} pricingPanel={seesPriceList(ctx.customers) ? <PortalPricing pl={priceList(ctx.settings, "wholesale")} company={ctx.customers[0]?.company || ctx.customers[0]?.name || ""} phone={ctx.settings.shop.phone || ""} msgHref={msgLink(null)} /> : undefined}
+            onSend={customerGeneralMessage} onStar={starMyDesign} usedIds={usedIds} onDelete={deleteDesign} onArchive={archiveDesign} onStarMockup={starMyMockup} onArchiveMockup={archiveMyMockup} drafts={drafts} onDiscardDraft={discardRequest} settingsHref={`/portal/settings${qs}`} pricingPanel={seesPriceList(ctx.customers) ? <PortalPricing pl={priceList(ctx.settings, "wholesale", ctx.customers[0]?.id)} company={ctx.customers[0]?.company || ctx.customers[0]?.name || ""} phone={ctx.settings.shop.phone || ""} msgHref={msgLink(null)} /> : undefined}
             terms={PAY_TERMS[acct?.payment_terms || "receipt"]}
             payCfg={{ ...ctx.settings.pay, staxToken: (process.env.STAX_WEB_PAYMENTS_TOKEN || "").trim(), depositPct: ctx.settings.depositPct, receiptEmail: ctx.preview ? "" : acct?.email || ctx.email }} />
         )}

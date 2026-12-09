@@ -439,9 +439,9 @@ export function persOf(l: Pick<GLine, "pers" | "persList" | "sizes" | "id">): Pe
   return [{ id: `${l.id}-p`, text: l.pers, size: z, qty: Object.values(l.sizes || {}).reduce((a: number, n) => a + (+(n || 0)), 0) || 1 }];
 }
 /** the personalization price on a piece: the price list's own (embroidery extras), else the contract list's, else $5 */
-export function persEach(s: Settings, type: PriceType = "retail"): number {
+export function persEach(s: Settings, type: PriceType = "retail", customerId?: string | null): number {
   const find = (pl: PriceList) => [...(pl.embExtras || []), ...(pl.finishing || [])].find((f) => /personali[sz]/i.test(`${f.id} ${f.name}`));
-  const f = find(priceList(s, type)) || find(s.wholesale);
+  const f = find(priceList(s, type, customerId)) || find(s.wholesale);
   return f && !isNaN(+f.price) ? +f.price : 5;
 }
 /** Garments that share the same imprints. Quantity breaks use the group total. */
@@ -761,7 +761,15 @@ export type PriceList = {
   rosterName?: number; rosterDigit?: number;
   /** the price sheet's own notes (spoilage, rush, digitizing ranges…), shown with the list */
   contractNotes?: string;
+  /** no screen charge on a print of up to maxColors colors run on qty pieces or more (Phenomenal's sheet: "Screen Fees
+   *  Waived on Orders 1000+ with 4 or less colors"; Nick, Dec 9 2026) */
+  freeScreens?: { qty: number; maxColors: number } | null;
 };
+/** a customer's own price list (Nick, Dec 9 2026: "Phenomenal gets their own pricing"): their whole sheet, used in place of
+ *  the shop's list of the same kind (retail or wholesale) on every order of theirs, wherever a price is worked out
+ *  (priceList with the order's customer_id). Kept in settings.data.customerLists by customer id; edited on the customer's
+ *  page (Price list). */
+export type CustomerList = { name: string; type: PriceType; list: PriceList; /** where it came from ("Phenomenal pricing sheet v1.3") */ source?: string; by?: string; at?: string };
 /** non-standard flat garments (embroidery specialty items), from the garment's name */
 // "knit" alone is no specialty item: it's the fabric of most polos and many shirts ("Jersey Knit Sport Shirt", "Flat Knit
 // Polo"; Nov 20 2026, #50171's Gildan 8800 polos got the $1 hat/bag add-on). A knit cap or beanie is caught by "cap",
@@ -827,6 +835,8 @@ export type Settings = PriceList & {
   /** online payments: card fee % (credit card only), and where to send Zelle / Venmo */
   pay: { cardFeePct: number; zelle: string; venmo: string };
   wholesale: PriceList;
+  /** customers with their own price list, by customer id (CustomerList) */
+  customerLists?: Record<string, CustomerList>;
   finishing: Finishing[];
   /** Follow-up rules and the (optional) AI assistant. */
   assistant: AssistantSettings;
@@ -1014,8 +1024,15 @@ export function supplierSizeUp(gm: { size_costs?: Record<string, number> | null;
   const has = Object.keys(up).length > 0;
   return { sizeUp: has ? up : undefined, sizeUpMarkup: has ? (s?.sizeUpMarkup ?? DEFAULT_SETTINGS.sizeUpMarkup ?? 1) : undefined };
 }
-export function priceList(s: Settings, type: PriceType = "retail") {
-  const pl: PriceList = type === "wholesale" ? s.wholesale : s;
+/** a customer's own price list of this kind, when they have one */
+export const ownList = (s: Pick<Settings, "customerLists">, customerId: string | null | undefined, type: PriceType = "wholesale"): CustomerList | null => {
+  const c = customerId ? s.customerLists?.[customerId] : null;
+  return c && (c.type || "wholesale") === type && c.list ? c : null;
+};
+/** the list an order is priced on: the customer's own (ownList) over the shop's retail or wholesale list */
+export function priceList(s: Settings, type: PriceType = "retail", customerId?: string | null) {
+  const own = ownList(s, customerId, type);
+  const pl: PriceList = own ? { ...(type === "wholesale" ? s.wholesale : s), ...own.list } : type === "wholesale" ? s.wholesale : s;
   return { ...pl, markup: s.markup, useGarment: type !== "wholesale", retailBase: type === "wholesale" ? undefined : { ...DEFAULT_SETTINGS.retailBase!, ...(s.retailBase || {}) } };
 }
 /**
@@ -1246,7 +1263,8 @@ function imprintPrice(d: Imprint, ti: number, s: PriceList, light = false, dtgLi
     const row = (light && s.screenLight ? s.screenLight : s.screen)[ti] || [];
     const n = Math.min(row.length || 6, k);
     const dtg = s.dtg ? num((dtgLight && s.dtgLight ? s.dtgLight : s.dtg)[ti]) : 0;
-    const fee = screenFeeOf(s, !!(d.remake ?? x.remake), x.screenFee);
+    const free = !!s.freeScreens && num(x.q) >= num(s.freeScreens.qty) && k0 <= num(s.freeScreens.maxColors);
+    const fee = free ? 0 : screenFeeOf(s, !!(d.remake ?? x.remake), x.screenFee);
     return { each: num(row[n - 1]), setup: Math.min(sc.chg, 15) * num(fee), inkFee, dtg, full: false, under, screens: sc.n, chgScreens: sc.chg, custom: k > (row.length || 99) };
   }
   if (d.method === "embroidery") {
@@ -1331,8 +1349,8 @@ export const PRESS_MAX = { w: 13.25, h: 18.5 };
 export const SIZE_LIMIT_IN = 30;
 export const SAMPLE_DEFAULT: SampleRule = { each: 40, screens: "free", pms: "charge", extras: "charge" };
 
-export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type?: PriceType; order_type?: Order["order_type"]; sample?: SampleRule | null }, s: Settings, /** the order's screens charged in earlier groups (calcOrder) */ seen?: SeenScreens) {
-  const pl = priceList(s, o.price_type || "retail");
+export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type?: PriceType; order_type?: Order["order_type"]; sample?: SampleRule | null; customer_id?: string | null }, s: Settings, /** the order's screens charged in earlier groups (calcOrder) */ seen?: SeenScreens) {
+  const pl = priceList(s, o.price_type || "retail", o.customer_id);
   // a screen print's color changes, worked out from the print itself every time, never a count saved earlier (Nov 9,
   // Nick, #40496: a group's front charged 2 color changes for 1; its saved count was left from a garment color that had
   // moved to another group): the inks it changes on this group's own garment colors (Imprint.inkBy; a change saved for
@@ -1456,7 +1474,7 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
   const inkExtra = imps.filter((d) => d.method === "screen" && (g.specialtyInk ? !!pl.specialtyInk?.length : specialInkOf(d))).length * specialInkEach(pl, ti);
   // embroidery on a specialty item (fleece, hats, bags…): an add-on per embroidered location
   const embSpecial = (l: GLine) => (pl.embSpecialty?.length && isSpecialtyItem(l) ? imps.filter((d) => d.method === "embroidery").length * num(pl.embSpecialty[Math.min(eti, pl.embSpecialty.length - 1)]) : 0);
-  const persRate = (g.lines || []).some((l) => l.pers || l.persList?.length) ? persEach(s, o.price_type || "retail") : 0;
+  const persRate = (g.lines || []).some((l) => l.pers || l.persList?.length) ? persEach(s, o.price_type || "retail", o.customer_id) : 0;
   // personalizations: each name its own charge, on top of its line (not in the line's price each)
   const persItems: { lineId: string; text: string; size: Size | ""; qty: number; unit: number; amount: number; /** a charge that isn't a personalization (names & numbers): its own name */ label?: string }[] = (g.lines || []).filter((l) => !l.shopUse).flatMap((l) => persOf(l).map((e) => ({ lineId: l.id, text: e.text, size: e.size, qty: num(e.qty) || 1, unit: e.price != null ? num(e.price) : persRate, amount: r2((num(e.qty) || 1) * (e.price != null ? num(e.price) : persRate)) })));
   // names & numbers: each shirt's name and number digits, charged on the line its size is on (a size the order doesn't
@@ -1650,7 +1668,7 @@ export function setupWords(c: { groups: { setupItems?: { kind: string }[] }[]; d
 
 export type RunCtx = { /** the same print's pieces on the run's other orders, by `${method}:${design}:${size}` */ qty: Record<string, number>; /** screens made for an earlier order in the run: screen key → its number */ paid: Record<string, number>; /** the other orders */ mates: { id: string; number: number; nickname: string; qty: number }[] };
 export function calcOrder(
-  o: Pick<Order, "lines" | "groups" | "fees" | "discount_pct" | "tax_exempt" | "tax_rate" | "waive_setup"> & { status?: string | null; type?: string | null; declined_at?: string | null; discarded_at?: string | null; run_ctx?: RunCtx | null;  price_type?: PriceType; discount_amt?: number; discount_type?: "pct" | "amt"; order_type?: Order["order_type"]; sample?: SampleRule | null },
+  o: Pick<Order, "lines" | "groups" | "fees" | "discount_pct" | "tax_exempt" | "tax_rate" | "waive_setup"> & { status?: string | null; type?: string | null; declined_at?: string | null; discarded_at?: string | null; run_ctx?: RunCtx | null;  price_type?: PriceType; customer_id?: string | null; discount_amt?: number; discount_type?: "pct" | "amt"; order_type?: Order["order_type"]; sample?: SampleRule | null },
   s: Settings,
   payments: Pick<Payment, "amount">[] = []
 ) {
@@ -1749,7 +1767,7 @@ export function calcOrder(
   const finishing = [...finMap.values()];
   // DTF transfers we order have an order minimum (lib/dtfGrid.ts DTF_MIN; Nov 4, Nick: "DTF orders have a $10 minimum"):
   // what the order's DTF prints come to, topped up to it, in the setup
-  const pl0 = priceList(s, o.price_type || "retail");
+  const pl0 = priceList(s, o.price_type || "retail", o.customer_id);
   const dtfSum = dtfGridOn(pl0) ? r2(gs0.reduce((a, g, gi) => off.has(gi) ? a : a + (g.imprints || []).filter((d) => d.method === "dtf" && !d.supplied && !d.patch).reduce((b, d) => b + (+((groups[gi].imprints || []).find((x) => x.id === d.id)?.each || 0)) * groups[gi].qty, 0), 0)) : 0;
   const dtfMin = dtfSum > 0 && dtfSum < dtfMinimum(pl0.dtfGrid) ? r2(dtfMinimum(pl0.dtfGrid) - dtfSum) : 0;
   const setup = r2(counted.reduce((a, g) => a + g.setup, 0) + dtfMin);

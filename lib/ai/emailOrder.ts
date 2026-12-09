@@ -526,7 +526,7 @@ export async function suggestEmailOrder(admin: SupabaseClient, activityId: strin
   const weekday = new Date().toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "long" });
   // the finishing and embroidery extras of THIS customer's price list (Oct 30: Nine18 is wholesale, whose list has
   // personalization; the retail list the reader used before had none, so "Cody White / Ops Manager" was dropped)
-  const finAll = finishingList(settings as Settings, priceList(settings as Settings, ((cust?.price_type as PriceType) || "retail")));
+  const finAll = finishingList(settings as Settings, priceList(settings as Settings, ((cust?.price_type as PriceType) || "retail"), cust?.id));
   const fin = finAll.map((f) => `${f.id} = ${f.name}`).join("; ");
   const system = `${SHOP_CONTEXT(settings as Settings)}
 More sizes: infant NB, 6M, 12M, 18M, 24M and toddler 2T, 3T, 4T, 5T. Ranges like 3-6M or 6-12M are written as the top month (6M, 12M).

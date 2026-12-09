@@ -29,17 +29,17 @@ function ExtrasList({ list, onChange, placeholder, more }: { list: Finishing[]; 
   );
 }
 
-export default function WholesalePricing({ pl, upd }: { pl: PriceList; upd: (fn: (d: PriceList) => void) => void }) {
+export default function WholesalePricing({ pl, upd, noLoad }: { pl: PriceList; upd: (fn: (d: PriceList) => void) => void; /** a customer's own list (CustomerPriceList): no "Load the FBS contract" */ noLoad?: boolean }) {
   const cols = Math.max(8, ...pl.screen.map((r) => r.length));
   const at500 = pl.tiers.findIndex((t) => t >= 500);
   const inkBase = pl.specialtyInk?.[0] ?? 0, ink500 = at500 >= 0 ? pl.specialtyInk?.[at500] ?? inkBase : inkBase;
   const setInk = (base: number, big: number) => upd((d) => { d.specialtyInk = d.tiers.map((t) => (t >= 500 ? big : base)); });
   return (
     <div className="ws">
-      <div className="row ws-load">
+      {!noLoad && <div className="row ws-load">
         <button type="button" className="btn sm" onClick={() => upd((d) => { Object.assign(d, JSON.parse(JSON.stringify(FBS_CONTRACT_2024))); })}>Load the FBS contract price list (2026 V1)</button>
         <span className="faint">Fills this tab from the contract sheet. Check it, then Save changes at the top.</span>
-      </div>
+      </div>}
 
       <section className="ws-sec">
         <h3>Screen printing</h3>
@@ -71,6 +71,8 @@ export default function WholesalePricing({ pl, upd }: { pl: PriceList; upd: (fn:
               {/* pressing their own transfers is the DTF grid's pressing row now (lib/dtfGrid.ts); this flat price is used only with the grid off */}
               {!dtfGridOn(pl) && <div className="field"><label htmlFor="ws-dtfsup" title="Customer supplied transfers: we press them. Added to each piece, per location. A program can set its own.">Pressing customer supplied transfers, per piece per location</label><input id="ws-dtfsup" type="number" step="0.25" value={pl.dtfSupplied ?? SUPPLIED_PRESS} onChange={(e) => upd((d) => { d.dtfSupplied = n(e.target.value); })} /></div>}
               <div className="field"><label htmlFor="ws-patch" title="A patch heat pressed on (the Patch button on a heat press print). Added to each piece. A program can set its own.">Patch application fee, per piece</label><input id="ws-patch" type="number" step="0.25" value={pl.patchApply ?? PATCH_APPLY} onChange={(e) => upd((d) => { d.patchApply = n(e.target.value); })} /></div>
+          <div className="field"><label htmlFor="ws-free" title="No screen charge on a print of this many colors or fewer, on this many pieces or more">Screens free from (pieces), up to (colors)</label>
+            <div className="row" style={{ gap: 6 }}><input id="ws-free" type="number" step="100" min="0" placeholder="Off" value={pl.freeScreens?.qty ?? ""} onChange={(e) => upd((d) => { const q = n(e.target.value); d.freeScreens = q > 0 ? { qty: q, maxColors: d.freeScreens?.maxColors ?? 4 } : null; })} /><input type="number" step="1" min="1" aria-label="Up to this many colors" value={pl.freeScreens?.maxColors ?? 4} disabled={!pl.freeScreens} onChange={(e) => upd((d) => { if (d.freeScreens) d.freeScreens.maxColors = n(e.target.value) || 1; })} /></div></div>
           <div className="field"><label htmlFor="ws-sp">Special imprint (sleeve, pocket, side), per location</label><input id="ws-sp" type="number" step="0.05" value={pl.specialLocPrice ?? 0} onChange={(e) => upd((d) => { d.specialLocPrice = n(e.target.value); })} /></div>
         </div>
         <div className="field"><label htmlFor="ws-sploc">Special imprint locations</label><input id="ws-sploc" type="text" value={(pl.specialLocations || []).join(", ")} onChange={(e) => upd((d) => { d.specialLocations = e.target.value.split(",").map((x) => x.trim()).filter(Boolean); })} /></div>

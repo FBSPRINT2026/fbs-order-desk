@@ -23,7 +23,7 @@ export default async function PricingSheet({ searchParams }: { searchParams: Pro
   const { as, print, save } = await searchParams;
   const ctx = await getPortalCtx(as, "/print/pricing");
   if (!seesPriceList(ctx.customers)) notFound();
-  const pl = priceList(ctx.settings, "wholesale");
+  const pl = priceList(ctx.settings, "wholesale", ctx.customers[0]?.id);
   const sh = ctx.settings.shop;
   const notes = String(pl.contractNotes || "");
   const version = pick(notes, /FBS Contract Pricing List\s+([^.]+)/i);

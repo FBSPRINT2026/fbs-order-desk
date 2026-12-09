@@ -648,7 +648,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
     // piece on top of $5.50) unless the card says designs are all-in (Nine18: then only extras the program prices itself,
     // like personalization $5)
     const finishingExtra = (d: Order, g: Group, flat: boolean) => {
-      const pl = priceList(settings, d.price_type || "retail");
+      const pl = priceList(settings, d.price_type || "retail", d.customer_id);
       const list = finishingList(settings, pl, g.customFin);
       const own = prog!.card?.extraPrices || {};
       // personalization is never folded into a piece's price: it's charged per name on the line (Nov 1, Nick on #40345:
@@ -705,7 +705,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
         // included, e.g. Peticolas's roll & rubber band and neck labels); a design's flat price is everything in
         const extra0 = want0 ? finishingExtra(d, g, !!plans[gi]?.flat) : null;
         // a patch on this group: its fee on top of the program price (MEI: the hat's price + $2.50 for the flag)
-        const pList = priceList(settings, (d.price_type || "retail") as PriceType);
+        const pList = priceList(settings, (d.price_type || "retail") as PriceType, d.customer_id);
         const patchAdd = Math.round(g.imprints.filter((im) => im.patch).reduce((a, im) => a + patchEach(im, pList), 0) * 100) / 100;
         // a special location (a sleeve, a pocket: a left chest on a pocket tee) on top of the program price, like the list
         // price adds it (Nov 1, Nick on #40352: "I changed it to pocket and it still didn't update"), unless the card prices it
@@ -825,7 +825,8 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
   const isFin = (id: string) => !id.startsWith("emb_") && id !== "relabel";
   const finKey = (g: Group) => (g.finishing || []).filter(isFin).sort().join(",");
   const finPerGroup = finSplit ?? (!!o && new Set(o.groups.map(finKey)).size > 1);
-  const orderFinList = o?.price_type === "wholesale" && settings.wholesale.finishing?.length ? settings.wholesale.finishing : settings.finishing;
+  const orderWl = priceList(settings, "wholesale", o?.customer_id);
+  const orderFinList = o?.price_type === "wholesale" && orderWl.finishing?.length ? orderWl.finishing : settings.finishing;
   const setOrderFin = (id: string, on: boolean) => patch((d) => { for (const g of d.groups) { const set = new Set(g.finishing || []); if (on) set.add(id); else set.delete(id); g.finishing = [...set]; } });
   const finishingSame = () => { setFinSplit(false); patch((d) => { const base = (d.groups[0]?.finishing || []).filter(isFin), cf = d.groups[0]?.customFin || []; for (const g of d.groups) { g.finishing = [...(g.finishing || []).filter((x) => !isFin(x)), ...base]; g.customFin = [...cf]; g.neckLabel = d.groups[0]?.neckLabel; } }); };
   const cloneGroup = (g: Group): Group => ({ id: uid(), lines: g.lines.map((l) => ({ ...l, id: uid() })), imprints: g.imprints.map((d) => ({ ...d, id: uid() })), finishing: [...(g.finishing || [])], ...(g.customFin?.length ? { customFin: [...g.customFin] } : {}) });
@@ -859,7 +860,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
   const helperUndo = useRef<Order | null>(null);
   function helperSnapshot(): HelperOrder | null {
     if (!o || !calc) return null;
-    const pl = priceList(settings, o.price_type || "retail");
+    const pl = priceList(settings, o.price_type || "retail", o.customer_id);
     const c = customers.find((x) => x.id === o.customer_id);
     const big = ["2XL", "3XL", "4XL", "5XL", "6XL"];
     return {
@@ -1900,7 +1901,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
         // asked until it's answered (Oct 20, Nick: "you didn't ask me to change the screen price to $15")
         // a group on a program screen price pays it new or remake: nothing to ask
         const ims = o.groups.filter((g) => !g.reprintAsked && g.screenFee == null).flatMap((g) => g.imprints.filter((im) => im.method === "screen" && !(im.remake ?? g.remake)));
-        const wl = settings.wholesale;
+        const wl = priceList(settings, "wholesale", o.customer_id);
         if (!ims.length || wl.remakeFee == null || wl.remakeFee >= wl.screenFee) return null;
         const n = [...new Map(ims.map((im) => [`${im.design_id || ""}|${im.location}|${im.colors}`, im])).values()].reduce((a, im) => a + Math.max(1, +im.colors || 1), 0);
         return (
@@ -2100,7 +2101,7 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
               lines: x.lines, calc: sampleOnLines(calc.groups[xi]?.lines || [], calc.groups[xi]?.sampleCharges || []).lines,
               setSize: (li: number, z: string, v: number) => patch((d) => { const y = d.groups.find((q) => q.id === x.id); const ln = y?.lines[li]; if (!ln) return; const sz = ln.sizes as Record<string, number>; if (v) sz[z] = v; else delete sz[z]; }),
               // the price each: the sample's charges come to it × its pieces (its first charge takes the difference)
-              setEach: (v: number) => patch((d) => { const y = d.groups.find((q) => q.id === x.id); if (!y?.sample) return; const pcs = samplePieces(y); const cs = y.sample.charges.length ? y.sample.charges : [{ id: uid(), label: "Sample fee", amount: 0 }]; const others = cs.slice(1).reduce((a, c) => a + (+(c.amount || 0)), 0); cs[0] = { ...cs[0], amount: Math.round((v * pcs - others) * 100) / 100 }; y.sample.charges = cs; }) }] : [])} persPrice={(() => { const x: Record<string, number> = (o.use_program && prog?.card?.extraPrices) || {}; const k = Object.keys(x).find((kk) => /personal/i.test(kk)); return k ? +x[k] : undefined; })()} finishingAt={finPerGroup || runCount === 1 ? "group" : "order"} neckSets={((cust as unknown as { neck_labels?: NeckLabelSet[] } | undefined)?.neck_labels) || []} customerId={o.customer_id || undefined} hidePrices={!seesMoney || undefined} key={g.id} gi={gi} g={g} gc={calc.groups[gi]} settings={settings} prices={priceList(settings, o.price_type)} catalog={catalog} canRemove={runCount > 1}
+              setEach: (v: number) => patch((d) => { const y = d.groups.find((q) => q.id === x.id); if (!y?.sample) return; const pcs = samplePieces(y); const cs = y.sample.charges.length ? y.sample.charges : [{ id: uid(), label: "Sample fee", amount: 0 }]; const others = cs.slice(1).reduce((a, c) => a + (+(c.amount || 0)), 0); cs[0] = { ...cs[0], amount: Math.round((v * pcs - others) * 100) / 100 }; y.sample.charges = cs; }) }] : [])} persPrice={(() => { const x: Record<string, number> = (o.use_program && prog?.card?.extraPrices) || {}; const k = Object.keys(x).find((kk) => /personal/i.test(kk)); return k ? +x[k] : undefined; })()} finishingAt={finPerGroup || runCount === 1 ? "group" : "order"} neckSets={((cust as unknown as { neck_labels?: NeckLabelSet[] } | undefined)?.neck_labels) || []} customerId={o.customer_id || undefined} hidePrices={!seesMoney || undefined} key={g.id} gi={gi} g={g} gc={calc.groups[gi]} settings={settings} prices={priceList(settings, o.price_type, o.customer_id)} catalog={catalog} canRemove={runCount > 1}
               onCustomerArt={o.customer_id ? (at) => { setCustArtAt(at); setCustArt(gi); } : undefined}
               armed={armed} arm={arm} update={(fn) => setGroup(gi, fn)} onSaveToCatalog={saveToCatalog} onLookup={lookupStyle} lookingUp={lookingUp} designs={designs} designUrls={designUrls} onUploadDesign={uploadOrderDesign} thumbUrls={thumbUrls} onStarDesign={starDesign} noLock={o.status === "request"} detailsHref={`/shop/details?order=${o.id}`} orderId={o.id} sewouts={sewouts} mockupExtra={redrawing.includes(g.id) ? <span className="faint mk-when">Redrawing with the new art…</span> : goneAsk(g)} onMockup={async () => { await save(); router.push(mockupHref(o.id, g)); }} onLogo={async () => { await save(); router.push(`/shop/artwork/mockup?order=${o.id}&group=${g.id}&logo=1`); }} onRemoveMockup={() => void removeMockup(gi)}
               mockupBlock={!o.customer_id ? "Pick a customer first. Mockups and art are saved to their account." : !g.lines.some((l) => (l.style || "").trim()) ? "Add at least one garment first." : ""}

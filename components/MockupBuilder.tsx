@@ -2091,7 +2091,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   useEffect(() => {
     if (portal) return;
     let live = true;
-    void sb.from("settings").select("data").eq("id", 1).maybeSingle().then(({ data }) => { if (live && data?.data) setPuffCost(puffEach(priceList(mergeSettings(data.data as Record<string, unknown>), custPriceType))); });
+    void sb.from("settings").select("data").eq("id", 1).maybeSingle().then(({ data }) => { if (live && data?.data) setPuffCost(puffEach(priceList(mergeSettings(data.data as Record<string, unknown>), custPriceType, customerId))); });
     return () => { live = false; };
   }, [portal, custPriceType]); // eslint-disable-line react-hooks/exhaustive-deps
   const brandSized = useRef<Record<string, string>>({}), brandHit = useRef<Record<string, string>>({});

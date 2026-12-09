@@ -74,7 +74,7 @@ export default function RequestEditor({ look = false, orderTypes = [], orderType
   const groupDone = (g: Group) => g.lines.some((l) => Object.values(l.sizes || {}).some((v) => +v > 0)) && g.imprints.length > 0
     && (g.imprints.every((d) => !!d.design_id) || (g.customerMockups || []).length > 0);
   const allDone = o.groups.length > 0 && o.groups.every(groupDone);
-  const prices = priceList(settings, o.price_type);
+  const prices = priceList(settings, o.price_type, o.customer_id);
   // an approved wholesale account sees its prices, like our order screen, and sends it to us to confirm (Oct 24, Nick:
   // "if the customer is an approved wholesale client, then they should be able to submit and see pricing… send to FBS for
   // confirmation"); retail looks the same with the prices left off, and we price it
@@ -527,7 +527,7 @@ export default function RequestEditor({ look = false, orderTypes = [], orderType
       <fieldset disabled={preview || descBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }} className={"stack ord rq-ord" + (ws ? " ws" : " np-ord")}>
         {o.groups.map((g, gi) => (
           // the mockup they made shows with the prints (Oct 24, Nick: ordered from a mockup, "it doesn't bring in the mock-up")
-          <GroupEditor key={g.id} gi={gi} g={g.mockupThumbs?.length ? g : { ...g, mockupThumbs: (g.customerMockups || []).filter((m) => !/\.pdf$/i.test(m.path)).map((m) => m.path) }} thumbUrls={mUrls} fixed={!!g.fromMockup} printsFixed={!!g.reprintOf} gc={groupDone(g) ? calc.groups[gi] : zeroMoney(calc.groups[gi])}
+          <GroupEditor customerId={o.customer_id || undefined} key={g.id} gi={gi} g={g.mockupThumbs?.length ? g : { ...g, mockupThumbs: (g.customerMockups || []).filter((m) => !/\.pdf$/i.test(m.path)).map((m) => m.path) }} thumbUrls={mUrls} fixed={!!g.fromMockup} printsFixed={!!g.reprintOf} gc={groupDone(g) ? calc.groups[gi] : zeroMoney(calc.groups[gi])}
             mockupExtra={mockupBtns(g, gi)} sizesBelow onUploadTag={uploadTag} neckSets={neckSets}
             needMockup={pickMockups.length ? "Start with a mockup: create one, upload your own, or choose one you've already made. Your prints fill in from it." : "Start with a mockup: create one or upload your own. Your prints fill in from it."} settings={settings} prices={prices} catalog={catalog} canRemove={o.groups.length > 1}
             armed={armed} arm={arm} hidePrices={!ws} update={(fn) => patch((d) => fn(d.groups[gi]))}

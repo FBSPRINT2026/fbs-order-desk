@@ -325,7 +325,7 @@ export default function AccountAreas({ simple = false, titleAsk, newMockup, prog
     { id: "messages", label: "Messages", icon: I.messages, n: messages.length },
     { id: "texts", label: "Texts", icon: I.texts, n: textsCount, show: (mode as string) === "shop" && !!textsPanel },
     { id: "receive", label: goodsPanel ? ((mode as string) === "shop" ? "Customer goods" : "Goods") : (mode as string) === "shop" ? "To receive" : "Garments to send", icon: I.receive, n: goodsPanel ? goodsCount : receive.length, show: !!goodsPanel || receive.length > 0 },
-    { id: "pricing", label: "Pricing", icon: "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01", show: mode === "portal" && (!!pricingPanel || (!!programPanel && !!hasProgram)) },
+    { id: "pricing", label: "Pricing", icon: "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01", show: mode === "portal" ? (!!pricingPanel || (!!programPanel && !!hasProgram)) : !!pricingPanel },
     // staff reach Details from the "Customer details" button in the page header
   ];
 
@@ -1156,6 +1156,8 @@ export default function AccountAreas({ simple = false, titleAsk, newMockup, prog
     <div className="aa-bar"><div className="aa-bar-l"><h2 className="aa-areat">Projects</h2><span className="aa-sum">{mode === "shop" ? "Events and bigger efforts with several orders" : "Planning an event, a season or a launch with several orders? Keep the dates, orders, to-dos and messages together."}</span></div></div>
     {projectsPanel}</>;
   else if (area === "program" && programPanel) body = programPanel;
+  // the shop's Pricing is the customer's price list alone (their program has its own area, Programs)
+  else if (area === "pricing" && mode === "shop" && pricingPanel) body = pricingPanel;
   else if (area === "pricing" && (pricingPanel || (programPanel && hasProgram))) {
     const subs: [string, string][] = [...(programPanel && hasProgram ? [["program", "Your program pricing"] as [string, string]] : []), ...(pricingPanel ? [["list", "Price list"] as [string, string]] : [])]; // their own prices first
     const cur = subs.find((x) => x[0] === priceTab)?.[0] || subs[0][0];

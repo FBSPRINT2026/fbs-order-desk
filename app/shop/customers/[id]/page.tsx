@@ -10,6 +10,7 @@ import { colorHex, deltaE } from "@/lib/inkColors";
 import { guessHex } from "@/lib/mockup";
 import BackLink from "@/components/BackLink";
 import { useCan, useSeesMoney } from "@/components/RoleContext";
+import CustomerPriceList from "@/components/CustomerPriceList";
 import SendBillTool from "@/components/tools/SendBillTool";
 import CustomerMessageTool, { MessagesMenu } from "@/components/tools/CustomerMessageTool";
 import type { MessageKind } from "@/lib/customerMessages";
@@ -396,7 +397,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
       )}
       <AccountAreas mode="shop" orderTypes={(c as { order_types?: string[] } | null)?.order_types || []} gangPanel={<CustomerGangSheets customerId={id} />} brandPortal={c?.brand_portal !== false} onBrandPortal={(v) => set("brand_portal", v)} brandColors={c?.brand_colors || []} brandEditor={<BrandAssistant customerId={id} customerName={c?.company || c?.name || ""} onApplied={async () => { const { data } = await createClient().from("designs").select("*").eq("customer_id", id).order("number", { ascending: false }); if (data) setDesigns(data as Design[]); }}><BrandSections customerId={id} company={c?.company || c?.name || ""} /></BrandAssistant>} customerName={c?.company || c?.name || ""} goodsCount={goodsOpen}
           projectsPanel={<ShopCustomerProjects customerId={id} label={c.company || c.name || "Customer"} />} projectsCount={projOpen}
-          programPanel={<ProgramAdmin customerId={id} />} hasProgram={hasProgram} newMockup={`/shop/artwork/mockup?customer=${id}`} programMockups={progMocks}
+          programPanel={<ProgramAdmin customerId={id} />} pricingPanel={<CustomerPriceList customerId={id} name={c.company || c.name || "Customer"} />} hasProgram={hasProgram} newMockup={`/shop/artwork/mockup?customer=${id}`} programMockups={progMocks}
           designsPanel={c.design_catalog ? <CustomerDesigns customerId={id} portalOn={!!c.design_catalog_portal} onPortal={(v) => set("design_catalog_portal", v)} /> : undefined}
           productionPanel={<CustomerProductionFiles customerId={id} />}
           brandsPanel={<CustomerBrands customerId={id} />}

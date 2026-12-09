@@ -8,7 +8,7 @@ import { useRole } from "@/components/RoleContext";
 import { bySupplierStyle, garmentSupName, inCatalogHit, type GarmentSup } from "@/lib/garmentSup";
 import { PrintThumb } from "@/components/LogoThumb";
 import { estimateStitches, threadByName } from "@/lib/embroidery";
-import { kidLine, screenFeeOf } from "@/lib/pricing";
+import { kidLine, screenFeeOf, priceList } from "@/lib/pricing";
 import { changeWord, cleanPrintNotes, frontFirst, inkNames, shopNotes, isLightColor, lineQty, pmsInks, pmsKey, screensFor, ADULT_SIZES, BABY_SIZES, TODDLER_SIZES, WAIST_SIZES, FULL_COLOR, designLabel, designOther, INK_COLORS, THREAD_COLORS, LOCATIONS, fitLocation, locationsFor, METHODS, methodLabel, ONE_SIZE, SIZES, YOUTH_SIZES, newGLine, newImprint, uid, persEach, persOf, PERS_SHOW, type PersEntry, type Design, type GLine, type Garment, type Group, type GroupCalc, type Method, type PriceList, type Settings, type Size, colorCosts, sizeUpEach, supplierSizeUp, isSpecialtyItem, specialtyText, digitizingFee, sewoutFee, puffEach, printFilled, specialInks, specialInkEach, BLACKLIGHT_INK, hasBlacklight, isBlacklightInk, EFFECT_INKS, hasEffect, setEffect, groupSizes, mixedRanges, dtfPart } from "@/lib/pricing";
 import { money, unitMoney } from "@/lib/format";
 import { guessHex, garmentHex, lineHex, mainLine, registerAreas, smallerSpot } from "@/lib/mockup";
@@ -833,10 +833,12 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
   // (Oct 27, Nick: "it added this grayed out box when it should say like imprint, left chest embroidery, this thread")
   const locked = (!!onMockup || !!needMockup) && !noLock && !g.mockupAt && !g.mockupSkipped && !(g.customerMockups || []).length && !g.imprints.some((x) => x.supplied || x.fromBrand || x.sizeFrom === "brand");
   // wholesale (contract) jobs use the contract's own finishing list and prices
-  const finList = gc.wholesale && settings.wholesale.finishing?.length ? settings.wholesale.finishing : settings.finishing;
+  // the wholesale list this group is priced on: the customer's own when they have one (priceList)
+  const wsl = priceList(settings, "wholesale", customerId);
+  const finList = gc.wholesale && wsl.finishing?.length ? wsl.finishing : settings.finishing;
   // embroidery extras (specialty thread, 3D puff…): only on a group with embroidery
   // (personalization isn't one of them any more: it's per piece, on the line it's for, PersonalizationPicker below)
-  const embList = gc.wholesale && g.imprints.some((d) => d.method === "embroidery") ? (settings.wholesale.embExtras || []).filter((f) => !/personali[sz]/i.test(`${f.id} ${f.name}`) || (g.finishing || []).includes(f.id)) : [];
+  const embList = gc.wholesale && g.imprints.some((d) => d.method === "embroidery") ? (wsl.embExtras || []).filter((f) => !/personali[sz]/i.test(`${f.id} ${f.name}`) || (g.finishing || []).includes(f.id)) : [];
   // "Add personalization" on any group with embroidery (Oct 30, Nick): a name on one piece of a line, split onto its own line
   const hasEmb = g.imprints.some((d) => d.method === "embroidery") || g.lines.some((l) => persOf(l).length > 0);
   const addPers = (lineId: string, size: Size | "", qty: number, text: string, loc: string) => update((x) => {
@@ -863,7 +865,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
     if (left.length) l.persList = left; else delete l.persList;
   });
   // screens (contract jobs): per screen print, its colors + the underbase when it gets one, or set by hand
-  const wpl = settings.wholesale;
+  const wpl = wsl;
   const scrImps = gc.wholesale ? g.imprints.filter((d) => d.method === "screen" && d.colors < FULL_COLOR) : [];
   const allLight = !g.lines.some((l) => lineQty(l) > 0 && !isLightColor(l.color, wpl));
   const num0 = (v: unknown) => (isNaN(+(v as number)) ? 0 : +(v as number));
@@ -884,7 +886,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
   const specialCtl = (d: Group["imprints"][number]) => {
     if (d.method !== "screen" || g.specialtyInk) return null;
     const di = g.imprints.indexOf(d), names = specialInks(d), on = d.specialInk ?? names.length > 0;
-    const rate = specialInkEach(gc.wholesale ? settings.wholesale : prices, gc.ti);
+    const rate = specialInkEach(gc.wholesale ? wsl : prices, gc.ti);
     if (on) return (
       <div className="pr-scr pr-cc-line"><span className="pr-scr-l">Specialty ink</span>
         <span className="pr-scr-v">{names.join(", ") || "Set by hand"}{!hidePrices && <> · <b className="num">{money(rate)}</b> each</>}</span>
@@ -933,7 +935,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
   const puffCtl = (d: Group["imprints"][number]) => {
     if (d.method !== "screen" || d.colors >= FULL_COLOR) return null;
     const di = g.imprints.indexOf(d);
-    const rate = puffEach(gc.wholesale ? settings.wholesale : prices);
+    const rate = puffEach(gc.wholesale ? wsl : prices);
     // puff prints without an underbase by default; some get one after all (Nov 9, Nick): the pencil, like the screens'
     if (d.puff) return (
       <ScreensLine label="Puff ink" cls="pr-cc-line pr-puff-line" summary={<>{d.underbase ? "Underbase" : "No underbase"}{!hidePrices && <> · <b className="num">{money(rate)}</b> each</>}</>}>
@@ -1077,7 +1079,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
       // finishing by name when there's one ("Tag removal & custom imprint"), its own line on top of the prints
       ...(tags ? [["Tag prints", tags, `${money(tagEach)} a piece`] as [string, number, string]] : []),
       ...(fin > 0.004 ? [["Finishing", fin, gc.finishing.filter((f) => !isRelabel(f)).map((f) => `${f.name} ${money(+f.price)}/pc`).join(", ")] as [string, number, string]] : []),
-      ...(gc.setup ? [["Setup", gc.setup, gc.minCharge ? `incl. ${money(gc.minCharge)}: under ${settings.wholesale.minQty || 12} pcs is charged as ${settings.wholesale.minQty || 12}` : gc.inkFees ? "incl. ink and PMS fees" : ""] as [string, number, string]] : []),
+      ...(gc.setup ? [["Setup", gc.setup, gc.minCharge ? `incl. ${money(gc.minCharge)}: under ${wsl.minQty || 12} pcs is charged as ${wsl.minQty || 12}` : gc.inkFees ? "incl. ink and PMS fees" : ""] as [string, number, string]] : []),
       ...(gc.materials ? [["2XL+ materials", gc.materials] as [string, number]] : []),
     ];
     return (
@@ -1374,7 +1376,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
                 {(persOf(l).length <= PERS_SHOW || persOpen === l.id) && persOf(l).map((e) => (
                   <div key={e.id} className="gl-pers"><span className="gl-pers-k">Personalization</span><span className="gl-pers-t">{e.text}</span>
                     {e.size && <span className="faint">Size {e.size}</span>}<span className="faint">Qty {e.qty}</span><span className="faint">{e.loc || "Right Chest"}</span>
-                    {!hidePrices && <span className="faint">{money(e.price != null ? e.price : persPrice ?? persEach(settings, gc.wholesale ? "wholesale" : "retail"))} each</span>}
+                    {!hidePrices && <span className="faint">{money(e.price != null ? e.price : persPrice ?? persEach(settings, gc.wholesale ? "wholesale" : "retail", customerId))} each</span>}
                     {!fixed && <button className="btn icon ghost gl-pers-x" type="button" aria-label={`Remove the personalization ${e.text}`} title="Remove" onClick={() => removePers(l.id, e.id)}>✕</button>}</div>
                 ))}
                 {((l.note != null && !(l.pers && l.note === `Personalization: ${l.pers}`)) || noteOpen === l.id) && (
@@ -1729,9 +1731,9 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
                           if (des) x.imprints[di] = withLogoSetup(im, des, x.lines);
                         })}
                         onUpload={async (f, name) => { if (!onUploadDesign) return; const des = await onUploadDesign(f, name); if (des) update((x) => { x.imprints[di].design_id = des.id; }); }} />}
-                      {gc.wholesale && d.method === "embroidery" && settings.wholesale.embPer1k ? (
+                      {gc.wholesale && d.method === "embroidery" && wsl.embPer1k ? (
                         <div className="row ct-extra">
-                          {d.method === "embroidery" && <label>Stitches <input type="number" min={0} step={500} aria-label="Stitch count" placeholder={String(settings.wholesale.embStitches || 6000)} value={d.stitches ?? ""} onChange={(e) => update((x) => { x.imprints[di].stitches = e.target.value ? Math.max(0, Math.round(+e.target.value)) : undefined; })} /><span className="faint">{(settings.wholesale.embStitches || 6000).toLocaleString()} included, {money(settings.wholesale.embPer1k)} each 1,000 over</span></label>}
+                          {d.method === "embroidery" && <label>Stitches <input type="number" min={0} step={500} aria-label="Stitch count" placeholder={String(wsl.embStitches || 6000)} value={d.stitches ?? ""} onChange={(e) => update((x) => { x.imprints[di].stitches = e.target.value ? Math.max(0, Math.round(+e.target.value)) : undefined; })} /><span className="faint">{(wsl.embStitches || 6000).toLocaleString()} included, {money(wsl.embPer1k)} each 1,000 over</span></label>}
                         </div>
                       ) : null}
                       {(() => {
@@ -1876,7 +1878,7 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
                       <label className="check sbx-end"><input type="checkbox" checked={on} onChange={(e) => tick(f.id, e.target.checked)} />Add</label></div>
                   ); })}
                 </div>}
-                {hasEmb && <PersonalizationPicker lines={g.lines} price={persPrice ?? persEach(settings, gc.wholesale ? "wholesale" : "retail")} hidePrices={hidePrices} disabled={fixed} onAdd={addPers} orderId={orderId} onAddMany={addPersMany} />}
+                {hasEmb && <PersonalizationPicker lines={g.lines} price={persPrice ?? persEach(settings, gc.wholesale ? "wholesale" : "retail", customerId)} hidePrices={hidePrices} disabled={fixed} onAdd={addPers} orderId={orderId} onAddMany={addPersMany} />}
               </div>
             )}
             {finishingAt === "group" && finList.length > 0 && (

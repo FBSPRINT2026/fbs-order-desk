@@ -6,6 +6,7 @@ import { CAMERA_NAME, emailConversation, jobsNamed, pastJobs, READER_REV, sugges
 import { createOrderFromDraft } from "@/lib/emailOrderCreate";
 import { anchorOf, type EmailPlan } from "@/lib/ai/emailPlan";
 import type { EODraft, EOFile, EOPart } from "@/lib/emailOrderShared";
+import { priceList } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,7 +82,7 @@ export async function GET(req: Request) {
     readWith: draft ? ((pl as { with?: { job?: string | null; jobs?: string[]; emails?: boolean } } | null)?.with || null) : null,
     finishing: st.settings.finishing || [], ai: st.ready, aiReason: st.reason, customer: cust,
     // wholesale screen fees: a reorder offers the reprint (remake) fee instead of new screens (Oct 20, Nick)
-    fees: { screen: st.settings.wholesale?.screenFee ?? null, remake: st.settings.wholesale?.remakeFee ?? null },
+    fees: (() => { const w = priceList(st.settings, "wholesale", (cust as { id?: string } | null)?.id); return { screen: w?.screenFee ?? null, remake: w?.remakeFee ?? null }; })(),
   });
 }
 

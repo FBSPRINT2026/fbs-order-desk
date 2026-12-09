@@ -169,7 +169,7 @@ export async function saveExample(admin: SupabaseClient, orderId: string, by: st
   const designs = Object.fromEntries(((ds || []) as { id: string; number: number; name: string }[]).map((d) => [d.id, { number: d.number, name: d.name }]));
   const { data: st } = await admin.from("settings").select("data").eq("id", 1).maybeSingle();
   const settings = mergeSettings(st?.data);
-  const finNames = Object.fromEntries(finishingList(settings, priceList(settings, (order.price_type || "retail") as PriceType)).map((f) => [f.id, f.name]));
+  const finNames = Object.fromEntries(finishingList(settings, priceList(settings, (order.price_type || "retail") as PriceType, order.customer_id)).map((f) => [f.id, f.name]));
   const { text: source_text, subject } = await sourceOf(admin, src.activity);
   const row = {
     customer_id: o.customer_id, order_id: orderId, activity_id: src.activity, title: `#${o.number} ${o.nickname || subject}`.slice(0, 200),
@@ -242,7 +242,7 @@ export async function orderTextFor(admin: SupabaseClient, customerId: string, nu
   ]);
   const designs = Object.fromEntries(((ds || []) as { id: string; number: number; name: string }[]).map((d) => [d.id, { number: d.number, name: d.name }]));
   const settings = mergeSettings(st?.data);
-  const finNames = Object.fromEntries(finishingList(settings, priceList(settings, (order.price_type || "retail") as PriceType)).map((f) => [f.id, f.name]));
+  const finNames = Object.fromEntries(finishingList(settings, priceList(settings, (order.price_type || "retail") as PriceType, order.customer_id)).map((f) => [f.id, f.name]));
   const mockOf = new Map(((mk || []) as { number: number; group_id: string | null }[]).filter((m) => m.group_id).map((m) => [m.group_id!, m.number]));
   const prices = order.groups.flatMap((g) => (g.lines || []).filter((l) => lineQty(l) > 0 && l.priceOverride != null).map((l) => `  ${[l.style, l.color].filter(Boolean).join(" ")} (${g.name || "group"}): $${(+l.priceOverride!).toFixed(2)} each`));
   const text = [orderText(order, { designs, finNames }), ...order.groups.map((g, i) => (mockOf.has(g.id) ? `Group ${i + 1} "${g.name || ""}" mockup: M-${mockOf.get(g.id)}` : "")).filter(Boolean), prices.length ? `Prices on the order:\n${prices.join("\n")}` : ""].filter(Boolean).join("\n");

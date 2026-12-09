@@ -168,6 +168,17 @@ Bullseye Ventures · ARCIS · Peticolas.
   specialty ink $0.50/location; fold/bag $0.20 each; personalization (emb) $6, vinyl name $3.50, number $2.50/digit.
 - A **price typed by hand is the price** (no minimum on top); per-piece prices keep up to 4 decimals (Dec 4).
 
+**Phenomenal (Meena Harris, Phenomenal LLC) — their own price list** (Nick, Dec 9 2026: "Phenomenal gets their own
+pricing"; their sheet "FBS Contract Pricing Sheet – Phenomenal v1.3"). Saved as their own price list (customer page →
+Pricing; `settings.data.customerLists`), used for every order of theirs instead of the contract list. Screen print
+24/48/72/144/288/500/750/1000/2500/5000 × 1–6 colors (1 color at 144 = $1.00, 2 = $1.35; 7+ custom quote); under 24
+charged as 24; screens $20 new / $15 repeat, **free on 1,000+ pieces with 4 or fewer colors**; PMS $15, color change
+$10, special location $0.15; tag screen $30 and halftone/CMYK $25 set on the job. Embroidery 36/72/144/288/500+ $3.50 /
+$3.25 / $2.95 / $2.75 / $2.50 under 5K stitches, +$0.30 per 1K; digitizing & sew-out $50 basic / $75 complex. Finishing:
+fold & poly bag $0.35, large poly bag $0.10, anti-suffocation $0.10, barcode $0.15, label removal cut $0.15 / tear
+$0.10, hang tag $0.20, pallet prep $15 per pallet. Drop-shipping single pieces: $2.50 a package in the past (#31198,
+#27719), not on the sheet. Their films are in Dropbox → FBS Film Folder/Phenomenal (2026 on only).
+
 **On Your Left! — 3-up flyers** (Programs → "3-up flyers"; order training "3-up flyers"; Dec 4 2026)
 - 8.5" × 3.67" 3-up, 100# Gloss Text, **set quantities** (not breaks):
 
