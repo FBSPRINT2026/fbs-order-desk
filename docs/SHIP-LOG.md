@@ -1079,3 +1079,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 9 3:28pm · 1.3.1342 · Nick · A customer's own price list: Phenomenal's sheet (v1.3) prices all their orders; customer page Pricing area to see/edit it; screens-free-at rule
 - Dec 9 4:22pm · 1.3.1343 · Amanda · Shop memory: personalization with a title, thread in the location (Amanda, Dec 9)
 - Dec 9 4:47pm · 1.3.1344 · Amanda · Shop memory: Dec 9 AMS + cart orders, helper prints need the brand mark
+- Dec 9 5:23pm · 1.3.1346 · Amanda · Printed pages name every spot of a print with a location change: quote/invoice says each garment's own spot, the proof says Left Chest + Left Sleeve with which garments go where, the work order heads and its close-up page do too, plus an amber LOCATION CHANGE flag on page 1 (Amanda, #50121)

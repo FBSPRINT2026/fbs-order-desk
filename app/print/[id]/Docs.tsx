@@ -563,7 +563,7 @@ function CartWorkOrder(p0: WoProps) {
                 const logos = g.imprints.filter((d) => d.design_id && p.designs[d.design_id]).slice(0, 2);
                 return logos.length ? <div className="wj-mks n1">{logos.map((d) => {
                   const des = p.designs[d.design_id!];
-                  return <div key={d.id || d.location} className="lg wo-lg"><PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} print={d} lines={lines} /><span>{d.location} · logo only</span></div>;
+                  return <div key={d.id || d.location} className="lg wo-lg"><PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} print={d} lines={lines} /><span>{spotsLabel(d, lines) || d.location} · logo only</span></div>;
                 })}</div> : <div className="wj-none" style={{ background: hex }}>No mockup yet</div>;
               })()}
           </div>
@@ -912,6 +912,7 @@ function FullWorkOrder(p0: WoProps) {
                 {o.rush && <span className="flag rush">RUSH</span>}
                 {o.priority && <span className="flag prio">HIGH PRIORITY{o.priority_note ? ` · ${o.priority_note.toUpperCase()}` : ""}</span>}
                 {groups.length > 1 && <span className="flag grp">{(g.name || `Group ${gi + 1}`).toUpperCase()}</span>}
+                {g.imprints.filter((d) => hasSpotChange(d, g.lines)).map((d) => <span key={`loc-${d.id}`} className="flag loc">LOCATION CHANGE · {spotMoves(d, g.lines).toUpperCase()}</span>)}
                 {(() => { const n = g.lines.filter((l) => lineQty(l) > 0).reduce((a, l) => a + persOf(l).reduce((b, e) => b + (e.qty || 1), 0), 0); return n > 0 ? <span className="flag pers">PERSONALIZATION · {n} NAME{n === 1 ? "" : "S"} · SEE NAME SHEET</span> : null; })()}
                 {gc?.wholesale && <span className="flag cs">CUSTOMER SUPPLIED GOODS</span>}
                 {p.sampleFirst?.[g.id] && <span className="flag cs">PRE-PRODUCTION SAMPLE</span>}
@@ -968,7 +969,7 @@ function FullWorkOrder(p0: WoProps) {
                         return (
                           <div className="wo-m wo-lg" key={d.id || d.location}>
                             <PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} print={d} lines={lines} />
-                            <span><b className="wo-st">{d.location}</b>Logo only · no mockup</span>
+                            <span><b className="wo-st">{spotsLabel(d, lines) || d.location}</b>Logo only · no mockup</span>
                           </div>
                         );
                       }) : <div className="wo-m none" style={{ background: hex }}>No mockup yet</div>;
@@ -1186,6 +1187,16 @@ function versionOn(d: Imprint, lines: Group["lines"], l: Group["lines"][number])
 function movedSpots(g: Group, l: Group["lines"][number]): string[] {
   return [...new Set(g.imprints.filter((d) => hasSpotChange(d, g.lines)).map((d) => spotOf(d, l)).filter((x) => x && !g.imprints.some((d) => d.location === x)))];
 }
+/** every spot a print sews, "Left Chest + Left Sleeve" (Amanda, Dec 9 2026, #50121: "the quote PDF and proof PDF… does not
+ *  indicate that some of the garments are getting a left sleeve… These are not all left chest"): every printed page names
+ *  a print by all its spots, never only its own (A) location, when a location change sends some garments elsewhere */
+function spotsLabel(d: Imprint, lines: Group["lines"]): string {
+  return hasSpotChange(d, lines) ? spotsOf(d, lines).filter(Boolean).join(" + ") : d.location || "";
+}
+/** "Left Sleeve on Perth Essential Performance Quarter-Zip (45)" for each spot other than the print's own, or "" */
+function spotMoves(d: Imprint, lines: Group["lines"]): string {
+  return hasSpotChange(d, lines) ? spotLines(d, lines).slice(1).map((x) => `${x.spot} on ${x.what}`).join("; ") : "";
+}
 /** where each of a garment's prints goes, when the group has a location change (Amanda, Dec 3 2026, #50231: "say under
  *  each garment type the location that it's being decorated"): every garment says its spots, moved or not, so nobody has
  *  to work out which garment stays at the print's own spot. "" when the group has no location change. */
@@ -1285,7 +1296,7 @@ function CloseUp({ d, di, n, p, gi, allLight, colors, qty, page, total, footL, v
   return (
     <Wrap half={half}>
       <div className="p2h"><div className="t disp">{o.nickname} · #{o.number}</div><div className="r">Print {di + 1} of {n} · {qty} pcs{colors ? ` · ${colors}` : ""}{groups.length > 1 ? ` · ${groups[gi].name || `Group ${gi + 1}`}` : ""}</div></div>
-      <div className="loc"><div className="n disp">{(d.location || "Print").toUpperCase()}</div><div className="m">{methodLabel(d)} · {colorsLabel(d)} · {dropLabel(d)}</div>{hasSpotChange(d, groups[gi]?.lines || []) && <div className="m"><b>Location change:</b> {spotLines(d, groups[gi].lines).map((x) => `${x.letter} · ${x.spot}: ${x.what}`).join("  ⟳  ")} · same file</div>}{variant && <div className="doc-cctag">{variant.cw ? `COLORWAY ${des ? `${cwLetter(des, { name: variant.cw })} ` : ""}· ${variant.cw.toUpperCase()} · ON ${variant.color.toUpperCase()}` : `${changeWord(d.method).toUpperCase()} · ${variant.color.toUpperCase()}`}</div>}</div>
+      <div className="loc"><div className="n disp">{(spotsLabel(d, groups[gi]?.lines || []) || "Print").toUpperCase()}</div><div className="m">{methodLabel(d)} · {colorsLabel(d)} · {dropLabel(d)}</div>{hasSpotChange(d, groups[gi]?.lines || []) && <div className="m"><b>Location change:</b> {spotLines(d, groups[gi].lines).map((x) => `${x.letter} · ${x.spot}: ${x.what}`).join("  ⟳  ")} · same file</div>}{variant && <div className="doc-cctag">{variant.cw ? `COLORWAY ${des ? `${cwLetter(des, { name: variant.cw })} ` : ""}· ${variant.cw.toUpperCase()} · ON ${variant.color.toUpperCase()}` : `${changeWord(d.method).toUpperCase()} · ${variant.color.toUpperCase()}`}</div>}</div>
       {d.supplied ? (
         // their placement reference, big: the press follows it (Oct 27, Nick)
         <div className="art" style={{ background: "#fff" }}>
@@ -1480,7 +1491,7 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
       : split ? (both ? <> · {ss?.youth} at <b>{yLabel}</b> on the small screens</> : kid ? " · youth screen" : " · adult screen") : g.youthSet && d.youth?.same && kid ? " · same screen as adult" : null;
     return (
       <div className="pf-pr" key={d.id}>
-        <b>{d.location}</b> · {d.visualOnly ? MATCH_PREV : <>{printHow(d)}{sz.label ? <> · {split && (!on || both) ? `${ss?.adult || "Adult"} ` : ""}<b>{sz.label}</b></> : null}{tail}</>}
+        <b>{spotsLabel(d, g.lines) || d.location}</b> · {d.visualOnly ? MATCH_PREV : <>{printHow(d)}{sz.label ? <> · {split && (!on || both) ? `${ss?.adult || "Adult"} ` : ""}<b>{sz.label}</b></> : null}{tail}</>}
         {ink.length > 0 && <div className="pf-inks">{ink.map((k) => <span key={k}><Swatch c={colorHex(k) || "#ccc"} />{k}</span>)}</div>}
       </div>
     );
@@ -1631,14 +1642,15 @@ function ProofPrint({ d, di, n, p, gi, gname, foot, variant }: { d: Imprint; di:
   // the tile: the art fit in a 1" square
   const tileW = sz.w && sz.h ? Math.min(0.82, (0.82 * sz.w) / sz.h) : 0.82, tileH = sz.w && sz.h ? Math.min(0.82, (0.82 * sz.h) / sz.w) : 0.82;
   // a visual-only mockup (a reorder production confirms on the print run): the picture, none of our guessed details
-  const specs: [string, string][] = d.visualOnly ? [["Location", d.location || "—"], ["Print", MATCH_PREV]] : [
-    ["Location", d.location || "—"], ["Print size", (sz.label || "—") + (o.groups[gi] && youthSplit(o.groups[gi], d) ? ` ${screenSizes(o.groups[gi]).adult || "adult"} · ${screenSizes(o.groups[gi]).youth || "youth"} ${(d.youth?.size || "").replace(/\s*wide$/, "")} (own screen)` : o.groups[gi]?.youthSet && d.youth?.same ? " · youth same screen" : "")], ["Placement", d.drop ? `${d.drop}" below the collar` : "Standard"],
+  const where = spotsLabel(d, o.groups[gi]?.lines || []) || "—", moves = spotMoves(d, o.groups[gi]?.lines || []);
+  const specs: [string, string][] = d.visualOnly ? [["Location", where], ...(moves ? [["Location change", moves]] as [string, string][] : []), ["Print", MATCH_PREV]] : [
+    ["Location", where], ...(moves ? [["Location change", moves]] as [string, string][] : []), ["Print size", (sz.label || "—") + (o.groups[gi] && youthSplit(o.groups[gi], d) ? ` ${screenSizes(o.groups[gi]).adult || "adult"} · ${screenSizes(o.groups[gi]).youth || "youth"} ${(d.youth?.size || "").replace(/\s*wide$/, "")} (own screen)` : o.groups[gi]?.youthSet && d.youth?.same ? " · youth same screen" : "")], ["Placement", d.drop ? `${d.drop}" below the collar` : "Standard"],
     ["Print", printHow(d)],
     ...((): [string, string][] => { const dp = o.groups[gi] && d.method === "screen" ? dtfPart(o.groups[gi], d) : null; return dp ? [["DTF transfers", dp.text]] : []; })(),
   ];
   return (
     <section className="sheet pf">
-      <div className="p2h"><div className="t disp">{(d.location || "Print")}</div><div className="r">{variant ? <><b className="doc-cctag">{changeWord(d.method).toUpperCase()} · {variant.color.toUpperCase()}</b> · </> : null}Print {di + 1} of {n}{gname ? ` · ${gname}` : ""} · #{o.number}</div></div>
+      <div className="p2h"><div className="t disp">{(spotsLabel(d, o.groups[gi]?.lines || []) || "Print")}</div><div className="r">{variant ? <><b className="doc-cctag">{changeWord(d.method).toUpperCase()} · {variant.color.toUpperCase()}</b> · </> : null}Print {di + 1} of {n}{gname ? ` · ${gname}` : ""} · #{o.number}</div></div>
       <div className={"art pf-art" + (isDark(hex) ? " dark" : "") + (ccVers.length > 1 ? " pf-art-cc" : "")} style={{ background: hex }} data-need={(top + ah + 0.6).toFixed(2)}>
         {/* the drawing, scaled down by ArtFit when the panel is squeezed shorter than it */}
         <div className="pf-art-in">
@@ -1849,7 +1861,7 @@ export function InvoiceDoc(p: DocData) {
                           {/* each print's inks or threads on this garment's color: a color change or colorway split swaps them in */}
                           {prints.map(({ d, inks: inks0 }) => { const inks = d.visualOnly ? inks0 : [...new Set(inksOnColor(d, inkKeyOf(l)).map((x) => x.name))]; return (
                             <div className="iv2-pr" key={d.id}>
-                              <em>{d.location || "Print"}</em>
+                              <em>{spotOf(d, l) || d.location || "Print"}</em>
                               {inks.length
                                 ? <span className="iv2-inks">{inks.map((n) => { const hx = colorHex(n) || guessHex(n); return <span key={n}><i style={{ background: hx || "transparent" }} /><span className="f">{n}</span><span className="s">{inkShort(n)}</span></span>; })}</span>
                                 : <span className="iv2-inks"><span>{d.visualOnly ? MATCH_PREV : printHow(d)}</span></span>}

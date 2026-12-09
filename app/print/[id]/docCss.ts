@@ -40,7 +40,7 @@ html,body,.pdoc,.pdoc *{-webkit-text-size-adjust:100%!important;text-size-adjust
 .pdoc .flag.rush{background:#fdeceb;color:#b3261e;border:1.5px solid var(--salmon)}
 .pdoc .flag.prio{background:#f1ecfb;color:#5b3fa8;border:1.5px solid #8e72d6}
 /* personalization (Amanda, Dec 7 2026, #40415): the flag, the names under each garment, the name sheet / names to check */
-.pdoc .flag.pers{background:#f1ecfb;color:#5b3fa8;border:1.5px solid #6d3fd6}
+.pdoc .flag.pers{background:#f1ecfb;color:#5b3fa8;border:1.5px solid #6d3fd6}.pdoc .flag.loc{background:#fff6e5;color:#b45309;border:1.5px solid #b45309}
 .pdoc .pn-note{color:#5b3fa8}
 .pdoc .pn-chips{display:flex;flex-wrap:wrap;gap:2px 4px;margin:2px 0 1px}
 .pdoc .pn-chip{display:inline-flex;gap:4px;align-items:baseline;border:1px solid #c9bdf0;border-radius:4px;padding:0 5px;font-size:8.5pt;line-height:1.35;white-space:nowrap}
