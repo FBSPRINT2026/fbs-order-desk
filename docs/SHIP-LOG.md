@@ -1064,3 +1064,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 6:26pm · 1.3.1325 · Amanda · Shop memory: read and write it before and after every task (Amanda, Dec 8)
 - Dec 8 6:27pm · 1.3.1326 · Amanda · Shop memory: am-ai-pc's Dropbox path, connected to Claude's file tools
 - Dec 8 9:50pm · 1.3.1327 · Amanda · Shop memory: what Claude can use on am-ai-pc
+- Dec 8 10:35pm · 1.3.1328 · Nick · DraftPunk Workshop: Recipe database card (NHC winners by year or by style with the winners' numbers), a winner opens scaled to your system

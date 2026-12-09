@@ -1406,3 +1406,20 @@
 .dp-rd-actbox { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin: 0; }
 .dp-rd-actbox .dp-rd-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (min-width: 761px) { .dp-db-ferm { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Recipe database on the Workshop (Nick, Dec 8 2026) */
+.dp-rdb-yrs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.dp-rdb-yrs button { border: 1px solid var(--dp-line, #e2dbd0); background: #fff; border-radius: 6px; padding: 3px 7px; font: inherit; font-size: 12px; color: var(--dp-ink-2, #6f685e); cursor: pointer; }
+.dp-rdb-yrs button.on { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.dp-rdb-yrs button.em:not(.on) { opacity: .45; }
+.dp-rdb-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--dp-line, #f0ebe3); padding: 7px 0; font: inherit; color: inherit; cursor: pointer; }
+.dp-rdb-row small { display: block; color: var(--dp-ink-3, #8a8178); font-size: 12px; }
+.dp-rdb-row > .dp-dim { white-space: nowrap; font-size: 12px; }
+.dp-rdb-m { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: #c9a227; vertical-align: 1px; }
+.dp-rdb-m.silver { background: #a9adb3; } .dp-rdb-m.bronze { background: #b0703c; }
+.dp-rdb-pick { width: 100%; height: 36px; margin: 0 0 8px; }
+.dp-rdb-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0 0 8px; }
+.dp-rdb-stats > div { display: flex; flex-direction: column; }
+.dp-rdb-stats > div span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dp-ink-3, #8a8178); }
+.dp-rdb-stats > div small { color: var(--dp-ink-3, #8a8178); font-size: 12px; }
+.dp-rdb-stats p { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+.dp-rdb-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; margin: 0 0 10px; border-radius: 10px; background: #faf5ec; border: 1px solid #eadfcd; }

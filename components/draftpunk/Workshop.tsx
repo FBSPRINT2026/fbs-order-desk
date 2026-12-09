@@ -9,6 +9,8 @@ import { createRecipe, myEquipment } from "@/lib/draftpunk/recipeStore";
 import { STYLE_GROUPS, styleById, styleLabel } from "@/lib/draftpunk/styles";
 import type { Equipment, Recipe } from "@/lib/draftpunk/types";
 import Assistant from "./Assistant";
+import RecipeDb from "./RecipeDb";
+import { scaleToGear, type RefRecipe } from "@/lib/draftpunk/refScale";
 import { useToast } from "./Shell";
 
 type Bfe = { answer: string; proposal: Proposal };
@@ -27,13 +29,17 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
   const [draft, setDraft] = useState<{ p: Proposal; from: string } | null>(null);
   const [bfe, setBfe] = useState<Partial<Record<string, Bfe>>>({});
   const [busy, setBusy] = useState("");
+  // a recipe from the Recipe database, scaled to this brewer's gear (Nick, Dec 8 2026)
+  const [ref, setRef] = useState<{ rec: RefRecipe; from: string } | null>(null);
   useEffect(() => { myEquipment(userId).then(setEq); }, [userId]);
   const sid = draft?.p.styleId || styleId;
   useEffect(() => {
     if (!sid) { setBfe({}); return; }
     createClient().from("dp_bfe").select("kind, data").eq("style_id", sid).then(({ data }) => setBfe(Object.fromEntries((data || []).map((d) => [d.kind as string, d.data as Bfe]))));
   }, [sid]);
-  const r: Recipe | null = useMemo(() => (draft && eq ? buildRecipe({ ...draft.p, styleId: draft.p.styleId || styleId || undefined }, eq, {}, brewerName) : null), [draft, eq, styleId, brewerName]);
+  const scaled = useMemo(() => (ref && eq ? scaleToGear(ref.rec, eq) : null), [ref, eq]);
+  const r: Recipe | null = useMemo(() => (scaled ? scaled : draft && eq ? buildRecipe({ ...draft.p, styleId: draft.p.styleId || styleId || undefined }, eq, {}, brewerName) : null), [scaled, draft, eq, styleId, brewerName]);
+  const aw = ref?.rec.award;
   const c = useMemo(() => (r ? calcRecipe(r) : null), [r]);
   const style = styleById(sid);
 
@@ -48,7 +54,8 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
   const save = async () => {
     if (!r) return;
     setBusy("save");
-    const res = await createRecipe(userId, [{ data: r, note: draft?.from || "From the Workshop" }], { goal });
+    const note = ref ? `From ${ref.rec.award ? `${ref.rec.award.brewer}'s ${ref.rec.award.medal.toLowerCase()} at the ${ref.rec.award.year} ${ref.rec.award.comp}` : "the Recipe database"}, scaled to my system` : draft?.from || "From the Workshop";
+    const res = await createRecipe(userId, [{ data: r, note }], { goal });
     setBusy("");
     if (res.id) router.push(`/draftpunk/r/${res.id}`); else toast(res.error || "Not saved");
   };
@@ -61,7 +68,16 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
         <div className="dp-ws-l">
           {r && c ? (
             <section className="dp-rs-card dp-rs-list">
-              <h2>Your new recipe<b className="dp-rs-tot">{[style?.name, `${r1(r.equipment.batchGal, 1)} gal`].filter(Boolean).join(" · ")}</b></h2>
+              {aw && (
+                <div className="dp-rdb-card">
+                  <b><i className={`dp-rdb-m ${aw.medal.toLowerCase()}`} aria-hidden />{r.name} · {aw.medal}, {aw.year} {aw.comp}</b>
+                  <span className="dp-dim">{[aw.category && `Cat. ${aw.category}`, aw.entries && `${aw.entries} entries`, aw.entered && `entered as ${aw.entered}`].filter(Boolean).join(" · ")}</span>
+                  <span className="dp-dim">{[aw.brewer, aw.city, aw.club].filter(Boolean).join(" · ")}</span>
+                  <span className="dp-dim">Theirs: {[aw.og && `OG ${sgFmt(aw.og)}`, aw.fg && `FG ${sgFmt(aw.fg)}`, aw.ibu && `${aw.ibu} IBU`, aw.srm && `${aw.srm} SRM`, aw.abv && `${aw.abv}%`].filter(Boolean).join(" · ")} · {r1(ref!.rec.equipment.batchGal, 1)} gal</span>
+                  {(aw.silver || aw.bronze) && <span className="dp-dim">{[aw.silver && `Silver: ${aw.silver}`, aw.bronze && `Bronze: ${aw.bronze}`].filter(Boolean).join(" · ")}</span>}
+                </div>
+              )}
+              <h2>{aw ? "On your system" : "Your new recipe"}<b className="dp-rs-tot">{[style?.name, `${r1(r.equipment.batchGal, 1)} gal`].filter(Boolean).join(" · ")}</b></h2>
               <div className="dp-rd-big" style={{ margin: "8px 0 4px" }}>
                 {[[sgFmt(c.og), "OG"], [sgFmt(c.fg), "FG"], [`${r1(c.abv, 1)}%`, "ABV"], [String(r1(c.ibu, 0)), "IBU"], [String(r1(c.srm, 0)), "SRM"]].map(([v, k]) => <div key={k}><b>{v}</b><small>{k}</small></div>)}
               </div>
@@ -71,10 +87,11 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
               {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{h.name} · {h.use === "dry_hop" ? "dry hop" : h.use === "whirlpool" ? "whirlpool" : `${h.min} min`}</span><span>{h.use === "dry_hop" ? `${r1(h.oz, 2)} oz` : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
               <h2>Yeast</h2>
               {r.yeasts.map((y) => <div key={y.lid} className="dp-rs-row"><span>{[y.code, y.name].filter(Boolean).join(" ")}</span><span>{r.ferment[0]?.tempF ? `${r.ferment[0].tempF}°` : ""}</span></div>)}
-              <p className="dp-dim" style={{ margin: "10px 0 0" }}>{draft?.from}</p>
+              {ref && r.notes && <><h2>How they brewed it</h2><p className="dp-rw-note" style={{ margin: 0 }}>{r.notes}</p></>}
+              <p className="dp-dim" style={{ margin: "10px 0 0" }}>{ref ? "Grain at their percentages to their OG on your efficiency; late hops by ounces per gallon; bittering to their IBU." : draft?.from}</p>
               <div className="dp-ws-acts">
-                <button type="button" className="dp-btn dp-go" disabled={busy === "save"} onClick={save}>{busy === "save" ? "Saving…" : "Save to My recipes"}</button>
-                <button type="button" className="dp-btn" onClick={() => setDraft(null)}>Start over</button>
+                <button type="button" className="dp-btn dp-go" disabled={busy === "save"} onClick={save}>{busy === "save" ? "Saving…" : ref ? "Brew it: save to My recipes" : "Save to My recipes"}</button>
+                <button type="button" className="dp-btn" onClick={() => { setDraft(null); setRef(null); }}>Start over</button>
               </div>
             </section>
           ) : (
@@ -84,8 +101,7 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
               <div className="dp-ws-acts"><Link className="dp-btn" href="/draftpunk/r/new">+ Add by hand</Link><Link className="dp-btn" href="/draftpunk/import">Import</Link></div>
             </section>
           )}
-        </div>
-        <aside className="dp-ws-r">
+
           <section className="dp-rs-card">
             <h2 className="dp-rw-h"><span>✦ Assistant</span><small>what are we making?</small></h2>
             <div className="dp-ws-pick">
@@ -98,7 +114,7 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
                 <button type="button" className={goal === "house" ? "on" : ""} onClick={() => setGoal("house")}>House</button>
               </div>
             </div>
-            <Assistant styleId={styleId || undefined} goal={goal} onApply={(p) => setDraft({ p, from: "From the assistant" })} applyLabel="Put it on the left"
+            <Assistant styleId={styleId || undefined} goal={goal} onApply={(p) => { setRef(null); setDraft({ p, from: "From the assistant" }); }} applyLabel="Put it on the left"
               prompts={["An Irish red, malty, a little roasty", "A West Coast IPA that scores 40+", "Something with what's on my shelf"]} />
           </section>
           <section className="dp-rs-card">
@@ -110,12 +126,15 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
                   <div key={k} className="dp-ws-bfe">
                     <b>{k === "competition" ? "Competition" : "House"}</b>
                     {b ? <span className="dp-dim">{[b.proposal.name, `OG ${b.proposal.og.toFixed(3)}`, `${Math.round(b.proposal.ibu)} IBU`].filter(Boolean).join(" · ")}</span> : <span className="dp-dim">Not written yet</span>}
-                    {b ? <button type="button" className="dp-btn" onClick={() => setDraft({ p: { ...b.proposal, styleId: b.proposal.styleId || sid }, from: `From the club's best-ever ${k} recipe` })}>Use this one</button>
+                    {b ? <button type="button" className="dp-btn" onClick={() => { setRef(null); setDraft({ p: { ...b.proposal, styleId: b.proposal.styleId || sid }, from: `From the club's best-ever ${k} recipe` }); }}>Use this one</button>
                       : <button type="button" className="dp-btn" disabled={!!busy} onClick={() => write(k)}>{busy === k ? "Writing…" : "Write it"}</button>}
                   </div>
                 );
               })}
           </section>
+        </div>
+        <aside className="dp-ws-r">
+          <RecipeDb userId={userId} onOpen={(rec, from) => { setDraft(null); setRef({ rec, from }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
         </aside>
       </div>
       {node}
