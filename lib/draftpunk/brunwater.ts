@@ -268,28 +268,7 @@ type Beer = { srm: number; buGu: number; ibu: number; style?: string };
 const has = (s: string | undefined, re: RegExp) => !!s && re.test(s.toLowerCase());
 const HAZY = /hazy|neipa|new england|juicy/;
 const SOFT_PALE = /pils|pilsner|helles|kölsch|kolsch|light lager|lite|cream ale/;
-const CRISP = /witbier|\bwit\b|saison|berliner|gose|lambic|gueuze|kriek|sour|tart|grisette|kölsch|kolsch|pils/;
-const MALTY = /stout|porter|scotch|wee heavy|bock|dunkel|brown|barleywine|old ale|mild|quad|dubbel|schwarz|marzen|märzen|oktoberfest|festbier|amber lager|vienna/;
 const HOPPY = /ipa|pale ale|bitter|esb|\bapa\b|double ipa|imperial ipa|west coast/;
-
-/** the profile that suits the beer: its color family by SRM, then Full / Balanced / Dry by how hop- or malt-led it is */
-export function pickProfile(b: Beer): BrunProfile {
-  const by = (n: string) => BRUN_PROFILES.find((p) => p.name === n)!;
-  if (has(b.style, HAZY)) return by("NEIPA");
-  if (has(b.style, SOFT_PALE) && b.srm < 6.5) return by("PseudoBohPils");
-  const fam = colorFamily(b.srm);
-  const hoppy = has(b.style, HOPPY) || b.buGu >= 0.75;
-  const malty = !hoppy && (has(b.style, MALTY) || b.buGu <= 0.4);
-  return by(`${fam} ${hoppy ? "Dry" : malty ? "Full" : "Balanced"}`);
-}
-/** the mash pH to aim for: crisp and tart styles low, pale 5.3–5.4, darker higher (Bru'n's ranges) */
-export function pickPh(b: Beer): number {
-  if (has(b.style, CRISP)) return 5.25;
-  if (b.srm >= 30) return 5.5;
-  if (b.srm >= 17.5) return 5.45;
-  if (b.srm >= 7) return 5.4;
-  return 5.35;
-}
 
 /** what a finished mash water says about the beer: things worth fixing or knowing */
 export function waterFlags(w: MashWaterIn, b: Beer, ph: number, targetPh: number): string[] {

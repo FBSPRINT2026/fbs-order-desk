@@ -246,4 +246,6 @@ export type WaterPlan = {
   acid: "lactic" | "phosphoric"; acidStrength: number; /** ml, into the mash */ acidMl: number;
   smbG: number; smbPpm: number; cacl2Form: "dihydrate" | "anhydrous";
   waterGal: number; mashGal: number; source: WaterProfile; flags: string[];
+  /** the style's consensus water (ranges and dead center, lib/draftpunk/waterStyles.ts) and the style it's for */
+  family: import("./waterStyles").WaterFamily; familyFor: string;
 };

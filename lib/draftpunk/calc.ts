@@ -6,7 +6,8 @@
 import type { Calc, Equipment, Fermentable, IbuMethod, Recipe, RFerm, RHop, Salts, WaterProfile, Weather } from "./types";
 import { GEAR_KEYS } from "./types";
 import type { WaterPlan } from "./types";
-import { BRUN_PROFILES, BRUN_RO, brunMash, brunSalts, brunToPh, grainKind, pickPh, pickProfile, waterFlags, ACID_DEFAULT_STRENGTH } from "./brunwater";
+import { BRUN_PROFILES, BRUN_RO, brunMash, brunSalts, brunToPh, grainKind, waterFlags, ACID_DEFAULT_STRENGTH } from "./brunwater";
+import { centerProfile, rangeFlags, waterFamily } from "./waterStyles";
 import { styleById } from "./styles";
 export type { Salts };
 
@@ -611,8 +612,11 @@ export function planWater(r: Recipe, mw: { mashGal: number; spargeGal: number },
   const b = { ...beer, style: style ? `${style.name} ${style.cat}` : r.name };
   const auto = r.water.auto !== false;
   const byName = r.water.profile ? BRUN_PROFILES.find((x) => x.name === r.water.profile) : undefined;
-  const profile: WaterProfile = byName || (r.water.profile && r.water.target ? r.water.target : pickProfile(b));
-  const targetPh = r.water.targetPh || pickPh(b);
+  // the style's consensus water (lib/draftpunk/waterStyles.ts): its dead center unless a profile is picked by hand
+  const family = waterFamily(style?.id || r.styleId, beer);
+  const famName = style?.name || family.label;
+  const profile: WaterProfile = byName || (r.water.profile && r.water.target ? r.water.target : centerProfile(family, famName));
+  const targetPh = r.water.targetPh || family.ph[1];
   const source = sourceOf(r);
   const mashGal = mw.mashGal, waterGal = r.water.spargeSalts === false ? mw.mashGal : mw.mashGal + mw.spargeGal;
   const smbPpm = r.water.lodo?.on ? r.water.lodo.smbMgL : r.water.salts.smb ? (r.water.salts.smb * 1000) / Math.max(waterGal * 3.785, 0.01) : 0;
@@ -632,7 +636,10 @@ export function planWater(r: Recipe, mw: { mashGal: number; spargeGal: number },
     acidMl = acid === "lactic" ? x.lacticMl || 0 : x.phosphoricMl || 0;
   }
   const res = brunMash(brunInputs(r, { ...base, salts, acidMl }));
-  const flags = mashedGrist(r).length ? waterFlags(res.water, b, res.ph, targetPh) : [];
-  return { auto, profile, pickedProfile: !r.water.profile, targetPh, pickedPh: !r.water.targetPh, ph: res.ph, salts, acid, acidStrength, acidMl, smbG, smbPpm, cacl2Form, waterGal, mashGal, source, flags };
+  // out of the style's consensus range first; the general checks after, minus any mineral the range already named
+  const ranged = mashedGrist(r).length ? rangeFlags(res.water, family, famName) : [];
+  const named = new Set(ranged.map((f) => f.split(" ")[0]));
+  const flags = mashedGrist(r).length ? [...ranged, ...waterFlags(res.water, b, res.ph, targetPh).filter((f) => !named.has(f.split(" ")[0]))] : [];
+  return { auto, profile, pickedProfile: !r.water.profile, targetPh, pickedPh: !r.water.targetPh, ph: res.ph, salts, acid, acidStrength, acidMl, smbG, smbPpm, cacl2Form, waterGal, mashGal, source, flags, family, familyFor: famName };
 }
 export { grainKind };

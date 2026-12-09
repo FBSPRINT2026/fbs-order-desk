@@ -22,7 +22,8 @@ const BODIES = ["Full", "Balanced", "Dry"] as const;
 const ION_NAMES: Record<(typeof IONS)[number][0], string> = { ca: "Calcium", mg: "Magnesium", na: "Sodium", so4: "Sulfate", cl: "Chloride" };
 export function WaterIons({ c }: { c: Calc }) {
   const p = c.waterPlan;
-  const top = Math.max(...IONS.flatMap(([k]) => [p.profile[k], c.water[k]]), 1) * 1.1;
+  const fam = p.family;
+  const top = Math.max(...IONS.flatMap(([k]) => [p.profile[k], c.water[k], fam?.[k][2] || 0]), 1) * 1.1;
   const step = top <= 60 ? 10 : top <= 120 ? 25 : top <= 250 ? 50 : 100;
   const scale = Math.ceil(top / step) * step;
   const at = (v: number) => `${Math.min(100, (Math.max(0, v) / scale) * 100)}%`;
@@ -35,14 +36,39 @@ export function WaterIons({ c }: { c: Calc }) {
         return (
           <div key={k} className="dp-rw-scr">
             <span>{ION_NAMES[k]} <small>{label}</small></span>
-            <span className="dp-rw-sct"><i style={{ width: at(got) }} /><u style={{ left: at(want) }} /><em style={{ left: at(want) }}>{want}</em></span>
+            <span className="dp-rw-sct">{fam && <s className="dp-rw-rng" style={{ left: at(fam[k][0]), width: `calc(${at(fam[k][2])} - ${at(fam[k][0])})` }} title={`Consensus for ${p.familyFor}: ${fam[k][0]}–${fam[k][2]} ppm, center ${fam[k][1]}`} />}<i style={{ width: at(got) }} /><u style={{ left: at(want) }} /><em style={{ left: at(want) }}>{want}</em></span>
             <b>{got} <small>ppm</small></b>
           </div>
         );
       })}
       <div className="dp-rw-scr dp-rw-scax"><span /><span className="dp-rw-sca">{ticks.map((t) => <em key={t} style={{ left: at(t) }}>{t}</em>)}</span><span>ppm</span></div>
-      <p className="dp-rw-sck"><i /> This water <u /> {p.profile.name}, its number under the tick · Sulfate : chloride {cl > 0 ? r1(so4 / cl, 1) : "-"}{p.profile.cl ? ` (aim ${r1(p.profile.so4 / p.profile.cl, 1)})` : ""}</p>
+      <p className="dp-rw-sck"><i /> This water {fam && <><s className="dp-rw-rng" /> Consensus range for {p.familyFor} </>}<u /> {p.profile.name}, its number under the tick · Sulfate : chloride {cl > 0 ? r1(so4 / cl, 1) : "-"}{p.profile.cl ? ` (aim ${r1(p.profile.so4 / p.profile.cl, 1)})` : ""}</p>
     </div>
+  );
+}
+
+/**
+ * The style's consensus water (Nick, Dec 9 2026: "here's what I suggest and here's the consensus range… dead center,
+ * which is what I recommend"): each mineral's range across all the water sources, the dead center (what the salts aim
+ * for unless a profile is picked by hand), and the mash pH range; then which sources set it.
+ */
+const ROWS = [["ca", "Calcium"], ["mg", "Magnesium"], ["na", "Sodium"], ["so4", "Sulfate"], ["cl", "Chloride"]] as const;
+export function WaterConsensus({ c }: { c: Calc }) {
+  const p = c.waterPlan, f = p.family;
+  if (!f) return null;
+  return (
+    <section className="dp-rs-card">
+      <h2 className="dp-rw-h"><span>Consensus for {p.familyFor}</span><small>{f.label}</small></h2>
+      <div className="dp-rw-cons">
+        <span className="dp-rw-consh" /><b className="dp-rw-consh">Range</b><b className="dp-rw-consh">Recommend</b><b className="dp-rw-consh">This water</b>
+        {ROWS.map(([k, label]) => {
+          const got = Math.round(c.water[k]), out = got < f[k][0] - 0.5 || got > f[k][2] + 0.5;
+          return [<span key={k}>{label}</span>, <span key={`${k}r`}>{f[k][0]}–{f[k][2]}</span>, <b key={`${k}c`}>{f[k][1]}</b>, <span key={`${k}g`} className={out ? "off" : ""}>{got}</span>];
+        })}
+        <span>Mash pH</span><span>{f.ph[0].toFixed(2)}–{f.ph[2].toFixed(2)}</span><b>{f.ph[1].toFixed(2)}</b><span className={p.ph && (p.ph < f.ph[0] - 0.005 || p.ph > f.ph[2] + 0.005) ? "off" : ""}>{p.ph ? p.ph.toFixed(2) : "-"}</span>
+      </div>
+      <p className="dp-rw-note">ppm · {f.why}</p>
+    </section>
   );
 }
 
@@ -86,6 +112,8 @@ export default function RecipeWater({ r, c, ro, apply, part }: { r: Recipe; c: C
         </select>
         {!p.pickedProfile && !ro && <button type="button" className="dp-linkbtn dp-rw-reset" onClick={() => pick(undefined)}>Use the pick for this beer</button>}
       </section>
+
+      <WaterConsensus c={c} />
 
       <section className="dp-rs-card">
         <h2 className="dp-rw-h"><span>Target mash pH</span><b>{p.targetPh.toFixed(2)}</b></h2>

@@ -1069,3 +1069,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 9 8:02am · 1.3.1331 · Nick · Shop memory: customer Zelles recorded in the portal first; Zelle to Jose = check advance
 - Dec 9 8:03am · 1.3.1332 · Nick · Shop memory: recap page renamed Daily Transactions, grouped by day
 - Dec 9 10:03am · 1.3.1333 · Amanda · Shop memory: barcode sheets into 3x1 Zebra labels (Amanda, Dec 9)
+- Dec 9 11:15am · 1.3.1334 · Nick · DraftPunk water: every BJCP style gets its consensus water (range + dead-center recommendation for Ca, Mg, Na, SO4, Cl and mash pH, from the Water book, Bru'n, Braukaiser, Gordon Strong and BCS); the salts aim for the center unless a profile is picked by hand; the Water tab shows the ranges on the bars, a consensus card, and flags anything outside the range (lib/draftpunk/waterStyles.ts, replacing the old name-matching profile picker)
