@@ -489,6 +489,15 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   like Super White: the thumbnail and threads then match the cart mockup.
 - **Dec 7 (Amanda, #40415): read every page of a PO** (page 3 had 5 more garments) and check the piece total against
   the supplier's confirmation.
+- **Dec 9 (Amanda: "plug in the AMS helper T orders and the cart orders"):** AMS #50341 Ft Lauderdale (ST350, $1.35)
+  and #50347 Baton Rouge (JST56 driver jackets, $3.75); carts #50339, #50342, #50349 (MEI) and #50344 (JC&A) at $8.
+  Cart notes name the logo version per garment ("Stacked Logo Full Color", "Stacked Logo All White", "Primary Logo
+  (Horizontal) Full Color"): a different logo version is its own group; Full Color = Maroon / Off White on dark goods,
+  Maroon / Black on light ones (Brite Lime included, a colorway split in the group). **A helper (screen print) group
+  shows its prints only when they're marked as the brand's logos** (`fromBrand: "All My Sons"`) or it has a mockup;
+  without it the order page shows "No mockup yet" and hides them (fixed on #50329, #50332, #50341). Midway's logo is
+  one color, Super White: a white garment on a Midway cart (#50343 DG20 White) needs the cart picture or Amanda's word
+  before it's approved.
 - **Separate POs with the same logo = Run together** (Amanda, Dec 9, theMcKennagroup GISD Fine Arts #50312 / #50313 /
   #50315, 120126A/B/C): on one order's Job details tick "Run together with other orders", tick the others (the list marks
   "same print"), Run Together. Every piece then prices at the combined break (5 + 8 + 37 = 50 pcs: embroidery $12.25 →

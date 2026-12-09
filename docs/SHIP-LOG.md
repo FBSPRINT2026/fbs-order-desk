@@ -1078,3 +1078,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 9 3:00pm · 1.3.1340 · Amanda · Shop memory: separate POs with the same logo run together (Amanda, Dec 9)
 - Dec 9 3:28pm · 1.3.1342 · Nick · A customer's own price list: Phenomenal's sheet (v1.3) prices all their orders; customer page Pricing area to see/edit it; screens-free-at rule
 - Dec 9 4:22pm · 1.3.1343 · Amanda · Shop memory: personalization with a title, thread in the location (Amanda, Dec 9)
+- Dec 9 4:47pm · 1.3.1344 · Amanda · Shop memory: Dec 9 AMS + cart orders, helper prints need the brand mark
