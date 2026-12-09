@@ -1057,3 +1057,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 8 6:12pm · 1.3.1318 · Amanda · Shop memory: am-ai-pc's Dropbox is signed in, first sync running
 - Dec 8 6:12pm · 1.3.1319 · Amanda · Shop memory: am-ai-pc's Dropbox folders
 - Dec 8 6:17pm · 1.3.1320 · Amanda · Shop memory: Outlook's repeating Microsoft sign-in and its fix
+- Dec 8 6:23pm · 1.3.1321 · Amanda · Shop memory: Amanda's Outlook signature is FBS Portal

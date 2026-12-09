@@ -91,6 +91,10 @@ Dec 5"); newest facts win, and old ones are replaced, not left beside them. `git
   `Software\Microsoft\Office\16.0\Common\Identity\DisableAADWAM`, then restart Outlook (the regular Intermedia
   password if asked). The file `Outlook-Intermedia-sign-in-fix.reg` (in am-ai-pc's Downloads) sets both on a double-click;
   Claude can't type in Registry Editor, so a person runs it.
+  **Amanda's Outlook signature is "FBS Portal"** (set Dec 8, default for new and replies; the old one is "amanda"). Her
+  Outlook keeps signature files in `%APPDATA%\Microsoft\Signatures` as "FBS Portal (amanda@fbsprint.com).htm" plus a
+  `_files` folder with the logo and banner; writing those files works on am-ai-pc (unlike Nick's cloud signatures).
+  Copying from Chrome doesn't reach the Windows clipboard, and pasting into Outlook's signature editor drops the pictures.
 
 **Outside people who come up**
 - **Jake Istnick — Ice Bro Promos LLC** (QuickBooks vendor 22309): gets **commission on Arcis heat-press
