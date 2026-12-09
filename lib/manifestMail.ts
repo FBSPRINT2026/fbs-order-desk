@@ -4,6 +4,7 @@ import { DEFAULT_MAIL_HOST, encryptSecret, type MailAccount } from "@/lib/mail/c
 import { all, attr, call, esc, ewsAttachment, ewsProbe, one, unesc } from "@/lib/mail/ews";
 import { importManifest, parseManifest } from "@/lib/manifest";
 import { readXlsx } from "@/lib/xlsx";
+import { inflateRawSync } from "node:zlib";
 
 /**
  * Supplier manifests from the shipping mailbox (Oct 27, Nick: "you automatically need to get the S&S Activewear and
@@ -134,4 +135,81 @@ export async function importFile(admin: SupabaseClient, name: string, buf: Buffe
   const lines = parseManifest(rows);
   if (!lines.length) throw new Error("No shipments in that file.");
   return { supplier, ...(await importManifest(admin, supplier, lines, name)) };
+}
+
+/**
+ * Look, don't import (Dec 9, Nick: "there's something wrong from S&S"): every supplier email in the mailbox from the
+ * last `days` days, what's attached, and what each sheet holds: every worksheet's row count, the rows we'd read as
+ * shipments, the orders and customers in them. Nothing is imported, marked or moved.
+ */
+export async function inspectManifestMail(admin: SupabaseClient, days = 7) {
+  const b = await getBox(admin);
+  if (!b || !b.email || !b.enc_password) return { error: "No shipping mailbox set." };
+  const acct = acctOf(b), seen = new Set(b.seen || []);
+  const since = new Date(Date.now() - days * 864e5).toISOString().replace(/\.\d+Z$/, "Z");
+  const ff = await call(acct, `<m:FindFolder Traversal="Deep"><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="folder:DisplayName"/></t:AdditionalProperties></m:FolderShape><m:ParentFolderIds><t:DistinguishedFolderId Id="msgfolderroot"/></m:ParentFolderIds></m:FindFolder>`, 30000);
+  const folders = all(ff, "Folder").map((f) => ({ id: attr(all(f.inner, "FolderId")[0]?.attrs || "", "Id"), name: unesc(one(f.inner, "DisplayName")) })).filter((f) => f.id);
+  const ids = [{ x: `<t:DistinguishedFolderId Id="inbox"/>`, name: "Inbox" }, ...folders.map((f) => ({ x: `<t:FolderId Id="${esc(f.id)}"/>`, name: f.name }))];
+  const out: unknown[] = [];
+  for (const fo of ids) {
+    const x = await call(acct, `<m:FindItem Traversal="Shallow"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="item:Subject"/><t:FieldURI FieldURI="message:From"/><t:FieldURI FieldURI="message:InternetMessageId"/><t:FieldURI FieldURI="item:DateTimeReceived"/><t:FieldURI FieldURI="item:HasAttachments"/></t:AdditionalProperties></m:ItemShape><m:IndexedPageItemView MaxEntriesReturned="200" Offset="0" BasePoint="Beginning"/><m:Restriction><t:IsGreaterThanOrEqualTo><t:FieldURI FieldURI="item:DateTimeReceived"/><t:FieldURIOrConstant><t:Constant Value="${since}"/></t:FieldURIOrConstant></t:IsGreaterThanOrEqualTo></m:Restriction><m:ParentFolderIds>${fo.x}</m:ParentFolderIds></m:FindItem>`, 30000).catch(() => "");
+    for (const m of all(x, "Message")) {
+      const from = unesc(one(one(m.inner, "From"), "EmailAddress")).toLowerCase(), subject = unesc(one(m.inner, "Subject"));
+      if (!SUPPLIER_MAIL.test(from + " " + subject)) continue;
+      const id = attr(all(m.inner, "ItemId")[0]?.attrs || "", "Id"), mid = unesc(one(m.inner, "InternetMessageId"));
+      const row: Record<string, unknown> = { folder: fo.name, received: one(m.inner, "DateTimeReceived"), from, subject, hasAttachments: one(m.inner, "HasAttachments"),
+        wouldImport: one(m.inner, "HasAttachments") === "true" && MANIFEST_SUBJECT.test(subject), seen: seen.has(mid || id) };
+      if (one(m.inner, "HasAttachments") === "true") {
+        const g = await call(acct, `<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="item:Attachments"/></t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id="${esc(id)}"/></m:ItemIds></m:GetItem>`, 30000);
+        const atts = [];
+        for (const a of all(g, "FileAttachment")) {
+          const aid = attr(all(a.inner, "AttachmentId")[0]?.attrs || "", "Id"), name = unesc(one(a.inner, "Name"));
+          const info: Record<string, unknown> = { name };
+          if (/\.(xlsx|csv)$/i.test(name)) {
+            try {
+              const f = await ewsAttachment(acct, aid);
+              if (f) {
+                info.bytes = f.content.length;
+                if (/\.xlsx$/i.test(name)) info.sheets = xlsxSheetRows(f.content);
+                const rows = /\.csv$/i.test(name) ? f.content.toString("utf8").split(/\r?\n/).map((l) => l.split(",")) : readXlsx(f.content);
+                info.rowsFirstSheet = rows.length;
+                const lines = parseManifest(rows);
+                info.parsed = lines.length;
+                info.orders = [...new Set(lines.map((l) => l.supplier_order))].length;
+                info.customers = [...new Set(lines.map((l) => l.customer_name))];
+                info.shipDates = [...new Set(lines.map((l) => l.ship_date))];
+              }
+            } catch (e) { info.error = e instanceof Error ? e.message : String(e); }
+          }
+          atts.push(info);
+        }
+        row.attachments = atts;
+      }
+      out.push(row);
+    }
+  }
+  return { mailbox: b.email, since, emails: out.sort((a, b2) => String((a as { received: string }).received).localeCompare(String((b2 as { received: string }).received))) };
+}
+
+/** every worksheet in an .xlsx and how many rows each has (the reader above only reads the first) */
+function xlsxSheetRows(buf: Buffer): { sheet: string; rows: number }[] {
+  const res: { sheet: string; rows: number }[] = [];
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) return res;
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), nameLen = buf.readUInt16LE(p + 28), extraLen = buf.readUInt16LE(p + 30), commentLen = buf.readUInt16LE(p + 32), local = buf.readUInt32LE(p + 42);
+    const name = buf.toString("utf8", p + 46, p + 46 + nameLen);
+    if (/^xl\/worksheets\/.*\.xml$/.test(name)) {
+      const lNameLen = buf.readUInt16LE(local + 26), lExtraLen = buf.readUInt16LE(local + 28);
+      const data = buf.subarray(local + 30 + lNameLen + lExtraLen, local + 30 + lNameLen + lExtraLen + csize);
+      const xml = (method === 8 ? inflateRawSync(data) : Buffer.from(data)).toString("utf8");
+      res.push({ sheet: name, rows: (xml.match(/<row[\s>]/g) || []).length });
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return res;
 }
