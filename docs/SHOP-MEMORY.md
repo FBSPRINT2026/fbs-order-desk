@@ -289,7 +289,7 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   - **Amazon has two accounts:** nicholas@fbsprint.com (mail the portal reads) and **nick@fbsprint.com** (Amazon
     Business; Nick is setting it to forward to nicholas@). Card charges match the "Shipped:" emails' totals; one charge
     can be two shipments together (Dec 5 $938.58 = mini PCs $881.60 + KVM switch $56.98).
-  - **Nick picks categories in the "Bank Feed Picks" page** (claude.ai/artifact/A29W8VLQDpHoEQK6iT9b9m, Nick Dec 7:
+  - **Nick picks categories in the "Daily Transactions" page** (titled that Dec 9, rows under a heading per day; was "Bank Feed Picks") (claude.ai/artifact/A29W8VLQDpHoEQK6iT9b9m, Nick Dec 7:
     "give me a little tool to drop down and select the category"): put each charge needing a pick in its `charges`
     collection (doc id = the feed row id; date, card, amount, vendor, what, hint, status "need"); he picks and saves
     (status "picked", category_id); read them with ArtifactData, post with bank_feed_categorize, set status "posted".
