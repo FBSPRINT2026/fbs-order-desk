@@ -10,22 +10,23 @@ import { FILM_KINDS, filmHref, filmName, kindLabel, type FilmKind } from "@/lib/
  * for this order, else what went on press the last time this logo printed, with Go to folder and Reprint it. One read
  * per order, shared by its prints. Marked the same way as the Films tool (app/shop/films-actions.ts).
  */
-const cache = new Map<string, Promise<Record<string, PrintFilms>>>();
+const cache = new Map<string, Promise<{ prints: Record<string, PrintFilms>; pressing: boolean }>>();
 const load = (orderId: string, fresh = false) => {
-  if (fresh || !cache.has(orderId)) cache.set(orderId, orderFilms(orderId).then((r) => (r.ok ? r.prints : {})));
+  if (fresh || !cache.has(orderId)) cache.set(orderId, orderFilms(orderId).then((r) => (r.ok ? { prints: r.prints, pressing: r.pressing } : { prints: {}, pressing: false })));
   return cache.get(orderId)!;
 };
 const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
 
 export default function FilmsLine({ orderId, imprintId }: { orderId: string; imprintId: string }) {
-  const [f, setF] = useState<PrintFilms | null>(null), [busy, setBusy] = useState(false), [pick, setPick] = useState(false);
-  useEffect(() => { let on = true; load(orderId).then((m) => on && setF(m[imprintId] || null)); return () => { on = false; }; }, [orderId, imprintId]);
-  if (!f) return null;
+  const [f, setF] = useState<PrintFilms | null>(null), [pressing, setPressing] = useState(false), [busy, setBusy] = useState(false), [pick, setPick] = useState(false);
+  useEffect(() => { let on = true; load(orderId).then((m) => { if (on) { setF(m.prints[imprintId] || null); setPressing(m.pressing); } }); return () => { on = false; }; }, [orderId, imprintId]);
+  // nothing marked and nothing from last time on a job not headed for the press yet (a quote): nothing to say
+  if (!f || (!f.kind && !f.last && !pressing)) return null;
   const mark = async (kind: FilmKind, extra: { where?: string; from?: number | null } = {}) => {
     setBusy(true);
     const r = await markFilms({ orderId, imprintId, kind, ...extra });
     setBusy(false); setPick(false);
-    if (r.ok) setF((await load(orderId, true))[imprintId] || null);
+    if (r.ok) setF((await load(orderId, true)).prints[imprintId] || null);
   };
   const tone = (k: FilmKind | null) => (k === "studio" ? "blue" : k === "reprint" ? "green" : k === "customer" ? "violet" : k ? "amber" : "gray");
   const go = (where: string) => (where ? <a className="btn sm" href={filmHref(where)} target="_blank" rel="noreferrer">Go to folder</a> : null);

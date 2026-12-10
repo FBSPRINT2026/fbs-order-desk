@@ -1,4 +1,5 @@
 "use server";
+import { IN_WORK_STATUSES } from "@/lib/pricing";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAll } from "@/lib/readAll";
@@ -146,10 +147,10 @@ export async function filmsWhere(p: { orderId: string; imprintId: string; where?
 export type PrintFilms = { kind: FilmKind | null; where: string; from: number | null; by: string; at: string;
   last: { number: number; orderId: string; kind: FilmKind; where: string; from: number | null; at: string } | null };
 /** an order's prints: what went on press, and the last time the same logo printed (a reorder knows where its films are) */
-export async function orderFilms(orderId: string): Promise<{ ok: true; prints: Record<string, PrintFilms> } | { ok: false; error: string }> {
+export async function orderFilms(orderId: string): Promise<{ ok: true; prints: Record<string, PrintFilms>; pressing: boolean } | { ok: false; error: string }> {
   try {
     const { admin } = await staff();
-    const { data: o } = await admin.from("orders").select("groups, number").eq("id", orderId).maybeSingle();
+    const { data: o } = await admin.from("orders").select("groups, number, status").eq("id", orderId).maybeSingle();
     const ims = ((o?.groups || []) as Group[]).flatMap((g) => g.imprints || []).filter((d) => d.method === "screen");
     const { data: mine } = await admin.from("sep_films").select("imprint_id, made_by, used, dropbox, from_order, checked_by, by, created_at").eq("order_id", orderId).eq("used", true).not("films_at", "is", null);
     const dIds = [...new Set(ims.map((d) => d.design_id).filter(Boolean))] as string[];
@@ -166,7 +167,10 @@ export async function orderFilms(orderId: string): Promise<{ ok: true; prints: R
       out[d.id] = { kind: m ? kindOf(m.made_by) : d.custSeps?.films?.length ? "customer" : null, where: m?.dropbox || "", from: m?.from_order ?? null, by: m?.checked_by || m?.by || "", at: m?.created_at || "",
         last: l ? { number: num.get(l.order_id) || 0, orderId: l.order_id, kind: kindOf(l.made_by)!, where: l.dropbox || "", from: l.from_order, at: l.created_at } : null };
     }
-    return { ok: true, prints: out };
+    // films are only asked about once the job is headed for the press (Nick, Dec 10 2026, #50354: a quote said "Films: not
+    // marked yet · Mark what went on press"); a quote still shows what went on press last time, for a reorder
+    const pressing = [...IN_WORK_STATUSES, "completed"].includes(String((o as { status?: string } | null)?.status || ""));
+    return { ok: true, prints: out, pressing };
   } catch (e) { return fail(e); }
 }
 
