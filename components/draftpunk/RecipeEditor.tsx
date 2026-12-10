@@ -102,7 +102,9 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false, 
         const { data: b } = await sb.from("dp_refs").select("collection, data").eq("id", id).maybeSingle();
         if (!b) { toast("Recipe not found"); return; }
         setOwner(false);
-        const spec = (b.data as { bookSpec?: BookSpec }).bookSpec;
+        // a recipe entered whole keeps its book notes beside it (bookNotes); a book spec carries them itself
+        const d = b.data as { bookSpec?: BookSpec; bookNotes?: { note?: string; sub?: string; w?: string } };
+        const spec = d.bookSpec ? d.bookSpec : d.bookNotes ? { ...d.bookNotes, p: undefined } : undefined;
         const br = refRecipe(b.data, b.collection as string) as unknown as Recipe;
         setBk({ book: b.collection as string, page: spec?.p ? `p. ${spec.p}` : "", note: spec?.note, sub: spec?.sub, w: spec?.w });
         setR(normalize({ ...br, notes: br.notes }));

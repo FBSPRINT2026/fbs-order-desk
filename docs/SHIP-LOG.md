@@ -1091,3 +1091,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 10 11:00am · 1.3.1358 · Nick · DraftPunk: Book recipes tab on Recipes (and the side menu) lists every recipe from Nick's brewing books by book and style with OG/FG/IBU/SRM/ABV; opening one loads it into the Workshop scaled to his gear. Recipes are built in the app from a short spec kept in the database (dp_load_book, migration 383); the Workshop's style lookup and the assistant read them too.
 - Dec 10 11:12am · 1.3.1359 · Nick · DraftPunk: a book recipe opens on the standard recipe page (read only, Copy to My recipes) with the author's notes, substitutions and water from the book; Book recipes shows its count in the side menu
 - Dec 10 11:13am · 1.3.1360 · Nick · Shop memory: Peticolas club 3XL swaps; check SanMar too
+- Dec 10 11:17am · 1.3.1361 · Nick · DraftPunk: book recipes entered whole (Taddy Porter, Munich Madness) show their book notes too
