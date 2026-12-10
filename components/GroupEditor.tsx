@@ -2384,7 +2384,7 @@ function PrintRow({ youth, shown, d, n, hex, mainBg, mainAt = 0, designs, urls, 
           return (
             <div className="pr-tiles pr-same">
               <div className="pr-tw">
-                <span className="pr-tc" title={all.map((x) => x.color).join(", ")}>{samePick ? on.color : `Same on all ${all.length} colors`}</span>
+                <span className="pr-tc" title={all.map((x) => x.color).join(", ")}>{samePick ? on.color : `All ${all.length} colors`}</span>
                 <span className="pr-lw">{mainOn(on.hex)}</span>
                 <span className="pr-dots" role="group" aria-label="See it on each garment color">
                   {all.map((x, k) => <button key={x.color + k} type="button" className={k === samePick ? "on" : ""} style={{ background: x.hex }} title={x.color} aria-label={x.color} onMouseEnter={() => setSamePick(k)} onFocus={() => setSamePick(k)} onClick={() => setSamePick(k)} />)}
