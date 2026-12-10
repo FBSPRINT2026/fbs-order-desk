@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "@/lib/readAll";
 import type { CheckinRow } from "@/lib/checkinShared";
-import type { Flag } from "@/lib/orderStages";
+import { flagList, type Flag } from "@/lib/orderStages";
 import { supplierKey, whoWorks, type GoodsIssue, type IssueItem, type IssueOwner } from "@/lib/goodsIssueShared";
 
 /**
@@ -25,7 +25,7 @@ const label = (it: IssueItem) => [it.style, it.color, it.size].filter(Boolean).j
 export async function holdForGoods(admin: SupabaseClient, orderId: string, note: string | null) {
   const { data: o } = await admin.from("orders").select("flags").eq("id", orderId).maybeSingle();
   if (!o) return;
-  const flags = ((o.flags || []) as Flag[]).filter(Boolean);
+  const flags = flagList(o.flags);
   const mine = flags.find((f) => f.key === "goods_wrong");
   let next = flags;
   if (note) next = mine ? flags.map((f) => (f.key === "goods_wrong" && f.by === BY ? { ...f, note } : f)) : [...flags, { key: "goods_wrong", note, by: BY, at: new Date().toISOString() } as Flag];

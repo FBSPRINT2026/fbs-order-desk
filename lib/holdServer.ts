@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Flag, FlagKey } from "@/lib/orderStages";
+import { flagList, type Flag, type FlagKey } from "@/lib/orderStages";
 import { AUTO_HOLD, HOLD_REASONS, holdsOf, isHoldKey, type HoldShow } from "@/lib/holds";
 import { calcOrder, mergeSettings, orderGroups, type Order, type PayTerms, type Payment } from "@/lib/pricing";
 import { upFront } from "@/lib/payTerms";
@@ -20,7 +20,7 @@ export async function setHold(admin: SupabaseClient, orderId: string, h: { key: 
   if (!isHoldKey(h.key)) return { ok: false as const, error: "Pick why it's on hold." };
   const { data: o } = await admin.from("orders").select("flags").eq("id", orderId).maybeSingle();
   if (!o) return { ok: false as const, error: "That order doesn't exist." };
-  const flags = ((o.flags || []) as Flag[]).filter((f) => f && f.key !== h.key);
+  const flags = flagList(o.flags).filter((f) => f.key !== h.key);
   const f: Flag = { key: h.key, note: h.note.trim().slice(0, 600), by: h.by, at: new Date().toISOString(), show: h.show };
   const next = [...flags, f];
   const { error } = await admin.from("orders").update({ flags: next }).eq("id", orderId);
@@ -35,7 +35,7 @@ export async function setHold(admin: SupabaseClient, orderId: string, h: { key: 
 export async function clearHold(admin: SupabaseClient, orderId: string, by: string, only?: FlagKey, why = "") {
   const { data: o } = await admin.from("orders").select("flags").eq("id", orderId).maybeSingle();
   if (!o) return { ok: false as const, error: "That order doesn't exist." };
-  const flags = (o.flags || []) as Flag[];
+  const flags = flagList(o.flags);
   const gone = holdsOf(flags).filter((f) => !only || f.key === only);
   if (!gone.length) return { ok: true as const, flags };
   const next = flags.filter((f) => !gone.some((g) => g.key === f.key));

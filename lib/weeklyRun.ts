@@ -1,3 +1,4 @@
+import { flagList } from "@/lib/orderStages";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { estimate, mergeProduction, needsForOrder } from "@/lib/production";
 import { trainingSaid, trainingWords, type TrainingDefaults } from "@/lib/orderTrainings";
@@ -49,9 +50,9 @@ async function keep(admin: SupabaseClient, out: { booked: number; moved: number;
     if (!m) { out.errors.push(`${t.name}: its press isn't on the schedule any more`); continue; }
     const { data: os } = await admin.from("orders").select("id, number, nickname, po_number, status, production_date, groups, lines, flags")
       .eq("customer_id", t.customer_id).eq("type", "invoice").in("status", ["approved", "production"]).is("discarded_at", null).is("declined_at", null).order("number");
-    const mine = ((os || []) as (Pick<Order, "groups" | "lines" | "number" | "nickname"> & { id: string; po_number: string | null; production_date: string | null; flags?: { notInRun?: unknown } | null })[])
+    const mine = ((os || []) as (Pick<Order, "groups" | "lines" | "number" | "nickname"> & { id: string; po_number: string | null; production_date: string | null; flags?: unknown })[])
       // a person moved it off the run or took it off the schedule (Dec 9 2026, #50213 Junk.com): never pulled back
-      .filter((o) => !o.flags?.notInRun)
+      .filter((o) => !flagList(o.flags).some((f) => f.key === "not_in_run"))
       .filter((o) => !trainingWords(t.when_words || "").length || trainingSaid({ when_words: t.when_words || "" }, `${o.nickname || ""} ${o.po_number || ""}`));
     // a run already started (or done) that day isn't joined after the fact: the next week's (Nick, Nov 19 2026: a PO left
     // unchecked at the end of the run moves to next week's run, and must not come back to today's)

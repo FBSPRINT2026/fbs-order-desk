@@ -1,3 +1,4 @@
+import { flagList } from "@/lib/orderStages";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calcOrder, lineQty, mergeSettings, orderGroups, type Imprint, type Order } from "@/lib/pricing";
@@ -233,7 +234,7 @@ export async function loadJobCenter(admin: SupabaseClient): Promise<JobItem[]> {
       const buys = bos.filter((b) => b.order_id === o.id);
       const ordered = buys.length > 0 || (!!og && (!!og.supplier_po || !!og.supplier || og.status !== "waiting"));
       // wholesale, or the customer supplies the garments (the Customer goods flag): theirs to send, nothing for us to order
-      const theirs = o.price_type === "wholesale" || ((o as { flags?: { key?: string }[] | null }).flags || []).some((f) => f?.key === "customer_goods");
+      const theirs = o.price_type === "wholesale" || flagList((o as { flags?: unknown }).flags).some((f) => f?.key === "customer_goods");
       // the Job Center is the sales side: once the goods are ordered (or the customer sends theirs) it's Receiving's, and the
       // job sits under Approved (Nov 9, Nick: "why would there be a coming tab… that would be in receiving")
       if (!["production", "fulfillment", "ready"].includes(o.status) && !here && !ordered && !theirs) { steps.push("goods_order"); tracks.push({ k: "goods", state: "needed", label: "Goods to order" }); }

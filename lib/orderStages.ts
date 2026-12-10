@@ -49,7 +49,7 @@ export function stepsFor(methods: string[]): Step[] {
 }
 
 export type Check = { by: string; at: string; auto?: boolean; note?: string };
-export type FlagKey = "hold_customer" | "hold_payment" | "hold_shop" | "hold_receiving" | "hold_qc" | "rush" | "firm" | "goods_issue" | "customer_goods" | "art_problem" | "misprint" | "press_approval" | "partial" | "delayed" | "goods_wrong";
+export type FlagKey = "hold_customer" | "hold_payment" | "hold_shop" | "hold_receiving" | "hold_qc" | "rush" | "firm" | "goods_issue" | "customer_goods" | "art_problem" | "misprint" | "press_approval" | "partial" | "delayed" | "goods_wrong" | "not_in_run";
 export type Flag = { key: FlagKey; note?: string; by: string; at: string; /** Delayed: the new date */ date?: string;
   /** a hold: what the customer sees (lib/holds.ts): the note, just "On hold", or nothing */ show?: "message" | "hold" | "none" };
 export const FLAGS: { key: FlagKey; label: string; hold?: boolean; /** what the customer sees (null: nothing) */ customer: ((f: Flag) => string) | null }[] = [
@@ -71,7 +71,20 @@ export const FLAGS: { key: FlagKey; label: string; hold?: boolean; /** what the 
   { key: "misprint", label: "Misprint / reprint needed", customer: null },
   { key: "press_approval", label: "Approval at press", customer: () => "We'll send a photo of the first print to approve" },
   { key: "partial", label: "Partial ship / split delivery", customer: () => "Part of your order shipped" },
+  // a person moved it off a customer's weekly run (Dec 9 2026, #50213): lib/weeklyRun.ts never pulls it back
+  { key: "not_in_run", label: "Out of the weekly run", customer: null },
 ];
+
+/**
+ * An order's flags as a list, whatever shape was saved (Dec 10 2026: #50213's flags were saved as an object, and every
+ * page of Nine18's portal crashed on "find is not a function"). Every reader of orders.flags goes through this.
+ */
+export function flagList(v: unknown): Flag[] {
+  if (Array.isArray(v)) return v.filter((f) => f && typeof f === "object" && (f as Flag).key) as Flag[];
+  if (v && typeof v === "object") return Object.entries(v as Record<string, unknown>).map(([k, x]) =>
+    k === "notInRun" ? { key: "not_in_run" as FlagKey, by: String((x as { by?: string })?.by || ""), at: String((x as { at?: string })?.at || "") } : (x as Flag)).filter((f) => f && typeof f === "object" && f.key);
+  return [];
+}
 
 /** what ticked off on its own, worked out on the server (lib/orderStagesServer.ts) */
 export type AutoFacts = Partial<Record<StepKey, Check>>;
@@ -89,7 +102,7 @@ export type CustomerStatus = { key: string; label: string; text: string };
  * approval and out the door is "In production"; a hold the customer must act on, or a delay staff mark, shows instead.
  */
 export function customerStatus(o: { status: string; flags?: Flag[] | null; delivery_method?: string | null; type?: string | null; /** a reorder sent from the portal's old-system form (Nov 1) */ simple_order?: { reorder?: unknown } | null; /** sent in and being built (lib/portalView.ts) */ working?: boolean; digitizing?: string }, extra: { proofSent?: boolean; shipped?: boolean; delivered?: boolean; changesRequested?: boolean } = {}): CustomerStatus {
-  const flags = (o.flags || []) as Flag[];
+  const flags = flagList(o.flags);
   const flag = (k: FlagKey) => flags.find((f) => f.key === k);
   const say = (key: string, label: string, text: string) => ({ key, label, text });
   if (o.status === "void") return say("canceled", "Canceled", "This order was canceled.");
@@ -132,7 +145,7 @@ export function customerStatus(o: { status: string; flags?: Flag[] | null; deliv
  */
 export type CustomerHold = { key: FlagKey; title: string; reason: string; /** what they can do about it */ fix: "reply" | "art" | "pay" | "goods"; since: string };
 export function customerHold(flags?: Flag[] | null): CustomerHold | null {
-  const fs = (flags || []) as Flag[];
+  const fs = flagList(flags);
   // what the customer is shown, per hold (Nov 3: the On hold pop-up's "The customer sees"): its message, just "on hold", or
   // nothing; quality control and the shop's own holds are ours unless someone chose to show them
   const shown = (x: Flag) => (x.show ? x.show !== "none" : !["hold_qc", "hold_shop"].includes(x.key));

@@ -1,5 +1,6 @@
 "use client";
 import WeeklyRun from "@/components/WeeklyRun";
+import { flagList } from "@/lib/orderStages";
 import { shortLabel } from "@/lib/jobLabel";
 import { usePayShown } from "@/lib/payLock";
 import { holdOf } from "@/lib/holds";
@@ -1072,8 +1073,8 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     await sb.from("production_slots").update({ source: "manual" }).in("id", rows.map((r) => r.id));
     for (const oid of [...new Set(rows.map((r) => r.order_id).filter(Boolean) as string[])]) {
       const { data: o } = await sb.from("orders").select("flags").eq("id", oid).maybeSingle();
-      const flags = (o?.flags && typeof o.flags === "object" ? o.flags : {}) as Record<string, unknown>;
-      if (!flags.notInRun) await sb.from("orders").update({ flags: { ...flags, notInRun: { by: me.name || me.email, at: new Date().toISOString() } } }).eq("id", oid);
+      const flags = flagList(o?.flags);
+      if (!flags.some((f) => f.key === "not_in_run")) await sb.from("orders").update({ flags: [...flags, { key: "not_in_run", by: me.name || me.email, at: new Date().toISOString() }] }).eq("id", oid);
     }
   }
   /** a missed booking of this job's kind of work goes away once it's booked again (after the new booking is saved) */

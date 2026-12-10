@@ -1,4 +1,5 @@
 import "server-only";
+import { flagList } from "@/lib/orderStages";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calcOrder, mergeSettings, orderGroups, type Order, type PayTerms, type Payment } from "@/lib/pricing";
 import { upFront } from "@/lib/payTerms";
@@ -28,7 +29,7 @@ export async function autoSeparations(admin: SupabaseClient, orderId: string, wh
     if (!o || o.type !== "invoice" || ["request", "quote", "quote_sent", "completed", "void"].includes(String(o.status)) || o.declined_at || o.discarded_at || o.draft) return { made: 0 };
     // paid: a payment hold comes off first (lib/holdServer.ts); any hold still on waits
     const hs = await import("@/lib/holdServer");
-    if (await hs.releasePaymentHold(admin, o)) (o as { flags?: unknown }).flags = ((o as { flags?: { key: string }[] }).flags || []).filter((f) => f.key !== "hold_payment");
+    if (await hs.releasePaymentHold(admin, o)) (o as { flags?: unknown }).flags = flagList((o as { flags?: unknown }).flags).filter((f) => f.key !== "hold_payment");
     if ((await import("@/lib/holds")).holdOf((o as { flags?: unknown }).flags)) return { made: 0 };
     const screen = orderGroups(o).flatMap((g) => g.imprints || []).filter((im) => im.method === "screen");
     if (!screen.length) return { made: 0 };
