@@ -426,6 +426,10 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **No underbase choke under white ink** (Nick, Dec 10 2026, #50327: "dont choke just white. there is no reason to do
+  that.. white on white"). The Separation Studio's base runs full under every white (a White ink, the art's leftover
+  white) and is choked only where a color meets the shirt; no fine-detail stroke on the white either (`separate` in
+  lib/separate.ts).
 - **The approval chain (Nick, Dec 8 2026: "from there out the proof is the bible").** (1) Send: before a proof goes, a
   separate AI read compares the mockups with what the customer sent (email, PO, art) and checks spelling, the year (2026
   typed in early 2027), names, inks, sizes, spots and quantities; a mistake stops it until fixed or sent anyway with a
