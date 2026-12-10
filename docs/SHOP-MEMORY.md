@@ -235,6 +235,9 @@ Brewery Club merch (yearly, Michael + Kayla's size sheet; Nick's Oct 22/26 2026 
 Bella 3945 sweatshirt $26, 3719 pullover $28, 3739 zip $29.50; 2XL/3XL +$2.50, 4XL +$5 (tee 4XL +$4). Colors are the
 v2 mockups' (their "Green" = Military Green, "Burgundy" = Heather Maroon/Maroon, "Charcoal" = Dark Grey Heather on
 fleece, Navy = Heather Navy on hoodies). Use the saved mockup, not a guess. 2024's club (#27694) was K806 + DM130 (Dec 10 2026).
+2026: Bella fleece has no 3XL in some colors (3945 Maroon / Dark Grey Heather, 3739 Maroon / Military Green); Michael OK'd
+Independent swaps at the same price (SS3000, IND4000Z, SS4500Z Army, SS4500 Army) and doesn't name brands to members.
+Check S&S AND SanMar (sanmar.com, signed in on nm-ai-pc) for stock before suggesting swaps (Nick, Dec 10).
 
 **Furry Feline Creatives**: supplies all garments; no screens/setup ever; flat price per piece by design (Mewjira $6.25
 / $6.00 at 150 / $5.50 at 200, etc.; 21 designs on their program); relabel $1.
