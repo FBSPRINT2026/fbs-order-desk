@@ -1099,3 +1099,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 10 11:30am · 1.3.1366 · Nick · Films (what went on press) moved off the order's prints to Art & production → Separations, one row per screen print
 - Dec 10 11:55am · 1.3.1367 · Nick · DraftPunk: NHC golds entered as a short spec (2026 from Zymurgy) build like book recipes and keep their award, runners-up and brewer's notes; mash-hop additions; scaling to your system keeps the bitterness their own hop schedule gives instead of a printed IBU that counts whirlpool bitterness
 - Dec 10 12:18pm · 1.3.1368 · Nick · Proof check: only real mistakes, one short line each (no recommendations, no 'this is fine' lines)
+- Dec 10 12:19pm · 1.3.1369 · Nick · Order reader: packing/stickers/finishing from one past job never carries to a new order unless asked (READER_REV 2026-12-10a)
