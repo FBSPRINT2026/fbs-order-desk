@@ -14,7 +14,7 @@ type MStep = [number, number] | [number, number, "d"];
 export type BookSpec = {
   n: string; s: string; p?: number | string; og: number; fg?: number; ibu?: number; srm?: number; abv?: number;
   /** [name, share (lb or %), °L if the library's is wrong] */ g: [string, number, number?][];
-  /** [name, minutes | "fwh" | "wp" | "dh", oz if printed, alpha if printed] */ h?: [string, number | string, number?, number?][];
+  /** [name, minutes | "fwh" | "mash" | "wp" | "dh", oz if printed, alpha if printed] */ h?: [string, number | string, number?, number?][];
   y?: string; /** a single temp, or the rests as [°F, min] with "d" on a decoction */ m?: number | MStep[]; f?: number; lager?: boolean; gal?: number;
   /** the author's notes, their substitutions and their water advice, in our words (shown on the recipe page) */
   note?: string; sub?: string; w?: string;
@@ -115,7 +115,7 @@ export function buildFromSpec(s: BookSpec, book: string): RefRecipe {
   for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; size(m); if (calcRecipe(r).og > s.og) hi = m; else lo = m; }
   size((lo + hi) / 2); r.ferms = r.ferms.map((f) => ({ ...f, lb: Math.round(f.lb * 100) / 100 }));
   r.hops = (s.h || []).map(([n, when, oz, alpha]) => {
-    const use: RHop["use"] = when === "fwh" ? "first_wort" : when === "wp" ? "whirlpool" : when === "dh" ? "dry_hop" : "boil";
+    const use: RHop["use"] = when === "fwh" ? "first_wort" : when === "mash" ? "mash" : when === "wp" ? "whirlpool" : when === "dh" ? "dry_hop" : "boil";
     const min = typeof when === "number" ? when : use === "first_wort" ? 60 : 0;
     return asHop(hop(n, alpha), oz ?? (use === "boil" && min >= 30 || use === "first_wort" ? 1 : 0.5), use, min);
   });
@@ -153,7 +153,13 @@ const built = new Map<string, RefRecipe>();
 export function refRecipe(data: unknown, collection = ""): RefRecipe {
   const d = data as RefRecipe & { bookSpec?: BookSpec };
   if (!d?.bookSpec) return d;
-  const k = `${collection}|${d.bookSpec.n}|${d.bookSpec.p ?? ""}`;
-  if (!built.has(k)) built.set(k, buildFromSpec(d.bookSpec, collection));
+  // a competition entry keeps its own award (brewer, medal, runners-up) and says where it was published
+  const aw = (d as { award?: RefRecipe["award"] & { comp?: string; year?: number; source?: string } }).award;
+  const k = `${collection}|${d.bookSpec.n}|${d.bookSpec.p ?? ""}|${aw?.year ?? ""}`;
+  if (!built.has(k)) {
+    const label = aw?.medal && aw.source ? `${aw.comp} ${aw.year}, ${aw.medal} (${aw.source})` : collection;
+    const b = buildFromSpec(d.bookSpec, label);
+    built.set(k, aw?.medal ? { ...b, award: { ...b.award, ...aw } } : b);
+  }
   return built.get(k)!;
 }

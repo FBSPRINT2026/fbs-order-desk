@@ -17,13 +17,16 @@ const isLate = (h: Recipe["hops"][number]) => h.use === "whirlpool" || h.use ===
  * system… the IBUs are given"):
  * - the grain keeps its percentages and is sized to the OG they published, on your equipment and efficiency;
  * - late hops (20 minutes or less, whirlpool, dry hop) scale by ounces per gallon: they're there for flavor and aroma;
- * - the bittering hops keep their split and are sized to the IBU they published;
+ * - the bittering hops keep their split and give the bitterness their own schedule gives (not the printed IBU);
  * - their mash, fermentation, yeast and water profile come along (the water built from your source).
  * Without published numbers it keeps their gravity and bitterness as DraftPunk works them out on their batch.
  */
 export function scaleToGear(ref: RefRecipe, eq: Equipment): RefRecipe {
   const theirs = calcRecipe(ref);
-  const wantOg = ref.award?.og || theirs.og, wantIbu = ref.award?.ibu || theirs.ibu;
+  // bitterness: what their own hop schedule gives on DraftPunk's calculator, not the IBU they printed. A printed IBU
+  // comes from their software and often counts whirlpool and hop-stand bitterness ours leaves out (Steph's Morning Star:
+  // 38 printed, 2 from its one boil addition), so sizing bittering to it over-bitters (Nick, Dec 10 2026, NHC golds)
+  const wantOg = ref.award?.og || theirs.og, wantIbu = theirs.ibu > 0.5 ? theirs.ibu : ref.award?.ibu || 0;
   const base = newRecipe(eq);
   const r: RefRecipe = structuredClone({ ...ref, equipment: { ...eq }, byPercent: undefined, imported: undefined });
   if (eq.sparge === "none") r.mash = { ...r.mash, sparge: "none" };
