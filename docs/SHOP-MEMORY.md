@@ -250,6 +250,14 @@ received, proof timing) before the proof.
 
 **33 iNK** (Jordan): one invoice in 2026 (#34146, QOTSA tour shirts, $23,631.97, paid).
 
+**AS Colour** (ascolour.com, Dec 10 2026; Nick signed in on nm-ai-pc): in our garment catalog as supplier `ascolour`
+("AS Colour"), 395 styles read off their site with our signed-in price (5001 Staple Tee $5.65, +$2 4XL/5XL), sizes
+(their XSM/SML/MED/LRG/XLG = XS/S/M/L/XL) and each color's flat front and back photo from their store's own pictures
+(the same shots as the "Product Images" Box folder; models skipped). "Heather" colors are named "Marle" in their photos
+(Athletic Heather = Grey Marle). No API: to refresh, sign in on ascolour.com in nm-ai-pc Chrome, read the products
+sitemap (/xmlsitemap.php) page by page and POST the styles to `/api/garments/import` { supplier: "ascolour", rows }.
+Their stock is on each product page by warehouse (Carson, CA and Charlotte, NC).
+
 **Buying blanks and transfers for an approved order (Nick, Dec 4 2026, #50316 David Phillips):** blanks through the
 portal's Order goods panel (S&S, PO = customer initials + job #, e.g. "DP 50316"; Check With S&S, then Place order).
 DTF transfers: Gang Sheet Builder from the order (`/shop/gang-sheet/builder?order=<id>`) → Download PDF (it files the

@@ -1083,3 +1083,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 9 5:25pm · 1.3.1347 · Amanda · Shop memory: location changes on printed pages (Amanda, Dec 9)
 - Dec 10 9:30am · 1.3.1349 · Nick · Separations: the underbase is never choked under white ink (white on white); choked only where a color meets the shirt, no stroke on white
 - Dec 10 9:39am · 1.3.1350 · Nick · Separations match Separo: underbase choked under white like every color again (undoes 1.3.1349); default choke 0.35 pt (Separo's ~1.5 px at 300 dpi)
+- Dec 10 9:51am · 1.3.1351 · Nick · AS Colour in the garment catalog: supplier ascolour, its store's photos allowed, /api/garments/import for makers with no API
