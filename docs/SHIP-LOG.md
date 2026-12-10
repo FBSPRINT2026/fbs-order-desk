@@ -1095,3 +1095,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 10 11:21am · 1.3.1362 · Nick · Order page: a print that's the same on every garment color shows one close-up ('Same on all N colors') with a dot per color
 - Dec 10 11:26am · 1.3.1363 · Nick · Order page: the one close-up's label reads 'All N colors' so it fits
 - Dec 10 11:27am · 1.3.1364 · Nick · Order page: 'Films: not marked yet' only shows once the job is approved or in production, never on a quote (a reorder still shows last time's films)
+- Dec 10 11:29am · 1.3.1365 · Nick · DraftPunk: Brew it on a book recipe names it and brings it into My recipes; book recipes carry the book's own mash (steps and decoctions) and fermentation schedules; first-wort hops and decoctions are labeled as such everywhere

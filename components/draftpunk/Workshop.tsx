@@ -11,6 +11,7 @@ import type { Equipment, Recipe } from "@/lib/draftpunk/types";
 import Assistant from "./Assistant";
 import RecipeDb from "./RecipeDb";
 import { scaleToGear, type RefRecipe } from "@/lib/draftpunk/refScale";
+import { when as hopWhen } from "./RecipeSheet";
 import { refRecipe } from "@/lib/draftpunk/bookSpec";
 import { useToast } from "./Shell";
 
@@ -96,7 +97,7 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
               <h2>Grain<b className="dp-rs-tot">{r1(c.totalGrainLb, 2)} lb</b></h2>
               {r.ferms.filter((f) => !isAid(f)).map((f) => <div key={f.lid} className="dp-rs-row"><span>{f.name}<small className="dp-rs-lov">{r1(f.color || 0, f.color < 10 ? 1 : 0)}°L</small>{f.late ? ` · last ${f.lateMin ?? 15} min` : ""}</span><span>{r1(c.fermPct[f.lid] || 0, 0)}%</span></div>)}
               <h2>Hops<b className="dp-rs-tot">{r1(c.ibu, 0)} IBU</b></h2>
-              {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{h.name} · {h.use === "dry_hop" ? "dry hop" : h.use === "whirlpool" ? "whirlpool" : `${h.min} min`}</span><span>{h.use === "dry_hop" ? `${r1(h.oz, 2)} oz` : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
+              {r.hops.map((h) => <div key={h.lid} className="dp-rs-row"><span>{h.name} · {hopWhen(h)}</span><span>{h.use === "dry_hop" ? `${r1(h.oz, 2)} oz` : `${r1(c.hopIbus[h.lid] || 0, 0)} IBU`}</span></div>)}
               <h2>Yeast</h2>
               {r.yeasts.map((y) => <div key={y.lid} className="dp-rs-row"><span>{[y.code, y.name].filter(Boolean).join(" ")}</span><span>{r.ferment[0]?.tempF ? `${r.ferment[0].tempF}°` : ""}</span></div>)}
               {ref && r.notes && <><h2>How they brewed it</h2><p className="dp-rw-note" style={{ margin: 0 }}>{r.notes}</p></>}

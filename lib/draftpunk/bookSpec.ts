@@ -2,7 +2,7 @@ import { FERMENTABLES, HOPS, YEASTS, DEFAULT_EQUIPMENT } from "./library";
 import { newRecipe, asFerm, asHop, asYeast } from "./defaults";
 import { calcRecipe } from "./calc";
 import type { RefRecipe } from "./refScale";
-import type { Recipe, RHop } from "./types";
+import type { Recipe, RHop, MashStep } from "./types";
 
 /**
  * A book recipe as the book printed it (Nick, Dec 10 2026: "a book recipe section… all the recipes we've gotten from…
@@ -10,13 +10,15 @@ import type { Recipe, RHop } from "./types";
  * Kept this short in the Recipe database (dp_refs.data.bookSpec) and built into a full DraftPunk recipe when it's opened:
  * grain sized to the book's OG, bittering sized to its IBU, late hops as printed. Any book, any style.
  */
+type MStep = [number, number] | [number, number, "d"];
 export type BookSpec = {
   n: string; s: string; p?: number | string; og: number; fg?: number; ibu?: number; srm?: number; abv?: number;
   /** [name, share (lb or %), °L if the library's is wrong] */ g: [string, number, number?][];
   /** [name, minutes | "fwh" | "wp" | "dh", oz if printed, alpha if printed] */ h?: [string, number | string, number?, number?][];
-  y?: string; m?: number | [number, number][]; f?: number; lager?: boolean; gal?: number;
+  y?: string; /** a single temp, or the rests as [°F, min] with "d" on a decoction */ m?: number | MStep[]; f?: number; lager?: boolean; gal?: number;
   /** the author's notes, their substitutions and their water advice, in our words (shown on the recipe page) */
   note?: string; sub?: string; w?: string;
+  /** the book's fermentation as [step, days, °F] when it gives one */ fe?: [string, number, number][];
 };
 
 let warn: string[] = [];
@@ -130,10 +132,18 @@ export function buildFromSpec(s: BookSpec, book: string): RefRecipe {
   r.hops = r.hops.map((h) => ({ ...h, oz: Math.round(h.oz * 100) / 100 }));
   const att = Math.round(((s.og - fg) / (s.og - 1)) * 100);
   r.yeasts = s.y ? [yeast(s.y, lager, att)] : [];
-  const steps = s.m == null ? [] : typeof s.m === "number" ? [[s.m, 60] as [number, number]] : s.m;
-  if (steps.length) r.mash = { ...r.mash, name: steps.map(([t]) => `${t}°F`).join(" / "), steps: [...steps.map(([t, min], i) => ({ name: i === steps.length - 1 && steps.length > 1 ? "Saccharification" : i === 0 ? (steps.length > 1 ? "Rest" : "Saccharification") : "Rest", kind: (i === 0 ? "infusion" : "temperature") as "infusion", tempF: t, min })), { name: "Mash out", kind: "temperature", tempF: 168, min: 10 }] };
+  // the book's mash as printed: [°F, min] rests, "d" on a step reached by pulling and boiling a decoction; a mash out
+  // only when the book's last step isn't one already
+  const steps = s.m == null ? [] : typeof s.m === "number" ? [[s.m, 60] as MStep] : s.m;
+  if (steps.length) {
+    const last = steps[steps.length - 1][0];
+    r.mash = { ...r.mash, name: steps.some((x) => x[2] === "d") ? `${steps.filter((x) => x[2] === "d").length === 1 ? "Single" : steps.filter((x) => x[2] === "d").length === 2 ? "Double" : "Triple"} decoction` : steps.length > 1 ? "Step mash" : `${steps[0][0]}°F infusion`,
+      steps: [...steps.map(([t, min, k], i) => ({ name: k === "d" ? "Decoction" : i === steps.length - 1 && t >= 166 ? "Mash out" : i === 0 && t < 135 ? "Protein rest" : "Rest", kind: (k === "d" ? "decoction" : i === 0 ? "infusion" : "temperature") as MashStep["kind"], tempF: t, min })),
+        ...(last >= 166 ? [] : [{ name: "Mash out", kind: "temperature" as const, tempF: 168, min: 10 }])] };
+  }
   const ft = s.f || (lager ? 50 : 66);
   r.ferment = lager ? [{ name: "Primary", days: 14, tempF: ft }, { name: "Diacetyl rest", days: 3, tempF: 60 }, { name: "Lager", days: 35, tempF: 34 }] : [{ name: "Primary", days: 14, tempF: ft }];
+  if (s.fe?.length) r.ferment = s.fe.map(([name, days, tempF]) => ({ name, days, tempF }));
   r.notes = [`From ${book}${s.p ? `, p. ${s.p}` : ""}.`, s.note || "", s.sub ? `Substitutions: ${s.sub}` : "", s.w ? `Water: ${s.w}` : ""].filter(Boolean).join("\n\n");
   return { ...r, award: { comp: book, year: 0, medal: "", source: s.p ? `p. ${s.p}` : "", og: s.og, fg, ibu: s.ibu, srm: s.srm, abv: s.abv ?? Math.round((s.og - fg) * 131.25 * 10) / 10, entered: s.s } };
 }

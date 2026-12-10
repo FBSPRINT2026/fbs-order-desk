@@ -44,7 +44,8 @@ export function runActions(r: Recipe, acts: RecipeAction[], equip: Sys[]): Recip
   return r;
 }
 
-const when = (h: Recipe["hops"][number]) =>
+/** when a hop goes in, worded the same everywhere a recipe's hops are listed */
+export const when = (h: Recipe["hops"][number]) =>
   h.use === "dry_hop" ? `dry hop${h.days ? ` ${h.days} d` : ""}` : h.use === "whirlpool" ? `whirlpool ${h.min} min${h.tempF ? ` at ${h.tempF}°` : ""}` : h.use === "first_wort" ? "first wort" : h.use === "mash" ? "mash" : `${h.min} min`;
 const amt = (n: number, d = 2) => String(r1(n, d));
 
@@ -187,7 +188,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
   const outs = [...cols.map((x) => ({ x, s: stat(x.key, x.v) })), { x: { key: "srm", label: "SRM" }, s: srm }].filter((o) => o.s?.out);
   const word: Record<string, [string, string]> = { og: ["low on gravity", "too strong"], fg: ["too dry", "too sweet"], abv: ["low on alcohol", "too strong"], ibu: ["low on bitterness", "too bitter"], srm: ["too pale", "too dark"] };
   const outLine = outs.map((o) => word[o.x.key][o.s!.low ? 0 : 1]);
-  const mashLine = [steps.map((x) => `${x.tempF}° ${x.min} min`).join(", "), r.mash.sparge === "none" ? "no-sparge" : `${r.mash.sparge} sparge`].filter(Boolean).join(" · ");
+  const mashLine = [steps.map((x) => `${x.kind === "decoction" ? "decoct to " : ""}${x.tempF}° ${x.min} min`).join(", "), r.mash.sparge === "none" ? "no-sparge" : `${r.mash.sparge} sparge`].filter(Boolean).join(" · ");
   const yeastLine = r.yeasts.map((y) => [y.code, y.name].filter(Boolean).join(" ")).join(", ") + (r.starter?.liters ? ` · ${r.starter.liters} L starter` : r.yeasts[0] ? ` · ${r.yeasts[0].packs} pack${r.yeasts[0].packs === 1 ? "" : "s"}` : "");
 
   const menuItems = [...(onEdit && !viewing && !wide ? [{ label: "Edit", icon: "recipes", on: onEdit }] : []), ...(onBrewIt && !wide ? [{ label: "Brew it", icon: "brews", on: onBrewIt }] : []), { label: "Brew day plan", icon: "brewday", on: onBrewDay }, ...menu];
@@ -347,7 +348,7 @@ export default function RecipeSheet({ r: cur, c: curC, style, equip, ro: roCur, 
                 <h2 className="dp-rw-h"><span>Mash</span><small>{r.mash.sparge === "none" ? "no-sparge" : `${r.mash.sparge} sparge`}</small></h2>
                 <MashLine r={r} c={c} />
                 <div className="dp-rs-row"><span>Strike {r1(c.mashWaterGal, 1)} gal at {r1(c.strikeTempF, 0)}°</span><span>{c.totalGrainLb ? r1((c.mashWaterGal * 4) / c.totalGrainLb, 1) : "-"} qt/lb</span></div>
-                {steps.map((x, i) => <div key={i} className="dp-rs-row"><span>{i === 0 ? "Rest" : "Then"} {x.tempF}°</span><span>{x.min} min</span></div>)}
+                {steps.map((x, i) => <div key={i} className="dp-rs-row"><span>{i === 0 ? "Rest" : x.kind === "decoction" ? "Decoct to" : "Then"} {x.tempF}°</span><span>{x.min} min</span></div>)}
                 <div className="dp-rs-row"><span>Mash pH {wp.ph ? wp.ph.toFixed(2) : "-"}</span><span className={!phInBand(wp.ph, wp.targetPh) ? "dp-rw-warn" : ""}>aim {wp.targetPh.toFixed(2)}</span></div>
               </section>
               {waterCard}
