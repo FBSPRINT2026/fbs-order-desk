@@ -1102,3 +1102,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 10 12:19pm · 1.3.1369 · Nick · Order reader: packing/stickers/finishing from one past job never carries to a new order unless asked (READER_REV 2026-12-10a)
 - Dec 10 3:21pm · 1.3.1370 · Nick · Shop memory: One Stop for styles S&S/SanMar don't carry
 - Dec 10 3:32pm · 1.3.1371 · Nick · Nine18's portal crashed: #50213's 'out of the weekly run' mark was saved as an object over the flags list. It's now a flag (not_in_run) in the list, and every reader of orders.flags goes through flagList, which reads any shape (1.3.1371)
+- Dec 10 4:48pm · 1.3.1373 · Amanda · Schedule: marking a mixed job's part printed never moves the order on while another part (embroidery, heat press) isn't booked, read off the order itself, not the on-screen list (Amanda, #50213)

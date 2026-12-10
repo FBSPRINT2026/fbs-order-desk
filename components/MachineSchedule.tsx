@@ -20,6 +20,7 @@ import { setRunTime, learnRun } from "@/app/shop/run-time-actions";
 import { addTask } from "@/app/shop/myday-actions";
 import { methodType, partNeed, seedStyleTitles, mergeProduction, estimateRaw, locKey, artsOf, MIN_JOB_MIN, needsForOrder, needsForPrintavo, estimate, fits, suggest, fmtMin, machineForStatus, capacityMin, shiftOn, typicalShift, isOffDay, windowsIn, downsOn, breaksOn, lunchStart, LUNCH_EARLIEST, CREW_ROLES, otFromOn, weekOvertime, payWeekStart, paidOn, OT_LIMIT_MIN, type WeekOT, quickNeed, plusWorkdays, minusWorkdays, type QuickJob, condsFor, condSpeed, withIssue, withClock, withCrewHours, type ClockPunch, type EquipRow, type Station, defaultLayout, layoutCounts, flashesOf, flashesFor, stationsNeeded, pressOnlyOf, subNeed, restNeed, locsOf, PV_READY, type Machine, type Crew, type Down, type Need, type ProductionSettings, type Suggestion, type MachineType } from "@/lib/production";
 import { mergeSettings, isMe, ST, type StatusKey, type Group, type AccountOwner } from "@/lib/pricing";
+import { kindsOf } from "@/lib/mixParts";
 import { orderStatusEmail } from "@/app/shop/customer-email-actions";
 import CheckinModal from "@/components/CheckinModal";
 import HoldDialog from "@/components/HoldDialog";
@@ -2452,10 +2453,18 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
       const { data: openIs } = await sb.from("production_issues").select("why, pcs").eq("order_id", sl.order_id).eq("status", "open");
       const oi = (openIs || []) as { why: IssueRef["why"]; pcs: number }[];
       const { data: rest } = await sb.from("production_slots").select("id").eq("order_id", sl.order_id).neq("status", "done").neq("id", sl.id);
-      const { data: o } = await sb.from("orders").select("status").eq("id", sl.order_id).maybeSingle();
+      const { data: o } = await sb.from("orders").select("status, groups").eq("id", sl.order_id).maybeSingle();
       const cur = (o as { status?: string } | null)?.status || "";
-      // a mixed job's other part not booked yet (heat press, embroidery waiting in Ready To Schedule) holds the order too
-      const waits = tray.filter((t) => t.job.key === c.job.key).map((t) => TYPE_WORD[t.need.type] || t.need.type);
+      // a mixed job's other part not booked yet (heat press, embroidery waiting in Ready To Schedule) holds the order too.
+      // Read off the order and its bookings, never off the Ready To Schedule list on screen (Amanda, Dec 10 2026, #50213:
+      // the screen print marked printed with the schedule showing screen print only, the unbooked embroidery wasn't on
+      // that list, and the order went to Ready with its embroidery never scheduled)
+      const { data: allSl } = await sb.from("production_slots").select("id, kind").eq("order_id", sl.order_id);
+      const booked = new Set(((allSl || []) as { kind: string | null }[]).map((x) => x.kind || "screen"));
+      const waits = [...new Set([
+        ...kindsOf(((o as { groups?: Group[] } | null)?.groups || []).filter((gr) => !(gr as { sample?: unknown }).sample)).filter((k) => !booked.has(k)).map((k) => TYPE_WORD[k] || k),
+        ...tray.filter((t) => t.job.key === c.job.key).map((t) => TYPE_WORD[t.need.type] || t.need.type),
+      ])];
       if (waits.length) moved = `; the order stays put: its ${[...new Set(waits)].join(" and ")} isn't scheduled yet`;
       // pieces still to print (missing goods, rejects, a reprint) hold the order in production
       else if (oi.length) moved = `; the order stays in production: ${oi.map((x) => `${x.pcs} pcs ${ISSUE_WORD[x.why].toLowerCase()}`).join(", ")} still to print`;

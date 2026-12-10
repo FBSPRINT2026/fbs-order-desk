@@ -529,6 +529,10 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   drawn black, so the White was left to the shirt; the separation had also been saved with the shirt as White. It now
   judges by the ink a color prints as (`printedHex` in lib/separate.ts). If a proof is blank, check the Shirt picker
   matches the order's garment first.
+- **A mixed job's unbooked part holds the order in production** (Amanda, Dec 10, #50213: screen print marked printed
+  on the schedule, the order went to Ready, and its Nike polo and STC22 cap embroidery never showed up to schedule).
+  The schedule's "mark printed" now reads the order's own kinds and bookings, not the Ready To Schedule list on screen.
+  If it happens again: set the order back to In Production and its other part shows in Ready To Schedule.
 - **Job Center "Filed, nothing to do"** (Amanda, Dec 10: "clear out the messages that are filed"): those conversations
   go to Done (the Done button, `chat_archive`); they come back by themselves when the customer writes again. Never
   touch the To do list when clearing.
