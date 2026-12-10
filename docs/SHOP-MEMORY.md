@@ -238,6 +238,7 @@ fleece, Navy = Heather Navy on hoodies). Use the saved mockup, not a guess. 2024
 2026: Bella fleece has no 3XL in some colors (3945 Maroon / Dark Grey Heather, 3739 Maroon / Military Green); Michael OK'd
 Independent swaps at the same price (SS3000, IND4000Z, SS4500Z Army, SS4500 Army) and doesn't name brands to members.
 Check S&S AND SanMar (sanmar.com, signed in on nm-ai-pc) for stock before suggesting swaps (Nick, Dec 10).
+A style S&S and SanMar don't carry (Cotton Heritage M2580, etc.): check One Stop (onestopinc.com; prices need a login). One Stop stocks the M2580 in Black, Navy Blazer, White and more (Nick, Dec 10).
 
 **Furry Feline Creatives**: supplies all garments; no screens/setup ever; flat price per piece by design (Mewjira $6.25
 / $6.00 at 150 / $5.50 at 200, etc.; 21 designs on their program); relabel $1.
