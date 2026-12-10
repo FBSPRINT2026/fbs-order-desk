@@ -28,7 +28,7 @@ const TOOL = {
       issues: { type: "array", items: { type: "object", properties: {
         level: { type: "string", enum: ["stop", "check"], description: "stop: a clear mistake (misspelled word, wrong year, wrong PMS, missing art, wrong shirt color, cut-off art). check: worth a look, not sure." },
         where: { type: "string", description: "Which group / print / mockup, short." },
-        text: { type: "string", description: "What's wrong and what it should be, one sentence." } }, required: ["level", "where", "text"] } },
+        text: { type: "string", description: "The mistake and the fix, in under 15 words (\"Says TERRI McNABB; her photo says TERRIE McNABB\")." } }, required: ["level", "where", "text"] } },
     },
     required: ["summary", "compared", "issues"],
   },
@@ -54,7 +54,13 @@ Look for real mistakes only:
 
 Never flag a style or taste choice, a layout nobody specified, or something you can't see well enough to be sure (that's a
 "check", not a stop). If the customer sent nothing to compare with, check spelling, the year and the art only, and say so.
-No issues: an empty list. Keep every line short.`;
+
+Be brief (Nick, Dec 10 2026: "it did a good job… fixed a problem that I missed… I just don't need it to be so much"):
+- List only what is wrong. Never list something that matches, something you then decide "is fine", or a confusing note in
+  their message you worked out yourself. If you'd end a line with "so this is fine", leave the line out.
+- No recommendations, no "confirm this is intended", no sizes or wording you'd prefer. A size is only an issue when it
+  differs from a size the customer asked for.
+- Each line: the mistake and the fix, under 15 words. Usually 0 to 2 lines. No issues: an empty list.`;
 
 export async function proofCheck(admin: SupabaseClient, orderId: string, by: string): Promise<ProofResult & { id: string | null }> {
   const { data: o } = await admin.from("orders").select("id, number, nickname, groups").eq("id", orderId).maybeSingle();
