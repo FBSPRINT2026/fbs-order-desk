@@ -14738,8 +14738,14 @@ html body .ord .line-b .gl-list .gl.ver{padding-left:16px}
 .pr-tiles{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;min-width:0}
 /* many garment colors (Nick, Dec 10 2026, #50354's 8 colors pushed the print's details off the page): the close-ups wrap
    inside their column and shrink, so the location, inks and size beside them always show */
+.pr:has(> .pr-tiles > .pr-tw:nth-child(4)){grid-template-columns:minmax(0,58%) minmax(0,1fr)}
 .pr-tiles:has(> .pr-tw:nth-child(4)) .pr-logo{width:84px;height:84px}
 .pr-tiles:has(> .pr-tw:nth-child(4)) .pr-tc{max-width:84px;font-size:11.5px}
+/* one close-up for a print that's the same on every garment color, the colors as dots under it (Nick, Dec 10 2026) */
+.pr-same .pr-tc{max-width:130px;white-space:nowrap}
+.pr-dots{display:flex;flex-wrap:wrap;gap:4px;max-width:130px;justify-content:center;margin-top:2px}
+.pr-dots button{width:14px;height:14px;padding:0;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);cursor:pointer}
+.pr-dots button.on{outline:2px solid var(--accent);outline-offset:1px}
 .pr-tw{display:flex;flex-direction:column;align-items:center;gap:3px}
 .pr-tc{font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis}
 .pr-cc{font-size:11px;font-weight:700;color:var(--fbs-salmon);background:color-mix(in srgb,var(--fbs-salmon) 14%,transparent);border-radius:999px;padding:1px 8px;white-space:nowrap}

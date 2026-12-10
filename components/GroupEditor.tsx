@@ -2314,6 +2314,8 @@ function PrintRow({ youth, shown, d, n, hex, mainBg, mainAt = 0, designs, urls, 
   const colors = d.method === "dtf" && d.patch ? "" : d.method === "dtf" || d.colors === FULL_COLOR ? "Full color" : d.colors ? `${d.colors} color${d.colors === 1 ? "" : "s"}` : "";
   // click the logo to see it big (Oct 15, Nick: "you should be able to click it and zoom in")
   const [zoom, setZoom] = useState(false);
+  /** which garment color the one close-up shows, when the print is the same on all of them (0 = the first) */
+  const [samePick, setSamePick] = useState(0);
   // in the inks picked in the Mockup Creator (Oct 20: the logo here still showed its uploaded green after it was set to yellow)
   // a brand logo's own picture in this print's thread (its colorway, lib/designs previewUrls): shown as it is (Oct 27,
   // Nick: picked 1801 white and the tile still showed the navy logo on navy)
@@ -2366,11 +2368,31 @@ function PrintRow({ youth, shown, d, n, hex, mainBg, mainAt = 0, designs, urls, 
       {/* printed from their films: no logo box and no size (Nov 9, Nick: "we don't need the size… or the little logo… when
           we're using the customer separations") */}
       {!d.custSeps && (() => {
-        const main = (
-          <button type="button" className="pr-logo" style={{ background: hex }} onClick={() => (pic ? setZoom(true) : onMockup())} title={pic ? "See it bigger" : "Pick the logo in the Mockup Creator"}>
+        const mainOn = (bgHex: string | undefined) => (
+          <button type="button" className="pr-logo" style={{ background: bgHex }} onClick={() => (pic ? setZoom(true) : onMockup())} title={pic ? "See it bigger" : "Pick the logo in the Mockup Creator"}>
             {pic ? <img src={pic} alt="" /> : <span>No logo</span>}
           </button>
         );
+        const main = mainOn(hex);
+        // the same inks on every garment color (Nick, Dec 10 2026, #50354: 13 identical close-ups "really doesn't do
+        // anything… it could just say all color combos"): one close-up for all of them, with each color as a dot under it
+        // that shows the print on that color (Amanda, Nov 25: every color the print goes on can still be seen)
+        const same = !!changes?.length && !!cur && !sym && mainAt === 0 && changes.every((c) => !Object.keys(c.swap || {}).length && !c.url && !c.caption && !c.bg);
+        if (same) {
+          const all = [{ color: color || "As printed", hex: hex || "" }, ...changes!.map((c) => ({ color: c.color, hex: c.hex }))];
+          const on = all[Math.min(samePick, all.length - 1)];
+          return (
+            <div className="pr-tiles pr-same">
+              <div className="pr-tw">
+                <span className="pr-tc" title={all.map((x) => x.color).join(", ")}>{samePick ? on.color : `Same on all ${all.length} colors`}</span>
+                <span className="pr-lw">{mainOn(on.hex)}</span>
+                <span className="pr-dots" role="group" aria-label="See it on each garment color">
+                  {all.map((x, k) => <button key={x.color + k} type="button" className={k === samePick ? "on" : ""} style={{ background: x.hex }} title={x.color} aria-label={x.color} onMouseEnter={() => setSamePick(k)} onFocus={() => setSamePick(k)} onClick={() => setSamePick(k)} />)}
+                </span>
+              </div>
+            </div>
+          );
+        }
         // a color change: both close-ups side by side, each under its garment color (Oct 26, Nick); a garment color that
         // prints as the print does shows the print's own colorway picture, never the logo's base art repainted (Amanda,
         // Dec 7 2026, #50311: the MEI logo showed Maroon / Black on the red quarter-zip while it sews Maroon / Off White)
