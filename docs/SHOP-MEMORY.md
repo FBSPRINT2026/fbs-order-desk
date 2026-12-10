@@ -230,10 +230,11 @@ their mockup big with each print's inks.
 **Peticolas Brewing**: Next Level 6210, 50-piece minimum, garment included; 1/0 $10, 1/1 $11.50 … grid to 6/6 $14.50;
 other shirts = blank-cost difference × 1.2 (Bella 3001CVC +$0.50); 2XL $2.25, 3XL $3, 4XL $5, 5XL $6; no setup ever;
 private label and roll & rubber band included; free delivery.
-Brewery Club merch (yearly, Michael + Kayla's size sheet; Nick's Oct 22/26 2026 quote, #50354): left chest PBC + Club
-logo full back, black; 6210 tee $11.50, Bella 3901 sweatshirt $26, 3719 pullover $28, 3739 zip $29.50; 2XL/3XL +$2.50,
-4XL +$5 (tee 4XL +$4). Their "Burgundy / Charcoal / Green" = Maroon / Dark Grey Heather / Forest on Bella fleece
-(Heather Maroon / Charcoal / Heather Forest Green on 6210). 2024's club (#27694) was K806 + DM130 (Claude, Dec 10 2026).
+Brewery Club merch (yearly, Michael + Kayla's size sheet; Nick's Oct 22/26 2026 quote, #50354): mockups on their file
+"PBC Club Shirts v2" (M-1030, Oct 23): PBC left chest 3.5" + Club logo full back 10.5", both White; 6210 tee $11.50,
+Bella 3945 sweatshirt $26, 3719 pullover $28, 3739 zip $29.50; 2XL/3XL +$2.50, 4XL +$5 (tee 4XL +$4). Colors are the
+v2 mockups' (their "Green" = Military Green, "Burgundy" = Heather Maroon/Maroon, "Charcoal" = Dark Grey Heather on
+fleece, Navy = Heather Navy on hoodies). Use the saved mockup, not a guess. 2024's club (#27694) was K806 + DM130 (Dec 10 2026).
 
 **Furry Feline Creatives**: supplies all garments; no screens/setup ever; flat price per piece by design (Mewjira $6.25
 / $6.00 at 150 / $5.50 at 200, etc.; 21 designs on their program); relabel $1.
