@@ -90,7 +90,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const CHEST_OFFSET_IN = 4;
 const DOT_NAME = { ellipse: "elliptical", round: "round", square: "square" } as const;
 const PRESS_GAIN = 0.15;
-const CHOKE_PT = 0.5, TRAP_PT = 0.25, FINE_PT = 2, FINE_CHOKE_PT = 0.15, BUMP_PT = 0.25;
+/** underbase choke: Separo's (Nick, Dec 10 2026: "do what separo does"): ~1.5 px at 300 dpi, about 0.35 pt */
+const CHOKE_PT = 0.35, TRAP_PT = 0.25, FINE_PT = 2, FINE_CHOKE_PT = 0.15, BUMP_PT = 0.25;
 /** points at the print size → pixels of a copy `w` px wide (fractions kept: edges move by exact sub-pixel amounts) */
 const ptPx = (pt: number, w: number, widthIn: number) => (pt * w) / (widthIn * 72);
 /** the separation settings in pixels of a copy `w` px wide */

@@ -811,13 +811,8 @@ export function separate(px: Px, inks: SepInk[], s: SepSettings, pre?: SepCover)
       }
       const roomFine = detail ? (fc > 0 ? choke(inked, w, h, fc) : inked) : null;
       for (let i = 0; i < n; i++) { const m = detail && detail[i] ? roomFine![i] : room[i]; if (ub[i] > m) ub[i] = m; }
-      // never under white ink (Nick, Dec 10 2026: "dont choke just white. there is no reason to do that.. white on
-      // white"): the base under a white is the same color, so a choke there only thins the print. The base runs full
-      // under every white (a White ink, the art's leftover white), and is choked only where a color meets the shirt.
-      const wOn = new Uint8Array(n); let anyW = false;
-      for (const { k, a } of colorPlates) if (isWhite(k.hex)) { add(wOn, pre?.knock?.[inks.indexOf(k)] || a); anyW = true; }
-      if (white) { add(wOn, white); anyW = true; }
-      if (anyW) for (let i = 0; i < n; i++) if (wOn[i] > ub[i]) ub[i] = wOn[i];
+      // under white too, the same as every color (Nick, Dec 10 2026: "do what separo does": Separo's St Thomas, DFD Chief
+      // and Travelers files pull the base in ~1.5 px under White exactly as under the colors)
       // …and there the color on top is made fatter out onto the bare shirt instead (a stroke on the top color), so it
       // still covers the edge of the white
       const b = Math.max(0, s.bump ?? 0);
@@ -833,8 +828,7 @@ export function separate(px: Px, inks: SepInk[], s: SepSettings, pre?: SepCover)
         const dOpen = chamfer(open, w, h), OPEN = 5 * (fine / 2 + b + 1);
         for (let i = 0; i < n; i++) if (near[i] && !inkM[i] && dOpen[i] > OPEN) near[i] = 0;
         for (const st of seq) {
-          // (no stroke on a white: its base isn't choked)
-          if (!st.base || isWhite(st.hex)) continue;
+          if (!st.base) continue;
           const g = spread(st.a, w, h, b, near), add2 = new Uint8Array(n); let any = false;
           for (let i = 0; i < n; i++) {
             if (!near[i] || g[i] <= st.a[i]) continue;
