@@ -21,6 +21,7 @@ import Overview, { type PlannedBrew } from "./Overview";
 import BrewIt from "./BrewIt";
 import { applyProposal, type Proposal } from "@/lib/draftpunk/proposal";
 import { saveVersion, updateVersion, versionsOf } from "@/lib/draftpunk/recipeStore";
+import { refRecipe, type BookSpec } from "@/lib/draftpunk/bookSpec";
 import RecipeSheet, { useWide } from "./RecipeSheet";
 import RecipeEditPanel from "./RecipeEditPanel";
 import RecipeWater from "./RecipeWater";
@@ -38,7 +39,9 @@ const TYPES: [RecipeType, string][] = [["all_grain", "All Grain"], ["biab", "Bia
  * worked out as you type and checked against the style. Saves itself a moment after each change (and on F2). A club
  * member's shared recipe opens read-only with a Copy button.
  */
-export default function RecipeEditor({ id, userId, brewerName, archive = false }: { id: string; userId: string; brewerName: string; archive?: boolean }) {
+export default function RecipeEditor({ id, userId, brewerName, archive = false, book = false }: { id: string; userId: string; brewerName: string; archive?: boolean; book?: boolean }) {
+  // book: a recipe from one of the brewing books (dp_refs), shown like any recipe, read only, Copy to mine to brew it
+  const [bk, setBk] = useState<{ book: string; page: string; note?: string; sub?: string; w?: string } | null>(null);
   // archive: a recipe as it was in BeerSmith (dp_archive), read only, brought into DraftPunk from the toolbar
   const [arch, setArch] = useState<{ folder: string; brewed_on: string | null; brought_to: string | null } | null>(null);
   const [bringOpen, setBringOpen] = useState(false);
@@ -93,6 +96,16 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
         const { data: made, error } = await sb.from("dp_recipes").insert({ owner_id: userId, name: fresh.name, data: fresh, calc: calcSummary(calcRecipe(fresh)) }).select("id").single();
         if (made) router.replace(`/draftpunk/r/${made.id}`);
         else toast(error?.message || "Couldn't start a recipe");
+        return;
+      }
+      if (book) {
+        const { data: b } = await sb.from("dp_refs").select("collection, data").eq("id", id).maybeSingle();
+        if (!b) { toast("Recipe not found"); return; }
+        setOwner(false);
+        const spec = (b.data as { bookSpec?: BookSpec }).bookSpec;
+        const br = refRecipe(b.data, b.collection as string) as unknown as Recipe;
+        setBk({ book: b.collection as string, page: spec?.p ? `p. ${spec.p}` : "", note: spec?.note, sub: spec?.sub, w: spec?.w });
+        setR(normalize({ ...br, notes: br.notes }));
         return;
       }
       if (archive) {
@@ -173,7 +186,9 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
 
   const copyToMine = async () => {
     if (!r) return;
-    const { data } = await createClient().from("dp_recipes").insert({ owner_id: userId, name: `${r.name} (copy)`, style_id: r.styleId || null, data: { ...r, name: `${r.name} (copy)`, brewer: brewerName }, calc: calcSummary(calcRecipe(r)), copied_from: id }).select("id").single();
+    // a book recipe keeps its name and isn't tied back to dp_recipes (its id is a Recipe database entry)
+    const nm = bk ? r.name : `${r.name} (copy)`;
+    const { data } = await createClient().from("dp_recipes").insert({ owner_id: userId, name: nm, style_id: r.styleId || null, data: { ...r, name: nm, brewer: brewerName }, calc: calcSummary(calcRecipe(r)), copied_from: bk ? null : id }).select("id").single();
     if (data) router.push(`/draftpunk/r/${data.id}`);
   };
   // every way to start a brew opens the Brew it planner (components/draftpunk/BrewIt.tsx)
@@ -250,11 +265,11 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
   const openEditor = (t: Tab) => { setView("edit"); setTab(t); };
 
   if (view === "sheet" && !archive && r.ferms.length > 0) {
-    const sub = [style ? style.name : "No style", (equip.flatMap((q) => q.e.sizes || []).find((z) => Math.abs(z.batchGal - r.equipment.batchGal) < 0.05)?.label || `${r1(r.equipment.batchGal, 1)} gal`), !owner ? "club recipe" : "",
+    const sub = [style ? style.name : "No style", (equip.flatMap((q) => q.e.sizes || []).find((z) => Math.abs(z.batchGal - r.equipment.batchGal) < 0.05)?.label || `${r1(r.equipment.batchGal, 1)} gal`), bk ? [bk.book, bk.page].filter(Boolean).join(", ") : !owner ? "club recipe" : "",
       planned[0] ? `brewing ${new Date(planned[0].brewed_on + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : ""].filter(Boolean).join(" · ");
     const menu = [
-      ...(owner ? [{ label: "Plan a brew", icon: "brews", on: () => { setView("edit"); startBrew(); } }] : [{ label: "Copy to mine", icon: "copy", on: copyToMine }]),
-      { label: "Versions", icon: "archive", on: () => openEditor("Versions") },
+      ...(owner ? [{ label: "Plan a brew", icon: "brews", on: () => { setView("edit"); startBrew(); } }] : [{ label: bk ? "Copy to My recipes" : "Copy to mine", icon: "copy", on: copyToMine }]),
+      ...(bk ? [] : [{ label: "Versions", icon: "archive", on: () => openEditor("Versions") }]),
       ...(owner ? [{ label: "Full editor", icon: "recipes", on: () => { if (locked) setEditMode(true); openEditor("Ingredients"); } }] : []),
       { label: "Notes", icon: "recipes", on: () => openEditor("Notes") },
       { label: "Print", icon: "print", on: () => window.print() },
@@ -271,7 +286,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
     );
     return (
       <>
-        <RecipeSheet r={r} c={c} style={style} equip={equip} ro={!owner} sub={sub} goal={goal} banner={slim}
+        <RecipeSheet r={r} c={c} style={style} equip={equip} ro={!owner} sub={sub} goal={goal} banner={bk ? <BookNotes {...bk} /> : slim}
           recipeId={id} verKey={verKey} shelf={owner ? mine : undefined} onLock={lockIn} onPutBack={restore}
           ver={owner ? { num: lastVer ? lastVer.num : null, pending: pending.length, locked } : undefined}
           verActs={!owner ? [] : !lastVer ? [{ label: "Lock it in as v1", on: lockIn }]
@@ -453,7 +468,7 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false }
           </section>
         </aside>
       </div>
-      <p className="dp-dim dp-noprint" style={{ marginTop: 18 }}><Link href={archive ? "/draftpunk?tab=beersmith" : "/draftpunk"}>← {archive ? "From BeerSmith" : "All recipes"}</Link></p>
+      <p className="dp-dim dp-noprint" style={{ marginTop: 18 }}><Link href={archive ? "/draftpunk?tab=beersmith" : book ? "/draftpunk?tab=books" : "/draftpunk"}>← {archive ? "From BeerSmith" : book ? "Book recipes" : "All recipes"}</Link></p>
       {toastNode}
     </>
   );
@@ -480,5 +495,16 @@ function EquipPick({ r, equip, onPick }: { r: Recipe; equip: { id: string | null
       {opts.filter((o) => !o.group).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
       {groups.map((g) => <optgroup key={g} label={g}>{opts.filter((o) => o.group === g).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>)}
     </select>
+  );
+}
+
+/** what the book's author says about the recipe: their notes, substitutions and water (Nick, Dec 10 2026) */
+function BookNotes({ book, page, note, sub, w }: { book: string; page: string; note?: string; sub?: string; w?: string }) {
+  const rows = [["Author's notes", note], ["Substitutions", sub], ["Water", w]].filter((x) => x[1]) as [string, string][];
+  return (
+    <div className="dp-bk">
+      <div className="dp-bk-h">From {book}{page ? `, ${page}` : ""}</div>
+      {rows.map(([k, v]) => <div key={k} className="dp-bk-r"><span>{k}</span><p>{v}</p></div>)}
+    </div>
   );
 }

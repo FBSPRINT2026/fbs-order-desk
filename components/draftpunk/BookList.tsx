@@ -68,7 +68,7 @@ export default function BookList({ userId }: { userId: string }) {
             {shown.map((r) => {
               const a = r.data.award;
               return (
-                <tr key={r.id} className="dp-pick" onClick={() => router.push(`/draftpunk/workshop?ref=${r.id}`)}>
+                <tr key={r.id} className="dp-pick" onClick={() => router.push(`/draftpunk/book/${r.id}`)}>
                   <td><div className="dp-namecell"><b>{r.name}</b><span className="dp-sub">{[book ? "" : r.collection, a?.source].filter(Boolean).join(" · ")}</span></div></td>
                   <td>{r.style_id ? `${r.style_id} ${styleById(r.style_id)?.name || ""}` : <span className="dp-dim">–</span>}</td>
                   <td className="dp-num">{a?.og ? sgFmt(a.og) : "–"}</td>

@@ -14,7 +14,9 @@ export type BookSpec = {
   n: string; s: string; p?: number | string; og: number; fg?: number; ibu?: number; srm?: number; abv?: number;
   /** [name, share (lb or %), °L if the library's is wrong] */ g: [string, number, number?][];
   /** [name, minutes | "fwh" | "wp" | "dh", oz if printed, alpha if printed] */ h?: [string, number | string, number?, number?][];
-  y?: string; m?: number | [number, number][]; f?: number; lager?: boolean; note?: string; gal?: number;
+  y?: string; m?: number | [number, number][]; f?: number; lager?: boolean; gal?: number;
+  /** the author's notes, their substitutions and their water advice, in our words (shown on the recipe page) */
+  note?: string; sub?: string; w?: string;
 };
 
 let warn: string[] = [];
@@ -132,8 +134,7 @@ export function buildFromSpec(s: BookSpec, book: string): RefRecipe {
   if (steps.length) r.mash = { ...r.mash, name: steps.map(([t]) => `${t}°F`).join(" / "), steps: [...steps.map(([t, min], i) => ({ name: i === steps.length - 1 && steps.length > 1 ? "Saccharification" : i === 0 ? (steps.length > 1 ? "Rest" : "Saccharification") : "Rest", kind: (i === 0 ? "infusion" : "temperature") as "infusion", tempF: t, min })), { name: "Mash out", kind: "temperature", tempF: 168, min: 10 }] };
   const ft = s.f || (lager ? 50 : 66);
   r.ferment = lager ? [{ name: "Primary", days: 14, tempF: ft }, { name: "Diacetyl rest", days: 3, tempF: 60 }, { name: "Lager", days: 35, tempF: 34 }] : [{ name: "Primary", days: 14, tempF: ft }];
-  r.notes = [`From ${book}${s.p ? `, p. ${s.p}` : ""}. Grain by the book's percentages and hops sized to its IBU on a ${s.gal || 5}-gallon batch; open it on the Workshop to scale it to your system.`, s.note || ""].filter(Boolean).join("\n\n");
-  r.notes = [`From ${book}${s.p ? `, p. ${s.p}` : ""}. Grain by the book's shares sized to its OG and bittering sized to its IBU on a ${s.gal || 5}-gallon batch.`, s.note || "", warn.length ? `Matched loosely: ${[...new Set(warn)].join("; ")}` : ""].filter(Boolean).join("\n\n");
+  r.notes = [`From ${book}${s.p ? `, p. ${s.p}` : ""}.`, s.note || "", s.sub ? `Substitutions: ${s.sub}` : "", s.w ? `Water: ${s.w}` : ""].filter(Boolean).join("\n\n");
   return { ...r, award: { comp: book, year: 0, medal: "", source: s.p ? `p. ${s.p}` : "", og: s.og, fg, ibu: s.ibu, srm: s.srm, abv: s.abv ?? Math.round((s.og - fg) * 131.25 * 10) / 10, entered: s.s } };
 }
 

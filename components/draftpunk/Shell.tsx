@@ -53,9 +53,10 @@ function useSideStatus() {
       const me = u.user?.id;
       if (!me) return;
       const today = iso(new Date()), back = iso(new Date(Date.now() - 70 * 86400000));
-      const [rc, ac, nx, fb, out, cr] = await Promise.all([
+      const [rc, ac, bk, nx, fb, out, cr] = await Promise.all([
         sb.from("dp_recipes").select("id", { count: "exact", head: true }).eq("owner_id", me),
         sb.from("dp_archive").select("id", { count: "exact", head: true }).eq("owner_id", me),
+        sb.from("dp_refs").select("id", { count: "exact", head: true }).neq("collection", "NHC"),
         sb.from("dp_brews").select("brewed_on, plan, recipe_snapshot->name").eq("owner_id", me).eq("status", "planned").gte("brewed_on", today).order("brewed_on").limit(1),
         sb.from("dp_brews").select("id, brewed_on, status, measured, recipe_snapshot->name, recipe_snapshot->ferment").eq("owner_id", me).eq("status", "brewed").gte("brewed_on", back).order("brewed_on", { ascending: false }),
         sb.from("dp_ingredients").select("id", { count: "exact", head: true }).eq("owner_id", me).not("in_stock", "is", null).lte("in_stock", 0),
@@ -64,6 +65,7 @@ function useSideStatus() {
       const s: Status = {};
       if (rc.count) s.recipes = { x: String(rc.count) };
       if (ac.count) s.archive = { x: String(ac.count) };
+      if (bk.count) s.books = { x: String(bk.count) };
       const n = (nx.data || [])[0] as { brewed_on: string; plan: { label?: string }; name: string } | undefined;
       if (n) s.next = { pill: n.brewed_on === today ? "Today" : dayName(n.brewed_on), sub: `Next: ${n.name}${n.plan?.label ? ` ${n.plan.label}` : ""}` };
       // still in the fermenter: brewed within its own fermentation schedule

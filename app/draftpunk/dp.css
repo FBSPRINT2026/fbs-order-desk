@@ -1429,3 +1429,10 @@
 .dp-rdb-stats > div small { color: var(--dp-ink-3, #8a8178); font-size: 12px; }
 .dp-rdb-stats p { grid-column: 1 / -1; margin: 0; font-size: 12px; }
 .dp-rdb-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; margin: 0 0 10px; border-radius: 10px; background: #faf5ec; border: 1px solid #eadfcd; }
+/* a book recipe's author notes on the recipe sheet (Nick, Dec 10 2026) */
+.dp-bk { grid-column: 1 / -1; background: var(--dp-card); border: 1px solid var(--dp-line); border-radius: 12px; padding: 10px 14px; }
+.dp-bk-h { font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--dp-mute); margin-bottom: 2px; }
+.dp-bk-r { padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--dp-line) 60%, transparent); }
+.dp-bk-r:first-of-type { border-top: 0; }
+.dp-bk-r > span { display: block; font-size: 12.5px; color: var(--dp-mute); }
+.dp-bk-r > p { margin: 1px 0 0; font-size: 14.5px; line-height: 1.45; }
