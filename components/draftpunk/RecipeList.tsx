@@ -7,9 +7,12 @@ import { createClient } from "@/lib/supabase/client";
 import { styleById } from "@/lib/draftpunk/styles";
 import { fmtDate } from "@/lib/draftpunk/defaults";
 import BeerSmithList from "./BeerSmithList";
+import BookList from "./BookList";
 
 type Row = { id: string; name: string; style_id: string | null; visibility: string; status?: string; versions?: number; brewed?: string; calc: { og?: number; fg?: number; abv?: number; ibu?: number; srm?: number; color?: string }; updated_at: string; data: { type?: string; equipment?: { batchGal?: number } } };
 
+type Src = "mine" | "beersmith" | "books";
+const isSrc = (s: string | null): s is Src => s === "mine" || s === "beersmith" || s === "books";
 type SortBy = "name" | "style" | "og" | "ibu" | "abv" | "srm" | "brewed";
 
 /** the brewer's recipes: search, sort, open, copy, share with the club */
@@ -53,16 +56,18 @@ export default function RecipeList({ userId }: { userId: string }) {
   };
   const [view, setView] = useState<"cards" | "list">("cards");
   // DraftPunk's own recipes, or the BeerSmith recipes as they were
-  const [src, setSrc] = useState<"mine" | "beersmith">("mine");
+  const [src, setSrc] = useState<Src>("mine");
   const [bsCount, setBsCount] = useState(0);
+  const [bookCount, setBookCount] = useState(0);
   // the side menu's My recipes / From BeerSmith pick the tab (?tab=), on this page too
   const tabParam = useSearchParams().get("tab");
-  useEffect(() => { if (tabParam === "beersmith" || tabParam === "mine") { setSrc(tabParam); try { localStorage.setItem("dp:recipes-src", tabParam); } catch { /* fine */ } } }, [tabParam]);
+  useEffect(() => { if (isSrc(tabParam)) { setSrc(tabParam); try { localStorage.setItem("dp:recipes-src", tabParam); } catch { /* fine */ } } }, [tabParam]);
   useEffect(() => {
-    try { const s = new URLSearchParams(window.location.search).get("tab") || localStorage.getItem("dp:recipes-src"); if (s === "beersmith" || s === "mine") setSrc(s); } catch { /* fine */ }
+    try { const s = new URLSearchParams(window.location.search).get("tab") || localStorage.getItem("dp:recipes-src"); if (isSrc(s)) setSrc(s); } catch { /* fine */ }
     createClient().from("dp_archive").select("id", { count: "exact", head: true }).eq("owner_id", userId).then(({ count }) => setBsCount(count || 0));
+    createClient().from("dp_refs").select("id", { count: "exact", head: true }).eq("owner_id", userId).neq("collection", "NHC").then(({ count }) => setBookCount(count || 0));
   }, [userId]);
-  const pickSrc = (s: "mine" | "beersmith") => { setSrc(s); try { localStorage.setItem("dp:recipes-src", s); } catch { /* fine */ } };
+  const pickSrc = (s: Src) => { setSrc(s); try { localStorage.setItem("dp:recipes-src", s); } catch { /* fine */ } };
   useEffect(() => { try { const v = localStorage.getItem("dp:recipes-view"); if (v === "list" || v === "cards") setView(v); } catch { /* fine */ } }, []);
   const pickView = (v: "cards" | "list") => { setView(v); try { localStorage.setItem("dp:recipes-view", v); } catch { /* fine */ } };
   return (
@@ -83,8 +88,9 @@ export default function RecipeList({ userId }: { userId: string }) {
       <div className="dp-tabs" role="tablist" style={{ marginTop: 0 }}>
         <button role="tab" aria-selected={src === "mine"} className={src === "mine" ? "on" : ""} onClick={() => pickSrc("mine")}>My recipes{rows ? ` (${rows.length})` : ""}</button>
         <button role="tab" aria-selected={src === "beersmith"} className={src === "beersmith" ? "on" : ""} onClick={() => pickSrc("beersmith")}>From BeerSmith{bsCount ? ` (${bsCount})` : ""}</button>
+        <button role="tab" aria-selected={src === "books"} className={src === "books" ? "on" : ""} onClick={() => pickSrc("books")}>Book recipes{bookCount ? ` (${bookCount})` : ""}</button>
       </div>
-      {src === "beersmith" ? <BeerSmithList userId={userId} /> : <>
+      {src === "beersmith" ? <BeerSmithList userId={userId} /> : src === "books" ? <BookList userId={userId} /> : <>
       <div className="dp-row" style={{ alignItems: "center", marginBottom: 16 }}>
         <input style={{ flex: "1 1 260px", maxWidth: 420 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or style" aria-label="Search recipes" />
         <span className="dp-seg dp-rl-pc" role="group" aria-label="Which recipes">{([["active", "Active"], ["dialed", "Dialed in"], ["retired", "Retired"], ["all", "All"]] as const).map(([k, l]) => <button key={k} className={st === k ? "on" : ""} onClick={() => setSt(k)}>{l}</button>)}</span>

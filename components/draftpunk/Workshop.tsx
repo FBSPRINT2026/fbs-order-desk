@@ -11,6 +11,7 @@ import type { Equipment, Recipe } from "@/lib/draftpunk/types";
 import Assistant from "./Assistant";
 import RecipeDb from "./RecipeDb";
 import { scaleToGear, type RefRecipe } from "@/lib/draftpunk/refScale";
+import { refRecipe } from "@/lib/draftpunk/bookSpec";
 import { useToast } from "./Shell";
 
 type Bfe = { answer: string; proposal: Proposal };
@@ -32,6 +33,17 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
   // a recipe from the Recipe database, scaled to this brewer's gear (Nick, Dec 8 2026)
   const [ref, setRef] = useState<{ rec: RefRecipe; from: string } | null>(null);
   useEffect(() => { myEquipment(userId).then(setEq); }, [userId]);
+  // a link from the Recipes page's Book recipes tab opens that recipe here, scaled to this brewer's gear (?ref=<id>)
+  useEffect(() => {
+    let id = ""; try { id = new URLSearchParams(window.location.search).get("ref") || ""; } catch { /* fine */ }
+    if (!id) return;
+    createClient().from("dp_refs").select("data, collection, year, medal").eq("id", id).maybeSingle().then(({ data }) => {
+      if (!data) return;
+      const rec = refRecipe(data.data, data.collection);
+      setDraft(null);
+      setRef({ rec, from: data.medal ? `${data.medal} · ${data.collection} ${data.year ?? ""}`.trim() : [data.collection, rec.award?.source].filter(Boolean).join(", ") });
+    });
+  }, []);
   const sid = draft?.p.styleId || styleId;
   useEffect(() => {
     if (!sid) { setBfe({}); return; }
@@ -54,7 +66,7 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
   const save = async () => {
     if (!r) return;
     setBusy("save");
-    const note = ref ? `From ${ref.rec.award ? `${ref.rec.award.brewer}'s ${ref.rec.award.medal.toLowerCase()} at the ${ref.rec.award.year} ${ref.rec.award.comp}` : "the Recipe database"}, scaled to my system` : draft?.from || "From the Workshop";
+    const note = ref ? `From ${ref.rec.award?.medal ? `${ref.rec.award.brewer}'s ${ref.rec.award.medal.toLowerCase()} at the ${ref.rec.award.year} ${ref.rec.award.comp}` : ref.rec.award ? [ref.rec.award.comp, ref.rec.award.source].filter(Boolean).join(", ") : "the Recipe database"}, scaled to my system` : draft?.from || "From the Workshop";
     const res = await createRecipe(userId, [{ data: r, note }], { goal });
     setBusy("");
     if (res.id) router.push(`/draftpunk/r/${res.id}`); else toast(res.error || "Not saved");
@@ -70,7 +82,7 @@ export default function Workshop({ userId, brewerName }: { userId: string; brewe
             <section className="dp-rs-card dp-rs-list">
               {aw && (
                 <div className="dp-rdb-card">
-                  <b><i className={`dp-rdb-m ${aw.medal.toLowerCase()}`} aria-hidden />{r.name} · {aw.medal}, {aw.year} {aw.comp}</b>
+                  <b><i className={`dp-rdb-m ${(aw.medal || "").toLowerCase()}`} aria-hidden />{r.name} · {aw.medal ? `${aw.medal}, ${aw.year} ${aw.comp}` : [aw.comp, aw.source].filter(Boolean).join(", ")}</b>
                   <span className="dp-dim">{[aw.category && `Cat. ${aw.category}`, aw.entries && `${aw.entries} entries`, aw.entered && `entered as ${aw.entered}`].filter(Boolean).join(" · ")}</span>
                   <span className="dp-dim">{[aw.brewer, aw.city, aw.club].filter(Boolean).join(" · ")}</span>
                   <span className="dp-dim">Theirs: {[aw.og && `OG ${sgFmt(aw.og)}`, aw.fg && `FG ${sgFmt(aw.fg)}`, aw.ibu && `${aw.ibu} IBU`, aw.srm && `${aw.srm} SRM`, aw.abv && `${aw.abv}%`].filter(Boolean).join(" · ")} · {r1(ref!.rec.equipment.batchGal, 1)} gal</span>

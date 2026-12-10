@@ -1088,3 +1088,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 10 10:24am · 1.3.1354 · Nick · Shop memory: Peticolas Brewery Club pricing and color mapping
 - Dec 10 10:42am · 1.3.1355 · Nick · Shop memory: Peticolas club uses the v2 mockups (3945, white ink)
 - Dec 10 10:45am · 1.3.1356 · Nick · Order page: a print on many garment colors wraps its close-ups so its details stay on screen
+- Dec 10 11:00am · 1.3.1358 · Nick · DraftPunk: Book recipes tab on Recipes (and the side menu) lists every recipe from Nick's brewing books by book and style with OG/FG/IBU/SRM/ABV; opening one loads it into the Workshop scaled to his gear. Recipes are built in the app from a short spec kept in the database (dp_load_book, migration 383); the Workshop's style lookup and the assistant read them too.

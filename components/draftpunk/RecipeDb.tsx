@@ -5,6 +5,7 @@ import { readAll } from "@/lib/readAll";
 import { useSticky } from "@/lib/useSticky";
 import { isAid, r1, sgFmt } from "@/lib/draftpunk/calc";
 import { spread, type RefRecipe } from "@/lib/draftpunk/refScale";
+import { refRecipe } from "@/lib/draftpunk/bookSpec";
 import { styleById } from "@/lib/draftpunk/styles";
 
 type Row = { id: string; collection: string; year: number | null; name: string; style_id: string | null; medal: string | null; data: RefRecipe };
@@ -31,9 +32,10 @@ export default function RecipeDb({ userId, onOpen }: { userId: string; onOpen: (
     for (const r of rows || []) { const k = r.style_id || "?"; m.set(k, [...(m.get(k) || []), r]); }
     return [...m].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
   }, [rows]);
-  const picked = styles.find(([k]) => k === style)?.[1] || [];
+  // a book recipe is kept as the book printed it and built into a full recipe here, only for the style being looked at
+  const picked = useMemo(() => (styles.find(([k]) => k === style)?.[1] || []).map((r) => ({ ...r, data: refRecipe(r.data, r.collection) })), [styles, style]);
   const label = (r: Row) => [r.data.award?.entered || [r.style_id, styleById(r.style_id || "")?.name].filter(Boolean).join(" "), r.data.award?.category ? `Cat. ${r.data.award.category.split(" ")[0]}` : ""].filter(Boolean).join(" · ");
-  const open = (r: Row) => onOpen(r.data, `${r.medal || "Medal"} · ${r.collection} ${r.year ?? ""}`.trim());
+  const open = (r: Row) => onOpen(refRecipe(r.data, r.collection), r.medal ? `${r.medal} · ${r.collection} ${r.year ?? ""}`.trim() : [r.collection, r.data.award?.source].filter(Boolean).join(", "));
   const item = (r: Row) => (
     <button key={r.id} type="button" className="dp-rdb-row" onClick={() => open(r)}>
       <span><i className={`dp-rdb-m ${(r.medal || "").toLowerCase()}`} aria-hidden />{r.name}<small>{label(r)}{style && mode === "style" && r.year ? ` · ${r.year}` : ""}</small></span>
@@ -59,7 +61,7 @@ export default function RecipeDb({ userId, onOpen }: { userId: string; onOpen: (
 
   return (
     <section className="dp-rs-card dp-rdb">
-      <h2 className="dp-rw-h"><span>Recipe database</span><small>NHC winners</small></h2>
+      <h2 className="dp-rw-h"><span>Recipe database</span><small>NHC winners · books by style</small></h2>
       <div className="dp-rs-seg" style={{ gridTemplateColumns: "repeat(2,minmax(0,1fr))", margin: "0 0 8px" }}>
         <button type="button" className={mode === "year" ? "on" : ""} onClick={() => setMode("year")}>By year</button>
         <button type="button" className={mode === "style" ? "on" : ""} onClick={() => setMode("style")}>By style</button>

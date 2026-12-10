@@ -1,3 +1,4 @@
+import { refRecipe } from "@/lib/draftpunk/bookSpec";
 import { NextResponse, type NextRequest } from "next/server";
 import { aiState, askClaude } from "@/lib/ai/claude";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -172,7 +173,7 @@ async function refsFor(admin: ReturnType<typeof createAdminClient>, styleId: str
   const { data } = await admin.from("dp_refs").select("collection, year, name, medal, data").eq("style_id", styleId).limit(20);
   if (!data?.length) return "";
   return (data as RefRow[]).map((r) => {
-    const d = r.data, a = d.award || {};
+    const d = refRecipe(r.data, r.collection) as RefRow["data"], a = d.award || {};
     const total = (d.ferms || []).reduce((t, f) => t + (Number(f.lb) || 0), 0) || 1;
     const grist = (d.ferms || []).map((f) => `${Math.round((Number(f.lb) / total) * 200) / 2}% ${f.name}`).join(", ");
     const hops = (d.hops || []).map((h) => `${h.name} ${h.oz} oz ${h.use === "boil" ? `@${h.min}` : h.use}`).join(", ");
