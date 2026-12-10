@@ -1,6 +1,7 @@
 "use client";
 import { orderGroups, ST, type Order } from "@/lib/pricing";
 import SepRequest from "@/components/SepRequest";
+import FilmsLine from "@/components/FilmsLine";
 
 /**
  * On an order with screen printing, once it's past the quote: where each location's separation is, and Request
@@ -16,7 +17,16 @@ export default function OrderSeparations({ o, stamp = "" }: { o: Pick<Order, "id
   return (
     <section className="panel sep-op">
       <div className="panel-h"><h2>Separations</h2></div>
-      <div className="panel-b"><SepRequest key={`${o.status}|${stamp}`} orderId={o.id} /></div>
+      <div className="panel-b"><SepRequest key={`${o.status}|${stamp}`} orderId={o.id} />
+        {/* the films each screen print went on press with (or last time this logo printed): marked here, on the
+            separations, not on the order's prints (Nick, Dec 10 2026) */}
+        <div className="osep-films">
+          <h3>Films</h3>
+          {orderGroups(o).flatMap((g) => g.imprints).filter((im) => im.method === "screen").map((im, i) => (
+            <div key={im.id} className="osep-film"><b>{im.location || `Print ${i + 1}`}</b><FilmsLine orderId={o.id} imprintId={im.id} /></div>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

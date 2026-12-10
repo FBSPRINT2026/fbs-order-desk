@@ -1,5 +1,4 @@
 "use client";
-import FilmsLine from "@/components/FilmsLine";
 import { clearTextWidths, textWidth } from "@/lib/textWidth";
 import MoneyField from "@/components/MoneyField";
 import { garmentFor } from "@/lib/garmentMatch";
@@ -2433,8 +2432,8 @@ function PrintRow({ youth, shown, d, n, hex, mainBg, mainAt = 0, designs, urls, 
         {youth && <YouthSpec y={youth} />}
         {cur && <div className="pr-art">{designLabel(cur)}</div>}
         {!(d.visualOnly && !d.confirmed) && inksLine}
-        {/* what films went on press (or last time this logo printed): Films (components/FilmsLine.tsx) */}
-        {orderId && d.method === "screen" && <FilmsLine orderId={orderId} imprintId={d.id} />}
+        {/* what films went on press is on Art & production → Separations, not here (Nick, Dec 10 2026: "put that on…
+            the separations tab… not here"): components/OrderSeparations.tsx */}
         {extra}
         {/* the logo was digitized before: bring its files in instead (Oct 29, Nick: "already digitized question mark…
             all the way at the bottom of that") */}
