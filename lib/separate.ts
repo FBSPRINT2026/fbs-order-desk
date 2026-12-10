@@ -335,7 +335,11 @@ export type SepInk = { hex: string; name: string;
    *  colors that match it") */
   shirt?: boolean };
 /** colors the shirt shows through (not printed) */
-export const isShirtInk = (k: SepInk, s: Pick<SepSettings, "dropGarment" | "garment">) => k.shirt === true || (k.shirt !== false && s.dropGarment && deltaE(k.hex, s.garment) < 12);
+/** the color an ink really prints: its named ink's color, else the color the art is drawn in (Amanda, Dec 10 2026, #50148:
+ *  the "Amazing" logo is drawn black and prints White on black tees; matched by its drawn black it was left to the
+ *  shirt and the proof was all shirt). Art drawn in one color and printed in another is judged by the ink. */
+export const printedHex = (k: Pick<SepInk, "hex" | "name">) => (k.name && colorHex(k.name)) || k.hex;
+export const isShirtInk = (k: SepInk, s: Pick<SepSettings, "dropGarment" | "garment">) => k.shirt === true || (k.shirt !== false && s.dropGarment && deltaE(printedHex(k), s.garment) < 12);
 export type SepResult = { plates: Plate[]; w: number; h: number; underbase: boolean; dropped: string[] };
 
 const Q = (r: number, g: number, b: number) => ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);

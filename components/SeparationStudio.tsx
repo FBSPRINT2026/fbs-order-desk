@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { createClient } from "@/lib/supabase/client";
 import { useSticky } from "@/lib/useSticky";
 import { orderGroups, type Design, type Group, type Order } from "@/lib/pricing";
-import { DEFAULT_SEP, baseByDefault, neverBase, printShade, composite, filmBits, solidLines, findColors, filmDot, findSimInks, gradientShare, isDark, baseShirt, minDot, resamplePlate, separate, cropToInk, inkBox, snapInk, spotMixer, type Plate, type Px, type SepCover, type SepInk, type SepResult, type SepSettings } from "@/lib/separate";
+import { DEFAULT_SEP, printedHex, baseByDefault, neverBase, printShade, composite, filmBits, solidLines, findColors, filmDot, findSimInks, gradientShare, isDark, baseShirt, minDot, resamplePlate, separate, cropToInk, inkBox, snapInk, spotMixer, type Plate, type Px, type SepCover, type SepInk, type SepResult, type SepSettings } from "@/lib/separate";
 import { closestPms, colorHex, matchWord, repaintLogo, suggestInk } from "@/lib/inkColors";
 import InkMatch from "@/components/InkMatch";
 import { garmentHex, guessHex, shirtHex, SHIRT_COLORS } from "@/lib/mockup";
@@ -1469,7 +1469,7 @@ export default function SeparationStudio({ id }: { id: string }) {
       {msg && <div className="ms-toast" role="status"><span>{msg}</span><button type="button" aria-label="Dismiss" onClick={() => setMsg("")}>×</button></div>}
       {err && <div className="pv-err">{err}</div>}
       {/* a customer's mockup (.ai / PDF art on a shirt photo): the shirt was left out and the art read as shapes */}
-      {!noShirt && inks.map((k, i) => ({ k, i, d: deltaE(k.hex, st.garment) })).filter(({ k, d }) => k.shirt === undefined && d < SHIRT_CLOSE).slice(0, 2).map(({ k, i, d }) => (
+      {!noShirt && inks.map((k, i) => ({ k, i, d: deltaE(printedHex(k), st.garment) })).filter(({ k, d }) => k.shirt === undefined && d < SHIRT_CLOSE).slice(0, 2).map(({ k, i, d }) => (
         <div key={k.hex + i} className="sep-ask">
           <span className="sep-ask-sw" style={{ background: shown(k) }} aria-hidden /><span className="sep-ask-sw" style={{ background: st.garment }} aria-hidden />
           <span><b data-notranslate>{k.name}</b> is very close to the <b>{shirtLabel}</b> shirt{st.dropGarment && d < 12 ? " and is being left to the shirt" : ""}. Let the shirt be that color (don&apos;t print it)?</span>

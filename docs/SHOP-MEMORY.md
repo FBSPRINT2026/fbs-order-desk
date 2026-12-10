@@ -515,6 +515,14 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   logo on the Left Sleeve, everything else Left Chest): set it on the order as a location change on the print (one
   logo, one file), never a second print. The quote says each garment's own spot, the proof "Left Chest + Left Sleeve"
   with which garments go where, the work order an amber LOCATION CHANGE flag and both spots in its headings (1.3.1346).
+- **Separations: art drawn in one color but printed in another** (Amanda, Dec 10, #50148: the screen was all black):
+  the "Amazing" logo is drawn black and prints White on black 5009s. The studio judged "is this the shirt?" by the
+  drawn black, so the White was left to the shirt; the separation had also been saved with the shirt as White. It now
+  judges by the ink a color prints as (`printedHex` in lib/separate.ts). If a proof is blank, check the Shirt picker
+  matches the order's garment first.
+- **Job Center "Filed, nothing to do"** (Amanda, Dec 10: "clear out the messages that are filed"): those conversations
+  go to Done (the Done button, `chat_archive`); they come back by themselves when the customer writes again. Never
+  touch the To do list when clearing.
 - **Separate POs with the same logo = Run together** (Amanda, Dec 9, theMcKennagroup GISD Fine Arts #50312 / #50313 /
   #50315, 120126A/B/C): on one order's Job details tick "Run together with other orders", tick the others (the list marks
   "same print"), Run Together. Every piece then prices at the combined break (5 + 8 + 37 = 50 pcs: embroidery $12.25 →
