@@ -1087,3 +1087,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 10 10:04am · 1.3.1353 · Amanda · Separations judge 'is this color the shirt?' by the ink it prints, not the color the art is drawn in: black art printed White on a black shirt is never left to the shirt (Amanda, #50148)
 - Dec 10 10:24am · 1.3.1354 · Nick · Shop memory: Peticolas Brewery Club pricing and color mapping
 - Dec 10 10:42am · 1.3.1355 · Nick · Shop memory: Peticolas club uses the v2 mockups (3945, white ink)
+- Dec 10 10:45am · 1.3.1356 · Nick · Order page: a print on many garment colors wraps its close-ups so its details stay on screen

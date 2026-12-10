@@ -14734,8 +14734,12 @@ html body .ord .line-b .gl-list .gl.ver{padding-left:16px}
 .pv-mark{margin-left:8px;flex:0 0 auto}
 .aa-oc-top .pv-mark{margin-left:0}
 /* a print with a color change: both close-ups side by side, the garment color over each, "Color change" under the new one (Oct 26, Nick) */
-.pr:has(> .pr-tiles){grid-template-columns:auto minmax(0,1fr)}
-.pr-tiles{display:flex;gap:8px;align-items:flex-start}
+.pr:has(> .pr-tiles){grid-template-columns:minmax(0,fit-content(58%)) minmax(0,1fr)}
+.pr-tiles{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;min-width:0}
+/* many garment colors (Nick, Dec 10 2026, #50354's 8 colors pushed the print's details off the page): the close-ups wrap
+   inside their column and shrink, so the location, inks and size beside them always show */
+.pr-tiles:has(> .pr-tw:nth-child(4)) .pr-logo{width:84px;height:84px}
+.pr-tiles:has(> .pr-tw:nth-child(4)) .pr-tc{max-width:84px;font-size:11.5px}
 .pr-tw{display:flex;flex-direction:column;align-items:center;gap:3px}
 .pr-tc{font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis}
 .pr-cc{font-size:11px;font-weight:700;color:var(--fbs-salmon);background:color-mix(in srgb,var(--fbs-salmon) 14%,transparent);border-radius:999px;padding:1px 8px;white-space:nowrap}
@@ -17646,8 +17650,8 @@ table.tbl-stack > tbody > tr.rl > td:has(> a.rl-a)[data-label]:not([data-label="
   html body .ord .pr > .pr-main{display:contents!important}
   html body .ord .pr .pr-top{order:-2;grid-column:1 / -1!important}
   html body .ord .pr > :is(.pr-tiles,.pr-logo){order:-1;grid-column:1 / -1!important}
-  html body .ord .pr > .pr-tiles{flex-direction:row!important;justify-content:center;align-items:flex-start!important;gap:10px!important}
-  html body .ord .pr > .pr-tiles .pr-tw{flex:1 1 0;min-width:0;max-width:200px}
+  html body .ord .pr > .pr-tiles{flex-direction:row!important;flex-wrap:wrap!important;justify-content:center;align-items:flex-start!important;gap:10px!important}
+  html body .ord .pr > .pr-tiles .pr-tw{flex:1 1 84px;min-width:0;max-width:200px}
   html body .ord .pr > .pr-tiles .pr-tw .pr-cc{order:0!important;margin:0!important}
   html body .ord .pr > .pr-tiles .pr-logo{width:100%!important;height:auto!important;aspect-ratio:1}
   html body .ord .pr > .pr-tiles .pr-tc{max-width:none!important}
