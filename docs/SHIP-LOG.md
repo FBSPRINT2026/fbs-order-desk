@@ -1085,3 +1085,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 10 9:39am · 1.3.1350 · Nick · Separations match Separo: underbase choked under white like every color again (undoes 1.3.1349); default choke 0.35 pt (Separo's ~1.5 px at 300 dpi)
 - Dec 10 9:51am · 1.3.1351 · Nick · AS Colour in the garment catalog: supplier ascolour, its store's photos allowed, /api/garments/import for makers with no API
 - Dec 10 10:04am · 1.3.1353 · Amanda · Separations judge 'is this color the shirt?' by the ink it prints, not the color the art is drawn in: black art printed White on a black shirt is never left to the shirt (Amanda, #50148)
+- Dec 10 10:24am · 1.3.1354 · Nick · Shop memory: Peticolas Brewery Club pricing and color mapping
