@@ -22,6 +22,7 @@ import BrewIt from "./BrewIt";
 import { applyProposal, type Proposal } from "@/lib/draftpunk/proposal";
 import { saveVersion, updateVersion, versionsOf } from "@/lib/draftpunk/recipeStore";
 import { refRecipe, type BookSpec } from "@/lib/draftpunk/bookSpec";
+import type { RefRecipe } from "@/lib/draftpunk/refScale";
 import RecipeSheet, { useWide } from "./RecipeSheet";
 import RecipeEditPanel from "./RecipeEditPanel";
 import RecipeWater from "./RecipeWater";
@@ -109,7 +110,10 @@ export default function RecipeEditor({ id, userId, brewerName, archive = false, 
         const d = b.data as { bookSpec?: BookSpec; bookNotes?: { note?: string; sub?: string; w?: string } };
         const spec = d.bookSpec ? d.bookSpec : d.bookNotes ? { ...d.bookNotes, p: undefined } : undefined;
         const br = refRecipe(b.data, b.collection as string) as unknown as Recipe;
-        setBk({ book: b.collection as string, page: spec?.p ? `p. ${spec.p}` : "", note: spec?.note, sub: spec?.sub, w: spec?.w });
+        // a page number reads "p. 61"; a place in the book ("Ch. 2 (Westmalle)") as is; an NHC winner is Zymurgy's, by year
+        const aw = (b.data as RefRecipe).award;
+        const page = b.collection === "NHC" ? [`NHC ${aw?.year || ""} ${aw?.medal || "Gold"}`.trim(), aw?.brewer].filter(Boolean).join(", ") : spec?.p ? (/^\d/.test(String(spec.p)) ? `p. ${spec.p}` : String(spec.p)) : "";
+        setBk({ book: b.collection === "NHC" ? "Zymurgy" : (b.collection as string), page, note: spec?.note, sub: spec?.sub, w: spec?.w });
         setR(normalize({ ...br, notes: br.notes }));
         return;
       }

@@ -65,7 +65,7 @@ export default function RecipeList({ userId }: { userId: string }) {
   useEffect(() => {
     try { const s = new URLSearchParams(window.location.search).get("tab") || localStorage.getItem("dp:recipes-src"); if (isSrc(s)) setSrc(s); } catch { /* fine */ }
     createClient().from("dp_archive").select("id", { count: "exact", head: true }).eq("owner_id", userId).then(({ count }) => setBsCount(count || 0));
-    createClient().from("dp_refs").select("id", { count: "exact", head: true }).eq("owner_id", userId).neq("collection", "NHC").then(({ count }) => setBookCount(count || 0));
+    createClient().from("dp_refs").select("id", { count: "exact", head: true }).eq("owner_id", userId).then(({ count }) => setBookCount(count || 0));
   }, [userId]);
   const pickSrc = (s: Src) => { setSrc(s); try { localStorage.setItem("dp:recipes-src", s); } catch { /* fine */ } };
   useEffect(() => { try { const v = localStorage.getItem("dp:recipes-view"); if (v === "list" || v === "cards") setView(v); } catch { /* fine */ } }, []);
