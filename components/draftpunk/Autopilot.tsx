@@ -17,7 +17,7 @@ export default function Autopilot({ r, userId, chamberId, auto, alarms, lastChec
   onChange: (patch: { chamberId?: string; autopilot?: AutoState; beerTolF?: number }) => void;
 }) {
   const [chambers, setChambers] = useState<Chamber[]>([]);
-  useEffect(() => { createClient().from("dp_chambers").select("id, name, device_id").eq("owner_id", userId).neq("kind", "keezer").order("name").then(({ data }) => setChambers((data || []) as Chamber[])); }, [userId]);
+  useEffect(() => { createClient().from("dp_chambers").select("id, name, device_id").eq("owner_id", userId).not("kind", "in", "(keezer,sensor)").order("name").then(({ data }) => setChambers((data || []) as Chamber[])); }, [userId]);
   const ch = chambers.find((c) => c.id === chamberId);
   const on = !!auto?.on;
   const start = () => { const now = new Date().toISOString(); onChange({ autopilot: { on: true, stage: auto?.stage ?? 0, stageStart: auto?.stageStart || now, startedAt: auto?.startedAt || now, events: [{ at: now, text: auto ? "Autopilot resumed" : "Autopilot started" }, ...(auto?.events || [])] } }); };

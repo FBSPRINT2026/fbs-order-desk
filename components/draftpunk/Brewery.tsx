@@ -16,7 +16,7 @@ import Chambers from "./Chambers";
  * Tilt floating in it; the keezer from above with every keg's beer, how full it is and its pressure; the RIMS on its
  * own stand. Everything is live from the logs (Tilt, Inkbird, autopilot); a keg is changed by tapping it.
  */
-type Chamber = { id: string; name: string; device_id: string; kind: "upright" | "chest" | "keezer" };
+type Chamber = { id: string; name: string; device_id: string; kind: "upright" | "chest" | "keezer" | "sensor" };
 type CRead = { chamber_id: string; temp_f: number | null; set_f: number | null; read_at: string };
 type Brew = { id: string; brewed_on: string; recipe_snapshot: Recipe; measured: { og?: number; fg?: number; chamberId?: string; tiltColor?: string; autopilot?: { on: boolean; stage: number; stageStart?: string }; alarms?: { text: string }[] } };
 type Tilt = { brew_id: string; sg: number | null; temp_f: number | null; read_at: string };
@@ -202,7 +202,7 @@ export default function Brewery({ userId }: { userId: string }) {
   const addKeg = (place: string) => setEdit({ id: "", place, slot: kegs.filter((k) => k.place === place).length + 1, beer: "", brew_id: null, color: "", size_gal: 5, left_gal: 0, psi: null, tapped_on: null, status: "clean" });
   const removeKeg = async (k: Keg) => { if (!confirm(`Remove keg ${k.slot} from ${k.place}?`)) return; await createClient().from("dp_kegs").delete().eq("id", k.id); setEdit(null); load(); };
 
-  const ferm = (chambers || []).filter((c) => c.kind !== "keezer");
+  const ferm = (chambers || []).filter((c) => c.kind !== "keezer" && c.kind !== "sensor");
   return (
     <section className="dp-card dp-eq-sec">
       <div className="dp-eq-h"><h2>Fermentation &amp; serving</h2><span className="dp-dim">Live from your Inkbirds and Tilts</span><button className="dp-btn" onClick={() => setSetup((v) => !v)}>{setup ? "Done" : "✎ Edit"}</button></div>

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import { tiltUrl } from "@/app/draftpunk/actions";
 import { F, Win } from "./ui";
 
-type Row = { id: string; name: string; device_id: string; notes: string; kind: "upright" | "chest" | "keezer" };
+type Row = { id: string; name: string; device_id: string; notes: string; kind: "upright" | "chest" | "keezer" | "sensor" };
 
 /**
  * Fermentation chambers: each controlled space with its Inkbird. With the Inkbird's Tuya device id, autopilot reads it
@@ -28,7 +28,7 @@ export default function Chambers({ userId }: { userId: string }) {
           {rows.map((r) => (
             <tr key={r.id}>
               <td><input value={r.name} onChange={(e) => setRows((xs) => xs.map((x) => (x.id === r.id ? { ...x, name: e.target.value } : x)))} onBlur={(e) => up(r, { name: e.target.value })} /></td>
-              <td><select value={r.kind || "upright"} onChange={(e) => up(r, { kind: e.target.value as Row["kind"] })}><option value="upright">Upright fridge</option><option value="chest">Chest freezer</option><option value="keezer">Keezer (taps)</option></select></td>
+              <td><select value={r.kind || "upright"} onChange={(e) => up(r, { kind: e.target.value as Row["kind"] })}><option value="upright">Upright fridge</option><option value="chest">Chest freezer</option><option value="keezer">Keezer (taps)</option><option value="sensor">Temperature sensor (reads only)</option></select></td>
               <td><input value={r.device_id} placeholder="from the Tuya IoT console" onChange={(e) => setRows((xs) => xs.map((x) => (x.id === r.id ? { ...x, device_id: e.target.value } : x)))} onBlur={(e) => up(r, { device_id: e.target.value.trim() })} /></td>
               <td className="dp-num"><button className="dp-btn dp-x" aria-label={`Remove ${r.name}`} onClick={() => del(r)}>✕</button></td>
             </tr>

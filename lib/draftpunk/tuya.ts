@@ -52,7 +52,8 @@ export async function inkbirdStatus(deviceId: string) {
   const codes = status.map((s) => s.code);
   const pick = (re: RegExp) => { const c = codes.filter((x) => re.test(x)); return c.find((x) => (unit === "f") === /_f$/.test(x)) || c[0]; };
   const unitOf = (code: string) => (/_f$/.test(code) ? "f" : codes.includes(`${code}_f`) ? "c" : unit);
-  const curCode = pick(/temp_current|cur_temp|temp_cur/);
+  // any Tuya thermometer, not only controllers: a temperature-humidity sensor reports va_temperature (Nick, Dec 10 2026)
+  const curCode = pick(/temp_current|cur_temp|temp_cur|va_temperature|^temperature$|temp_value/);
   const setCode = pick(/temp_set|set_temp|temp_target/);
   // a code with no scale in the device's spec comes back in tenths sometimes (Dec 7 2026: a setpoint of 63°F read as 630):
   // no fermentation controller holds anything past 250°F / 120°C, so a reading out there is tenths

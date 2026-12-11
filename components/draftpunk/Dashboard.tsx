@@ -114,12 +114,14 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   // the keezer is served from, not fermented in: it shows on the On tap card (kind "keezer")
   // chambers with beer in them first (as drawn cards), the empty ones folded up under them; each group keeps its own order
   const ferm = useMemo(() => {
-    const all = (ch || []).filter((c) => c.kind !== "keezer");
+    const all = (ch || []).filter((c) => c.kind !== "keezer" && c.kind !== "sensor");
     const used = (c: { id: string }) => live.some((x) => x.measured?.chamberId === c.id);
     return [...all.filter(used), ...all.filter((c) => !used(c))];
   }, [ch, live]);
   const keezer = (ch || []).find((c) => c.kind === "keezer");
   const kRead = keezer ? reads.find((r) => r.chamber_id === keezer.id) : undefined;
+  // plain thermometers (kind "sensor"): just their reading, beside the keezer
+  const sensors = (ch || []).filter((c) => c.kind === "sensor").map((c) => ({ c, rd: reads.find((r) => r.chamber_id === c.id) }));
   const cards: ChamberCard[] = useMemo(() => ferm.map((c) => {
     const rd = reads.find((r) => r.chamber_id === c.id);
     const base: ChamberCard = { name: c.name, temp: rd?.temp_f != null ? Number(rd.temp_f) : null, set: rd?.set_f != null ? Number(rd.set_f) : null, vessel: c.vessel || "fermzilla" };
@@ -257,6 +259,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
     <section className="dp-card dp-dash-c">
       <div className="dp-dash-h">On tap<span>{kegs.length} pouring</span></div>
       {keezer && <div className="dp-dash-kz"><span>{keezer.name}</span><b>{kRead?.temp_f != null ? `${Number(kRead.temp_f).toFixed(1)}°` : "—"}</b>{kRead?.set_f != null && (keezer.device_id ? <button className="dp-dash-setb" onClick={() => setEdit(-1)}>Set {Math.round(Number(kRead.set_f))}° ✎</button> : <span>Set {Math.round(Number(kRead.set_f))}°</span>)}</div>}
+      {sensors.map(({ c, rd }) => <div key={c.id} className="dp-dash-kz"><span>{c.name}</span><b>{rd?.temp_f != null ? `${Number(rd.temp_f).toFixed(1)}°` : "—"}</b></div>)}
       {!kegs.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on tap. <Link href="/draftpunk/equipment">Put a keg on</Link></p>}
       {kegs.map((k) => { const p = k.size_gal ? Math.max(0, Math.min(1, k.left_gal / k.size_gal)) : 0; return (
         <div key={k.id} className="dp-dash-tap"><span className="dp-dash-keg"><i style={{ top: `${(1 - p) * 100}%`, background: k.color || "#e58500" }} /></span>
