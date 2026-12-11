@@ -238,6 +238,8 @@ fleece, Navy = Heather Navy on hoodies). Use the saved mockup, not a guess. 2024
 2026: Bella fleece has no 3XL in some colors (3945 Maroon / Dark Grey Heather, 3739 Maroon / Military Green); Michael OK'd
 Independent swaps at the same price (SS3000, IND4000Z, SS4500Z Army, SS4500 Army) and doesn't name brands to members.
 Check S&S AND SanMar (sanmar.com, signed in on nm-ai-pc) for stock before suggesting swaps (Nick, Dec 10).
+2026 club goods (Dec 11): bought by hand, S&S Fort Worth + SanMar Dallas first; burgundy 3XLs = District DT6104 crew / DT6102 zip in Plum (Michael OK'd; SS3000 Maroon looked off, IND4000Z Maroon sold out). S&S 108 pcs $1,059.66 + SanMar 39 pcs $647.18, checked out by Nick.
+**Buying blanks: local first** (Nick, Dec 11): S&S Fort Worth and SanMar Dallas before any other warehouse; only what neither has ships in. S&S's two-letter warehouse codes are real warehouses (FO = Orlando, CN = Fresno CA), not mill drop-ships; a mill/factory drop-ship shows no warehouse. The Order goods panel can't do local-first or leave a line out yet; until it can, fill the S&S and SanMar carts by hand in Chrome and Nick checks out. District V.I.T. Fleece (DT6104 crew, DT6102 zip) is the close match for Bella sponge fleece when a Bella color/size is out.
 A style S&S and SanMar don't carry (Cotton Heritage M2580, etc.): check One Stop (onestopinc.com; prices need a login). One Stop stocks the M2580 in Black, Navy Blazer, White and more (Nick, Dec 10).
 
 **Furry Feline Creatives**: supplies all garments; no screens/setup ever; flat price per piece by design (Mewjira $6.25
