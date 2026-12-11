@@ -271,7 +271,7 @@ Their stock is on each product page by warehouse (Carson, CA and Charlotte, NC).
 
 **Buying blanks and transfers for an approved order (Nick, Dec 4 2026, #50316 David Phillips):** blanks through the
 portal's Order goods panel (S&S, PO = customer initials + job #, e.g. "DP 50316"; Check With S&S, then Place order).
-DTF transfers: Gang Sheet Builder from the order (`/shop/gang-sheet/builder?order=<id>`) → Download PDF (it files the
+**DTF Dallas: always be logged in as Amanda** before adding to the cart or checking out (Nick, Dec 11 2026); the site shows "Login" when signed out, so sign in as Amanda first (she or Nick types the password). Check the cart for leftover sheets from earlier jobs before checkout (Dec 11: an old #50227 22x200 was still in it). DTF transfers: Gang Sheet Builder from the order (`/shop/gang-sheet/builder?order=<id>`) → Download PDF (it files the
 PDF on the order) → dtfdallas.com gang sheets, pick the size the builder says, upload the PDF, "FBS #<job>" in notes →
 checkout is Amanda's Shop Pay; **always Local Pickup** (Richardson, 801 Alpha Dr Ste 112, next door), never shipping.
 "DTF Express" = DTF Dallas.

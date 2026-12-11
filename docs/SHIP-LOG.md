@@ -1107,3 +1107,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 10 7:39pm · 1.3.1375 · Nick · DraftPunk: plain Smart Life/Tuya temperature sensors (kind sensor; reads va_temperature too), shown beside the keezer on the dashboard
 - Dec 11 9:46am · 1.3.1376 · Nick · DraftPunk Book recipes: NHC gold medal recipes listed as Zymurgy, with a Year pick and a heading per year (newest first); book page shows chapter names as written
 - Dec 11 11:51am · 1.3.1377 · Nick · Shop memory: buy blanks local first; S&S warehouse codes; Peticolas club goods
+- Dec 11 12:27pm · 1.3.1378 · Nick · Shop memory: DTF Dallas always logged in as Amanda
