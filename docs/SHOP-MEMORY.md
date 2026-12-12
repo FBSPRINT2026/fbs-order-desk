@@ -527,6 +527,18 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   without it the order page shows "No mockup yet" and hides them (fixed on #50329, #50332, #50341). Midway's logo is
   one color, Super White: a white garment on a Midway cart (#50343 DG20 White) needs the cart picture or Amanda's word
   before it's approved.
+- **Dec 12 (Amanda: "input all of the AMS helper T orders, then the Cedar promo cart orders"):** AMS #50367, #50369,
+  #50370, #50372, #50373, #50375 and carts #50357, #50360–#50363, #50376–#50381, #50385, all approved. What came up:
+  **Peter's cart lines are often wrong; the cart PDF is the truth.** Seen this time: a size off (XL typed as 3XL, 2XL as
+  XL), a second page's garment missing from his notes (#50363's ANSI softshell), a cap entered as size XL, a print spot
+  (Full Front on a polo), and two logo versions merged into one line (#50379 Navy: 2 stacked + 1 primary). Read every
+  page; one group per logo version and spot. Cart price breaks count the whole order (15 embroidered pieces = $5 each);
+  hats/beanies are their own count ($9 under 12); heat transfers $1.50. Beanies sew on the Front, caps Full Front.
+  AMS beanies (CP90, STC21) go in their own "AMS Beanies" group on the Front with D-10303. Personalization on an AMS PO
+  ("Amy Lancaster / Memphis TN" under a jacket) goes on that line's personalization at $5. The order page can show list
+  prices for a few seconds while the program loads ("$5.00 each", "$685"); wait, it settles, and the saved total stays.
+  If this chat is linked to Amanda's laptop, the portal isn't signed in there: use AM-AI-PC's Chrome (Browser 1).
+
 - **A location change shows on every printed page** (Amanda, Dec 9, #50121: the Perth Essential Quarter-Zip sews the
   logo on the Left Sleeve, everything else Left Chest): set it on the order as a location change on the print (one
   logo, one file), never a second print. The quote says each garment's own spot, the proof "Left Chest + Left Sleeve"

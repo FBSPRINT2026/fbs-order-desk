@@ -1108,3 +1108,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 11 9:46am · 1.3.1376 · Nick · DraftPunk Book recipes: NHC gold medal recipes listed as Zymurgy, with a Year pick and a heading per year (newest first); book page shows chapter names as written
 - Dec 11 11:51am · 1.3.1377 · Nick · Shop memory: buy blanks local first; S&S warehouse codes; Peticolas club goods
 - Dec 11 12:27pm · 1.3.1378 · Nick · Shop memory: DTF Dallas always logged in as Amanda
+- Dec 12 10:04am · 1.3.1379 · Amanda · Memory: Dec 12 AMS + cart entry lessons (cart PDF over Peter's lines, price breaks, beanies)
