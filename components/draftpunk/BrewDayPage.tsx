@@ -173,14 +173,20 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
 function PhoneAlerts() {
   const [st, setSt] = useState<"" | "on" | "off" | "blocked" | "no">("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  // checked again whenever the app comes back to the front (Nick, Dec 13 2026: he turned alerts on in Settings and the
+  // brew day still said "blocked" until the page was reloaded)
   useEffect(() => {
-    (async () => {
+    const check = async () => {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setSt("no");
       if (Notification.permission === "denied") return setSt("blocked");
       const reg = await navigator.serviceWorker.getRegistration("/").catch(() => undefined);
       const sub = await reg?.pushManager.getSubscription().catch(() => null);
       setSt(sub && Notification.permission === "granted" ? "on" : "off");
-    })();
+    };
+    check();
+    const vis = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", vis); window.addEventListener("focus", vis);
+    return () => { document.removeEventListener("visibilitychange", vis); window.removeEventListener("focus", vis); };
   }, []);
   if (st === "" || st === "on") return null;
   const turnOn = async () => {
@@ -203,9 +209,9 @@ function PhoneAlerts() {
   };
   return (
     <section className="dp-card dp-bdp-alerts">
-      <b>Timer alerts on this phone</b>
-      <span className="dp-dim">{st === "no" ? "Open Draft Punk from its Home Screen icon, then turn them on here: Safari tabs can't get alerts." : st === "blocked" ? "Alerts are blocked for Draft Punk: turn them on in the phone's Settings → Notifications → Draft Punk." : "Every timer and boil addition buzzes the phone when it's due, even when you're in another app."}</span>
-      {st === "off" && <button type="button" className="dp-btn dp-go" disabled={busy} onClick={turnOn}>{busy ? "Turning on…" : "Turn on alerts"}</button>}
+      <b>Timer alerts on this device</b>
+      <span className="dp-dim">{st === "no" ? "Open Draft Punk from its Home Screen icon, then turn them on here: Safari tabs can't get alerts." : st === "blocked" ? "Alerts are blocked for Draft Punk: turn them on in Settings → Notifications → Draft Punk, then close Draft Punk (swipe it away) and open it again." : "Every timer and boil addition buzzes the phone when it's due, even when you're in another app."}</span>
+      {(st === "off" || st === "blocked") && <button type="button" className="dp-btn dp-go" disabled={busy} onClick={turnOn}>{busy ? "Turning on…" : "Turn on alerts"}</button>}
       {err && <span className="dp-red">{err}</span>}
     </section>
   );

@@ -1112,3 +1112,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 12 7:36pm · 1.3.1380 · Nick · DraftPunk Nutrition: calories and carbs per 12 oz and pint for every beer (on tap first, then latest batch of each), and a private no-sign-in link for Nick's health chat
 - Dec 12 7:39pm · 1.3.1381 · Nick · Let readers (Nick's health chat) open DraftPunk nutrition links: robots.txt allows /draftpunk/nutrition/; the page stays noindex
 - Dec 12 7:44pm · 1.3.1382 · Nick · Nutrition links use draftpunk.beer/nutrition/<code> (readable by Nick's health chat)
+- Dec 13 2:08pm · 1.3.1383 · Nick · DraftPunk brew day: timer alerts recheck when the app comes back to the front (Settings changes show without a reload), and a Turn on alerts button even when marked blocked
