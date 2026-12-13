@@ -1,6 +1,6 @@
 import { requireBrewer } from "@/lib/draftpunk/server";
 import { nutritionCode, nutritionFor } from "@/lib/draftpunk/nutrition";
-import { SITE_URL } from "@/lib/config";
+import { NUTRITION_BASE } from "@/lib/draftpunk/nutritionBase";
 import Shell from "@/components/draftpunk/Shell";
 import NutritionLink from "@/components/draftpunk/NutritionLink";
 
@@ -13,7 +13,7 @@ export default async function Nutrition() {
   return (
     <Shell name={brewer.name}>
       <h1 className="dp-h1">Nutrition</h1>
-      <NutritionLink url={`${SITE_URL}/draftpunk/nutrition/${code}`} count={rows.length} />
+      <NutritionLink url={`${NUTRITION_BASE}/${code}`} count={rows.length} />
       <div className="dp-card">
         <table className="dp-tbl" style={{ width: "100%" }}>
           <thead><tr><th>Beer</th><th>12 oz</th><th>16 oz pint</th></tr></thead>
