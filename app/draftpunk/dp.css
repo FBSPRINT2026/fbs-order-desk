@@ -1277,6 +1277,13 @@
 .dp-bb-rr { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 14.5px; }
 .dp-bb-rr b { white-space: nowrap; }
 /* the brew's page while brewing */
+/* brew day: every grid's column is minmax(0,1fr) and every child may shrink, so nothing inside (a photo note, a long step,
+   a row of buttons) can push a card wider than the phone (Nick, Dec 13 2026: the step card ran off the right edge) */
+.dp-bdp, .dp-bl-extra, .dp-bl-notes { grid-template-columns: minmax(0, 1fr); }
+.dp-bdp > *, .dp-bl-extra > *, .dp-bl-notes > *, .dp-bdp-now > * { min-width: 0; max-width: 100%; }
+.dp-bdp-now { min-width: 0; overflow-wrap: anywhere; }
+.dp-bl-note span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dp-bl-note img { flex: none; }
 .dp-bdp { display: grid; gap: 14px; }
 .dp-bdp > * { margin: 0 !important; }
 .dp-bdp-now h2, .dp-bdp-task h2 { font-size: 22px; margin: 2px 0 8px; line-height: 1.2; }

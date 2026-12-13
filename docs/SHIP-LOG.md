@@ -1113,3 +1113,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 12 7:39pm · 1.3.1381 · Nick · Let readers (Nick's health chat) open DraftPunk nutrition links: robots.txt allows /draftpunk/nutrition/; the page stays noindex
 - Dec 12 7:44pm · 1.3.1382 · Nick · Nutrition links use draftpunk.beer/nutrition/<code> (readable by Nick's health chat)
 - Dec 13 2:08pm · 1.3.1383 · Nick · DraftPunk brew day: timer alerts recheck when the app comes back to the front (Settings changes show without a reload), and a Turn on alerts button even when marked blocked
+- Dec 13 2:10pm · 1.3.1384 · Nick · DraftPunk brew day: cards can't grow wider than the phone (grid columns minmax(0,1fr), children may shrink, long text wraps)
