@@ -14,7 +14,7 @@ import { calcRecipe, isMashed, r1, SALT_LABEL, sgFmt, waterSplit } from "./calc"
 import type { Recipe, Weather } from "./types";
 
 export type DayTimer = { id: string; title: string; total: number; endsAt: number | null; left: number; boil: boolean };
-export type DayState = { cur: number; done: Record<string, boolean>; timers: DayTimer[]; called: Record<string, boolean>; tasks?: Record<string, Record<string, boolean>>; ack?: Record<string, boolean>; /** the steps it was saved with */ sig?: string; /** when it last changed, ms (newest wins across devices) */ at?: number };
+export type DayState = { cur: number; done: Record<string, boolean>; timers: DayTimer[]; called: Record<string, boolean>; tasks?: Record<string, Record<string, boolean>>; ack?: Record<string, boolean>; /** the steps it was saved with */ sig?: string; /** when it last changed, ms */ at?: number; /** when the step you're on last changed, ms */ curAt?: number; /** when a timer last started or stopped, ms */ timersAt?: number };
 export const EMPTY: DayState = { cur: 0, done: {}, timers: [], called: {} };
 export const dayKey = (brewId: string) => `dp:brewday:brew:${brewId}`;
 const EV = "dp-brewday-state";
@@ -22,17 +22,41 @@ const EV = "dp-brewday-state";
 const read = (key: string): DayState => { try { const v = localStorage.getItem(key); return v ? { ...EMPTY, ...JSON.parse(v) } : EMPTY; } catch { return EMPTY; } };
 /** the day's state on this device, the same in the bar and on the brew's page (each change tells the other) */
 const brewOf = (key: string) => (key.startsWith("dp:brewday:brew:") ? key.slice("dp:brewday:brew:".length) : null);
-/** the day as another device left it, taken when it's newer than this one's */
+/**
+ * Two devices' days put together (Nick, Dec 13 2026: the iPad, left on an old step, sent its day over the phone's).
+ * Nothing done on either is lost: steps, tasks and alarms done on either count; the step you're on and the timers are
+ * the ones last changed on purpose.
+ */
+export function mergeDays(a: DayState, b: DayState): DayState {
+  // the step you're on and the timers come from whichever device last changed them, so a device left on an old step
+  // can't pull the other one back by tapping something else; what's done on either (steps, tasks, alarms) is kept
+  // (a day saved before these were kept: the device further along wins)
+  const pick = <K extends "curAt" | "timersAt">(k: K) => ((a[k] || 0) !== (b[k] || 0) ? ((a[k] || 0) > (b[k] || 0) ? a : b) : a.cur >= b.cur ? a : b);
+  const c = pick("curAt"), t = pick("timersAt");
+  const tasks: Record<string, Record<string, boolean>> = { ...(a.tasks || {}) };
+  for (const [k, v] of Object.entries(b.tasks || {})) tasks[k] = { ...(tasks[k] || {}), ...v };
+  const newer = (a.at || 0) >= (b.at || 0) ? a : b;
+  return { ...newer, cur: c.cur, curAt: c.curAt, timers: t.timers, timersAt: t.timersAt, done: { ...a.done, ...b.done }, tasks, called: { ...a.called, ...b.called }, ack: { ...(a.ack || {}), ...(b.ack || {}) }, at: Math.max(a.at || 0, b.at || 0) };
+}
+const same = (a: DayState, b: DayState) => JSON.stringify({ ...a, at: 0 }) === JSON.stringify({ ...b, at: 0 });
+/** this device's day and the brew's put together: kept here, and sent back when this device added something */
 async function pull(key: string) {
   const id = brewOf(key); if (!id) return;
-  const { data } = await createClient().from("dp_brews").select("day_live").eq("id", id).maybeSingle();
+  const sb = createClient();
+  const { data } = await sb.from("dp_brews").select("day_live").eq("id", id).maybeSingle();
   const live = data?.day_live as DayState | null | undefined;
   const mine = read(key);
-  // this device is ahead (a change that never reached the server): send it, so the others catch up
-  if ((mine.at || 0) > (live?.at || 0)) { await createClient().rpc("dp_set_day_live", { brew: id, live: mine }); return; }
-  if (!live?.at || live.at <= (mine.at || 0)) return;
-  try { localStorage.setItem(key, JSON.stringify(live)); } catch { /* private mode */ }
-  window.dispatchEvent(new CustomEvent(EV, { detail: key }));
+  if (!live?.at && !mine.at) return;
+  const merged = live?.at ? (mine.at ? mergeDays(mine, live) : live) : mine;
+  if (!same(merged, mine)) {
+    try { localStorage.setItem(key, JSON.stringify(merged)); } catch { /* private mode */ }
+    window.dispatchEvent(new CustomEvent(EV, { detail: key }));
+  }
+  if (!live?.at || !same(merged, live)) {
+    const out = { ...merged, at: Math.max(merged.at || 0, (live?.at || 0) + 1) };
+    try { localStorage.setItem(key, JSON.stringify(out)); } catch { /* private mode */ }
+    await sb.rpc("dp_set_day_live", { brew: id, live: out });
+  }
 }
 export function useDayState(key: string | null): [DayState, (fn: (s: DayState) => DayState) => void] {
   const [s, setS] = useState<DayState>(EMPTY);
@@ -51,7 +75,8 @@ export function useDayState(key: string | null): [DayState, (fn: (s: DayState) =
   }, [key]);
   const update = useCallback((fn: (s: DayState) => DayState) => {
     if (!key) return;
-    const next = { ...fn(read(key)), at: Date.now() };
+    const prev = read(key), now = Date.now(), made = fn(prev);
+    const next: DayState = { ...made, at: now, curAt: made.cur !== prev.cur ? now : made.curAt, timersAt: JSON.stringify(made.timers) !== JSON.stringify(prev.timers) ? now : made.timersAt };
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
     setS(next);
     window.dispatchEvent(new CustomEvent(EV, { detail: key }));
