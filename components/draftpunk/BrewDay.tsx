@@ -4,6 +4,7 @@ import { calcRecipe, r1, sgFmt, weatherFactor } from "@/lib/draftpunk/calc";
 import { brewSteps, type BrewStep } from "@/lib/draftpunk/steps";
 import type { Recipe, Weather } from "@/lib/draftpunk/types";
 import { F, Num, Win } from "./ui";
+import { alarm, notify } from "@/lib/draftpunk/brewDayState";
 import HopAdjust from "./HopAdjust";
 import type { MineItem } from "./RecipeTabs";
 
@@ -22,23 +23,6 @@ type Saved = { cur: number; done: Record<string, boolean>; timers: Timer[]; call
 
 const mmss = (s: number) => { const t = Math.max(0, Math.ceil(s)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return `${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(x).padStart(2, "0")}`; };
 const PHASES: [BrewStep["phase"], string][] = [["prep", "Prep"], ["mash", "Mash"], ["boil", "Boil"], ["chill", "Chill"], ["ferment", "Ferment"], ["package", "Package"]];
-
-/** a short square-wave beep, like a kitchen timer, and a buzz on phones */
-function alarm(times = 3) {
-  try {
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    for (let i = 0; i < times; i++) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = "square"; o.frequency.value = 880; g.gain.value = 0.1;
-      o.connect(g); g.connect(ctx.destination);
-      o.start(ctx.currentTime + i * 0.35); o.stop(ctx.currentTime + i * 0.35 + 0.2);
-    }
-  } catch { /* no sound here */ }
-  try { navigator.vibrate?.([300, 120, 300, 120, 300]); } catch { /* no buzz */ }
-}
-function notify(text: string) {
-  try { if ("Notification" in window && Notification.permission === "granted") new Notification("DraftPunk", { body: text }); } catch { /* fine */ }
-}
 
 /** the day's weather at the equipment's brewing place, or the phone's location (Open-Meteo: free, no key) */
 async function fetchWeather(place?: { lat: number; lon: number }): Promise<Weather> {

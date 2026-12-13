@@ -11,7 +11,7 @@ self.addEventListener("push", (e) => {
     const nav = self.navigator;
     try { if (nav && nav.setAppBadge) await nav.setAppBadge(); } catch (_) { /* no badge */ }
     await self.registration.showNotification(m.title || "FBS Portal", {
-      body: m.body || "", tag: m.tag || undefined, renotify: !!m.tag,
+      body: m.body || "", tag: m.tag || undefined, renotify: !!m.tag, silent: false, requireInteraction: /draftpunk|nutrition|^\/brew/.test(m.url || ""),
       icon: "/icon-192.png", badge: "/icon-192.png", data: { url: m.url || "/shop" },
     });
   })());

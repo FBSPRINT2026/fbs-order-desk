@@ -89,18 +89,42 @@ export function useDayState(key: string | null): [DayState, (fn: (s: DayState) =
 export const mmss = (sec: number) => { const t = Math.max(0, Math.ceil(sec)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return `${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(x).padStart(2, "0")}`; };
 export const leftOf = (t: DayTimer, now = Date.now()) => (t.endsAt ? (t.endsAt - now) / 1000 : t.left);
 
-/** a short square-wave beep, like a kitchen timer, and a buzz on phones */
+/**
+ * The timer's alarm (Nick, Dec 13 2026: "I need the alarm to sound"): a kitchen-timer beep, loud and long enough to hear
+ * across the kitchen, and a buzz on phones that can. Phones only play a page's sound once it's been touched, so the
+ * sound is switched on by the first tap anywhere and kept on (an iPhone on silent still plays nothing: the push
+ * notification is what reaches a locked phone).
+ */
+let audio: AudioContext | null = null;
+const ctxOf = () => {
+  try { audio = audio || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)(); } catch { audio = null; }
+  return audio;
+};
+if (typeof window !== "undefined") {
+  const unlock = () => {
+    const c = ctxOf(); if (!c) return;
+    void c.resume?.();
+    // a silent blip makes iOS treat the sound as allowed from here on
+    try { const o = c.createOscillator(), g = c.createGain(); g.gain.value = 0; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.01); } catch { /* fine */ }
+  };
+  window.addEventListener("pointerdown", unlock, { passive: true });
+  window.addEventListener("keydown", unlock);
+}
 export function alarm(times = 3) {
   try {
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    for (let i = 0; i < times; i++) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = "square"; o.frequency.value = 880; g.gain.value = 0.1;
-      o.connect(g); g.connect(ctx.destination);
-      o.start(ctx.currentTime + i * 0.35); o.stop(ctx.currentTime + i * 0.35 + 0.2);
+    const ctx = ctxOf();
+    if (ctx) {
+      void ctx.resume?.();
+      // three rounds of the beeps, a second apart
+      for (let round = 0; round < 3; round++) for (let i = 0; i < times; i++) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + round * (times * 0.3 + 1) + i * 0.3;
+        o.type = "square"; o.frequency.value = 2000; g.gain.value = 0.35;
+        o.connect(g); g.connect(ctx.destination);
+        o.start(at); o.stop(at + 0.18);
+      }
     }
   } catch { /* no sound here */ }
-  try { navigator.vibrate?.([300, 120, 300, 120, 300]); } catch { /* no buzz */ }
+  try { navigator.vibrate?.([400, 150, 400, 150, 400, 600, 400, 150, 400]); } catch { /* no buzz */ }
 }
 export function notify(text: string) { try { if ("Notification" in window && Notification.permission === "granted") new Notification("DraftPunk", { body: text }); } catch { /* fine */ } }
 
