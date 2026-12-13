@@ -35,6 +35,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   { title: "More", items: [
     { href: "/draftpunk/tools", label: "Tools", icon: "tools" },
     { href: "/draftpunk/club", label: "Club", icon: "club" },
+    { href: "/draftpunk/nutrition", label: "Nutrition", icon: "share" },
   ] },
 ];
 const NAV = GROUPS.flatMap((g) => g.items);

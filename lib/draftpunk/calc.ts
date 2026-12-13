@@ -156,6 +156,11 @@ export function calories(og: number, fg: number) {
   const abw = (oe - re) / (2.0665 - 0.010665 * oe);
   return Math.max(0, (6.9 * abw + 4.0 * (re - 0.1)) * fg * 3.55);
 }
+/** carbohydrates in 12 oz, grams (the real extract left in the beer; Nick, Dec 12 2026, for his health tracker) */
+export function carbs(og: number, fg: number) {
+  const re = 0.1808 * plato(og) + 0.8192 * plato(fg);
+  return Math.max(0, (re - 0.1) * fg * 3.55);
+}
 
 // ---------- water ----------
 /** ppm each salt adds per gram in a gallon */

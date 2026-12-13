@@ -17,6 +17,7 @@ export default async function More() {
     ["/draftpunk/equipment", "Equipment", "equip", "Your systems, chambers and Inkbirds"],
     ["/draftpunk/club", "Club", "club", "Shared recipes and members"],
     ["/draftpunk/import", "Import", "import", "BeerSmith, BeerXML, or a photo of a recipe"],
+    ["/draftpunk/nutrition", "Nutrition", "share", "Calories and carbs for every beer, and a private link for your health chat"],
   ];
   return (
     <Shell name={brewer.name}>
