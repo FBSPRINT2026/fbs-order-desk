@@ -1110,3 +1110,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 11 12:27pm · 1.3.1378 · Nick · Shop memory: DTF Dallas always logged in as Amanda
 - Dec 12 10:04am · 1.3.1379 · Amanda · Memory: Dec 12 AMS + cart entry lessons (cart PDF over Peter's lines, price breaks, beanies)
 - Dec 12 7:36pm · 1.3.1380 · Nick · DraftPunk Nutrition: calories and carbs per 12 oz and pint for every beer (on tap first, then latest batch of each), and a private no-sign-in link for Nick's health chat
+- Dec 12 7:39pm · 1.3.1381 · Nick · Let readers (Nick's health chat) open DraftPunk nutrition links: robots.txt allows /draftpunk/nutrition/; the page stays noindex
