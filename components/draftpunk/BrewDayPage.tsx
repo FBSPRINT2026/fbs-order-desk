@@ -1,6 +1,6 @@
 "use client";
 import { dpPushKey, dpSavePushSub } from "@/app/draftpunk/actions";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Recipe, Weather } from "@/lib/draftpunk/types";
 import { calcRecipe, r1 } from "@/lib/draftpunk/calc";
 import type { BrewStep } from "@/lib/draftpunk/steps";
@@ -17,6 +17,15 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
   const tasks = useMemo(() => dayTasks(r), [r]);
   const [s, update] = useDayState(dayKey(brewId));
   const [open, setOpen] = useState("");
+  // opening a task starts at its top; going back lands on the task list, not wherever the page was scrolled
+  // (Nick, Dec 13 2026: "it takes you to the bottom of the page… it should take it to the top")
+  const opened = useRef(false);
+  useEffect(() => {
+    if (open) { opened.current = true; window.scrollTo({ top: 0 }); return; }
+    if (!opened.current) return;
+    const el = document.querySelector(".dp-bdp-tasks");
+    if (el) el.scrollIntoView({ block: "start" }); else window.scrollTo({ top: 0 });
+  }, [open]);
   const [fix, setFix] = useState("");
   const [fixV, setFixV] = useState("");
   const [stockAsk, setStockAsk] = useState(false);

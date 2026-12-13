@@ -1115,3 +1115,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 13 2:08pm · 1.3.1383 · Nick · DraftPunk brew day: timer alerts recheck when the app comes back to the front (Settings changes show without a reload), and a Turn on alerts button even when marked blocked
 - Dec 13 2:10pm · 1.3.1384 · Nick · DraftPunk brew day: cards can't grow wider than the phone (grid columns minmax(0,1fr), children may shrink, long text wraps)
 - Dec 13 2:11pm · 1.3.1385 · Nick · DraftPunk brew day shared across devices: step, done and timers saved to the brew (measured.day.live, newest wins) and picked up by the other devices every 8 s and on coming back to the front
+- Dec 13 2:46pm · 1.3.1386 · Nick · DraftPunk brew day: opening a task starts at the top of the page; back to Tasks lands on the task list
