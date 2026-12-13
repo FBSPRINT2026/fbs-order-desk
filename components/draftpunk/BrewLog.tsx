@@ -33,7 +33,7 @@ type Measured = {
   day?: BrewDayLog;
 };
 type DayNote = { at: string; step?: string; text?: string; photo?: string };
-type BrewDayLog = { startedAt?: string; finishedAt?: string; steps?: Record<string, { title: string; at: string }>; notes?: DayNote[]; /** everything that happened, in order (lib/draftpunk/brewDayState.ts) */ log?: { at: string; text: string; step?: string; photo?: string }[] };
+type BrewDayLog = { startedAt?: string; finishedAt?: string; /** where the day stands, shared across devices (brewDayState.ts) */ live?: unknown; steps?: Record<string, { title: string; at: string }>; notes?: DayNote[]; /** everything that happened, in order (lib/draftpunk/brewDayState.ts) */ log?: { at: string; text: string; step?: string; photo?: string }[] };
 type ReadKey = "mashPh" | "preBoilSg" | "preBoilGal" | "postBoilGal" | "og" | "intoFermGal" | "pitchedF";
 const clock = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "");
 
@@ -88,7 +88,7 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
     const server = (cur?.measured || {}) as Measured;
     const sd = server.day || {}, md = m.day || {};
     // the bar writes readings and the day's record straight to the brew: keep what it wrote
-    const day: BrewDayLog | undefined = m.day || server.day ? { ...sd, ...md, log: (sd.log?.length || 0) >= (md.log?.length || 0) ? sd.log : md.log, notes: (sd.notes?.length || 0) > (md.notes?.length || 0) ? sd.notes : md.notes, steps: { ...(sd.steps || {}), ...(md.steps || {}) } } : undefined;
+    const day: BrewDayLog | undefined = m.day || server.day ? { ...sd, ...md, log: (sd.log?.length || 0) >= (md.log?.length || 0) ? sd.log : md.log, notes: (sd.notes?.length || 0) > (md.notes?.length || 0) ? sd.notes : md.notes, steps: { ...(sd.steps || {}), ...(md.steps || {}) }, live: sd.live ?? md.live } : undefined;
     const merged: Measured = { ...server, ...m, day, alarms: server.alarms, lastCheck: server.lastCheck, autopilot: autoTouched ? m.autopilot : server.autopilot ?? m.autopilot };
     const { error } = await sb.from("dp_brews").update({ brewed_on: row.brewed_on, notes: row.notes, measured: merged, tasting: t }).eq("id", id);
     if (!error) { setAutoTouched(false); setM((x) => ({ ...x, alarms: server.alarms, lastCheck: server.lastCheck, autopilot: merged.autopilot })); }

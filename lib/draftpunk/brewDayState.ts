@@ -2,7 +2,9 @@
 /**
  * Brew day, shared by the bar on every page and the brew's own page (Nick, Dec 6 2026: "once I'm in a brew day… the
  * top… locks no matter what you do on the site until you end a brew day"). Where the day stands (the step you're on,
- * what's done, the running timers) lives on this device so a timer survives a refresh or a locked phone; every reading,
+ * what's done, the running timers) lives on this device so a timer survives a refresh or a locked phone, and is shared with
+ * the brewer's other devices through the brew (measured.day.live, newest wins: Nick, Dec 13 2026, the iPad's mash timer
+ * ran while the phone still said Start); every reading,
  * task, photo and note is written to the brew (dp_brews.measured.day) so the brew keeps exactly what happened.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -12,13 +14,23 @@ import { calcRecipe, isMashed, r1, SALT_LABEL, sgFmt, waterSplit } from "./calc"
 import type { Recipe, Weather } from "./types";
 
 export type DayTimer = { id: string; title: string; total: number; endsAt: number | null; left: number; boil: boolean };
-export type DayState = { cur: number; done: Record<string, boolean>; timers: DayTimer[]; called: Record<string, boolean>; tasks?: Record<string, Record<string, boolean>>; ack?: Record<string, boolean>; /** the steps it was saved with */ sig?: string };
+export type DayState = { cur: number; done: Record<string, boolean>; timers: DayTimer[]; called: Record<string, boolean>; tasks?: Record<string, Record<string, boolean>>; ack?: Record<string, boolean>; /** the steps it was saved with */ sig?: string; /** when it last changed, ms (newest wins across devices) */ at?: number };
 export const EMPTY: DayState = { cur: 0, done: {}, timers: [], called: {} };
 export const dayKey = (brewId: string) => `dp:brewday:brew:${brewId}`;
 const EV = "dp-brewday-state";
 
 const read = (key: string): DayState => { try { const v = localStorage.getItem(key); return v ? { ...EMPTY, ...JSON.parse(v) } : EMPTY; } catch { return EMPTY; } };
 /** the day's state on this device, the same in the bar and on the brew's page (each change tells the other) */
+const brewOf = (key: string) => (key.startsWith("dp:brewday:brew:") ? key.slice("dp:brewday:brew:".length) : null);
+/** the day as another device left it, taken when it's newer than this one's */
+async function pull(key: string) {
+  const id = brewOf(key); if (!id) return;
+  const { data } = await createClient().from("dp_brews").select("measured").eq("id", id).maybeSingle();
+  const live = (data?.measured as { day?: { live?: DayState } } | null)?.day?.live;
+  if (!live?.at || live.at <= (read(key).at || 0)) return;
+  try { localStorage.setItem(key, JSON.stringify(live)); } catch { /* private mode */ }
+  window.dispatchEvent(new CustomEvent(EV, { detail: key }));
+}
 export function useDayState(key: string | null): [DayState, (fn: (s: DayState) => DayState) => void] {
   const [s, setS] = useState<DayState>(EMPTY);
   useEffect(() => {
@@ -27,14 +39,21 @@ export function useDayState(key: string | null): [DayState, (fn: (s: DayState) =
     const on = (e: Event) => { if (!(e instanceof CustomEvent) || e.detail === key) setS(read(key)); };
     const onStore = (e: StorageEvent) => { if (e.key === key) setS(read(key)); };
     window.addEventListener(EV, on); window.addEventListener("storage", onStore);
-    return () => { window.removeEventListener(EV, on); window.removeEventListener("storage", onStore); };
+    // the other devices: on opening, coming back to the front, and every 8 s while it's showing
+    const get = () => { if (document.visibilityState === "visible") pull(key).catch(() => undefined); };
+    get();
+    const t = setInterval(get, 8000);
+    document.addEventListener("visibilitychange", get); window.addEventListener("focus", get);
+    return () => { window.removeEventListener(EV, on); window.removeEventListener("storage", onStore); clearInterval(t); document.removeEventListener("visibilitychange", get); window.removeEventListener("focus", get); };
   }, [key]);
   const update = useCallback((fn: (s: DayState) => DayState) => {
     if (!key) return;
-    const next = fn(read(key));
+    const next = { ...fn(read(key)), at: Date.now() };
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
     setS(next);
     window.dispatchEvent(new CustomEvent(EV, { detail: key }));
+    const id = brewOf(key);
+    if (id) void createClient().rpc("dp_set_day_live", { brew: id, live: next });
   }, [key]);
   return [s, update];
 }
@@ -253,7 +272,7 @@ export async function startBrewDay(brewId: string) {
   const td = todayLocal();
   const m = (data.measured || {}) as Record<string, unknown> & { day?: { log?: DayEvent[]; startedAt?: string } };
   const at = new Date().toISOString();
-  const measured = { ...m, day: { ...(m.day || {}), startedAt: at, log: [...(m.day?.log || []), { at, text: "Started brew day" }] } };
+  const measured = { ...m, day: { ...(m.day || {}), startedAt: at, live: { ...EMPTY, at: Date.now() }, log: [...(m.day?.log || []), { at, text: "Started brew day" }] } };
   const patch: Record<string, unknown> = { measured };
   if (data.status === "planned" || data.brewed_on !== td) { patch.status = "brewed"; patch.brewed_on = td; }
   const { error } = await sb.from("dp_brews").update(patch).eq("id", brewId);
