@@ -1306,7 +1306,7 @@
 .dp-bdp-ck span { flex: 1; min-width: 0; }
 .dp-bdp-ck small { color: var(--dp-mute); }
 .dp-bdp-ck b { font-size: 17px; white-space: nowrap; }
-.dp-bdp-big { width: 100%; margin-top: 12px; padding: 14px; font-size: 16px; }
+.dp-bdp-big { width: 100%; box-sizing: border-box; max-width: 100%; white-space: normal; overflow-wrap: anywhere; margin-top: 12px; padding: 14px; font-size: 16px; }
 .dp-bdp-adds { list-style: none; padding: 0; margin: 4px 0 8px; }
 .dp-bdp-adds li { display: grid; grid-template-columns: 70px 1fr auto; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--dp-line); font-size: 14px; }
 .dp-bdp-adds li.passed { color: var(--dp-mute); }

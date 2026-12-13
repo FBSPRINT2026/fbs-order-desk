@@ -3,7 +3,7 @@
  * Brew day, shared by the bar on every page and the brew's own page (Nick, Dec 6 2026: "once I'm in a brew day… the
  * top… locks no matter what you do on the site until you end a brew day"). Where the day stands (the step you're on,
  * what's done, the running timers) lives on this device so a timer survives a refresh or a locked phone, and is shared with
- * the brewer's other devices through the brew (measured.day.live, newest wins: Nick, Dec 13 2026, the iPad's mash timer
+ * the brewer's other devices through the brew (dp_brews.day_live, its own column so no other write wipes it; newest wins: Nick, Dec 13 2026, the iPad's mash timer
  * ran while the phone still said Start); every reading,
  * task, photo and note is written to the brew (dp_brews.measured.day) so the brew keeps exactly what happened.
  */
@@ -25,9 +25,12 @@ const brewOf = (key: string) => (key.startsWith("dp:brewday:brew:") ? key.slice(
 /** the day as another device left it, taken when it's newer than this one's */
 async function pull(key: string) {
   const id = brewOf(key); if (!id) return;
-  const { data } = await createClient().from("dp_brews").select("measured").eq("id", id).maybeSingle();
-  const live = (data?.measured as { day?: { live?: DayState } } | null)?.day?.live;
-  if (!live?.at || live.at <= (read(key).at || 0)) return;
+  const { data } = await createClient().from("dp_brews").select("day_live").eq("id", id).maybeSingle();
+  const live = data?.day_live as DayState | null | undefined;
+  const mine = read(key);
+  // this device is ahead (a change that never reached the server): send it, so the others catch up
+  if ((mine.at || 0) > (live?.at || 0)) { await createClient().rpc("dp_set_day_live", { brew: id, live: mine }); return; }
+  if (!live?.at || live.at <= (mine.at || 0)) return;
   try { localStorage.setItem(key, JSON.stringify(live)); } catch { /* private mode */ }
   window.dispatchEvent(new CustomEvent(EV, { detail: key }));
 }
@@ -53,7 +56,7 @@ export function useDayState(key: string | null): [DayState, (fn: (s: DayState) =
     setS(next);
     window.dispatchEvent(new CustomEvent(EV, { detail: key }));
     const id = brewOf(key);
-    if (id) void createClient().rpc("dp_set_day_live", { brew: id, live: next });
+    if (id) void createClient().rpc("dp_set_day_live", { brew: id, live: next }).then(({ error }) => { if (error) console.warn("brew day sync", error.message); });
   }, [key]);
   return [s, update];
 }
@@ -272,8 +275,8 @@ export async function startBrewDay(brewId: string) {
   const td = todayLocal();
   const m = (data.measured || {}) as Record<string, unknown> & { day?: { log?: DayEvent[]; startedAt?: string } };
   const at = new Date().toISOString();
-  const measured = { ...m, day: { ...(m.day || {}), startedAt: at, live: { ...EMPTY, at: Date.now() }, log: [...(m.day?.log || []), { at, text: "Started brew day" }] } };
-  const patch: Record<string, unknown> = { measured };
+  const measured = { ...m, day: { ...(m.day || {}), startedAt: at, log: [...(m.day?.log || []), { at, text: "Started brew day" }] } };
+  const patch: Record<string, unknown> = { measured, day_live: { ...EMPTY, at: Date.now() } };
   if (data.status === "planned" || data.brewed_on !== td) { patch.status = "brewed"; patch.brewed_on = td; }
   const { error } = await sb.from("dp_brews").update(patch).eq("id", brewId);
   if (error) return error.message;
