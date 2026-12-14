@@ -8,7 +8,7 @@ import { calcRecipe, sgFmt } from "@/lib/draftpunk/calc";
 import { normalize } from "@/lib/draftpunk/defaults";
 import { isFermenting } from "@/lib/draftpunk/fermenting";
 import { groupShelf } from "@/lib/draftpunk/shelfGroups";
-import { chambersSvg, chamberCardSvg, vesselArt, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
+import { chambersSvg, chamberCardSvg, fermenterOf, vesselArt, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
 import { useWide } from "@/components/draftpunk/RecipeSheet";
 import { readAll } from "@/lib/readAll";
 import type { Recipe } from "@/lib/draftpunk/types";
@@ -21,7 +21,7 @@ import { setChamberTemp } from "@/app/draftpunk/actions";
  * what's on tap, the inventory (Grains / Hops / Yeast) and competitions coming up.
  */
 type Ch = { id: string; name: string; kind: string; vessel: Vessel; sort: number; device_id: string | null };
-type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: string; plan: { label?: string } | null; recipe_snapshot: Recipe; measured: { day?: { startedAt?: string; finishedAt?: string }; og?: number; fg?: number; chamberId?: string; vessel?: Vessel; autopilot?: { on: boolean; stage: number; stageStart?: string } } };
+type Brew = { id: string; recipe_id: string | null; brewed_on: string; status: string; plan: { label?: string } | null; recipe_snapshot: Recipe; measured: { day?: { startedAt?: string; finishedAt?: string }; og?: number; fg?: number; chamberId?: string; vessel?: Vessel; intoFermGal?: number; autopilot?: { on: boolean; stage: number; stageStart?: string } } };
 type Keg = { id: string; beer: string; color: string; size_gal: number; left_gal: number; status: string };
 type Ing = { id: string; kind: string; name: string; in_stock: number | null; data: Record<string, unknown> };
 type Entry = { id: string; competition: string; held_on: string | null; entry_name: string };
@@ -141,11 +141,12 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
     const pct = sg != null && og && fg && og > fg ? Math.round(Math.max(0, Math.min(1, (og - Number(sg)) / (og - fg))) * 100) : null;
     const left = Math.max(0, upto - day + 1);
     const cold = /crash|cold|lager|condition/i.test(cur?.name || "");
-    return { ...base, vessel: b.measured?.vessel || base.vessel, beer: {
+    const fv = fermenterOf(b.recipe_snapshot?.equipment, b.measured?.vessel, b.measured?.intoFermGal);
+    return { ...base, vessel: fv.vessel || base.vessel, scale: fv.scale, beer: {
       name: b.recipe_snapshot?.name || "Brew", color, day, of, steps: steps.length ? steps.map((s) => s.name) : ["Fermenting"], stage,
       now: cur?.name || "Fermenting", nowSub: sg != null ? `${sgFmt(Number(sg))}${pct != null ? ` · ${pct}% to FG` : ""}` : cur ? `Holding ${cur.tempF}°` : "",
       next: nxt?.name || "Package it", nextSub: nxt ? `${nxt.tempF}° · ${left <= 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`}` : left > 0 ? `in ${left} days` : "when it's ready",
-      level: 0.72, busy: !cold && day <= 7,
+      level: fv.level ?? 0.72, busy: !cold && day <= 7,
     } };
   }), [ferm, reads, live, tilts]);
 
@@ -337,7 +338,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
             {ch && !ch.length && <p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/equipment">Equipment</Link>.</p>}
             <div className="dp-db-ferm">{cards.map((c, i) => { const b = c.beer; const brew = live.find((x) => x.measured?.chamberId === ferm[i].id); return (
               <div key={i} className={`dp-db-ft${b ? "" : " empty"}`}>
-                <svg viewBox="0 0 200 200" width="68" height="68" style={b ? undefined : { opacity: 0.45 }} dangerouslySetInnerHTML={{ __html: vesselArt(c.vessel, b ? b.color : null, b ? b.level : 0, !!b?.busy) }} />
+                <svg viewBox="0 0 200 200" width="68" height="68" style={b ? undefined : { opacity: 0.45 }} dangerouslySetInnerHTML={{ __html: vesselArt(c.vessel, b ? b.color : null, b ? b.level : 0, !!b?.busy, c.scale) }} />
                 <div className="dp-db-ftt">
                   <div className="dp-db-cap">{c.name}</div>
                   <div className="dp-db-tp">{c.temp != null ? `${c.temp.toFixed(1)}°` : "—"}</div>

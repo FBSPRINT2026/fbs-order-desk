@@ -64,6 +64,8 @@ export const CARD_W = 520, CARD_H = 270, EMPTY_H = 92, GAP = 14;
 
 export type ChamberCard = {
   name: string; temp: number | null; set: number | null; vessel: Vessel;
+  /** how big it's drawn against a full-size one (a 12 L Speidel is small: Nick, Dec 13 2026) */
+  scale?: number;
   /** the beer in it, or nothing for an empty chamber */
   beer?: { name: string; color: string; day: number; of: number; steps: string[]; stage: number; now: string; nowSub: string; next: string; nextSub: string; level: number; busy: boolean };
 };
@@ -73,7 +75,7 @@ function full(c: ChamberCard) {
   const b = c.beer!, P = 18, W = CARD_W, R = 46, cx0 = 410, cy0 = 182, // centered in the room right of now/next (Nick, Dec 7 2026)
     circ = 2 * Math.PI * R, segs = Math.max(1, b.steps.length), gap = segs > 1 ? 6 : 0;
   const arcs = b.steps.map((_, i) => { const len = circ / segs - gap, off = -(circ / segs) * i; return `<circle cx="${cx0}" cy="${cy0}" r="${R}" fill="none" stroke="${i < b.stage ? "#2f7d5a" : i === b.stage ? "#86c29e" : "#ece8e1"}" stroke-width="10" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${off}" transform="rotate(-90 ${cx0} ${cy0})"/>`; }).join("");
-  const k = GROW[c.vessel];
+  const k = GROW[c.vessel] * (c.scale || 1);
   return `<rect x="1" y="1" width="${W - 2}" height="${CARD_H - 2}" rx="16" fill="var(--dp-card,#fff)" stroke="var(--dp-line,#d6dce1)" stroke-width="1.5"/>
  <text x="${P}" y="30" ${F} font-size="13" font-weight="800" letter-spacing="1.4" fill="currentColor">${esc(c.name.toUpperCase())}</text>
  <text x="${W - P}" y="38" ${F} text-anchor="end" font-size="30" font-weight="800" fill="${c.temp != null && c.set != null && Math.abs(c.temp - c.set) > 2 ? "#d93025" : "currentColor"}">${t1(c.temp)}°</text>
@@ -116,7 +118,7 @@ export function chambersSvg(cards: ChamberCard[]) {
  */
 export const TILE_W = 300, TILE_H = 470;
 export function chamberTileSvg(c: ChamberCard) {
-  const P = 18, W = TILE_W, b = c.beer, k = GROW[c.vessel];
+  const P = 18, W = TILE_W, b = c.beer, k = GROW[c.vessel] * (c.scale || 1);
   const off = !!b && c.temp != null && c.set != null && Math.abs(c.temp - c.set) > 2;
   let body = "";
   if (b) {
@@ -147,8 +149,8 @@ export function chamberTileSvg(c: ChamberCard) {
 }
 
 /** Just the fermenter drawing, in a 200×200 box, for small chamber cards. */
-export function vesselArt(v: Vessel, color: string | null, level = 0, busy = false) {
-  return `<g transform="translate(${cx} ${by}) scale(${GROW[v]}) translate(${-cx} ${-by})">${DRAW[v](color, level, busy)}</g>`;
+export function vesselArt(v: Vessel, color: string | null, level = 0, busy = false, scale = 1) {
+  return `<g transform="translate(${cx} ${by}) scale(${GROW[v] * scale}) translate(${-cx} ${-by})">${DRAW[v](color, level, busy)}</g>`;
 }
 
 /**
@@ -158,7 +160,7 @@ export function vesselArt(v: Vessel, color: string | null, level = 0, busy = fal
  */
 export function chamberCardSvg(c: ChamberCard) {
   if (c.beer) return `<svg viewBox="0 0 ${CARD_W} ${CARD_H}" width="100%" style="display:block;height:auto">${full(c)}</svg>`;
-  const P = 18, W = CARD_W, k = GROW[c.vessel];
+  const P = 18, W = CARD_W, k = GROW[c.vessel] * (c.scale || 1);
   return `<svg viewBox="0 0 ${W} ${CARD_H}" width="100%" style="display:block;height:auto">
  <rect x="1" y="1" width="${W - 2}" height="${CARD_H - 2}" rx="16" fill="var(--dp-card,#fff)" stroke="var(--dp-line,#d6dce1)" stroke-width="1.5" stroke-dasharray="6 5"/>
  <text x="${P}" y="30" ${F} font-size="13" font-weight="800" letter-spacing="1.4" fill="currentColor">${esc(c.name.toUpperCase())}</text>
@@ -169,4 +171,17 @@ export function chamberCardSvg(c: ChamberCard) {
  <text x="212" y="134" ${F} font-size="13" fill="#6f685e">${c.set != null ? `Holding ${Math.round(c.set)}°` : c.temp != null ? "Room temp" : "No Inkbird yet"}</text>
  <a href="/draftpunk/r/new"><rect x="212" y="160" width="136" height="36" rx="9" fill="none" stroke="#c9690a" stroke-width="1.5"/><text x="280" y="183" ${F} text-anchor="middle" font-size="14" font-weight="800" fill="#c9690a">+ Start a brew</text></a>
 </svg>`;
+}
+
+/**
+ * The fermenter a brew is in, read off its equipment (Nick, Dec 13 2026: "picture should be the small Speidel"): its
+ * kind from the fermenter's name, drawn smaller when it holds under about 4 gal, and filled to what went in. A vessel
+ * picked by hand on the brew wins.
+ */
+export function fermenterOf(eq: { fermenterName?: string; fermenterGal?: number } | null | undefined, picked?: Vessel, intoGal?: number) {
+  const name = (eq?.fermenterName || "").toLowerCase(), gal = Number(eq?.fermenterGal) || 0;
+  const vessel: Vessel | undefined = picked || (/speidel/.test(name) ? "speidel" : /conical|unitank|uni-tank|ss brewtech|chronical/.test(name) ? "conical" : /zilla|keg|corny/.test(name) ? "fermzilla" : undefined);
+  const scale = gal > 0 && gal < 4 ? 0.78 : gal > 0 && gal < 6 ? 0.9 : 1;
+  const level = gal > 0 && intoGal ? Math.max(0.2, Math.min(0.92, intoGal / gal)) : undefined;
+  return { vessel, scale, level };
 }
