@@ -696,7 +696,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           setMockBg(logoOnly && g.mockupBg && /^#[0-9a-f]{6}$/i.test(g.mockupBg) ? g.mockupBg.toLowerCase() : "");
           const stylesHere = g.lines.map((x) => x.style || "");
           // a tall of a style on the group is the same look: drawn once (lookStyle, #50051)
-          setLines(byPcs.filter((l) => l.style || l.color).filter((l) => { const k = `${lookStyle(l.style || "", stylesHere).toLowerCase()}|${inkKeyOf(l).trim().toLowerCase()}`; if (seenSC.has(k)) return false; seenSC.add(k); return true; }).map((l) => ({ id: l.id, style: l.style, brand: l.brand, color: l.color, garment: l.garment, ...(l.look ? { look: l.look } : {}), ...(l.hex ? { hex: l.hex } : {}), ...(l.shade ? { shade: l.shade } : {}), ...(l.cw ? { cw: l.cw } : {}) })));
+          setLines(byPcs.filter((l) => l.style || l.color).filter((l) => { const k = `${lookStyle(l.style || "", stylesHere).toLowerCase()}|${inkKeyOf(l).trim().toLowerCase()}`; if (seenSC.has(k)) return false; seenSC.add(k); return true; }).map((l) => ({ id: l.id, style: l.style, brand: l.brand, color: l.color, garment: l.garment, ...(l.look ? { look: l.look } : {}), ...(l.own?.front ? { own: l.own } : {}), ...(l.hex ? { hex: l.hex } : {}), ...(l.shade ? { shade: l.shade } : {}), ...(l.cw ? { cw: l.cw } : {}) })));
           setImprints(g.imprints.map((d) => ({ ...d })));
           setPieceCount(g.lines.reduce((n, l) => n + Object.values(l.sizes || {}).reduce((a: number, v) => a + (+(v || 0)), 0), 0));
           loadedIms.current = Object.fromEntries(g.imprints.map((d) => [d.id, JSON.parse(JSON.stringify(d)) as Imprint]));
@@ -1226,7 +1226,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   // ---- a garment not in the catalog: their own photos (Oct 24, Nick) ----
   /** "Need help picking garments?": our most popular garments to pick from (Oct 24, Nick) */
   const [popOpen, setPopOpen] = useState(false);
-  const [ownUp, setOwnUp] = useState<{ name: string; color: string; front: File | null; back: File | null; lock?: boolean; busy?: string; err?: string } | null>(null);
+  const [ownUp, setOwnUp] = useState<{ name: string; color: string; front: File | null; back: File | null; lock?: boolean; busy?: string; err?: string; /** the order's line the photos are for (a garment we have no photo of): set on it, not a new line */ onLine?: string } | null>(null);
   async function addOwn() {
     const o = ownUp; if (!o?.front) return;
     setOwnUp({ ...o, busy: "Uploading…", err: "" });
@@ -1241,7 +1241,14 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       const front = await up(o.front), back = o.back ? await up(o.back) : undefined;
       const urls = await garmentPhotoUrls([front, ...(back ? [back] : [])], customerId || undefined);
       setOwnUrls((u) => ({ ...u, ...urls })); ownAsked.current.add(front); if (back) ownAsked.current.add(back);
-      const nl: Line = { id: uid(), style: o.name.trim().slice(0, 80), brand: "", color: o.color.trim().slice(0, 60), garment: "Their own garment (photos uploaded)", own: { front, ...(back ? { back } : {}) } };
+      const own = { front, ...(back ? { back } : {}) };
+      // a garment on an order we have no photo of (Amanda, Dec 14, #50356's Lululemon backpack): the photo goes on that line
+      // (every line of the same garment and color), kept on the order's line by syncOrder
+      if (o.onLine) {
+        setLines((ls) => { const t = ls.find((x) => x.id === o.onLine); const k = (x: Line) => `${x.style.trim().toLowerCase()}|${x.color.trim().toLowerCase()}`; return ls.map((x) => (x.id === o.onLine || (t && k(x) === k(t)) ? { ...x, own } : x)); });
+        setOwnUp(null); return;
+      }
+      const nl: Line = { id: uid(), style: o.name.trim().slice(0, 80), brand: "", color: o.color.trim().slice(0, 60), garment: "Their own garment (photos uploaded)", own };
       setLines((ls) => {
         const blank = ls.length === 1 && !ls[0].style.trim() && !ls[0].color;
         const out = blank ? [nl] : [...ls, nl];
@@ -3472,6 +3479,8 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     for (const l of lines) {
       const ol = g.lines.find((x) => x.id === l.id); if (!ol) continue;
       if (l.look) ol.look = l.look;
+      // their photo of a garment we don't carry: on each of the order's lines of that garment and color
+      if (l.own?.front) for (const x of g.lines.filter((y) => y.id === l.id || scKey(y) === scKey(ol))) x.own = l.own;
       if (l.look && !(ol.style || "").trim()) { ol.style = l.style; ol.brand = l.brand; if (!(ol.color || "").trim()) ol.color = l.color; }
       // the garment's color as drawn here goes on the order too, for every picture of it (lib/mockup.ts lineHex): the color
       // picked (Background, eyedropper) as `hex`, and the color it was drawn in either way as `shade` (the catalog's code,
@@ -4468,7 +4477,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
         <div className="dla-bg" role="dialog" aria-modal="true" aria-label="Upload your own garment photos" onClick={() => !ownUp.busy && setOwnUp(null)}>
           <div className="dla mk-own-dlg" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="dla-x" aria-label="Close" disabled={!!ownUp.busy} onClick={() => setOwnUp(null)}>×</button>
-            <h3>{ownUp.lock ? `Another color of ${ownUp.name}` : "Your own garment photos"}</h3>
+            <h3>{ownUp.onLine ? `A photo of ${[ownUp.name, ownUp.color].filter(Boolean).join(" · ")}` : ownUp.lock ? `Another color of ${ownUp.name}` : "Your own garment photos"}</h3>
             <p className="dla-sub">For a garment we don&apos;t carry: a straight-on photo of the front (and the back, if you have one), on a plain background. We find the shirt and place your art on it; drag the art to line it up.</p>
             <div className="grid g2" style={{ gap: 10 }}>
               <div className="field"><label htmlFor="own-n">Garment</label><input id="own-n" type="text" placeholder="e.g. LA Apparel 1801" value={ownUp.name} disabled={ownUp.lock} onChange={(e) => setOwnUp({ ...ownUp, name: e.target.value })} /></div>
@@ -4530,6 +4539,14 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           {(youthOn ? (onYouth ? kidLines : adultLines) : lines).length > 1 && !!orderId && (
             <div className="chips" style={{ marginBottom: 10, width: "fit-content" }}>
               {lines.map((l, i) => (youthOn && kidOf(l) !== onYouth ? null : <button key={l.id} type="button" className={"chip" + (i === active ? " on" : "")} onClick={() => setActive(i)}>{[l.style, l.color].filter(Boolean).join(" · ") || `Garment ${i + 1}`}</button>))}
+            </div>
+          )}
+          {/* a garment on the order with no photo in our catalog (a Lululemon backpack): upload one for it (Amanda, Dec 14,
+              #50356: "I'm not seeing the add your own garment option"); kept on the order's line */}
+          {!!orderId && !portal && !logoOnly && line && line.style.trim() && !garmentFor(line) && (
+            <div className="confirm-bar mk-ownline" style={{ marginBottom: 8 }}>
+              <span>{line.own ? <>Drawn on your photo of {[line.style, line.color].filter(Boolean).join(" · ")}.</> : <>No photo of {[line.brand, line.style].filter(Boolean).join(" ")} in our catalog: it&apos;s drawn. Have a photo of it (the supplier&apos;s site, the customer&apos;s sheet)?</>}</span>
+              <button type="button" className="btn sm" onClick={() => setOwnUp({ name: line.style, color: line.color, front: null, back: null, lock: true, onLine: line.id })}>{line.own ? "Change photo" : "Upload a photo"}</button>
             </div>
           )}
           {!ready && <div className="confirm-bar" style={{ marginBottom: 8 }}><span>{notReady}</span></div>}

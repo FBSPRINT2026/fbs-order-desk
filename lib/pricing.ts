@@ -375,6 +375,8 @@ export type GLine = {
   specialty?: boolean | null;
   /** a garment we have no photo of, drawn in the Mockup Creator: its look read off the customer's sheet (Oct 27) */
   look?: import("@/lib/stockGarments").GarmentLook;
+  /** a garment we have no catalog photo of: the photo uploaded for it in the Mockup Creator (storage paths in proofs; Amanda, Dec 14, #50356) */
+  own?: { front: string; back?: string };
   /** the email didn't name the style: what they called it ("tees"); Create order asks which blank, their preferred goods
    *  first (Oct 26, Nick), and clears this once it's picked */
   called?: string;
