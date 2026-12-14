@@ -9,7 +9,7 @@ import { shrinkPhoto } from "@/lib/draftpunk/photo";
 import { dpSyncTimerAlerts } from "@/app/draftpunk/actions";
 import type { Recipe } from "@/lib/draftpunk/types";
 import type { BrewStep } from "@/lib/draftpunk/steps";
-import { setBrewPlace, weatherNow, wxText, advise, alarm, dayKey, daySteps, leftOf, logToBrew, mmss, notify, readings, suggestFor, useDayState, type DayState, type ReadKey, type Reading } from "@/lib/draftpunk/brewDayState";
+import { setBrewPlace, weatherNow, wxText, advise, alarm, dayKey, daySteps, leftOf, logToBrew, mmss, notify, readings, suggestFor, useDayState, type DayState, type DayTimer, type ReadKey, type Reading } from "@/lib/draftpunk/brewDayState";
 
 /** the recipe pages: my recipes, a recipe, BeerSmith's, the Workshop, importing */
 const onRecipes = (p: string) => p === "/draftpunk" || /^\/draftpunk\/(r|archive|workshop|import)(\/|$)/.test(p);
@@ -99,7 +99,8 @@ export default function BrewBar() {
   const log = useCallback((text: string, extra?: Parameters<typeof logToBrew>[2], done?: BrewStep) => { if (brew) logToBrew(brew.id, { text, step: steps[s.cur]?.title }, extra, done ? { id: done.id, title: done.title } : undefined); }, [brew, steps, s.cur]);
 
   // timers ending and boil additions coming due: ring, and move the day on
-  const boilT = s.timers.find((t) => t.boil);
+  // the additions that count down within a timer (the boil's, the whirlpool's: steps.ts `of`)
+  const addsOf = useCallback((t: DayTimer) => adds.filter((a) => (a.of ? a.of === t.id : t.boil)), [adds]);
   useEffect(() => {
     if (!brew) return;
     const fire: string[] = [];
@@ -110,9 +111,9 @@ export default function BrewBar() {
       const st = steps.find((x) => x.id === t.id);
       if (st && steps[s.cur]?.id === st.id) advance = st;
     }
-    if (boilT?.endsAt) for (const a of adds) {
+    for (const tm of s.timers) if (tm.endsAt) for (const a of addsOf(tm)) {
       const k = `add:${a.id}`;
-      if (a.at! * 60 < boilT.total && leftOf(boilT, now) <= a.at! * 60 && !called[k]) { called[k] = true; fire.push(`Add now: ${a.detail}`); }
+      if (a.at! * 60 < tm.total && leftOf(tm, now) <= a.at! * 60 && !called[k]) { called[k] = true; fire.push(`${/whirlpool/i.test(a.title) ? a.title.replace(/ add$/, "") + " add" : "Add now"}: ${a.detail}`); }
     }
     // a timer that's run out is always put away, even if it rang before (Nick, Dec 6 2026: stuck on "TIME'S UP 0:00"
     // after the yeast scavenge): its step moves on once
@@ -124,7 +125,7 @@ export default function BrewBar() {
     update((x) => ({ ...x, called, timers: x.timers.map((t) => (t.endsAt && (gone.has(t.id) || t.endsAt <= Date.now()) ? { ...t, endsAt: null, left: 0 } : t)),
       ...(advance ? { done: { ...x.done, [advance.id]: true }, cur: Math.min(steps.length - 1, x.cur + 1), ack: { ...(x.ack || {}), timerDone: true } } : {}) }));
     if (advance) log(`Done: ${advance.title}`, undefined, advance);
-  }, [now, s.timers, s.called, s.cur, boilT, adds, steps, brew, update, log]);
+  }, [now, s.timers, s.called, s.cur, addsOf, steps, brew, update, log]);
 
   // the phone is told about every running timer and boil addition, so it buzzes even outside the app (Nick, Dec 6 2026:
   // "I was just on Amazon and I lost track of time"): sent whenever they change, the server pushes each when it's due
@@ -135,10 +136,10 @@ export default function BrewBar() {
       if (!t.endsAt) continue;
       const i = steps.findIndex((x) => x.id === t.id), nx = steps[i + 1];
       out.push({ key: `t:${t.id}`, fireAt: t.endsAt, title: `${t.boil ? "Boil" : t.title} is done`, body: nx ? `Next: ${short(nx.title)}${nx.brief ? ` · ${nx.brief}` : ""}` : "Open Draft Punk for the next step" });
-      if (t.boil) for (const a of adds) if (a.at != null && !s.called[`add:${a.id}`] && a.at > 0) out.push({ key: `add:${a.id}`, fireAt: t.endsAt - a.at * 60000, title: `${a.at} min left: add now`, body: a.detail || a.title });
+      for (const a of addsOf(t)) if (a.at != null && !s.called[`add:${a.id}`] && a.at > 0 && a.at * 60 < t.total) out.push({ key: `add:${a.id}`, fireAt: t.endsAt - a.at * 60000, title: /whirlpool/i.test(a.title) ? `Whirlpool: ${a.at} min left, add now` : `${a.at} min left: add now`, body: `${/chill to/.test(a.title) ? a.title.replace(/^.*?(chill to [^ ]+).*$/, "$1") + ", then " : ""}${a.detail || a.title}` });
     }
     return out;
-  }, [brew, s.timers, s.called, steps, adds]);
+  }, [brew, s.timers, s.called, steps, addsOf]);
   const alertSig = JSON.stringify(alertList.map((a) => [a.key, a.fireAt]));
   useEffect(() => {
     if (!brew) return;
@@ -163,7 +164,7 @@ export default function BrewBar() {
   const allDone = steps.length > 0 && steps.every((x) => s.done[x.id]);
   const start = (st: BrewStep) => {
     try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch { /* fine */ }
-    update((x) => ({ ...x, ack: { ...(x.ack || {}), timerDone: false }, timers: [...x.timers.filter((t) => t.id !== st.id), { id: st.id, title: /^Boil/.test(st.title) ? "Boil" : short(st.title.replace(/:.*$/, "")), total: st.min! * 60, endsAt: Date.now() + st.min! * 60000, left: st.min! * 60, boil: st.phase === "boil" && /^Boil/.test(st.title) }] }));
+    update((x) => ({ ...x, ack: { ...(x.ack || {}), timerDone: false }, timers: [...x.timers.filter((t) => t.id !== st.id), { id: st.id, title: /^Boil/.test(st.title) ? "Boil" : /^Whirlpool/.test(st.title) ? "Whirlpool" : short(st.title.replace(/:.*$/, "")), total: st.min! * 60, endsAt: Date.now() + st.min! * 60000, left: st.min! * 60, boil: st.phase === "boil" && /^Boil/.test(st.title) }] }));
     log(`Started: ${st.title} · ${st.min} min`);
   };
   const doneStep = (st: BrewStep) => {
@@ -171,7 +172,7 @@ export default function BrewBar() {
     log(`Done: ${st.title}`, undefined, st);
   };
   const t = mainTimer(s, steps, now);
-  const due = boilT ? adds.filter((a) => s.called[`add:${a.id}`] && !s.ack?.[a.id]) : [];
+  const due = s.timers.flatMap((tm) => addsOf(tm)).filter((a) => s.called[`add:${a.id}`] && !s.ack?.[a.id]);
 
   // the dark block: a countdown, or the step and its button
   let block;
@@ -192,12 +193,13 @@ export default function BrewBar() {
   } else if (t && (t.endsAt || leftOf(t, now) > 0)) {
     const left = leftOf(t, now);
     let label = `${t.title.toUpperCase()} ENDS IN`, big = left, total = t.total, totalLeft = left, marks: number[] = [], nxt = steps[steps.findIndex((x) => x.id === t.id) + 1]?.title || "", phase = t.title;
-    if (t.boil) {
-      phase = "Boil";
-      const na = adds.find((a) => a.at! * 60 < left && a.at! * 60 < t.total);
-      marks = adds.filter((a) => a.at! * 60 <= t.total).map((a) => ((t.total - a.at! * 60) / t.total) * 100);
+    const mine = addsOf(t);
+    if (t.boil || mine.length) {
+      phase = t.boil ? "Boil" : t.title;
+      const na = mine.find((a) => a.at! * 60 < left && a.at! * 60 < t.total);
+      marks = mine.filter((a) => a.at! * 60 <= t.total).map((a) => ((t.total - a.at! * 60) / t.total) * 100);
       if (na) { label = "NEXT ADDITION IN"; big = left - na.at! * 60; nxt = `${short(na.detail || "")} at ${na.at}`; }
-      else { label = "BOIL ENDS IN"; }
+      else { label = t.boil ? "BOIL ENDS IN" : `${t.title.toUpperCase()} ENDS IN`; }
     } else {
       const holds = steps.filter((x) => x.phase === "mash" && x.min);
       const i = holds.findIndex((x) => x.id === t.id);

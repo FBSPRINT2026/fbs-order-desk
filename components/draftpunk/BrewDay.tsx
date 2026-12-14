@@ -61,7 +61,8 @@ export default function BrewDay({ r, storeKey, onStartLog, onWeather, set, mine,
 
   const leftOf = useCallback((t: Timer) => (t.endsAt ? (t.endsAt - now) / 1000 : t.left), [now]);
   const boilStep = steps.find((x) => x.phase === "boil" && x.min && x.at == null);
-  const adds = useMemo(() => steps.filter((x) => x.at != null).sort((a, b) => b.at! - a.at!), [steps]);
+  // this older sheet counts down the boil's additions only (the whirlpool's run in the brew-day bar)
+  const adds = useMemo(() => steps.filter((x) => x.at != null && (!x.of || steps.find((y) => y.id === x.of)?.phase === "boil")).sort((a, b) => b.at! - a.at!), [steps]);
   const boilTimer = s.timers.find((t) => t.boil);
   const boilLeft = boilTimer ? leftOf(boilTimer) : undefined;
 

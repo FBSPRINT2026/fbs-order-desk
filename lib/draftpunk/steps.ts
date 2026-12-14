@@ -5,7 +5,7 @@
 import { calcRecipe, co2Harvest, fullVolume, infusionQt, isMashed, kegPsi, primingOz, r1, sgFmt, SALT_LABEL, spundPlan, waterSplit } from "./calc";
 import type { Recipe } from "./types";
 
-export type BrewStep = { id: string; phase: "prep" | "mash" | "boil" | "chill" | "ferment" | "package"; title: string; detail?: string; min?: number; /** boil timer: minutes left in the boil when this happens */ at?: number;
+export type BrewStep = { id: string; phase: "prep" | "mash" | "boil" | "chill" | "ferment" | "package"; title: string; detail?: string; min?: number; /** minutes left on a timed step (the boil, unless `of` says which) when this happens */ at?: number; /** the timed step this addition counts down within (the boil when not set) */ of?: string;
   /** what to put in or do, short, for the brew-day bar (Nick, Dec 6 2026: "add that to the brew timer") */ brief?: string };
 
 const amt = (n: number, unit: string) => `${r1(n, n < 1 ? 2 : 1)} ${unit}`;
@@ -78,9 +78,27 @@ export function brewSteps(r: Recipe): BrewStep[] {
   if (lodo && !plateChiller && !has(/brew ?tan|tanal/i)) boilAdds.push({ at: boilAt(16), text: `Brewtan B ${r1(Math.max(0.3, c.postBoilGal * 3.785 * 0.03), 1)} g, dissolved in a little warm water (a minute before the copper chiller goes in)` });
   if (c.srm < 30 && !has(/whirl ?floc|irish moss|protafloc|kettle fin/i)) boilAdds.push({ at: boilAt(10), text: `Whirlfloc ${wfTab(e.batchGal)} (for clear beer)` });
   for (const f of r.ferms.filter((f) => f.late)) boilAdds.push({ at: Math.min(f.lateMin ?? 15, e.boilMin), text: `${amt(f.lb, "lb")} ${f.name} (late addition)` });
-  for (const at of [...new Set(boilAdds.map((b) => b.at))].sort((a, b) => b - a)) add({ phase: "boil", title: at === 0 ? "At flameout, add" : `With ${at} min left, add`, detail: boilAdds.filter((b) => b.at === at).map((b) => b.text).join(" · "), at });
+  const boilId = out.find((x) => x.phase === "boil" && /^Boil for/.test(x.title))?.id;
+  for (const at of [...new Set(boilAdds.map((b) => b.at))].sort((a, b) => b - a)) add({ phase: "boil", title: at === 0 ? "At flameout, add" : `With ${at} min left, add`, detail: boilAdds.filter((b) => b.at === at).map((b) => b.text).join(" · "), at, of: boilId });
+  // the whirlpool counts down like the boil (Nick, Dec 13 2026: "it's like a countdown… a 25-minute whirlpool and then a
+  // 15-minute, you'd add your second round of hops after 10 minutes"): each hop's minutes are how long it steeps, all
+  // ending together, so one timer as long as the longest, and each later set called out with its minutes left and its
+  // temperature
   const wp = r.hops.filter((h) => h.use === "whirlpool");
-  if (wp.length) add({ phase: "chill", title: `Whirlpool at ${wp[0].tempF || 180}°F`, detail: wp.map((h) => `${amt(h.oz, "oz")} ${h.name} ${r1(h.alpha, 1)}% AA for ${h.min} min`).join(" · "), min: Math.max(...wp.map((h) => h.min)) });
+  if (wp.length) {
+    const longest = Math.max(...wp.map((h) => h.min));
+    const hopTxt = (h: Recipe["hops"][number]) => `${amt(h.oz, "oz")} ${h.name} ${r1(h.alpha, 1)}% AA`;
+    const first = wp.filter((h) => h.min === longest), t0 = first[0].tempF || 180;
+    const later = [...new Set(wp.filter((h) => h.min < longest).map((h) => h.min))].sort((a, b) => b - a);
+    add({ phase: "chill", title: `Whirlpool for ${longest} min, starting at ${t0}°F`, min: longest,
+      detail: [...first.map(hopTxt), ...later.map((m) => { const g = wp.filter((h) => h.min === m), tf = g[0].tempF; return `with ${m} min left${tf && tf !== t0 ? `, at ${tf}°F` : ""}: ${g.map(hopTxt).join(", ")}`; })].join(" · "),
+      brief: first.map((h) => `${amt(h.oz, "oz")} ${h.name}`).join(" + ") });
+    const wpId = out[out.length - 1].id;
+    for (const m of later) {
+      const g = wp.filter((h) => h.min === m), tf = g[0].tempF;
+      add({ phase: "chill", title: `With ${m} min left in the whirlpool${tf && tf !== t0 ? `, chill to ${tf}°F and` : ","} add`, detail: g.map(hopTxt).join(" · "), at: m, of: wpId });
+    }
+  }
   const ft = r.ferment[0]?.tempF || r.yeasts[0]?.tempLow || 66;
   add({ phase: "chill", title: `Chill to ${ft}°F and transfer ${amt(e.batchGal, "gal")} to the fermenter`, detail: `Measured in the fermenter${e.trubGal ? ` · about ${amt(e.trubGal, "gal")} of trub and hops stays in the kettle` : ""} · OG should be ${sgFmt(c.og)}${lodo ? " · closed transfer, no splashing" : ""}` });
   add({ phase: "chill", title: "Aerate and pitch the yeast", detail: r.yeasts.map((y) => `${y.packs} × ${y.lab ? y.lab + " " : ""}${y.name}`).join(" · ") });

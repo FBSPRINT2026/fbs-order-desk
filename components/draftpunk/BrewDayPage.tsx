@@ -31,8 +31,8 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
   const [stockAsk, setStockAsk] = useState(false);
   const [stockMsg, setStockMsg] = useState("");
   const [now, setNow] = useState(Date.now());
-  const boilT = s.timers.find((t) => t.boil);
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), boilT?.endsAt ? 1000 : 10000); return () => clearInterval(t); }, [boilT?.endsAt]);
+  const ticking = s.timers.some((t) => t.endsAt);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ticking ? 1000 : 10000); return () => clearInterval(t); }, [ticking]);
   // the step on screen: the one you're on, or one swiped to (Nick, Dec 6 2026: "swipe left or right… what's step three…
   // there's no action to move to the next step… or start the timer")
   const [view, setView] = useState<number | null>(null);
@@ -47,7 +47,6 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
   const finishTask = (id: string, title: string) => { update((x) => ({ ...x, tasks: { ...(x.tasks || {}), [id]: { ...(x.tasks?.[id] || {}), _done: true } } })); log(`Task done: ${title}`); setOpen(""); };
   const tick = (tid: string, iid: string, v: boolean) => update((x) => ({ ...x, tasks: { ...(x.tasks || {}), [tid]: { ...(x.tasks?.[tid] || {}), [iid]: v } } }));
   const task = tasks.find((t) => t.id === open);
-  const boilLeft = boilT ? leftOf(boilT, now) : undefined;
   // today's weather sets the boil-off outside (Nick, Dec 6 2026: "you can see the temperature from today… include all that"):
   // read once when the day starts, again with Update before the boil
   const place = r.equipment.place;
@@ -116,9 +115,9 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
               </div>
               <h2>{cur.title}</h2>
               {cur.detail && (cur.detail.includes(" · ") && cur.detail.length > 60 ? <ul>{cur.detail.split(" · ").map((d) => <li key={d}>{d}</li>)}</ul> : <p>{cur.detail}</p>)}
-              {/^Boil/.test(cur.title) && !!adds.length && (
-                <ol className="dp-bdp-adds">{adds.map((a) => { const due = boilLeft != null ? boilLeft - a.at! * 60 : undefined; const passed = s.ack?.[a.id] || (due != null && due <= 0); return <li key={a.id} className={passed ? "passed" : ""}><b>{a.at === 0 ? "Flameout" : `${a.at} min`}</b><span>{a.detail}</span><em>{passed ? "added" : due != null ? `in ${mmss(due)}` : ""}</em></li>; })}</ol>
-              )}
+              {(() => { const mine = adds.filter((a) => (a.of ? a.of === cur.id : /^Boil/.test(cur.title))); const tm = s.timers.find((x) => x.id === cur.id); const tLeft = tm && (tm.endsAt || tm.left > 0) ? leftOf(tm, now) : undefined; return !!mine.length && (
+                <ol className="dp-bdp-adds">{mine.map((a) => { const due = tLeft != null ? tLeft - a.at! * 60 : undefined; const passed = s.ack?.[a.id] || (due != null && due <= 0); return <li key={a.id} className={passed ? "passed" : ""}><b>{a.at === 0 ? "Flameout" : `${a.at} min`}</b><span>{a.detail}</span><em>{passed ? "added" : due != null ? `in ${mmss(due)}` : ""}</em></li>; })}</ol>
+              ); })()}
               {stepExtra?.(cur)}
               <div className="dp-bdp-act">
                 {!onCur ? <>
@@ -129,7 +128,7 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
                   const going = !!tm && (tm.endsAt ? tm.endsAt > now : tm.left > 0);
                   const startT = () => {
                     try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch { /* fine */ }
-                    update((x) => ({ ...x, ack: { ...(x.ack || {}), timerDone: false }, timers: [...x.timers.filter((t) => t.id !== cur.id), { id: cur.id, title: /^Boil/.test(cur.title) ? "Boil" : cur.title.replace(/:.*$/, "").replace(/ \(.*?\)/g, ""), total: cur.min! * 60, endsAt: Date.now() + cur.min! * 60000, left: cur.min! * 60, boil: cur.phase === "boil" && /^Boil/.test(cur.title) }] }));
+                    update((x) => ({ ...x, ack: { ...(x.ack || {}), timerDone: false }, timers: [...x.timers.filter((t) => t.id !== cur.id), { id: cur.id, title: /^Boil/.test(cur.title) ? "Boil" : /^Whirlpool/.test(cur.title) ? "Whirlpool" : cur.title.replace(/:.*$/, "").replace(/ \(.*?\)/g, ""), total: cur.min! * 60, endsAt: Date.now() + cur.min! * 60000, left: cur.min! * 60, boil: cur.phase === "boil" && /^Boil/.test(cur.title) }] }));
                     log(`Started: ${cur.title} · ${cur.min} min`);
                   };
                   const next = () => { update((x) => ({ ...x, done: { ...x.done, [cur.id]: true }, timers: x.timers.map((t) => (t.id === cur.id ? { ...t, endsAt: null, left: 0 } : t)), cur: Math.min(steps.length - 1, s.cur + 1), ack: { ...(x.ack || {}), timerDone: false } })); log(`Done: ${cur.title}`, cur); window.scrollTo({ top: 0 }); };
