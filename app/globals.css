@@ -22257,6 +22257,7 @@ html body .pv table.pv-items.tbl-stack > tbody > tr > td.pv-artc:empty{display:n
 .msf-run-r b{margin-right:6px}.msf-run-r .nm{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;color:var(--ink-2)}.msf-run-r small{color:var(--ink-3);font-size:11px;margin-left:6px}
 .msf-run-r.late b{color:var(--danger)}.msf-run-r.done{opacity:.5}.msf-run-r:hover{background:var(--surface-2)}
 .msf-run-more{all:unset;cursor:pointer;font-size:11.5px;color:var(--accent);padding-top:2px}
+.msf-run-cnt{all:unset;cursor:pointer;display:block;color:var(--accent);font-size:11.5px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.msf-run-cnt:hover{text-decoration:underline}
 .msf-menu-bg{position:fixed;inset:0;z-index:80}
 .msf-menu{position:fixed;z-index:81;width:270px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 26px rgba(20,30,50,.18);padding:4px 0;font-size:13px}
 .msf-menu-h{padding:5px 12px 6px;font-size:11.5px;color:var(--ink-3);border-bottom:1px solid var(--line);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

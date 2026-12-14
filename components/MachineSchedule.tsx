@@ -303,6 +303,13 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
   const isFixed = (c: Card) => c.slot?.locked === "spot" && c.startMin != null && (c.slot.status === "scheduled" || c.slot.status === "paused");
   const fixedAt = new Map<string, [number, number]>();
   for (const c of sorted) if (isFixed(c)) { const a = ord(c.day) * 1440 + (c.startMin as number); fixedAt.set(c.key, [a, a + Math.max(15, c.minutes)]); }
+  // work that already ran (finished, paused after it ran, or running past the shift) sits where it really ran, so that
+  // time is taken before anything is laid out: a job booked for an earlier day and carried into today flows around it,
+  // never under it (Dec 14, Nick: #50345, booked Dec 11, was drawn under #50341 marked printed at 7:32a)
+  for (const c of sorted) {
+    const ran0 = c.slot?.status === "done" || c.ran || (c.slot?.status === "running" && c.plan && c.startMin != null && c.startMin >= hrs(c.day)[1] - DAY_TAIL);
+    if (ran0 && c.startMin != null) { const a = ord(c.day) * 1440 + c.startMin; fixedAt.set(c.key, [a, a + Math.max(15, c.minutes)]); }
+  }
   const pending = [...sorted];
   while (pending.length) {
     let c = pending[0];
@@ -362,6 +369,8 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
 /** Every machine's work laid out on its hours, split into per-day pieces (the calendar, and a re-plan checked before it's applied). */
 /** the least of a day worth starting a job that won't finish that day in (minutes): less, and it starts the next morning */
 const DAY_TAIL = 60;
+/** a job group's header in Next 12h: two lines (name, then the count) plus the box's padding and border (px) */
+const RUN_HEAD = 42;
 function layoutAll(cards: Card[], nowAbs: number) {
   const by = new Map<string, Seg[]>(), ofCard = new Map<string, Seg[]>(), lunch = new Map<string, number>();
   const per = new Map<string, Card[]>();
@@ -2844,11 +2853,15 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
                   return runs.map((r) => {
                     if (r.length === 1) { const x = r[0]; return flowCard(x.g, x.y1, x.y2, (x.g.c.key === pvKey && pvLay ? "pv:" : "") + x.g.c.key + x.g.part); }
                     const top = r[0].y1, H = Math.max(40, r[r.length - 1].y2 - top - 2), id = "run:" + m.id + r[0].g.c.key, open = listOpen === id;
-                    const fit = Math.max(1, Math.floor((H - 22) / 19)), show = open || r.length <= fit ? r : r.slice(0, Math.max(1, fit - 1));
+                    // the header is two lines (name, then "3 jobs · same art…": RUN_HEAD); a job row is 19px and "+N more" 17px.
+                    // Only whole rows that fit are shown, none at all in a short box, so nothing spills past its time (Dec 14, Nick:
+                    // "fix overset", Nine18 · AMS's third row cut off in a 59-minute box)
+                    const all = Math.floor((H - RUN_HEAD) / 19), fitN = Math.max(0, Math.floor((H - RUN_HEAD - 17) / 19));
+                    const show = open || r.length <= all ? r : r.slice(0, fitN), moreFits = open || H - RUN_HEAD - fitN * 19 >= 16;
                     const pcs = r.reduce((t, x) => t + x.g.c.need.qty, 0), mins = r.reduce((t, x) => t + x.g.c.minutes, 0);
                     return (
                       <div key={id} className={"msf-run " + r[0].g.c.need.type + (open ? " open" : "") + (runMenu === id ? " menu" : "")} style={{ top: top + 1, ...(open ? { minHeight: H } : { height: H }) }}>
-                        <div className="msf-run-h"><button type="button" className="msf-run-nm" title="Print all this group's work orders" aria-expanded={runMenu === id} onClick={(e) => { e.stopPropagation(); setRunMenu(runMenu === id ? "" : id); }}>{runTitle(r.map((x) => x.g.c.job))}</button><span>{r.length} jobs · same art · {pcs.toLocaleString()} pcs · {fmtMin(mins)}</span></div>
+                        <div className="msf-run-h"><button type="button" className="msf-run-nm" title="Print all this group's work orders" aria-expanded={runMenu === id} onClick={(e) => { e.stopPropagation(); setRunMenu(runMenu === id ? "" : id); }}>{runTitle(r.map((x) => x.g.c.job))}</button>{show.length < r.length && !moreFits ? <button type="button" className="msf-run-cnt" title="Show this group's jobs" onClick={(e) => { e.stopPropagation(); setListOpen(id); }}>{r.length} jobs · same art · {pcs.toLocaleString()} pcs · {fmtMin(mins)} ▸</button> : <span>{r.length} jobs · same art · {pcs.toLocaleString()} pcs · {fmtMin(mins)}</span>}</div>
                         {runMenu === id && (() => { const ids = [...new Set(r.filter((x) => x.g.c.job.kind === "o").map((x) => x.g.c.job.id))]; return (
                           <div className="msf-run-menu" onClick={(e) => e.stopPropagation()}>
                             <button type="button" className="btn sm primary" onClick={() => { setRunMenu(""); setRunPanel({ machine: m.id, day: r[0].g.day, title: runName(r.map((x) => x.g.c)).title, cards: r.map((x) => x.g.c) }); }}>{r.some((x) => x.g.c.slot?.status === "running") ? "Pause / finish the run" : r.some((x) => x.g.c.slot?.status === "paused") ? "Resume / finish the run" : "Start the run"}</button>
@@ -2863,7 +2876,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
                             {whyEl(x.g.c)}{tn(dotEl(x.g.c, x.g), <b>#{x.g.c.job.number}</b>)}<span className="nm">{x.g.c.job.name || x.g.c.need.label}</span><small>{gl.colors} · {gl.units.toLocaleString()} pcs</small>
                           </div>
                         ); })}
-                        {show.length < r.length ? <button type="button" className="msf-run-more" onClick={() => setListOpen(id)}>+{r.length - show.length} more</button> : open ? <button type="button" className="msf-run-more" onClick={() => setListOpen("")}>Show less</button> : null}
+                        {show.length < r.length && moreFits ? <button type="button" className="msf-run-more" onClick={() => setListOpen(id)}>+{r.length - show.length} more</button> : open ? <button type="button" className="msf-run-more" onClick={() => setListOpen("")}>Show less</button> : null}
                       </div>
                     );
                   });
