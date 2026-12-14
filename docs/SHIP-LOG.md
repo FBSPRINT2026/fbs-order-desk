@@ -1142,3 +1142,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 12:31pm · 1.3.1415 · Amanda · Mockup Creator on an order: Upload a photo for a garment we have no catalog photo of (#50356 Lululemon backpack); kept on the order's line (GLine.own)
 - Dec 14 12:37pm · 1.3.1416 · Amanda · Down Sleeve print spot for long sleeves (Left/Right Down Sleeve): a print running the length of the arm, drawn whole along the sleeve; readers send 'down the sleeve' there (#50308)
 - Dec 14 12:42pm · 1.3.1417 · Amanda · Down Sleeve: placed along the long sleeve's measured outer edge, moved in onto the sleeve; colors laid over a template keep their upper-arm and sleeve points
+- Dec 14 12:47pm · 1.3.1418 · Amanda · Shop memory: customer mockup pages add garments, Down Sleeve prints, garment photos on orders, men's/women's split, check proofs against the customer mockup (Amanda, Dec 14)

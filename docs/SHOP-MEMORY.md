@@ -463,6 +463,22 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   (embroidery has 4 machines: e1 single, e4, e6, e12, 11 hours a day each). Counted goods go first; batch cart
   orders that share a logo and thread on one machine back to back. Propose the plan, book only when she says so.
 
+- **Read every page of the customer's mockup, not just the PO (Amanda, Dec 14, #50308):** Cedar's PO listed only
+  Navy/Black/Grey, but the customer's mockup pages also ordered 28 Neon Yellow and 13 Neon Orange, quantities written on
+  the pages, with their own inks (neon: black sleeve; orange chest "2-color, no red"). Add every garment the pages ask
+  for. A shirt color with different inks goes on the same group's print as a color change (inkBy); a print that drops an
+  ink (no red) gets its own group with the same logo, priced together as one print.
+- **"Down the sleeve" prints (Amanda, Dec 14, #50308):** a word running the length of a long sleeve ("VIRTUAL
+  DESIGN") is the **Left/Right Down Sleeve** spot, not Upper Arm (Upper Arm is a 3.5" area by the shoulder). Size it by
+  its length ("15\" tall"); check it against the customer's mockup picture before sending.
+- **A garment we have no photo of, on an order (Amanda, Dec 14, #50356 Lululemon backpack):** Mockup Creator → the
+  bar above the picture → **Upload a photo** (the brand's own product photo, front, plain background). It stays on
+  the order's line. The shell can't download from brand sites; give Amanda the image link to save.
+- **Splitting a group by size of logo (Amanda, Dec 14, #50336):** men's and women's that get different logo sizes are
+  two groups ("Men's", "Women's"); move the lines, keep each line's sizes.
+- **Before sending a proof, check it against the customer's mockup picture, not just the PO** (Amanda, Dec 14): the
+  #50308 proof went out with the sleeve sideways at the shoulder; she caught it a minute later.
+
 ## 9. Open items (as of Dec 4 2026)
 
 - Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)
