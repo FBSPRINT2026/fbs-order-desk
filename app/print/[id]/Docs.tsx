@@ -11,7 +11,7 @@ import { needleThreads, stopColors } from "@/lib/needleThreads";
 import { colorHex, WILFLEX_HEX } from "@/lib/inkColors";
 import { dtfPart } from "@/lib/pricing";
 import { paperSize, twoSided, type SimpleSpec } from "@/lib/simpleOrders";
-import { calcOrder, changeWord, inkWord, shopNotes, printHow, termsText, inkNames, isLightColor, isPmsInk, lineQty, needsUnderbase, sizeLabel, youthSplit, youthPcs, screenSizes, FULL_COLOR, METHODS, methodLabel, methodShort, SIZES, YOUTH_SIZES, ADULT_SIZES, type Customer, type Design, type Group, type Imprint, type Order, type Payment, type Settings } from "@/lib/pricing";
+import { calcOrder, changeWord, inkWord, shopNotes, matchPrevText, printHow, termsText, inkNames, isLightColor, isPmsInk, lineQty, needsUnderbase, sizeLabel, youthSplit, youthPcs, screenSizes, FULL_COLOR, METHODS, methodLabel, methodShort, SIZES, YOUTH_SIZES, ADULT_SIZES, type Customer, type Design, type Group, type Imprint, type Order, type Payment, type Settings } from "@/lib/pricing";
 import { money, parseDate, unitMoney } from "@/lib/format";
 import { qrSvg } from "@/lib/qr";
 import { jobLink } from "@/lib/zpl";
@@ -29,7 +29,6 @@ import DstPicture from "@/components/DstPicture";
 import RosterTable, { NameSheet, PersChips, PersTable, nameBlocks, namePages, noNames, rosterRows } from "@/components/RosterTable";
 import { PrintThumb } from "@/components/LogoThumb";
 /** what a customer reads for a visual-only print (Oct 20, Nick: "the customer would only see the mockup, a dumb mockup") */
-const MATCH_PREV = "Printed to match your previous order";
 
 /**
  * The invoice / quote PDF and the work order (Oct 15, Nick: "completely reimagine both. The work order will be the
@@ -1491,7 +1490,7 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
       : split ? (both ? <> · {ss?.youth} at <b>{yLabel}</b> on the small screens</> : kid ? " · youth screen" : " · adult screen") : g.youthSet && d.youth?.same && kid ? " · same screen as adult" : null;
     return (
       <div className="pf-pr" key={d.id}>
-        <b>{spotsLabel(d, g.lines) || d.location}</b> · {d.visualOnly ? MATCH_PREV : <>{printHow(d)}{sz.label ? <> · {split && (!on || both) ? `${ss?.adult || "Adult"} ` : ""}<b>{sz.label}</b></> : null}{tail}</>}
+        <b>{spotsLabel(d, g.lines) || d.location}</b> · {d.visualOnly ? matchPrevText(d) : <>{printHow(d)}{sz.label ? <> · {split && (!on || both) ? `${ss?.adult || "Adult"} ` : ""}<b>{sz.label}</b></> : null}{tail}</>}
         {ink.length > 0 && <div className="pf-inks">{ink.map((k) => <span key={k}><Swatch c={colorHex(k) || "#ccc"} />{k}</span>)}</div>}
       </div>
     );
@@ -1534,7 +1533,10 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
         const gname = groups.filter((x) => !x.sample?.follows).length > 1 ? (g.name?.trim() || `Group ${gi + 1}`) : "";
         const sameG = (y: Group["lines"][number], l: Group["lines"][number]) => `${y.brand}|${y.style}|${y.color}`.toLowerCase() === `${l.brand}|${l.style}|${l.color}`.toLowerCase();
         /** a garment's sizes, every line of the same garment and color added up: "S 1 · M 2 · L 6 · 16 pcs" */
-        const sizesOf = (l: Group["lines"][number]) => { const same = g.lines.filter((y) => sameG(y, l)); const sz = SIZES.map((z) => [z, same.reduce((a, y) => a + (+(y.sizes?.[z] || 0)), 0)] as const).filter(([, n]) => n > 0); return sz.length ? `${sz.map(([z, n]) => `${z} ${n}`).join(" · ")} · ${sz.reduce((a, [, n]) => a + n, 0)} pcs` : ""; };
+        // a one-size garment sold in fitted sizes (a cap's S/M and L/XL: each its own line, "Size S/M" in its note) shows by
+        // that size, not "OS 30" (Amanda, Dec 14, #50350: "we need to show both sizes")
+        const fitted = (y: Group["lines"][number]) => (y.note || "").match(/^\s*size\s+([A-Za-z0-9/+-]{1,10})\b/i)?.[1]?.toUpperCase() || "";
+        const sizesOf = (l: Group["lines"][number]) => { const same = g.lines.filter((y) => sameG(y, l)); const sz: (readonly [string, number])[] = SIZES.map((z) => [z, same.filter((y) => z !== "OS" || !fitted(y)).reduce((a, y) => a + (+(y.sizes?.[z] || 0)), 0)] as const).filter(([, n]) => n > 0); for (const y of same) { const f = fitted(y), q = +(y.sizes?.OS || 0); if (f && q > 0) { const at = sz.findIndex(([z]) => z === f); if (at >= 0) sz[at] = [f, sz[at][1] + q]; else sz.push([f, q]); } } return sz.length ? `${sz.map(([z, n]) => `${z} ${n}`).join(" · ")} · ${sz.reduce((a, [, n]) => a + n, 0)} pcs` : ""; };
         /** the garment on this page: "Garment 1 of 3", its name and color, its sizes */
         const garmentBox = (l: Group["lines"][number], i: number, n: number) => <>
           <div className="lbl">{n > 1 ? `Garment ${i + 1} of ${n}` : "Garment"}</div>
@@ -1643,7 +1645,7 @@ function ProofPrint({ d, di, n, p, gi, gname, foot, variant }: { d: Imprint; di:
   const tileW = sz.w && sz.h ? Math.min(0.82, (0.82 * sz.w) / sz.h) : 0.82, tileH = sz.w && sz.h ? Math.min(0.82, (0.82 * sz.h) / sz.w) : 0.82;
   // a visual-only mockup (a reorder production confirms on the print run): the picture, none of our guessed details
   const where = spotsLabel(d, o.groups[gi]?.lines || []) || "—", moves = spotMoves(d, o.groups[gi]?.lines || []);
-  const specs: [string, string][] = d.visualOnly ? [["Location", where], ...(moves ? [["Location change", moves]] as [string, string][] : []), ["Print", MATCH_PREV]] : [
+  const specs: [string, string][] = d.visualOnly ? [["Location", where], ...(moves ? [["Location change", moves]] as [string, string][] : []), ["Print", matchPrevText(d)]] : [
     ["Location", where], ...(moves ? [["Location change", moves]] as [string, string][] : []), ["Print size", (sz.label || "—") + (o.groups[gi] && youthSplit(o.groups[gi], d) ? ` ${screenSizes(o.groups[gi]).adult || "adult"} · ${screenSizes(o.groups[gi]).youth || "youth"} ${(d.youth?.size || "").replace(/\s*wide$/, "")} (own screen)` : o.groups[gi]?.youthSet && d.youth?.same ? " · youth same screen" : "")], ["Placement", d.drop ? `${d.drop}" below the collar` : "Standard"],
     ["Print", printHow(d)],
     ...((): [string, string][] => { const dp = o.groups[gi] && d.method === "screen" ? dtfPart(o.groups[gi], d) : null; return dp ? [["DTF transfers", dp.text]] : []; })(),
@@ -1864,7 +1866,7 @@ export function InvoiceDoc(p: DocData) {
                               <em>{spotOf(d, l) || d.location || "Print"}</em>
                               {inks.length
                                 ? <span className="iv2-inks">{inks.map((n) => { const hx = colorHex(n) || guessHex(n); return <span key={n}><i style={{ background: hx || "transparent" }} /><span className="f">{n}</span><span className="s">{inkShort(n)}</span></span>; })}</span>
-                                : <span className="iv2-inks"><span>{d.visualOnly ? MATCH_PREV : printHow(d)}</span></span>}
+                                : <span className="iv2-inks"><span>{d.visualOnly ? matchPrevText(d) : printHow(d)}</span></span>}
                             </div>
                           ); })}
                         </div>

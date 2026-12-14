@@ -1148,3 +1148,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 4:34pm · 1.3.1421 · Amanda · Mockup Creator: print areas move on garments drawn on uploaded photos (kept on the order's line, Reset this side clears them) (#50336 Rhone sleeves)
 - Dec 14 4:36pm · 1.3.1422 · Amanda · Shop memory: print notes that show on proofs, rebuilding an old-system reorder (Amanda, Dec 14)
 - Dec 14 4:42pm · 1.3.1423 · Amanda · Embroidery: a logo color is never matched to a fluorescent thread by itself (#50350's red went to Madeira 1837 Fluorescent Red Orange)
+- Dec 14 4:46pm · 1.3.1424 · Amanda · Proofs: a print set on press shows its own note ("Thread to match the zipper") in place of "Printed to match your previous order" (proof, portal review, Mockup Creator PDF); fitted cap sizes (S/M, L/XL lines) show by size on the proof

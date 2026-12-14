@@ -25,7 +25,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cleanPhoto } from "@/lib/cleanPhoto";
 import type { WebBack } from "@/lib/backFinder";
 import { LESSON_KIND, widthOf, type MockupLesson } from "@/lib/mockupLessons";
-import { LOCATIONS, fitLocation, METHODS, methodLabel, designLabel, mergeSettings, newImprint, orderGroups, printHow, shopNotes, uid, type Customer, type Design, type Garment, type Imprint, type Method, type Order } from "@/lib/pricing";
+import { LOCATIONS, fitLocation, matchPrevText, METHODS, methodLabel, designLabel, mergeSettings, newImprint, orderGroups, printHow, shopNotes, uid, type Customer, type Design, type Garment, type Imprint, type Method, type Order } from "@/lib/pricing";
 import { custLabel, parseDate } from "@/lib/format";
 import { cropPreviews, DESIGN_ACCEPT, hasColorwayArt, previewUrls, printArtUrl, setDesignPreview, uploadDesign } from "@/lib/designs";
 import NameNumberBuilder from "@/components/NameNumberBuilder";
@@ -2963,7 +2963,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       x.fillText(`suggested ${sp0.maxW}" × ${sp0.maxH}"`, x0 + 12, y0 + cell - 14);
       if (!bare) {
         x.fillStyle = "#141D2B"; x.font = "700 15px Helvetica, Arial, sans-serif";
-        x.fillText(im.visualOnly && !im.confirmed ? "Printed to match your previous order" : `${wIn.toFixed(2)}" W × ${hIn.toFixed(2)}" H · ${im.drop ? `${im.drop}" drop` : "standard drop"}`, x0, y0 + cell + 24);
+        x.fillText(im.visualOnly && !im.confirmed ? matchPrevText(im) : `${wIn.toFixed(2)}" W × ${hIn.toFixed(2)}" H · ${im.drop ? `${im.drop}" drop` : "standard drop"}`, x0, y0 + cell + 24);
         x.font = "14px Helvetica, Arial, sans-serif"; x.fillStyle = "#4A566B";
         x.fillText(inkList(im).map((t) => t.name).join(", ").slice(0, 80), x0, y0 + cell + 46);
       }
@@ -3089,7 +3089,6 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       const disp = (pt: number) => `800 ${pt * PT}px Archivo, "Arial Narrow", sans-serif`;
       const dark = (hex: string) => { const h = hex.replace("#", ""); if (h.length !== 6) return false; const [r, g, b2] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b2 < 120; };
       const prints = imprints.filter((im) => designOf(im) || im.visualOnly);
-      const MATCH_PREV = "Printed to match your previous order";
       const sizeOf = (im: Imprint) => { const w = printWidth(im, im.location, ratioIm(im)); return { w, h: w * (ratioIm(im) || 0.6) }; };
       const sizeLabel = (im: Imprint) => { const z = sizeOf(im); return z.w > 0 ? `${z.w.toFixed(2)}" W × ${z.h.toFixed(2)}" H` : ""; };
       const inkNamesOf = (im: Imprint) => im.visualOnly ? [] : inkList(im).map((t) => ({ name: t.name.startsWith("As uploaded") ? "As uploaded" : t.name, hex: t.hex || "#cccccc" }));
@@ -3219,7 +3218,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
         let gy = py;
         for (const r of rowsP) {
           py += 3 * PX + 10.5 * PT * 1.3;
-          const how = r.im.visualOnly ? MATCH_PREV : [printHow(r.im), sizeLabel(r.im)].filter(Boolean).join(" · ");
+          const how = r.im.visualOnly ? matchPrevText(r.im) : [printHow(r.im), sizeLabel(r.im)].filter(Boolean).join(" · ");
           x.fillStyle = C.ink; x.font = body(700, 10.5); x.fillText(r.im.location, L, py);
           const lw = x.measureText(r.im.location).width;
           x.font = body(400, 10.5); x.fillText(fit(x, ` · ${how}`, pw - lw), L + lw, py);
@@ -3321,7 +3320,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
         x.restore();
         y += panelH + 12 * PX;
         // location, print size, placement, how it's printed
-        const specs: [string, string][] = im.visualOnly ? [["Location", im.location || "—"], ["Print", MATCH_PREV]] : [
+        const specs: [string, string][] = im.visualOnly ? [["Location", im.location || "—"], ["Print", matchPrevText(im)]] : [
           ["Location", im.location || "—"], ["Print size", sizeLabel(im) || "—"], ["Placement", im.drop ? `${im.drop}" below the collar` : "Standard"], ["Print", printHow(im)],
         ];
         const cellW = CW / 4, cellH = 7 * PX + 9 * PT * 1.35 + 1 * PX + 13 * PT * 1.35 + 7 * PX;

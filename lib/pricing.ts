@@ -1952,6 +1952,10 @@ export const cleanPrintNotes = (s: string | null | undefined) => String(s || "")
   .map((x) => x.trim()).filter((x) => x && !MACHINE_NOTE.test(x)).join(" ").trim();
 
 export const shopNotes = (s: string | null | undefined) => String(s || "").replace(/\*\*\*\s*REORDER[^*]*\*\*\*[^\n]*\n?/gi, "").replace(/^\s*Specs confirmed by production[^\n]*\n?/gim, "").trim();
+/** what a print shows the customer when its specs are set on press (a reorder, a logo already digitized): the print's own
+ *  note when it has one ("Thread to match the zipper on each jacket"), else "Printed to match your previous order"
+ *  (Amanda, Dec 14, #50336: "change this print note to say match zipper instead of… match previous order") */
+export const matchPrevText = (im: { notes?: string | null }) => shopNotes(im.notes).split("\n")[0].trim() || "Printed to match your previous order";
 
 /** THE digitizing fee for an embroidered print, everywhere it's charged or shown (Oct 28, Nick): nothing when the logo
  *  was digitized before; the price set by hand for a complex logo; else the list's base ($40) plus $1 for each started
