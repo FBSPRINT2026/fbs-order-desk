@@ -356,6 +356,8 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   of goods sold").
   **A Zelle to Karla Galeano** is subcontractor pay → Subcontractors - COS (36) (Nick, Dec 14: $128.80 on payday; she's
   not on the employee list and has no vendor record in QuickBooks).
+  **DTF transfers from any supplier, on any card, are Other Costs - COS (34)** (Nick, Dec 14: SP IRIS DTF $210.27 on
+  card 1285, "DTF is other cogs"; DTF Dallas the same), whatever QuickBooks guesses.
   **Stax deposits mix ACH and card, customers and days** (Dec 7 $25,187.39 = Dear Heart's 15 ACH of Dec 2 + ILLUSIVE 3
   ACH + Purple Stitch; $6,560.75 = Cowboy Cool + Tiger Blue cards of Dec 4). The **BofA card autopay** shows on both
   feeds (card +, checking −, a day or two apart): record it once as a card payment, match the other side.

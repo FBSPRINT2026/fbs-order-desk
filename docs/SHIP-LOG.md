@@ -1129,3 +1129,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 4:00am · 1.3.1397 · Amanda · Schedule: retired 'blanks' status reads as approved, so those jobs show in Ready To Schedule (#40492)
 - Dec 14 7:20am · 1.3.1398 · Nick · Shop memory: a payday Zelle to an employee matches their paycheck; a difference goes to Subcontractors - COS (Nick, Dec 14)
 - Dec 14 7:22am · 1.3.1399 · Nick · Shop memory: Zelles to Karla Galeano are Subcontractors - COS (Nick, Dec 14)
+- Dec 14 7:22am · 1.3.1400 · Nick · Shop memory: DTF transfers from any supplier are Other Costs - COS (Nick, Dec 14)
