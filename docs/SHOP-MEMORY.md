@@ -699,3 +699,5 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Dec 4: let the DST Finder sit stuck a day — **check Settings → Background jobs**; tell Nick first.
 - Dec 4: processed Illusive #50300 without the art the established way — follow §7.
 - Dec 4: argued about the Outlook signature cause instead of fixing it — don't argue; fix.
+
+**Bullseye Ventures / Hutchins BBQ location tees (Amanda, Dec 14).** Hutchins names each design by a code ("T05" = location tees; T05A McKinney, T05B Frisco). Look up past jobs by that code (#31049 Nov 2025, #32132 Mar 2026, #33771 Jul 2026). The customer supplies Bella 3001CVC Clay tees. We charge $1.05/pc for the 1-color print, a Repeat Screen Fee of $15 per design, and Fulfillment at $1.10/pc. Earlier orders charged no new-screen setup, so setup is waived. They want each tee rolled and banded by size. Amanda sends the barcodes for each run; never reuse old barcode files. The art is on page 2 of T05_Location_Tees_Both_Setup_0325 (9" × 6", cream, PMS 7499). The sheet's art page says Pantone 6001.
