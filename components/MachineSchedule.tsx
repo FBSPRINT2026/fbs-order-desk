@@ -198,6 +198,23 @@ const VIEW_OPTS = [["timeline", "Week"], ["flow", "Next 12h"]] as const;
 const HOUR_PX0 = 56;
 const LANE = 22;
 
+/** two jobs that print as one run (back to back, one group on the schedule) */
+function sameRun(a: Card, b: Card) {
+  // orders run together (lib/runTogether.ts): one run whatever their dates
+  if (a.job.run && a.job.run === b.job.run && !a.job.issue && !b.job.issue) return true;
+  if (a.job.kind === "h" || b.job.kind === "h") return false;
+  // the same kind of order for one customer printed the same way (Nick, Nov 19 2026, AMS's weekly run: "if it's just a
+  // helper T, the same left chest with the same back print, they should all go together, one big list… we very rarely
+  // print anything different for screen printing"): the same print spots and color counts, whatever the mockup's file
+  // or the in-hands date, for the same kind of order (the customer's order training, cid) and the same end client (the
+  // job name's first word: "AMS Houston", "AMS Tulsa"; Dear Heart's Count Joy and Take Heart stay apart).
+  if (a.job.kind === "o" && b.job.kind === "o" && !a.job.issue && !b.job.issue && a.need.type === b.need.type && a.job.customer === b.job.customer
+    && (a.job.cid || "") === (b.job.cid || "") && firstWord(a.job.name) !== "" && firstWord(a.job.name) === firstWord(b.job.name)
+    && printSig(a.need) !== "" && printSig(a.need) === printSig(b.need)) return true;
+  if (!a.job.due || a.job.due !== b.job.due || (a.job.prod || "") !== (b.job.prod || "")) return false;
+  const aa = artsOf(a.need); return [...artsOf(b.need)].some((x) => aa.has(x));
+}
+
 /**
  * Lay a machine's work out on its real hours. Jobs go in day order (asked-for start times first within a day, then
  * the booking order); each starts when the job before it ends, only inside the shift, and a job that doesn't fit in
@@ -243,7 +260,7 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
   };
   type Piece = { day: string; start: number; end: number; work: number; slow: number };
   // where a job would go if it were next on this machine (doesn't commit anything but a moved lunch)
-  const tryPlace = (c: Card) => {
+  const tryPlace = (c: Card, chainMin = 0) => {
     // work that hasn't started can't happen in the past: it starts from now at the earliest (the late crew, the
     // morning breakdown…), so everything after it slides forward, into tomorrow if today's shift is used up
     const notStarted = !c.slot || c.slot.status === "scheduled" || c.slot.status === "paused";
@@ -251,6 +268,14 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
     const asked = Math.max(planned, notStarted ? nowAbs : -Infinity);
     const fixedMe = fixedAt.get(c.key);
     let t = fixedMe ? norm(planned, true) : norm(Math.max(cursor, asked), cursor < asked && c.startMin != null && asked === planned);
+    // a run (jobs that print as one, back to back: the AMS weekly run) that won't all fit in what's left of the day but fits
+    // in a whole day starts the next morning together, never split across two days (Dec 14, Nick: "put them all back
+    // together in a grouped run", after a 9-hour job ahead of it left Memphis on Tuesday and Atlanta 3 on Wednesday)
+    if (chainMin > c.minutes && !fixedMe) {
+      const dd = Math.floor(t / 1440), m = t - dd * 1440, ws = wins(fromOrd(dd));
+      const left = ws.reduce((x, [a0, b0, r0]) => x + Math.max(0, b0 - Math.max(a0, m)) * r0, 0), whole = ws.reduce((x, [a0, b0, r0]) => x + (b0 - a0) * r0, 0);
+      if (left < chainMin - 0.5 && chainMin <= whole) t = norm((dd + 1) * 1440);
+    }
     const free = t;
     // lay it out from t; if another part of this job is on another machine then, start after that part is done
     const lay = (t0: number) => {
@@ -331,7 +356,14 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
       continue;
     }
     const before = new Map(lunch);
-    let pl = tryPlace(c);
+    // the head of a run: the jobs right after it that print with it, laid out as one block
+    let chainMin = 0;
+    const lastSeg = out[out.length - 1];
+    if (c.slot?.status === "scheduled" && c.startMin == null && !(lastSeg && sameRun(lastSeg.c, c) && lastSeg.c.slot?.status !== "done")) {
+      chainMin = c.minutes;
+      for (let j = 1, prevC = c; j < pending.length; j++) { const o = pending[j]; if (o.slot?.status !== "scheduled" || o.startMin != null || !sameRun(prevC, o)) break; chainMin += o.minutes; prevC = o; }
+    }
+    let pl = tryPlace(c, chainMin);
     // the next job is waiting on its other part (the front's still on another press): don't leave this press idle,
     // run the next job that can start now instead (one booked for this day or earlier, not one with a set start time)
     if (pl.blocked && pl.t > pl.free + 5) {
@@ -1008,21 +1040,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
    * (Nov 11, Nick: "the only thing that should be grouped is jobs with the exact same artwork that are due at the exact
    * same time"). Same customer alone is not a group (Dear Heart's Take Heart and Count Joy are separate jobs).
    */
-  const oneRun = (a: Card, b: Card) => {
-    // orders run together (lib/runTogether.ts): one run whatever their dates
-    if (a.job.run && a.job.run === b.job.run && !a.job.issue && !b.job.issue) return true;
-    if (a.job.kind === "h" || b.job.kind === "h") return false;
-    // the same kind of order for one customer printed the same way (Nick, Nov 19 2026, AMS's weekly run: "if it's just a
-    // helper T, the same left chest with the same back print, they should all go together, one big list… we very rarely
-    // print anything different for screen printing"): the same print spots and color counts, whatever the mockup's file
-    // or the in-hands date, for the same kind of order (the customer's order training, cid) and the same end client (the
-    // job name's first word: "AMS Houston", "AMS Tulsa"; Dear Heart's Count Joy and Take Heart stay apart).
-    if (a.job.kind === "o" && b.job.kind === "o" && !a.job.issue && !b.job.issue && a.need.type === b.need.type && a.job.customer === b.job.customer
-      && (a.job.cid || "") === (b.job.cid || "") && firstWord(a.job.name) !== "" && firstWord(a.job.name) === firstWord(b.job.name)
-      && printSig(a.need) !== "" && printSig(a.need) === printSig(b.need)) return true;
-    if (!a.job.due || a.job.due !== b.job.due || (a.job.prod || "") !== (b.job.prod || "")) return false;
-    const aa = artsOf(a.need); return [...artsOf(b.need)].some((x) => aa.has(x));
-  };
+  const oneRun = sameRun;
   const artOffers = useMemo(() => {
     if (!s) return [] as { key: string; cards: Card[]; machine: Machine; day: string; saves: number }[];
     const by = new Map<string, Card[]>();

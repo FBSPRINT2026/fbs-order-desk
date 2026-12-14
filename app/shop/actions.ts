@@ -1,4 +1,5 @@
 "use server";
+import type { LeadForm, LeadRead } from "@/lib/leadRead";
 import { orderSubject } from "@/lib/orderSubject";
 import { allRows } from "@/lib/readAll";
 import { SHOP_NOTIFY_EMAIL } from "@/lib/config";
@@ -214,7 +215,9 @@ export async function simpleOrderActivity(orderId: string): Promise<{ ok: true; 
 export type DeskRequest = { id: string; number: number; name: string; customerId: string; customer: string; contact: string; sentAt: string; due: string | null; po: string;
   delivery: string; shipTo: string; simple: boolean; method: string; qty: number | null; garments: string; about: string; pieces: number; /** what they filled in on their side, word for word (ClickUp's Customer Name) */ fields: Record<string, string>; /** their order type (Cedar: Bulk / Cart) */ lane: string; /** what the customer calls its order types (Nine18: Entered by), or empty */ laneLabel: string;
   files: { name: string; path: string; type: string; kind: string; size: number }[];
-  /** sent from the website's form (Leads → Website submissions): Ignore / Ignore and block instead of Not an order */ web?: boolean };
+  /** sent from the website's form (Leads → Website submissions): Ignore / Ignore and block instead of Not an order */ web?: boolean;
+  /** a website request as filled-in facts (lib/leadRead.ts) */ lead?: { form: LeadForm; read: LeadRead | null; junk: string };
+  /** it only adds to this earlier request of theirs: shown inside that one, not as a lead of its own */ foldInto?: string };
 export async function requestsDesk(): Promise<{ ok: true; list: DeskRequest[] } | { ok: false; error: string }> {
   try {
     await requireStaff();
@@ -250,6 +253,18 @@ export async function requestsDesk(): Promise<{ ok: true; list: DeskRequest[] } 
         web: r.source === "website",
       };
     });
+    // website requests: the form's boxes and their reading, and a note that only adds to an earlier request folded into it
+    const webIds = list.filter((r) => r.web).map((r) => r.id);
+    if (webIds.length) {
+      const { leadsFor, foldTarget } = await import("@/lib/leadServer");
+      const leads = await leadsFor(admin, webIds, { maxReads: 4 }).catch(() => []);
+      const byId = new Map(leads.map((l) => [l.orderId, l]));
+      for (const r of list) {
+        const l = byId.get(r.id); if (!l) continue;
+        r.lead = { form: l.form, read: l.read, junk: String(l.detail.junk || "") };
+        const t = foldTarget(l, leads); if (t) r.foldInto = t.orderId;
+      }
+    }
     return { ok: true, list };
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Something went wrong." }; }
 }

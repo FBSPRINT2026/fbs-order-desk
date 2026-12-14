@@ -1136,3 +1136,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 9:50am · 1.3.1404 · Amanda · Memory: clearing filed Job Center messages since Job Center D (Amanda, Dec 14)
 - Dec 14 10:31am · 1.3.1406 · Nick · Schedule: carried-over jobs flow around work already printed (no more card drawn under another); job groups in Next 12h only show rows that fit
 - Dec 14 10:32am · 1.3.1408 · Nick · Schedule: a missed booking (past day, never started) waits only in Ready to schedule, no longer also drawn on the calendar
+- Dec 14 10:41am · 1.3.1410 · Nick · Schedule: a run (jobs that print as one, like the AMS weekly run) that won't fit in what's left of a day starts the next morning together, never split across days

@@ -42,7 +42,7 @@ export async function simpleOrderSource(admin: SupabaseClient, orderId: string, 
       : c === "customer_mockup" ? "their mockup" : c ? prodKindLabel(c).toLowerCase() || "a file" : "a file");
     const kindOf = new Map((files || []).map((f) => [String(f.file_path), kindWord(f.category, String(f.file_path))]));
     const body = [
-      `${cust?.company || cust?.name || "The customer"} sent this order from our customer portal as a "simple order": they answered a few questions and uploaded files instead of filling in the order form. It is order #${o.number}; fill it in from what they sent.`,
+      `${cust?.company || cust?.name || "The customer"} ${(s as { from?: string }).from === "website" ? "sent this from the quote form on our website: they answered a few questions and may have uploaded files. A quote, priced like any order" : "sent this order from our customer portal as a \"simple order\": they answered a few questions and uploaded files instead of filling in the order form"}. It is order #${o.number}; fill it in from what they sent.`,
       s.about ? `What they need, in their words:\n${s.about}` : "",
       o.nickname ? `Order name: ${o.nickname}` : "",
       o.due_date ? `Need it by: ${o.due_date}` : "",
