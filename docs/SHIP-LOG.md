@@ -1145,3 +1145,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 12:47pm · 1.3.1418 · Amanda · Shop memory: customer mockup pages add garments, Down Sleeve prints, garment photos on orders, men's/women's split, check proofs against the customer mockup (Amanda, Dec 14)
 - Dec 14 2:58pm · 1.3.1419 · Amanda · Shop memory: brand flat photos on order lines (Rhone), moving garments to their own group (Amanda, Dec 14)
 - Dec 14 3:17pm · 1.3.1420 · Amanda · Mockup Creator: a Down Sleeve print is a sleeve print (its dashed box drags along the sleeve and is kept per style; listed under Sleeves)
+- Dec 14 4:34pm · 1.3.1421 · Amanda · Mockup Creator: print areas move on garments drawn on uploaded photos (kept on the order's line, Reset this side clears them) (#50336 Rhone sleeves)

@@ -86,7 +86,7 @@ import { fmtPhone } from "@/lib/phone";
 import { bareStyle } from "@/lib/ai/normalize";
 
 type Line = { id: string; style: string; brand: string; color: string; garment: string;
-  /** a garment that isn't in the catalog: the photos they uploaded (storage paths; Oct 24, Nick: "LA Apparel isn't offered at either of those two suppliers") */ own?: { front: string; back?: string };
+  /** a garment that isn't in the catalog: the photos they uploaded (storage paths; Oct 24, Nick: "LA Apparel isn't offered at either of those two suppliers") */ own?: { front: string; back?: string; /** print areas moved by hand on these photos ("<side>" / "<side>:<location>"): kept on the line, there being no catalog garment to keep them on (Amanda, Dec 14, #50336) */ areas?: Record<string, { dx: number; dy: number; k: number } | null> };
   /** the shirt's color picked off the photo with the eyedropper (close-ups and logo tiles; Oct 24, Nick) */ hex?: string;
   /** a garment we have no photo of, drawn (Oct 27): what it looks like, read off the customer's mockup (trim, stripes, quilted…) */ look?: GarmentLook;
   /** the color it was last saved in (GLine.shade): a logo mockup's background stays this unless someone picks another */ shade?: string;
@@ -1860,7 +1860,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   const [adjs, setAdjs] = useState<Record<string, Record<string, FitAdj | null>>>({});
   const adjOf = (l: Line | undefined, v: string): FitAdj | null => {
     if (!l) return null;
-    const g = garmentFor(l); if (!g) return null;
+    const g = garmentFor(l);
+    // a garment on its own photos: its hand print areas live on the line
+    if (!g) { const a = l.own?.areas?.[v]; return a && (a.dx || a.dy || (a.k && a.k !== 1)) ? a : null; }
     const mine = adjs[g.id];
     if (mine && v in mine) return mine[v] || null;
     // saved as "area:<side>" (Nov 12): the October hand moves were made against an older fit and are left unused
@@ -1886,15 +1888,24 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     const fit = l && fitFor(l, v);
     l = settingsLine(l, v); // a color laid over the template moves the template's print area (it's the one it follows)
     const g = l && garmentFor(l);
-    if (!g || !fit || fit.flat) return;
+    if (!l || !fit || fit.flat || (!g && !l.own?.front)) return;
     const cur = adjOf(l, key) || { dx: 0, dy: 0, k: 1 };
     const s0 = fit.zs || fit.s || 1;
     const next: FitAdj = { dx: cur.dx + dxPx / s0, dy: cur.dy + dyPx / s0, k: Math.max(0.6, Math.min(1.6, (cur.k || 1) * kMul)) };
+    if (!g) {
+      // their own photos (Amanda, Dec 14, #50336: "I'm not able to move the sleeve"): kept on every line using these photos,
+      // saved to the order with the line
+      const front = l.own!.front;
+      setLines((ls) => ls.map((x) => (x.own?.front === front ? { ...x, own: { ...x.own!, areas: { ...(x.own!.areas || {}), [key]: next } } } : x)));
+      return;
+    }
     setAdjs((m) => ({ ...m, [g.id]: { ...(m[g.id] || {}), [key]: next } }));
     queueSave(g.id, `area:${key}`, next);
   };
   /** this style's hand print areas on one side back to the photo's own, its sleeves' boxes included */
-  const resetArea = (l: Line | undefined, v: View) => { const g = l && garmentFor(l); if (!g) return; const gid = (g as unknown as { id: string }).id; const savedKeys = Object.keys((g as Garment & { mockup_fit?: Record<string, unknown> | null }).mockup_fit || {}).filter((k) => k.startsWith(`area:${v}:`)).map((k) => k.slice(5)); const keys = [...new Set([v as string, ...savedKeys, ...Object.keys(adjs[gid] || {}).filter((k) => k.startsWith(`${v}:`))])]; setAdjs((m) => ({ ...m, [gid]: { ...(m[gid] || {}), ...Object.fromEntries(keys.map((k) => [k, null])) } })); for (const k of keys) queueSave(gid, `area:${k}`, null); };
+  const resetArea = (l: Line | undefined, v: View) => { const g = l && garmentFor(l);
+    if (!g && l?.own?.front) { const front = l.own.front; setLines((ls) => ls.map((x) => (x.own?.front === front ? { ...x, own: { ...x.own!, areas: Object.fromEntries(Object.entries(x.own!.areas || {}).filter(([k]) => k !== v && !k.startsWith(`${v}:`))) } } : x))); return; }
+    if (!g) return; const gid = (g as unknown as { id: string }).id; const savedKeys = Object.keys((g as Garment & { mockup_fit?: Record<string, unknown> | null }).mockup_fit || {}).filter((k) => k.startsWith(`area:${v}:`)).map((k) => k.slice(5)); const keys = [...new Set([v as string, ...savedKeys, ...Object.keys(adjs[gid] || {}).filter((k) => k.startsWith(`${v}:`))])]; setAdjs((m) => ({ ...m, [gid]: { ...(m[gid] || {}), ...Object.fromEntries(keys.map((k) => [k, null])) } })); for (const k of keys) queueSave(gid, `area:${k}`, null); };
   const pendingFit = useRef<Record<string, Record<string, FitAdj | null>>>({});
   const queueSave = (gid: string, v: string, a: FitAdj | null) => {
     pendingFit.current[gid] = { ...(pendingFit.current[gid] || {}), [v]: a };
