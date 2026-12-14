@@ -64,6 +64,14 @@ export default function BrewBar() {
   const router = useRouter();
   const { steps, adds } = useMemo(() => (brew ? daySteps(brew.r) : { steps: [] as BrewStep[], adds: [] as BrewStep[] }), [brew]);
   const [s, update] = useDayState(brew ? dayKey(brew.id) : null);
+  // a timer that runs out keeps ringing on this device until it's stopped, like a kitchen timer (Nick, Dec 13 2026: the
+  // boil ran out, the day moved to the next step and one round of beeps went unheard): every 15 s for up to 5 minutes
+  const [ring, setRing] = useState<{ text: string; until: number } | null>(null);
+  useEffect(() => {
+    if (!ring) return;
+    const t = setInterval(() => { if (Date.now() > ring.until) { setRing(null); return; } alarm(3); }, 15000);
+    return () => clearInterval(t);
+  }, [ring]);
   const [wBusy, setWBusy] = useState(false);
   const sig = steps.map((x) => x.title).join("|");
   useEffect(() => { if (brew && steps.length && s.sig !== sig) update((x) => ({ ...x, sig, cur: x.sig ? Math.min(x.cur, steps.length - 1) : 0, done: x.sig ? x.done : {} })); }, [brew, sig, s.sig, steps.length, update]);
@@ -111,7 +119,7 @@ export default function BrewBar() {
     const stale = s.timers.filter((t) => t.endsAt && leftOf(t, now) <= 0);
     if (!fire.length && !stale.length) return;
     if (!advance) for (const t of stale) { const st = steps.find((x) => x.id === t.id); if (st && steps[s.cur]?.id === st.id && !s.done[st.id]) advance = st; }
-    if (fire.length) { alarm(fire.length > 1 ? 5 : 3); fire.forEach(notify); }
+    if (fire.length) { alarm(fire.length > 1 ? 5 : 3); fire.forEach(notify); setRing({ text: fire.join(" · "), until: Date.now() + 5 * 60000 }); }
     const gone = new Set(stale.map((t) => t.id));
     update((x) => ({ ...x, called, timers: x.timers.map((t) => (t.endsAt && (gone.has(t.id) || t.endsAt <= Date.now()) ? { ...t, endsAt: null, left: 0 } : t)),
       ...(advance ? { done: { ...x.done, [advance.id]: true }, cur: Math.min(steps.length - 1, x.cur + 1), ack: { ...(x.ack || {}), timerDone: true } } : {}) }));
@@ -167,6 +175,12 @@ export default function BrewBar() {
 
   // the dark block: a countdown, or the step and its button
   let block;
+  const ringBlock = ring ? (
+    <div className="dp-bb-blk dp-bb-ring" role="alert">
+      <span className="dp-bb-st"><span className="dp-bb-k">TIME&apos;S UP</span><b>{ring.text}</b></span>
+      <button type="button" className="dp-bb-go" onClick={() => setRing(null)}>Stop alarm</button>
+    </div>
+  ) : null;
   if (t && t.boil && !t.endsAt && leftOf(t, now) > 0) {
     // a paused boil (the chiller went in): one big Resume once it's rolling again
     block = (
@@ -238,6 +252,7 @@ export default function BrewBar() {
         <button type="button" className="dp-bb-ic" aria-label="Record" title="Record" onClick={() => setSheet("rec")}>+</button>
         <button type="button" className="dp-bb-ic" aria-label="The recipe" title="The recipe" onClick={() => setSheet("recipe")}><svg viewBox="0 0 20 24" width="13" height="16" aria-hidden="true"><path d="M3 2h14l-2 20H5z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /><path d="M4.2 8h11.6" stroke="currentColor" strokeWidth="2" /></svg></button>
       </div>
+      {ringBlock}
       {block}
       {where === "outside" && brew.r.weather && !t?.endsAt && s.cur < 2 && <div className="dp-bb-wx">Outside: {wxText(brew.r.weather)} · water {r1(calcRecipe(brew.r).mashWaterGal + calcRecipe(brew.r).spargeWaterGal, 1)} gal</div>}
       {ctl && t && (

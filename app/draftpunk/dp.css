@@ -1446,3 +1446,8 @@
 .dp-bk-brew { border-color: var(--dp-acc); }
 .dp-bk-brew .dp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 .dp-app .dp-bk-brew .dp-bk-in { flex: 1 1 220px; min-width: 0; height: 36px; padding: 0 10px; font-size: 15px; }
+/* a timer that ran out: red and pulsing until it's stopped (Nick, Dec 13 2026) */
+.dp-bb-ring { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--dp-red); color: #fff; margin-bottom: 8px; animation: dp-bb-pulse 1s ease-in-out infinite alternate; }
+.dp-bb-ring .dp-bb-st { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.dp-bb-ring .dp-bb-go { background: #fff; color: var(--dp-red); }
+@keyframes dp-bb-pulse { from { filter: brightness(1); } to { filter: brightness(1.25); } }
