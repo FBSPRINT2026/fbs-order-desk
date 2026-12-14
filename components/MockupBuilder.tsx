@@ -2365,7 +2365,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     guardSize(im.id, () => setImprints((xs) => xs.map((x) => (x.id === im.id ? { ...x, size: t ? `${t}" ${dim}` : "", sizeFrom: "staff" as const } : x))));
   };
   // imprint tabs: front, back, sleeves
-  const sideOf = (loc: string): Side => (viewsFor(loc).length > 1 ? "sleeve" : spotFor(loc).view);
+  // a print down the sleeve shows on the front photo only, but it is a sleeve print: its box moves along the sleeve and it
+  // lists under Sleeves (Amanda, Dec 14: "I'm trying to move the print area for the sleeve… not letting me")
+  const sideOf = (loc: string): Side => (viewsFor(loc).length > 1 || spotFor(loc).arm === "length" ? "sleeve" : spotFor(loc).view);
   const curTab: Side = tab || (["front", "back", "sleeve"] as Side[]).find((t) => imprints.some((im) => sideOf(im.location) === t)) || "front";
   // one-photo layouts show the side you're working on (sleeves show on the front)
   const shownView: View = curTab === "back" ? "back" : "front";
@@ -4720,7 +4722,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
             <div className="mk-closeups" ref={cuRef} style={{ gridTemplateColumns: `repeat(${cuCols},minmax(0,1fr))` }}>
               {/* front locations first, then back, sleeves always last (in order-form order within each) */}
               {imprints.map((im, i) => ({ im, i })).sort((a, b) => {
-                const rank = (x: Imprint) => (viewsFor(x.location).length > 1 ? 2 : spotFor(x.location).view === "back" ? 1 : 0);
+                const rank = (x: Imprint) => (viewsFor(x.location).length > 1 || spotFor(x.location).arm === "length" ? 2 : spotFor(x.location).view === "back" ? 1 : 0);
                 const pos = (x: Imprint) => { const k = LOCATIONS.indexOf(x.location); return k < 0 ? 999 : k; };
                 return rank(a.im) - rank(b.im) || pos(a.im) - pos(b.im) || a.i - b.i;
               }).map(({ im }, i) => closeUp(im, cuSize, i === 0))}

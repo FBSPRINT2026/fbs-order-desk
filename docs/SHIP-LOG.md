@@ -1144,3 +1144,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 12:42pm · 1.3.1417 · Amanda · Down Sleeve: placed along the long sleeve's measured outer edge, moved in onto the sleeve; colors laid over a template keep their upper-arm and sleeve points
 - Dec 14 12:47pm · 1.3.1418 · Amanda · Shop memory: customer mockup pages add garments, Down Sleeve prints, garment photos on orders, men's/women's split, check proofs against the customer mockup (Amanda, Dec 14)
 - Dec 14 2:58pm · 1.3.1419 · Amanda · Shop memory: brand flat photos on order lines (Rhone), moving garments to their own group (Amanda, Dec 14)
+- Dec 14 3:17pm · 1.3.1420 · Amanda · Mockup Creator: a Down Sleeve print is a sleeve print (its dashed box drags along the sleeve and is kept per style; listed under Sleeves)
