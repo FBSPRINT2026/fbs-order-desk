@@ -503,6 +503,13 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - **Cart orders keep coming all afternoon (Amanda, Dec 14):** "put in the cart orders" means every Cedar cart waiting
   when it's done, so check again for new ones (`order_lane = 'Cart'`, status request) before saying they're all in.
 
+- **States Made / Victor Vale (V.E. Schwab) orders (Amanda, Dec 14, #50364–#50368):** a "Customized tag" is the order's
+  **Tag Print** (inside the neck) at **$0.75**, its tag art attached (never a $2 third print with screens); fulfillment is a
+  fee, **"Fulfillment: polybag and barcode, N pcs × $0.50"**. The sleeve is the V-and-crown sigil only (D-11062, 1.5"),
+  never their "Sigil on Sleeve Dimensions" sheet. Threads/inks are standard: on Black, White + red (Tomato Red thread,
+  stock Red ink); on Bone/cream, Black + red; the sleeve White on Black, Black on Bone. Garments with the same
+  decoration and color share a group (crop hoodie + hoodie in Black). Their POs list their own prices per spot.
+
 ## 9. Open items (as of Dec 4 2026)
 
 - Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)

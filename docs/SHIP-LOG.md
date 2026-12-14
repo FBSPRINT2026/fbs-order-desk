@@ -1152,3 +1152,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 5:01pm · 1.3.1425 · Amanda · Shop memory: instruction-sheet art, cart orders keep coming (Amanda, Dec 14)
 - Dec 14 5:17pm · 1.3.1426 · Amanda · Order page: Tag Print shows the tag art's picture (or its file name), never a blank square
 - Dec 14 5:20pm · 1.3.1427 · Amanda · Tag Print picture drawn in the tag's ink (Light gray), not the art file's black
+- Dec 14 5:36pm · 1.3.1428 · Amanda · Shop memory: States Made / Victor Vale order setup (Amanda, Dec 14)
