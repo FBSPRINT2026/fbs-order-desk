@@ -488,6 +488,14 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   jacket) gets the same logo with method heat press (dtf) in its own group. Splitting can change the total (a print
   charged on garments it was never on comes off); say so.
 
+- **A note production and the customer must both see (Amanda, Dec 14, #50336 thread to match the zipper):** put it in
+  the print's own Notes (`Imprint.notes`): it shows on the order's print row, the Mockup Creator's PDF and the proof's
+  print page; add `confirm.ink` so the work order says CONFIRM INK BEFORE PRINTING.
+- **A reorder from the old system (Amanda, Dec 14, #50350 = Printavo #34516):** the old job's mockup and art are in
+  `archived_orders` (files under printavo/<id>/). Rebuild it in the Mockup Creator: logos on file (BMWC D-10436 on cap
+  fronts), text by Add text, the garment's photo from the maker (Otto: s3-us-west-2.amazonaws.com/ottocap/media/products/
+  otto/<style>/<style>-<color code>-F.jpg / -B.jpg; White is 016).
+
 ## 9. Open items (as of Dec 4 2026)
 
 - Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)
