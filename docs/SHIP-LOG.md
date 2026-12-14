@@ -1141,3 +1141,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 11:08am · 1.3.1414 · Nick · Schedule: a run is one block like a normal job: its jobs go back to back and carry into the next day as a continuation (replaces the start-next-morning rule)
 - Dec 14 12:31pm · 1.3.1415 · Amanda · Mockup Creator on an order: Upload a photo for a garment we have no catalog photo of (#50356 Lululemon backpack); kept on the order's line (GLine.own)
 - Dec 14 12:37pm · 1.3.1416 · Amanda · Down Sleeve print spot for long sleeves (Left/Right Down Sleeve): a print running the length of the arm, drawn whole along the sleeve; readers send 'down the sleeve' there (#50308)
+- Dec 14 12:42pm · 1.3.1417 · Amanda · Down Sleeve: placed along the long sleeve's measured outer edge, moved in onto the sleeve; colors laid over a template keep their upper-arm and sleeve points

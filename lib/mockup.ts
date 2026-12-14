@@ -82,7 +82,9 @@ export type Fit = { /** how big prints are drawn on this photo, against the refe
   /** the shirt's color on the photo (the middle of its body), when the supplier gives no color code */
   hex?: string };
 /** where a sleeve print sits on a photo; a long sleeve's is at its cuff, with its upper arm spot too */
-export type SleevePt = { x: number; y: number; rot: number; /** measured to a long sleeve's cuff */ long?: boolean; upper?: { x: number; y: number; rot: number } };
+export type SleevePt = { x: number; y: number; rot: number; /** measured to a long sleeve's cuff */ long?: boolean; upper?: { x: number; y: number; rot: number };
+  /** a long sleeve's outer edge, read off the outline from the upper arm down to the wrist: a print down the sleeve runs
+   *  along it (Amanda, Dec 14, #50308) */ down?: { top: { x: number; y: number }; bot: { x: number; y: number } } };
 /** the same points on the reference Gildan 5000 photos (bottom of the front collar rib; top of the back collar) */
 export const REF_NECK = { front: 186, back: 95 } as const;
 export const REF = { front: { top: 106, bodyW: 517, h: 1036 }, back: { top: 93, bodyW: 476, h: 1063 } } as const;
@@ -485,12 +487,24 @@ export function measureGarment(img: HTMLImageElement, view: View, opts: { tee?: 
     const a = (rot * Math.PI) / 180, out = side === "right" ? { x: Math.cos(a), y: Math.sin(a) } : { x: -Math.cos(a), y: -Math.sin(a) };
     return { x: edge[y] + 2 * out.x, y: y + 2 * out.y, rot };
   };
+  // the sleeve's outer edge from the upper arm to the wrist, fit to a line (a print down the sleeve runs along it)
+  const downOf = (side: "left" | "right") => {
+    const edge = side === "right" ? R : L, y0 = Math.round(shY + 0.193 * (B - shY)), y1 = Math.round(shY + 0.8 * (B - shY));
+    const q: [number, number][] = []; for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) if (edge[y] >= 0) q.push([y, edge[y]]);
+    if (q.length < 10) return undefined;
+    const n = q.length, my0 = q.reduce((a, v) => a + v[0], 0) / n, mx0 = q.reduce((a, v) => a + v[1], 0) / n;
+    const syy0 = q.reduce((a, v) => a + (v[0] - my0) ** 2, 0), sxy0 = q.reduce((a, v) => a + (v[0] - my0) * (v[1] - mx0), 0), m = syy0 ? sxy0 / syy0 : 0;
+    const xAt = (y: number) => mx0 + m * (y - my0);
+    return { top: { x: xAt(y0), y: y0 }, bot: { x: xAt(y1), y: y1 } };
+  };
   if (longL) left = { ...lc!.pt, long: true, upper: upper("left", lc!.pt.rot) } as typeof left;
   if (longR) right = { ...rc!.pt, long: true, upper: upper("right", rc!.pt.rot) } as typeof right;
   // its description says long sleeves (a sweatshirt, hoodie, long sleeve tee…) but a cuff couldn't be read: the upper
   // arm still comes off the outline, never the tee spot by the elbow
   if (opts.long && !longL) { const u = upper("left", left.rot); if (u) left = { ...left, upper: u } as typeof left; }
   if (opts.long && !longR) { const u = upper("right", right.rot); if (u) right = { ...right, upper: u } as typeof right; }
+  if (opts.long || longL) { const d = downOf("left"); if (d) left = { ...left, down: d } as typeof left; }
+  if (opts.long || longR) { const d = downOf("right"); if (d) right = { ...right, down: d } as typeof right; }
   // sanity: a sleeve fold runs ~25-45° (a hanging sleeve can be nearly straight down); if one side reads wrong, mirror the other side's angle
   const ok = (r: number) => (longL || longR ? Math.abs(r) <= 48 : Math.abs(r) >= 22 && Math.abs(r) <= 48);
   if (!ok(left.rot) && ok(right.rot)) left = { ...left, rot: -right.rot };
@@ -860,6 +874,14 @@ export function basePlacement(location: string, wIn: number, ratio: number, drop
     const sp = pt as SleevePt, long = !!sp.long;
     // the upper arm: measured on the photo; else up the sleeve from the cuff
     if (spot.arm === "length") {
+      if (sp.down) {
+        // along the sleeve's measured outer edge, moved in onto the sleeve (the print faces the front, whole)
+        const sx = sp.down.bot.x - sp.down.top.x, sy = sp.down.bot.y - sp.down.top.y, sl = Math.hypot(sx, sy) || 1, ux = sx / sl, uy = sy / sl;
+        const inward = hf.x > PHOTO_W / 2 ? -1 : 1, nx0 = uy, ny0 = -ux, sg = Math.sign(nx0 || 1) === inward ? 1 : -1, nx = nx0 * sg, ny = ny0 * sg;
+        const inset = 1.75 * ppi0, t0 = { x: sp.down.top.x + nx * inset, y: sp.down.top.y + ny * inset }, b1 = { x: sp.down.bot.x + nx * inset, y: sp.down.bot.y + ny * inset };
+        const len = Math.max(b0, sl), mx = (t0.x + b1.x) / 2, my = (t0.y + b1.y) / 2, rot = (Math.atan2(-ux, uy) * 180) / Math.PI;
+        return { view: view || "front", x: mx - w0 / 2, y: my - h0 / 2, w: w0, h: h0, rot, clip: hf.show, whole: true, area: { x: mx - a0 / 2, y: my - len / 2, w: a0, h: len }, k };
+      }
       // down the arm: from the top of the upper arm area to just above the cuff, the print centered along it
       const top = sp.upper || (long ? { x: pt.x + UPPER_FROM_CUFF * ppi0 * Math.sin(a), y: pt.y - UPPER_FROM_CUFF * ppi0 * Math.cos(a) } : { x: pt.x, y: pt.y });
       const ux = Math.sin(a), uy = -Math.cos(a); // up the sleeve

@@ -75,7 +75,7 @@ import { rememberEmbroidery } from "@/lib/embroideryLast";
 import { drawNeckView, setFor, type NeckLabelSet } from "@/lib/neckLabels";
 import NeckLabelView, { labelFor } from "@/components/NeckLabelView";
 import { isRelabel, mainSize } from "@/components/NeckLabelPick";
-import { registerAreas, isCustomSpot, setHeadwearSpots, LOCATION_SPOTS, lookStyle } from "@/lib/mockup";
+import { registerAreas, isCustomSpot, setHeadwearSpots, LOCATION_SPOTS, lookStyle, type SleevePt } from "@/lib/mockup";
 import { garmentHex, SLEEVE_HEM_GAP, CENTER_X, COLLAR_Y, PHOTO_H, PHOTO_W, PX_PER_IN, REF, REF_NECK, measureBag, measureCap, headwearFit, neckPicture, autoSpot as autoSpot0, basePlacement as basePlacement0, maxWidthFor as maxWidthFor0, sideMaxWidth as sideMaxWidth0, viewsFor, guessHex, measureGarment, isShortSleeveTee, isLongSleeve, printWidth as printWidth0, spotFor as spotFor0, type Fit, ssImg, type View, isHeather } from "@/lib/mockup";
 import { fillRun, bodyAt, bodyOf, smallestOrdered, sortSizes, REF_BODY, type Body } from "@/lib/garmentBody";
 import { useSticky } from "@/lib/useSticky";
@@ -1771,7 +1771,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     if (a && a.id !== l.id) {
       const au = photo(a, v), r = regs[`${au}>${u}`], A = au !== u ? baseFit(a, v) : null, own = fits[u] || measured || null;
       if (r && A && own && !own.flat && r.iou >= 0.82) {
-        const back = (q: { x: number; y: number; rot: number }) => ({ x: (q.x - r.bx) / r.a, y: (q.y - r.by) / r.a, rot: q.rot });
+        // a color laid over the template: its sleeve points moved onto this photo, the long sleeve's upper arm and edge too
+        const mv = (q: { x: number; y: number }) => ({ x: (q.x - r.bx) / r.a, y: (q.y - r.by) / r.a });
+        const back = (q: SleevePt) => ({ ...q, ...mv(q), ...(q.upper ? { upper: { ...q.upper, ...mv(q.upper) } } : {}), ...(q.down ? { down: { top: mv(q.down.top), bot: mv(q.down.bot) } } : {}) });
         return { ...own, s: A.s / r.a, zs: (A.zs || A.s) / r.a, cx: (A.cx - r.bx) / r.a, top: (A.top - r.by) / r.a, neck: A.neck != null ? (A.neck - r.by) / r.a : undefined, sleeve: { left: back(A.sleeve.left), right: back(A.sleeve.right) } };
       }
     }
