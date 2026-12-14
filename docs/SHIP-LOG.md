@@ -1124,3 +1124,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 13 8:54pm · 1.3.1392 · Nick · DraftPunk chambers: a brew's fermenter picture comes from its equipment (Speidel, conical or Fermzilla by the fermenter's name), drawn smaller for a small fermenter and filled to what went in
 - Dec 13 8:55pm · 1.3.1393 · Nick · DraftPunk: finishing the brew day asks which chamber it's in and shows the fermentation schedule (temps and days to change), and one OK locks the day, puts the beer in the chamber and starts the autopilot that sets it
 - Dec 14 3:38am · 1.3.1394 · Amanda · Memory: proof from an old mockup via the Helper (Amanda, Dec 14, #40492)
+- Dec 14 3:41am · 1.3.1395 · Amanda · Memory: stock inks over PMS; our-error reprints are no charge (Amanda, Dec 14)

@@ -545,7 +545,13 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   Check the inks against the sheet (it read the front's "gold" as orange 2025 C; the sheet said Navy + Gold, so both prints
   got 2766 C + 1365 C), Put On The Mockup, Save Mockups To Order, then Documents → Proof PDF. Uploads over 10 MB fail from
   Chrome: an Illustrator PDF is mostly its private editing data, so strip `PieceInfo` (pymupdf) and save; 11.6 MB → 4.2 MB.
-  **Saving prints to an order prices them:** a $0 reprint picked up $110 of screens and PMS matching. Say so when it happens.
+  **Inks: our stock colors, not PMS, unless the paperwork names a PMS** (Amanda, Dec 14: "we don't need to do PMS match… our
+  standard navy and… athletic gold"). The helper guesses PMS numbers; a sheet that says NAVY / GOLD means stock Navy and
+  Athletic Gold (the Ink Room has no "Athletic Gold" entry, its stocked one is "Gold"; the picker takes Athletic Gold as
+  typed). PMS picks add a $15 PMS match fee each.
+  **Saving prints to an order prices them:** a $0 reprint picked up $110 of screens and PMS matching. **A reprint of our
+  own error is no charge at all** (Amanda, Dec 14): stock inks (no PMS fee) and setup waived on the order
+  (`orders.waive_setup`; the order page has no switch for it), total $0.
 
 - **A location change shows on every printed page** (Amanda, Dec 9, #50121: the Perth Essential Quarter-Zip sews the
   logo on the Left Sleeve, everything else Left Chest): set it on the order as a location change on the print (one
