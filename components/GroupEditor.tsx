@@ -1781,7 +1781,11 @@ export default function GroupEditor({ samples, persPrice, onLogo, printsFixed = 
                   <div className="pr-logo pr-tag-pic" style={{ background: shirtHex }} title={cur ? `${cur.name || "Their tag"}: inside the neck` : "No tag art on file yet"}>
                     {/* their tag art's picture: a signed thumbnail when there is one, else the file itself through our files link (Amanda,
                         Dec 14, #50368: "it's confusing to just have a blank square"); a file with no picture (.ai, .pdf) says its name */}
-                    {cur ? <TagTile set={cur} size={mainSize([g])} shirtHex={shirtHex} /> : g.tagArt && (thumbUrls?.[g.tagArt.path] || /\.(png|jpe?g|webp|gif|svg)$/i.test(g.tagArt.path)) ? <img src={thumbUrls?.[g.tagArt.path] || `/api/files/open?p=${encodeURIComponent(g.tagArt.path)}`} alt="Your tag art" style={{ maxWidth: "80%", maxHeight: "80%", objectFit: "contain" }} /> : g.tagArt ? <span>Tag art: {g.tagArt.name}</span> : <span>No tag yet</span>}
+                    {cur ? <TagTile set={cur} size={mainSize([g])} shirtHex={shirtHex} /> : g.tagArt && (thumbUrls?.[g.tagArt.path] || /\.(png|jpe?g|webp|gif|svg)$/i.test(g.tagArt.path)) ? (() => {
+                      // drawn in the tag's ink (Light gray), not the art file's own black (Amanda, Dec 14, #50368)
+                      const src = thumbUrls?.[g.tagArt!.path] || `/api/files/open?p=${encodeURIComponent(g.tagArt!.path)}`, m = `url("${src}") center / contain no-repeat`;
+                      return <span role="img" aria-label="Your tag art" style={{ display: "block", width: "80%", height: "80%", background: colorHex(ink) || "#cfcfcf", WebkitMask: m, mask: m }} />;
+                    })() : g.tagArt ? <span>Tag art: {g.tagArt.name}</span> : <span>No tag yet</span>}
                   </div>
                   <div className="pr-main">
                     <div className="pr-top">
