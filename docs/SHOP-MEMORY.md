@@ -419,9 +419,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   What / When, their message, the questions they asked. A later note that only adds to it (a CC, a correction) folds
   inside it (#50389 into #50388). **Start the quote** opens Create order with all of it; Reply / Archive / Ignore and
   block as before. The reading is `lib/leadRead.ts`, kept on `site_requests.detail.read`.
-- **Weekly runs stay together (Nick, Dec 14 2026):** jobs that print as one run (the AMS run) that won't fit in what's
-  left of a day start the next morning together, never split across days. Dragging a weekly-run job by hand takes it
-  out of the run for good (`not_in_run` flag).
+- **A weekly run is just one job (Nick, Dec 14 2026: "it's just an easy way for us to group all the orders for All My
+  Sons together… it becomes a block that becomes a normal job like a continuation with the subjobs in it… we're
+  overthinking it"):** on the schedule the run's jobs go back to back as one block and carry into the next day like any
+  job's continuation; nothing special beyond that. Dragging a weekly-run job by hand takes it out of the run for good
+  (`not_in_run` flag).
 - **Emails:** the portal mirrors mailboxes (`mail_cache`); an email's activity id opens Create order at
   `/shop/email-order/<activity id>`.
 

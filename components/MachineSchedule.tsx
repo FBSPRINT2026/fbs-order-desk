@@ -260,7 +260,11 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
   };
   type Piece = { day: string; start: number; end: number; work: number; slow: number };
   // where a job would go if it were next on this machine (doesn't commit anything but a moved lunch)
-  const tryPlace = (c: Card, chainMin = 0) => {
+  // a run (jobs that print as one, back to back: the AMS weekly run) is one job with its jobs inside it (Dec 14, Nick: "it
+  // just becomes a block that becomes a normal job like a continuation with the subjobs in it"): its first job is judged
+  // for the end of the day by the whole run's length (`chainMin`), and the jobs after it carry straight on (`cont`), into
+  // the next day like any job's continuation, never each held back on its own
+  const tryPlace = (c: Card, chainMin = 0, cont = false) => {
     // work that hasn't started can't happen in the past: it starts from now at the earliest (the late crew, the
     // morning breakdown…), so everything after it slides forward, into tomorrow if today's shift is used up
     const notStarted = !c.slot || c.slot.status === "scheduled" || c.slot.status === "paused";
@@ -268,14 +272,6 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
     const asked = Math.max(planned, notStarted ? nowAbs : -Infinity);
     const fixedMe = fixedAt.get(c.key);
     let t = fixedMe ? norm(planned, true) : norm(Math.max(cursor, asked), cursor < asked && c.startMin != null && asked === planned);
-    // a run (jobs that print as one, back to back: the AMS weekly run) that won't all fit in what's left of the day but fits
-    // in a whole day starts the next morning together, never split across two days (Dec 14, Nick: "put them all back
-    // together in a grouped run", after a 9-hour job ahead of it left Memphis on Tuesday and Atlanta 3 on Wednesday)
-    if (chainMin > c.minutes && !fixedMe) {
-      const dd = Math.floor(t / 1440), m = t - dd * 1440, ws = wins(fromOrd(dd));
-      const left = ws.reduce((x, [a0, b0, r0]) => x + Math.max(0, b0 - Math.max(a0, m)) * r0, 0), whole = ws.reduce((x, [a0, b0, r0]) => x + (b0 - a0) * r0, 0);
-      if (left < chainMin - 0.5 && chainMin <= whole) t = norm((dd + 1) * 1440);
-    }
     const free = t;
     // lay it out from t; if another part of this job is on another machine then, start after that part is done
     const lay = (t0: number) => {
@@ -284,10 +280,10 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
     for (let g = 0; g < 400 && left > 0.01; g++) {
       let dd = Math.floor(t / 1440), m = t - dd * 1440, w = wins(fromOrd(dd)).find(([, y]) => m < y);
       // don't start a longer job in the last few minutes of a window: start it in the next one
-      if (g === 0 && w && w[1] - m < 10 && left / w[2] > w[1] - m) { t = norm(dd * 1440 + w[1]); dd = Math.floor(t / 1440); m = t - dd * 1440; w = wins(fromOrd(dd)).find(([, y]) => m < y); }
+      if (g === 0 && !cont && w && w[1] - m < 10 && left / w[2] > w[1] - m) { t = norm(dd * 1440 + w[1]); dd = Math.floor(t / 1440); m = t - dd * 1440; w = wins(fromOrd(dd)).find(([, y]) => m < y); }
       // nor a sliver at the end of the day: a job that won't finish today and would get under an hour in starts the next
       // morning; the crew goes home a little early instead of warming up the press for it (Nov 11, Nick)
-      if (g === 0) { const dl = wins(fromOrd(dd)).reduce((x, [a0, b0, r0]) => x + Math.max(0, b0 - Math.max(a0, m)) * r0, 0); if (dl < left - 0.5 && dl < DAY_TAIL) { t = norm((dd + 1) * 1440); dd = Math.floor(t / 1440); m = t - dd * 1440; w = wins(fromOrd(dd)).find(([, y]) => m < y); } }
+      if (g === 0 && !cont) { const dl = wins(fromOrd(dd)).reduce((x, [a0, b0, r0]) => x + Math.max(0, b0 - Math.max(a0, m)) * r0, 0), need = Math.max(left, chainMin); if (dl < need - 0.5 && dl < DAY_TAIL) { t = norm((dd + 1) * 1440); dd = Math.floor(t / 1440); m = t - dd * 1440; w = wins(fromOrd(dd)).find(([, y]) => m < y); } }
       // a slow stretch (operator out, 50%) takes twice the clock time for the same work
       const rate = w ? w[2] : 1;
       // never past the end of the window it's in (that would run into lunch, warm-up or downtime)
@@ -359,11 +355,12 @@ function flow(cs: Card[], mach: Machine, nowAbs = -Infinity, busy: Busy = new Ma
     // the head of a run: the jobs right after it that print with it, laid out as one block
     let chainMin = 0;
     const lastSeg = out[out.length - 1];
-    if (c.slot?.status === "scheduled" && c.startMin == null && !(lastSeg && sameRun(lastSeg.c, c) && lastSeg.c.slot?.status !== "done")) {
+    const cont = c.slot?.status === "scheduled" && c.startMin == null && !!lastSeg && sameRun(lastSeg.c, c) && lastSeg.c.slot?.status !== "done";
+    if (c.slot?.status === "scheduled" && c.startMin == null && !cont) {
       chainMin = c.minutes;
       for (let j = 1, prevC = c; j < pending.length; j++) { const o = pending[j]; if (o.slot?.status !== "scheduled" || o.startMin != null || !sameRun(prevC, o)) break; chainMin += o.minutes; prevC = o; }
     }
-    let pl = tryPlace(c, chainMin);
+    let pl = tryPlace(c, chainMin, cont);
     // the next job is waiting on its other part (the front's still on another press): don't leave this press idle,
     // run the next job that can start now instead (one booked for this day or earlier, not one with a set start time)
     if (pl.blocked && pl.t > pl.free + 5) {
