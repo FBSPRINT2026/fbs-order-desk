@@ -1131,3 +1131,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 7:22am · 1.3.1399 · Nick · Shop memory: Zelles to Karla Galeano are Subcontractors - COS (Nick, Dec 14)
 - Dec 14 7:22am · 1.3.1400 · Nick · Shop memory: DTF transfers from any supplier are Other Costs - COS (Nick, Dec 14)
 - Dec 14 7:38am · 1.3.1401 · Nick · Mail cache: folders take turns by last try, huge folders get a quick new-mail look each run and a full check in the slow lane, so one slow folder can't stop the rest (Nick's @SaneReceipts missed since Dec 11)
+- Dec 14 7:46am · 1.3.1402 · Nick · Shop memory: the Daily Transactions button posts everything itself, no posting task (Nick, Dec 14)

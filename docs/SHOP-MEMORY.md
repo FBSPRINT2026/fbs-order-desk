@@ -367,8 +367,12 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   (with its category, editable) or "need" (no history), Stax batches as kind "stax_batch" with payment_ids; posts
   nothing; messages Nick the list. Nick changes what's wrong and presses Approve all (status "approved"); then the
   approved rows get posted (status "posted") and his changes (changed_by_nick) become rules here. Approve all posts
-  them itself through Nick's QuickBooks Labs connector (Stax batches of 20 payments or fewer matched too; bigger ones
-  and other matches are left for Claude).
+  them itself through Nick's QuickBooks Labs connector. **One press posts everything** (Nick, Dec 14: "shouldn't it
+  just run when I click the approve button… why do we need a scheduled task?"): categories, card payments, matches to
+  records already in QuickBooks (paychecks, Payroll Center checks, transfers, the card side of the autopay; `match_txn_ids`
+  names the record) and deposit batches up to 20 payments, plus anything approved earlier that never posted. There is no
+  posting task. What it can't post (a batch over 20 payments, a match with a difference to write off) stays "approved,
+  not posted yet" with the reason on the row, and Claude finishes it.
   **A/R report to Amanda and Claudia, workdays 9:30 Central** (Nick, Dec 7: "send Amanda and Claudia the AR report
   every day after we sync"): the portal's own job (`lib/arReport.ts`, `/api/cron/ar-report`, pg_cron `ar-report-tick`,
   migration 371): QuickBooks A/R Aging Summary as of today, as a PDF attached to a short note ("Please see the attached A/R report as of this morning… Have a nice day"), laid out like QuickBooks' own (`arPdf`; QuickBooks' connection gives only numbers, never its report PDFs), from nicholas@. Recipients/sender/off
