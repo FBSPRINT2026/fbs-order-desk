@@ -479,6 +479,15 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - **Before sending a proof, check it against the customer's mockup picture, not just the PO** (Amanda, Dec 14): the
   #50308 proof went out with the sleeve sideways at the shoulder; she caught it a minute later.
 
+- **Brand garments we don't carry (Amanda, Dec 14, #50336 Rhone):** pull the brand's own **flat product shot** (not
+  the on-model photos) for each color from their site and put it on each order line with Mockup Creator → Upload a
+  photo, then Update order only. Rhone's flats are on cdn.shopify.com (names end _a / _p / _008; Chrome on the portal can
+  fetch them straight into the upload). Rhone is the brand (not "Roan").
+- **Moving garments to their own group carries their print (Amanda, Dec 14, #50057):** the pants took the Pocket
+  (Maidenhead) print with them; the tops kept the Left Chest. A garment moved to heat press (the L123 all-weather
+  jacket) gets the same logo with method heat press (dtf) in its own group. Splitting can change the total (a print
+  charged on garments it was never on comes off); say so.
+
 ## 9. Open items (as of Dec 4 2026)
 
 - Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)
