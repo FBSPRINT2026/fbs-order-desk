@@ -972,7 +972,12 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   // every machine's work laid out on its hours, split into per-day pieces
   // Live clock off: jobs keep their planned times; nothing not started is pushed up to "now"
   const liveNow = s?.liveClock ? ord(now.day) * 1440 + now.min : (ord(now.day) - 60) * 1440; // off: a finite floor far back (a date math on -Infinity crashed the page)
-  const segs = useMemo(() => (s ? layoutAll(cards, liveNow) : { by: new Map<string, Seg[]>(), ofCard: new Map<string, Seg[]>(), lunch: new Map<string, number>() }), [cards, s, liveNow]);
+  // a booking on a day that's gone that never started is Missed (`missed` below): it waits in Ready to schedule and isn't
+  // laid out on the calendar, so it never shows in both places (Dec 14, Nick: #50345, booked Fri Dec 11, "is scheduled and
+  // also showing on the to be scheduled list")
+  const isMissedSlot = (c: Card) => !!c.slot && c.day < today && c.slot.status === "scheduled" && !c.slot.started_at && !c.slot.hold_id;
+  const calCards = useMemo(() => cards.filter((c) => !isMissedSlot(c)), [cards, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const segs = useMemo(() => (s ? layoutAll(calCards, liveNow) : { by: new Map<string, Seg[]>(), ofCard: new Map<string, Seg[]>(), lunch: new Map<string, number>() }), [calCards, s, liveNow]);
   // the open job card follows the schedule as it reloads (a run time set on it, a status changed): it stays open with the
   // new numbers (Nov 13, Nick: setting 1h 30m "just clicks off and goes… doesn't stay in the screen")
   useEffect(() => { setOpen((o) => { if (!o) return o; const f = segs.ofCard.get(o.key)?.[0]?.c; return f && f !== o ? f : o; }); }, [segs]);
@@ -1065,7 +1070,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
   // sat on EMB 6 last Thursday, not started, and searching Perkins found nothing)
   const missed = useMemo(() => {
     const m = new Map<string, Slot>();
-    for (const c of cards) if (c.slot && c.day < today && c.slot.status === "scheduled" && !c.slot.started_at && !c.slot.hold_id) m.set(c.job.key + ":" + c.need.type, c.slot);
+    for (const c of cards) if (isMissedSlot(c)) m.set(c.job.key + ":" + c.need.type, c.slot!);
     return m;
   }, [cards, today]);
   /**
@@ -2284,7 +2289,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
       const minutes = estimate(s, need, mach).minutes;
       const base = drag.card?.slot || ({ id: "pv", order_id: null, archived_order_id: null, status: "scheduled", position: 0 } as unknown as Slot);
       const moved: Card = { ...(drag.card || ({ key: "pv:" + job.key + need.type, job, need, fromPv: false } as Card)), machine: mach, day: pv.d, minutes, startMin: null, slot: { ...base, machine: mach.id, day: pv.d, position: idx, start_min: null, minutes } };
-      const hypo = cards.filter((c) => c.key !== drag.card?.key).map((c) => (pos.has(c.key) && c.slot ? { ...c, startMin: null, slot: { ...c.slot, position: pos.get(c.key)!, start_min: null } } : c));
+      const hypo = calCards.filter((c) => c.key !== drag.card?.key).map((c) => (pos.has(c.key) && c.slot ? { ...c, startMin: null, slot: { ...c.slot, position: pos.get(c.key)!, start_min: null } } : c));
       hypo.push(moved);
       v = layoutAll(hypo, liveNow);
     }
