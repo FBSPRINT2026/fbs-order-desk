@@ -349,6 +349,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   straight to the QuickBooks invoice (Nick, Dec 9: Angie Keen $340.44 #40473, Robert Quesada $404.90 #50046).
   **A Zelle to Jose Moreno** with no note is a check advance against Friday's paycheck → Repayment:Check Advance (140),
   payee Jose R. Moreno (Nick, Dec 9: $2,326.50).
+  **A payday Zelle to a W-2 employee is their paycheck** (Nick, Dec 14: Johana Rodriguez $574.28, "that's her check"):
+  look up their QuickBooks Payroll payslip (qbo_payroll_get_payslips) and match the Zelle to it. When the Zelle doesn't
+  equal the net (Johana got her $574.28 gross, net $530.36), match to the paycheck and write off the difference to
+  Subcontractors - COS (36) (Nick: "when I make a mistake like that I write off the difference to subcontractors cost
+  of goods sold").
   **Stax deposits mix ACH and card, customers and days** (Dec 7 $25,187.39 = Dear Heart's 15 ACH of Dec 2 + ILLUSIVE 3
   ACH + Purple Stitch; $6,560.75 = Cowboy Cool + Tiger Blue cards of Dec 4). The **BofA card autopay** shows on both
   feeds (card +, checking −, a day or two apart): record it once as a card payment, match the other side.
