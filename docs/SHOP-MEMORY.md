@@ -354,6 +354,8 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   equal the net (Johana got her $574.28 gross, net $530.36), match to the paycheck and write off the difference to
   Subcontractors - COS (36) (Nick: "when I make a mistake like that I write off the difference to subcontractors cost
   of goods sold").
+  **A Zelle to Karla Galeano** is subcontractor pay → Subcontractors - COS (36) (Nick, Dec 14: $128.80 on payday; she's
+  not on the employee list and has no vendor record in QuickBooks).
   **Stax deposits mix ACH and card, customers and days** (Dec 7 $25,187.39 = Dear Heart's 15 ACH of Dec 2 + ILLUSIVE 3
   ACH + Purple Stitch; $6,560.75 = Cowboy Cool + Tiger Blue cards of Dec 4). The **BofA card autopay** shows on both
   feeds (card +, checking −, a day or two apart): record it once as a card payment, match the other side.
