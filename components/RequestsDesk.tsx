@@ -7,7 +7,8 @@ import Link from "next/link";
 import { requestNotAnOrder, requestsDesk, simpleOrderActivity, type DeskRequest } from "@/app/shop/actions";
 import CreateOrderTool from "@/components/tools/CreateOrderTool";
 import OrderHelper from "@/components/tools/OrderHelper";
-import { ignoreLead, leadInfo } from "@/app/shop/lead-actions";
+import { ignoreLead, leadInfo, startLeadQuote } from "@/app/shop/lead-actions";
+import LeadCard from "@/components/LeadCard";
 import { PARTIAL, type PartKind } from "@/components/tools/PartialOrder";
 import type { OrderStart } from "@/components/OrderStartPick";
 import { FileTray, type MailFile } from "@/components/MailFolders";
@@ -48,7 +49,9 @@ export default function RequestsDesk({ q, onChanged, onMessage, only, pick, only
   const load = async () => { const r = await requestsDesk(); if (r.ok) { rqMem = r.list; setList(r.list); } else setErr(r.error); };
   useEffect(() => { void load(); }, []);
   const w = q.trim().toLowerCase().replace(/^#/, "");
-  const shown = useMemo(() => (list || []).filter((r) => !onlyIds || onlyIds.has(r.id)).filter((r) => !w || [String(r.number), r.name, r.customer, r.contact, r.po, r.about].some((x) => x.toLowerCase().includes(w))), [list, w, onlyIds]);
+  // a note that only adds to an earlier request shows inside that one, not as a lead of its own
+  const folded = useMemo(() => { const ids = new Set((list || []).map((r) => r.id)); return new Set((list || []).filter((r) => r.foldInto && ids.has(r.foldInto)).map((r) => r.id)); }, [list]);
+  const shown = useMemo(() => (list || []).filter((r) => !folded.has(r.id)).filter((r) => !onlyIds || onlyIds.has(r.id)).filter((r) => !w || [String(r.number), r.name, r.customer, r.contact, r.po, r.about].some((x) => x.toLowerCase().includes(w))), [list, w, onlyIds]);
   // sorted by a click on a column's name (Nov 2, Nick: "click by customer… by due date… it should sort the list"); by
   // customer (the start) they're grouped A to Z with our rainbow line between customers, newest first inside each
   type SortK = "customer" | "number" | "due" | "files" | "sent";
@@ -72,7 +75,7 @@ export default function RequestsDesk({ q, onChanged, onMessage, only, pick, only
   const open = (id: string) => { setOpenId(id); setMsg(""); setErr(""); setTimeout(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 40); };
   const createOrder = async (r: DeskRequest, st?: OrderStart) => {
     setBusy("Bringing in what they sent…"); setErr("");
-    const x = await simpleOrderActivity(r.id);
+    const x = r.web && !r.simple ? await startLeadQuote(r.id) : await simpleOrderActivity(r.id);
     setBusy("");
     if (!x.ok) { setErr(x.error); return; }
     setBegin(st); setAct(x.activityId); setActText(x.text);
@@ -105,7 +108,11 @@ export default function RequestsDesk({ q, onChanged, onMessage, only, pick, only
     <div className="rqd">
       {err && <div className="banner">{err}</div>}
       {msg && <div className="banner" role="status" style={{ background: "var(--accent-soft)", color: "var(--ink)" }}>{msg}</div>}
-      {job && <div ref={panel} className="panel cu-job rqd-job">
+      {job && job.web && job.lead && <div ref={panel}><LeadCard r={job} ups={(list || []).filter((x) => x.foldInto === job.id)} sent={sent(job.sentAt)} busy={busy} lead={lead?.id === job.id ? lead : null}
+        onClose={only ? undefined : () => setOpenId(null)} onStart={() => void createOrder(job)}
+        onReply={only ? undefined : onMessage ? () => onMessage(job.id) : undefined}
+        onArchive={() => ignore(job, false)} onBlock={() => ignore(job, true)} /></div>}
+      {job && !(job.web && job.lead) && <div ref={panel} className="panel cu-job rqd-job">
         <div className="panel-h">
           <h2>{job.customer} · request #{job.number}</h2>
           <span className="cu-upl">Sent from their portal {sent(job.sentAt)}</span>

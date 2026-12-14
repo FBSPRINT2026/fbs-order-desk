@@ -2,6 +2,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewer } from "@/lib/supabase/server";
 import { domainOf, junkReason, phoneKey } from "@/lib/siteJunk";
+import { foldTarget, leadsFor, type Lead } from "@/lib/leadServer";
 
 /**
  * Leads → Website submissions: Ignore, or Ignore and block (Nov 6, Nick). Blocking keeps the sender's email, their
@@ -59,7 +60,63 @@ export async function ignoreLead(orderId: string, block: boolean): Promise<{ ok:
         if (!e2) blocked.push(r.value);
       }
     }
+    // a note that only added to this request goes with it
+    const { ups } = await followUpsOf(admin, orderId).catch(() => ({ ups: [] as Lead[] }));
+    for (const u of ups) await admin.from("orders").update({ discarded_at: new Date().toISOString() }).eq("id", u.orderId).eq("status", "request");
     await admin.from("order_events").insert({ order_id: orderId, kind: "request_put_away", detail: block ? `Ignored and blocked in Leads${blocked.length ? ` (${blocked.join(", ")})` : ""}` : "Archived in Leads", actor: v.email });
     return { ok: true, blocked };
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Something went wrong." }; }
+}
+
+/** the open website requests that only add to this one (a CC, a correction): shown inside it, put away with it */
+async function followUpsOf(admin: ReturnType<typeof createAdminClient>, orderId: string) {
+  const { data: me } = await admin.from("orders").select("customer_id").eq("id", orderId).maybeSingle();
+  if (!me?.customer_id) return { lead: null, ups: [] as Lead[] };
+  const { data: os } = await admin.from("orders").select("id").eq("customer_id", me.customer_id).eq("source", "website").eq("status", "request").is("discarded_at", null);
+  const ids = [...new Set([orderId, ...((os || []) as { id: string }[]).map((o) => o.id)])];
+  const all = await leadsFor(admin, ids, { maxReads: 4 });
+  const lead = all.find((l) => l.orderId === orderId) || null;
+  return { lead, ups: lead ? all.filter((l) => foldTarget(l, all)?.orderId === orderId) : [] };
+}
+
+/**
+ * Start the quote (Leads, Dec 14 2026, Nick): the request becomes a simple order (what they wrote, a later note folded
+ * in, the pieces, garment, kind of work, date and delivery the reading found, their files) and opens in the one Create
+ * order tool, which fills the order in from it like any request. A note that only added to it is put away with it.
+ */
+export async function startLeadQuote(orderId: string): Promise<{ ok: true; activityId: string; text: string } | { ok: false; error: string }> {
+  try {
+    const v = await staff();
+    const admin = createAdminClient();
+    const { lead, ups } = await followUpsOf(admin, orderId);
+    if (!lead) return { ok: false, error: "Not a website request." };
+    const f = lead.form, rd = lead.read;
+    const { data: o } = await admin.from("orders").select("number, simple_order, due_date, delivery_method").eq("id", orderId).maybeSingle();
+    const { data: ms } = await admin.from("messages").select("attachments").in("order_id", [orderId, ...ups.map((u) => u.orderId)]).eq("author_type", "customer");
+    const files = ((ms || []) as { attachments: { path?: string; name?: string }[] | null }[]).flatMap((m) => m.attachments || []).filter((a) => a?.path).map((a) => ({ path: String(a.path), name: String(a.name || String(a.path).split("/").pop()), kind: "" }));
+    const svc = `${rd?.service || ""} ${f.needs.join(" ")}`.toLowerCase();
+    const kinds = [/screen/.test(svc) && "screen", /embroider/.test(svc) && "embroidery", /(transfer|dtf|heat)/.test(svc) && "transfer"].filter(Boolean) as string[];
+    const about = [
+      f.message,
+      ...ups.map((u) => `Later note from them (#${u.number}): ${u.form.message}`),
+      rd?.cc.length ? `Also copy on replies: ${rd.cc.join(", ")}` : "",
+      rd?.timing ? `Timing: ${rd.timing}` : "", rd?.sample ? `Sample: ${rd.sample}` : "", rd?.blanks === "theirs" ? "They supply the blank garments." : "",
+    ].filter(Boolean).join("\n\n");
+    const qty = parseInt(String(rd?.qty || f.qty).replace(/[^\d]/g, ""), 10);
+    if (!o?.simple_order) {
+      const patch: Record<string, unknown> = {
+        simple_order: { from: "website", about, qty: Number.isFinite(qty) && qty > 0 ? qty : null, garments: rd?.garment || f.garment, method: kinds.length > 1 ? "mixed" : kinds[0] || "", files, by: f.email },
+      };
+      if (!o?.due_date && (rd?.needBy || f.by)) patch.due_date = rd?.needBy || f.by;
+      if (rd?.delivery && (!o?.delivery_method || o.delivery_method === "pickup")) patch.delivery_method = rd.delivery;
+      const { error } = await admin.from("orders").update(patch).eq("id", orderId);
+      if (error) return { ok: false, error: error.message };
+    }
+    for (const u of ups) {
+      await admin.from("orders").update({ discarded_at: new Date().toISOString() }).eq("id", u.orderId).eq("status", "request");
+      await admin.from("order_events").insert({ order_id: u.orderId, kind: "request_put_away", detail: `Folded into #${lead.number}: it only added to that request`, actor: v.email });
+    }
+    const { simpleOrderSource } = await import("@/lib/simpleOrderSource");
+    return await simpleOrderSource(admin, orderId, v.email || "");
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Something went wrong." }; }
 }

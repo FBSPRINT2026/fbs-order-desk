@@ -1,5 +1,6 @@
 "use server";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { newGroup } from "@/lib/pricing";
 
@@ -97,7 +98,10 @@ export async function sendSiteRequest(r: SiteReq) {
     const files = (r.files || []).filter((f) => f.path.startsWith("site-requests/")).slice(0, 10);
     await admin.from("messages").insert({ order_id: o.id, author_type: "customer", author_email: email, author_name: name, body: notes, attachments: files });
     await admin.from("order_events").insert({ order_id: o.id, kind: "request_submitted", detail: `From the website${files.length ? ` · ${files.length} file${files.length === 1 ? "" : "s"}` : ""}`, actor: email });
-    await admin.from("site_requests").insert({ email, ip, order_id: o.id, customer_id: c.id, detail: { name, company, needs, intent: account ? "account" : "quote", kind, monthly, junk: junk || null, checked: true } });
+    await admin.from("site_requests").insert({ email, ip, order_id: o.id, customer_id: c.id, detail: { name, company, needs, intent: account ? "account" : "quote", kind, monthly, junk: junk || null, checked: true,
+      // every box as they filled it in, for Leads (lib/leadRead.ts); read once it's in, after they've been answered
+      form: { name, company, email, phone, kind, site, monthly, needs, qty: t(r.qty, 40), garment, by: by || "", message: details, account, isNew } } });
+    if (!junk) after(async () => { const { leadsFor } = await import("@/lib/leadServer"); await leadsFor(admin, [o.id], { maxReads: 1 }).catch(() => null); });
     if (junk) { await admin.from("order_events").insert({ order_id: o.id, kind: "note", detail: `Looks like junk: ${junk}`, actor: "system" }); return { ok: true as const, number: Number(num) || 0 }; }
     const { data: s } = await admin.from("settings").select("data").eq("id", 1).maybeSingle();
     const { mergeSettings } = await import("@/lib/pricing");
