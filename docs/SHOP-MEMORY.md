@@ -539,6 +539,12 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   prices for a few seconds while the program loads ("$5.00 each", "$685"); wait, it settles, and the saved total stays.
   If this chat is linked to Amanda's laptop, the portal isn't signed in there: use AM-AI-PC's Chrome (Browser 1).
 
+- **A job missing from Ready To Schedule** (Amanda, Dec 14, #40492 HP Seniors: approved, goods counted, not in the
+  queue): its status was the retired "blanks" (shown everywhere as Approved), and the queue only takes approved and
+  production. The schedule now reads a retired status as the one it became (`statusKey`), and the 4 orders left on
+  "blanks" (#40492, #50154, #50215, #50272) were set to approved. If a job is missing again, check its stored status
+  first (`art` still waits for art and stays out on purpose).
+
 - **A reorder of a past job** (Amanda, Dec 14, #50383 Barsella hats via Cedar, from #40408): read the request's mockup
   PDF first (it named the martini front + BARSELLA left side panel, red thread, 96 Natural/Cardinal), then copy the past
   job's prints with their stitch files (digitized: no digitizing fee again; drop thread changes for colorways no longer on

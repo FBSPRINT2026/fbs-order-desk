@@ -1126,3 +1126,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 3:38am · 1.3.1394 · Amanda · Memory: proof from an old mockup via the Helper (Amanda, Dec 14, #40492)
 - Dec 14 3:41am · 1.3.1395 · Amanda · Memory: stock inks over PMS; our-error reprints are no charge (Amanda, Dec 14)
 - Dec 14 3:44am · 1.3.1396 · Amanda · Memory: entering a reorder from a past job (Amanda, Dec 14, #50383)
+- Dec 14 4:00am · 1.3.1397 · Amanda · Schedule: retired 'blanks' status reads as approved, so those jobs show in Ready To Schedule (#40492)
