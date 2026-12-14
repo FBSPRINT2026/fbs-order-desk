@@ -72,6 +72,9 @@ async function cacheIn(admin: SupabaseClient, acct: MailAccount, c: ImapFlow, fo
         // quick search by number, and the full 45-day check (which also finds what left the folder) on a run with time
         // for it. Any folder, any mailbox: a search too slow for the run never stops new mail being kept.
         const huge = Number((mb as { exists?: number } | null)?.exists || 0) > 20000;
+        // written now, not only at the end: a huge folder that never finishes a run still gets the slow lane's full check
+        // (Dec 14: INBOX/Archive kept failing before its first save, so it was never marked huge and never handed over)
+        if (huge) await admin.from("mail_cache_state").upsert({ account_id: acct.id, folder: f.path, huge: true }, { onConflict: "account_id,folder" });
         const top = cached.size ? Math.max(...cached) : 0;
         const quick = !full && huge && top > 0 && deadline - Date.now() < 25000;
         // a search that fails (the connection dropped) is NOT an empty folder: skip the folder this time, never mark its
