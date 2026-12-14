@@ -539,6 +539,12 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   prices for a few seconds while the program loads ("$5.00 each", "$685"); wait, it settles, and the saved total stays.
   If this chat is linked to Amanda's laptop, the portal isn't signed in there: use AM-AI-PC's Chrome (Browser 1).
 
+- **A reorder of a past job** (Amanda, Dec 14, #50383 Barsella hats via Cedar, from #40408): read the request's mockup
+  PDF first (it named the martini front + BARSELLA left side panel, red thread, 96 Natural/Cardinal), then copy the past
+  job's prints with their stitch files (digitized: no digitizing fee again; drop thread changes for colorways no longer on
+  the order), keep its price per piece ($6.75 a hat, both spots, customer's goods), Order type Reorder, and leave it a
+  Quote for Amanda to check and send. Peter's portal estimate ($496) came from the list, not our past price.
+
 - **A proof from an old mockup** (Amanda, Dec 14, #40492 HP Seniors: "take the artwork off of it… front left chest and a
   full back"): Mockup Creator → Helper → upload the old mockup PDF ("Remove art from a t-shirt"), pick a page; it finds
   every print on the drawn shirts with its spot and size (3" Left Chest, 12" Full Back, read right) and guesses PMS inks.
