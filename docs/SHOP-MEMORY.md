@@ -496,6 +496,13 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   fronts), text by Add text, the garment's photo from the maker (Otto: s3-us-west-2.amazonaws.com/ottocap/media/products/
   otto/<style>/<style>-<color code>-F.jpg / -B.jpg; White is 016).
 
+- **An art file can be an instruction sheet (Amanda, Dec 14, #50368 Victor Vale):** "SCHWAB_sleeve-sigil.ai" was a red
+  "Sigil on Sleeve Dimensions: 1.5\"" label and ruler with the V-and-crown sigil under it; only the sigil prints, at the
+  size the sheet names. Cut the art out (dark pixels below the red ruler) and use it; never put the instructions on the
+  shirt. Ink colors drawn in the art (black on a dark shirt) aren't the inks: with no PMS given, stock inks (White, Red).
+- **Cart orders keep coming all afternoon (Amanda, Dec 14):** "put in the cart orders" means every Cedar cart waiting
+  when it's done, so check again for new ones (`order_lane = 'Cart'`, status request) before saying they're all in.
+
 ## 9. Open items (as of Dec 4 2026)
 
 - Arcis: #50237 pick/pack/ship — does Jake get commission on it? (left out; Nick's call)
