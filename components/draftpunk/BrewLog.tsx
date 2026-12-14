@@ -10,6 +10,7 @@ import type { Equipment, Recipe, Weather } from "@/lib/draftpunk/types";
 import { useToast } from "./Shell";
 import { F, Num, Win } from "./ui";
 import TiltPanel from "./TiltPanel";
+import FinishDay from "./FinishDay";
 import Autopilot from "./Autopilot";
 import type { Alarm, AutoState } from "@/lib/draftpunk/autopilot";
 import { saveVersion, type Version } from "@/lib/draftpunk/recipeStore";
@@ -55,6 +56,7 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
   const [made, setMade] = useState(false);
   const [r, setR] = useState<Recipe | null>(null);
   const [m, setM] = useState<Measured>({});
+  const [finishing, setFinishing] = useState(false);
   const [t, setT] = useState<Tasting>({});
   const [dirty, setDirty] = useState(false);
   const [dayNote, setDayNote] = useState("");
@@ -227,7 +229,8 @@ export default function BrewLog({ id, userId }: { id: string; userId: string }) 
   const finishCard = (
     <section className="dp-card dp-bl-finish">
       <div><b>Done brewing?</b><span className="dp-dim"> {[m.og ? `OG ${sgFmt(m.og)}` : "", m.intoFermGal ? `${m.intoFermGal} gal in the fermenter` : ""].filter(Boolean).join(" · ") || "Type the OG and volume on the chill step first"}</span></div>
-      <button type="button" className="dp-btn dp-go" onClick={async () => { await markDay({ finishedAt: new Date().toISOString() }, "Finished brew day"); window.scrollTo({ top: 0 }); toast("Brew day locked in"); }}>Finish brew day</button>
+      {!finishing && <button type="button" className="dp-btn dp-go" onClick={() => setFinishing(true)}>Finish brew day</button>}
+      {finishing && <FinishDay brewId={id} userId={userId} r={r} chamberId={m.chamberId} onDone={(p) => { setFinishing(false); setM((x) => ({ ...x, chamberId: p.chamberId, autopilot: p.autopilot, day: { ...(x.day || {}), finishedAt: p.finishedAt } })); window.scrollTo({ top: 0 }); toast(p.autopilot?.on ? "Brew day locked in · fermentation schedule started" : "Brew day locked in"); }} />}
     </section>
   );
 

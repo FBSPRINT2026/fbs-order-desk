@@ -1451,3 +1451,14 @@
 .dp-bb-ring .dp-bb-st { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .dp-bb-ring .dp-bb-go { background: #fff; color: var(--dp-red); }
 @keyframes dp-bb-pulse { from { filter: brightness(1); } to { filter: brightness(1.25); } }
+/* finishing the brew day: the chamber, the schedule, one OK (Nick, Dec 13 2026) */
+.dp-fin { flex: 1 1 100%; display: grid; gap: 12px; min-width: 0; }
+.dp-fin-f { display: grid; gap: 4px; max-width: 360px; }
+.dp-fin-f > span, .dp-fin-k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--dp-mute); }
+.dp-fin-s { display: grid; gap: 6px; }
+.dp-fin-r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--dp-line, rgba(0,0,0,.08)); }
+.dp-fin-r > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dp-fin-r input { width: 64px; }
+.dp-fin-c { display: flex; gap: 8px; align-items: flex-start; }
+.dp-fin-c input { margin-top: 3px; flex: none; }
+@media (max-width: 520px) { .dp-fin-r { grid-template-columns: minmax(0, 1fr) auto; } .dp-fin-r > b { grid-column: 1 / -1; } }
