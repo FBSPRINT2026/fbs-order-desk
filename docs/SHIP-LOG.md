@@ -1133,3 +1133,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 7:38am · 1.3.1401 · Nick · Mail cache: folders take turns by last try, huge folders get a quick new-mail look each run and a full check in the slow lane, so one slow folder can't stop the rest (Nick's @SaneReceipts missed since Dec 11)
 - Dec 14 7:46am · 1.3.1402 · Nick · Shop memory: the Daily Transactions button posts everything itself, no posting task (Nick, Dec 14)
 - Dec 14 8:04am · 1.3.1403 · Nick · Mail cache: a huge folder is marked as huge when it's opened, so one that never finishes a run still gets the slow lane's full check (Nick's INBOX/Archive)
+- Dec 14 9:50am · 1.3.1404 · Amanda · Memory: clearing filed Job Center messages since Job Center D (Amanda, Dec 14)

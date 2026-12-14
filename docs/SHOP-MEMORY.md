@@ -552,6 +552,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   prices for a few seconds while the program loads ("$5.00 each", "$685"); wait, it settles, and the saved total stays.
   If this chat is linked to Amanda's laptop, the portal isn't signed in there: use AM-AI-PC's Chrome (Browser 1).
 
+- **Clearing "Filed, nothing to do"** (Amanda, Dec 14 again): since Job Center D a message opens the job panel, which has
+  no Archive button. Read the filed list off the page (order # and whether it's the goods conversation), archive exactly
+  those keys in `chat_archive` (`o:<order id>:` or `o:<order id>:goods`, archived_at now, archived_by her email: what the
+  old Archive button wrote), reload and check the group is gone and To do is unchanged. Never "Mark declined".
+
 - **A job missing from Ready To Schedule** (Amanda, Dec 14, #40492 HP Seniors: approved, goods counted, not in the
   queue): its status was the retired "blanks" (shown everywhere as Approved), and the queue only takes approved and
   production. The schedule now reads a retired status as the one it became (`statusKey`), and the 4 orders left on
