@@ -63,12 +63,13 @@ const LOC_PHRASES: { w: string[]; loc: string }[] = [
   { w: ["upper", "back"], loc: "Upper Back (Yoke)" }, { w: ["yoke"], loc: "Upper Back (Yoke)" },
   { w: ["left", "arm"], loc: "Left Sleeve" }, { w: ["right", "arm"], loc: "Right Sleeve" },
   { w: ["left", "upper", "arm"], loc: "Left Upper Arm" }, { w: ["right", "upper", "arm"], loc: "Right Upper Arm" },
+  { w: ["left", "down", "sleeve"], loc: "Left Down Sleeve" }, { w: ["right", "down", "sleeve"], loc: "Right Down Sleeve" },
   { w: ["left", "cuff"], loc: "Left Cuff" }, { w: ["right", "cuff"], loc: "Right Cuff" },
   { w: ["left", "side"], loc: "Left Side" }, { w: ["right", "side"], loc: "Right Side" },
 ].flatMap((p) => (p.w.length > 1 ? [p, { w: [p.w.join("")], loc: p.loc }] : [p])) // "RightChest" run together
   .sort((a, b) => b.w.length - a.w.length);
 /** two names for the same spot compare the same (Left Arm = Left Sleeve = Left Upper Arm) */
-const locKey = (l: string) => l.toLowerCase().replace(/\(.*?\)/g, "").replace(/upper arm|arm/g, "sleeve").replace(/upper back|yoke/g, "upper back").replace(/\s+/g, " ").trim();
+const locKey = (l: string) => l.toLowerCase().replace(/\(.*?\)/g, "").replace(/down sleeve/g, "sleeve").replace(/upper arm|arm/g, "sleeve").replace(/upper back|yoke/g, "upper back").replace(/\s+/g, " ").trim();
 
 const SIZE_WORDS: Record<string, string> = {
   xs: "XS", xsmall: "XS", small: "S", sm: "S", s: "S", medium: "M", med: "M", md: "M", m: "M", large: "L", lg: "L", l: "L",

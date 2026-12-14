@@ -2894,7 +2894,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           x.translate(ox + (nm.tx + nm.z * (p.x + p.w / 2)) * k, oy + (nm.ty + nm.z * (p.y + p.h / 2)) * k);
           if (p.rot) x.rotate((p.rot * Math.PI) / 180);
           const kz = k * nm.z;
-          if (p.clip) { x.beginPath(); x.rect(p.clip === "left" ? (-p.w / 2) * kz : 0, (-p.h / 2) * kz, (p.w / 2) * kz, p.h * kz); x.clip(); }
+          if (p.clip && !p.whole) { x.beginPath(); x.rect(p.clip === "left" ? (-p.w / 2) * kz : 0, (-p.h / 2) * kz, (p.w / 2) * kz, p.h * kz); x.clip(); }
           x.drawImage(art, (-p.w / 2) * kz, (-p.h / 2) * kz, p.w * kz, p.h * kz);
           x.restore();
         }
@@ -5533,7 +5533,7 @@ function Stage({ src, label, items, grid, mask, cx, corner, overlay, norm, onMov
   /** drawn over the photo (the measured view) */ overlay?: ReactNode;
   /** zoom and shift that make this photo's shirt fill the frame like the reference tee (normOf) */ norm?: { z: number; tx: number; ty: number };
   src: string; label: string; /** the shirt's center on this photo, so the label sits under the shirt */ cx?: number; corner?: ReactNode; onEnd?: (id: string) => void; grid?: boolean; /** shirt-shaped mask: art never shows past the edge of the shirt */ mask?: string;
-  items: { id: string; p: { x: number; y: number; w: number; h: number; rot: number; clip?: "" | "left" | "right"; area: { x: number; y: number; w: number; h: number } }; url: string; /** can't be dragged or sized (a visual-only reorder until "Adjust") */ locked?: boolean; /** a custom spot: its label; its box is dragged and sized on the photo */ custom?: string }[];
+  items: { id: string; p: { x: number; y: number; w: number; h: number; rot: number; clip?: "" | "left" | "right"; whole?: boolean; area: { x: number; y: number; w: number; h: number } }; url: string; /** can't be dragged or sized (a visual-only reorder until "Adjust") */ locked?: boolean; /** a custom spot: its label; its box is dragged and sized on the photo */ custom?: string }[];
   onMove: (id: string, dx: number, dy: number) => void;
   onResize: (id: string, newW: number) => void;
   onPick: (id: string, relX: number, relY: number, clientX: number, clientY: number) => void;
@@ -5640,7 +5640,7 @@ function Stage({ src, label, items, grid, mask, cx, corner, overlay, norm, onMov
         {/* the art itself, cut to the shirt outline */}
         <div className="mk-artlayer" style={mask ? { maskImage: `url(${mask})`, WebkitMaskImage: `url(${mask})` } : undefined}>
           {items.map((it) => it.url ? (
-            <div key={"v" + it.id} className="mk-artv" style={{ left: `${it.p.x * s}%`, top: `${it.p.y * sy}%`, width: `${it.p.w * s}%`, height: `${it.p.h * sy}%`, transform: it.p.rot ? `rotate(${it.p.rot}deg)` : undefined, clipPath: it.p.clip === "left" ? "inset(0 50% 0 0)" : it.p.clip === "right" ? "inset(0 0 0 50%)" : undefined }}>
+            <div key={"v" + it.id} className="mk-artv" style={{ left: `${it.p.x * s}%`, top: `${it.p.y * sy}%`, width: `${it.p.w * s}%`, height: `${it.p.h * sy}%`, transform: it.p.rot ? `rotate(${it.p.rot}deg)` : undefined, clipPath: it.p.whole ? undefined : it.p.clip === "left" ? "inset(0 50% 0 0)" : it.p.clip === "right" ? "inset(0 0 0 50%)" : undefined }}>
               <img src={it.url} alt="" draggable={false} />
             </div>
           ) : null)}
@@ -5649,7 +5649,7 @@ function Stage({ src, label, items, grid, mask, cx, corner, overlay, norm, onMov
         {/* invisible handles on top for dragging, resizing and double-click */}
         {items.map((it) => (
           <div key={it.id} className={"mk-art mk-hit" + (sel === it.id ? " sel" : "") + (it.url ? "" : " mk-missing")}
-            style={{ left: `${it.p.x * s}%`, top: `${it.p.y * sy}%`, width: `${it.p.w * s}%`, height: `${it.p.h * sy}%`, transform: it.p.rot ? `rotate(${it.p.rot}deg)` : undefined, clipPath: it.p.clip === "left" ? "inset(0 50% 0 0)" : it.p.clip === "right" ? "inset(0 0 0 50%)" : undefined }}
+            style={{ left: `${it.p.x * s}%`, top: `${it.p.y * sy}%`, width: `${it.p.w * s}%`, height: `${it.p.h * sy}%`, transform: it.p.rot ? `rotate(${it.p.rot}deg)` : undefined, clipPath: it.p.whole ? undefined : it.p.clip === "left" ? "inset(0 50% 0 0)" : it.p.clip === "right" ? "inset(0 0 0 50%)" : undefined }}
             onPointerEnter={() => {
               if (!it.url || tipWasSeen() || tip) return;
               setTip(it.id);
@@ -5728,7 +5728,7 @@ function CloseUp({ size, title, hex, url, wIn, hIn, maxW, maxH, fold, arm, topAl
   /** pick the shirt's color off the photo (Oct 24, Nick: "an eyedropper to select the color in the shirt") */ onEyedrop?: () => void; picked?: boolean; onResetHex?: () => void;
   /** choose the background color outright, when there's no garment photo to pick it off (a logo mockup) */ onColor?: (hex: string) => void;
   size: number; topAlign?: boolean; title: string; hex: string; url: string; wIn: number; hIn: number; maxW: number; maxH: number; fold: boolean; offIn: { x: number; y: number };
-  /** a long sleeve's spot: "upper" (the shoulder seam above, the art centered) or "cuff" (the cuff hemline below) */ arm?: "upper" | "cuff";
+  /** a long sleeve's spot: "upper" (the shoulder seam above, the art centered) or "cuff" (the cuff hemline below) */ arm?: "upper" | "cuff" | "length";
   colors: { hex: string; name: string }[];
   onMove: (dxIn: number, dyIn: number) => void; onResize: (newWIn: number) => void; onEnd?: () => void;
   onPick: (relX: number, relY: number, clientX: number, clientY: number) => void;

@@ -161,7 +161,7 @@ export function locationsFor(lines: { style?: string; brand?: string; garment?: 
   if (kinds.size === 1) { const k = [...kinds][0]; if (k === "hat") return HAT_LOCATIONS; if (k === "visor") return VISOR_LOCATIONS; if (k === "beanie") return BEANIE_LOCATIONS; }
   // long sleeves: the upper arms and cuffs where a tee has its sleeves (every garment in the group long-sleeved)
   const ls = (lines || []).filter((l) => l && (l.style || l.garment || l.description));
-  if (ls.length && ls.every((l) => longSleeved(l))) return LOCATIONS.flatMap((z) => (z === "Left Sleeve" ? ["Left Upper Arm", "Left Cuff"] : z === "Right Sleeve" ? ["Right Upper Arm", "Right Cuff"] : [z]));
+  if (ls.length && ls.every((l) => longSleeved(l))) return LOCATIONS.flatMap((z) => (z === "Left Sleeve" ? ["Left Upper Arm", "Left Down Sleeve", "Left Cuff"] : z === "Right Sleeve" ? ["Right Upper Arm", "Right Down Sleeve", "Right Cuff"] : [z]));
   return LOCATIONS;
 }
 /** a location read for a shirt, moved to the headwear spot it means on a hat, visor or beanie (front stays front, a back
@@ -172,7 +172,8 @@ export function fitLocation(loc: string, lines: { style?: string; brand?: string
   // long sleeves: a sleeve or arm read in goes to the upper arm (a tee's sleeve spot), a wrist or cuff to the cuff
   if (list.includes("Left Upper Arm")) {
     const k0 = (loc || "").toLowerCase(), side = /right/.test(k0) ? "Right" : "Left";
-    if (/sleeve|arm|cuff|wrist/.test(k0)) return `${side} ${/cuff|wrist/.test(k0) ? "Cuff" : "Upper Arm"}`;
+    // down the sleeve / the length of the arm (Amanda, Dec 14, #50308): its own spot, never squeezed onto the upper arm
+    if (/sleeve|arm|cuff|wrist/.test(k0)) return `${side} ${/\b(down|length|along|full)\b|vertical/.test(k0) ? "Down Sleeve" : /cuff|wrist/.test(k0) ? "Cuff" : "Upper Arm"}`;
     return loc;
   }
   if (list === VISOR_LOCATIONS) return "Front";
@@ -185,7 +186,7 @@ export function fitLocation(loc: string, lines: { style?: string; brand?: string
 }
 /** every location name there is (shirts and headwear), for checking a location typed or read in */
 /** long sleeves get these in place of Left / Right Sleeve (Oct 27, Nick): the upper arm (a tee's sleeve spot) and the cuff */
-export const LONG_SLEEVE_LOCATIONS = ["Left Upper Arm", "Right Upper Arm", "Left Cuff", "Right Cuff"];
+export const LONG_SLEEVE_LOCATIONS = ["Left Upper Arm", "Right Upper Arm", "Left Down Sleeve", "Right Down Sleeve", "Left Cuff", "Right Cuff"];
 /** a garment with sleeves to the wrist: long sleeve tees, hoodies, crewnecks, quarter-zips, jackets */
 export const longSleeved = (x: { style?: string; brand?: string; garment?: string; description?: string } | null | undefined) => {
   const t = `${x?.garment || ""} ${x?.description || ""} ${x?.style || ""}`.toLowerCase();

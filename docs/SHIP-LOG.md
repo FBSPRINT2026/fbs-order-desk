@@ -1140,3 +1140,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 10:43am · 1.3.1412 · Nick · Leads: website quote requests show as filled-in facts (Who / What / When, their questions, follow-up notes folded in) with Start the quote
 - Dec 14 11:08am · 1.3.1414 · Nick · Schedule: a run is one block like a normal job: its jobs go back to back and carry into the next day as a continuation (replaces the start-next-morning rule)
 - Dec 14 12:31pm · 1.3.1415 · Amanda · Mockup Creator on an order: Upload a photo for a garment we have no catalog photo of (#50356 Lululemon backpack); kept on the order's line (GLine.own)
+- Dec 14 12:37pm · 1.3.1416 · Amanda · Down Sleeve print spot for long sleeves (Left/Right Down Sleeve): a print running the length of the arm, drawn whole along the sleeve; readers send 'down the sleeve' there (#50308)

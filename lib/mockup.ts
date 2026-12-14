@@ -20,8 +20,10 @@ type Loc = { view: View; dx?: number; drop?: number; /** art starts at the top o
   /** sleeve prints wrap over the sleeve: part shows on the front photo, the rest on the back photo */
   wrap?: { front: Half; back: Half };
   /** a long sleeve's spots (Oct 27, Nick): "upper" = where a tee's sleeve print goes (centered, from the shoulder),
-   *  "cuff" = down by the wrist, its bottom SLEEVE_HEM_GAP above the cuff hem. Unset on a sleeve = the tee sleeve */
-  arm?: "upper" | "cuff" };
+   *  "cuff" = down by the wrist, its bottom SLEEVE_HEM_GAP above the cuff hem. Unset on a sleeve = the tee sleeve.
+   *  "length" = down the length of the arm, shoulder to cuff, read along the sleeve (Amanda, Dec 14, #50308's
+   *  "VIRTUAL DESIGN": it was squeezed onto the upper arm); shown whole on the front photo, not wrapped */
+  arm?: "upper" | "cuff" | "length" };
 
 /** Where each order-form location sits (dx = inches right of center as you look at the shirt; drop = inches below the bottom of the front neckline seam / the back collar). */
 export const LOCATION_SPOTS: Record<string, Loc> = {
@@ -46,6 +48,9 @@ export const LOCATION_SPOTS: Record<string, Loc> = {
   // the fallback for a photo not measured
   "Left Upper Arm": { view: "front", defW: 3, maxW: 3.5, maxH: 3.5, arm: "upper", wrap: { front: { x: 912, y: 343, rot: -35, show: "left" }, back: { x: 92, y: 343, rot: 35, show: "right" } } },
   "Right Upper Arm": { view: "front", defW: 3, maxW: 3.5, maxH: 3.5, arm: "upper", wrap: { front: { x: 88, y: 343, rot: 35, show: "right" }, back: { x: 908, y: 343, rot: -35, show: "left" } } },
+  // down the sleeve: the print's long side runs along the arm (art drawn upright = reading down the sleeve)
+  "Left Down Sleeve": { view: "front", defW: 1.25, maxW: 3.5, maxH: 20, arm: "length", wrap: { front: { x: 912, y: 343, rot: -35, show: "left" }, back: { x: 92, y: 343, rot: 35, show: "right" } } },
+  "Right Down Sleeve": { view: "front", defW: 1.25, maxW: 3.5, maxH: 20, arm: "length", wrap: { front: { x: 88, y: 343, rot: 35, show: "right" }, back: { x: 908, y: 343, rot: -35, show: "left" } } },
   "Left Cuff": { view: "front", defW: 3, maxW: 3.5, maxH: 2, arm: "cuff", wrap: { front: { x: 912, y: 343, rot: -35, show: "left" }, back: { x: 92, y: 343, rot: 35, show: "right" } } },
   "Right Cuff": { view: "front", defW: 3, maxW: 3.5, maxH: 2, arm: "cuff", wrap: { front: { x: 88, y: 343, rot: 35, show: "right" }, back: { x: 908, y: 343, rot: -35, show: "left" } } },
   "Left Vertical": { view: "front", dx: 4.5, drop: 2.5, defW: 4, maxW: 5, maxH: 14 },
@@ -654,7 +659,9 @@ export function normOf(fit: Fit | null | undefined, view: View): { z: number; tx
 }
 
 /** Which garment photos a location shows on. */
-export const viewsFor = (location: string): View[] => { const s = spotFor(location); return s.wrap ? ["front", "back"] : [s.view]; };
+export const viewsFor = (location: string): View[] => { const s = spotFor(location); return s.wrap && s.arm !== "length" ? ["front", "back"] : [s.view]; };
+/** a print shown whole on its sleeve (down the arm), not half on the front photo and half on the back */
+export const wholeOnSleeve = (location: string) => spotFor(location).arm === "length";
 /** Largest width (inches) that fits the location's max print area for a design of this height/width ratio. */
 export function maxWidthFor(location: string, ratio: number, b?: Body | null) { const s = spotFor(location, b); return ratio ? Math.min(s.maxW, s.maxH / ratio) : s.maxW; }
 
@@ -852,6 +859,15 @@ export function basePlacement(location: string, wIn: number, ratio: number, drop
     // already the upper arm); a cuff or a tee sleeve: down by the hem
     const sp = pt as SleevePt, long = !!sp.long;
     // the upper arm: measured on the photo; else up the sleeve from the cuff
+    if (spot.arm === "length") {
+      // down the arm: from the top of the upper arm area to just above the cuff, the print centered along it
+      const top = sp.upper || (long ? { x: pt.x + UPPER_FROM_CUFF * ppi0 * Math.sin(a), y: pt.y - UPPER_FROM_CUFF * ppi0 * Math.cos(a) } : { x: pt.x, y: pt.y });
+      const ux = Math.sin(a), uy = -Math.cos(a); // up the sleeve
+      const t0 = { x: top.x + 1.25 * ppi0 * ux, y: top.y + 1.25 * ppi0 * uy }; // the shoulder end of the area
+      const b1 = long ? { x: pt.x - 1.25 * ppi0 * ux, y: pt.y - 1.25 * ppi0 * uy } : { x: pt.x - 1.5 * ppi0 * ux, y: pt.y - 1.5 * ppi0 * uy }; // above the cuff
+      const len = Math.max(b0, Math.hypot(b1.x - t0.x, b1.y - t0.y)), mx = (t0.x + b1.x) / 2, my = (t0.y + b1.y) / 2;
+      return { view: view || "front", x: mx - w0 / 2, y: my - h0 / 2, w: w0, h: h0, rot: pt.rot, clip: hf.show, whole: true, area: { x: mx - a0 / 2, y: my - len / 2, w: a0, h: len }, k };
+    }
     const up = spot.arm === "upper" && long && !sp.upper ? UPPER_FROM_CUFF * ppi0 : 0;
     const ax = spot.arm === "upper" && sp.upper ? sp.upper.x : pt.x + up * Math.sin(a), ay = spot.arm === "upper" && sp.upper ? sp.upper.y : pt.y - up * Math.cos(a);
     const d = spot.arm === "upper" ? 0 : Math.max(0, b0 / 2 - h0 / 2 - SLEEVE_HEM_GAP * ppi0) + (spot.arm === "cuff" ? (3.5 * ppi0 - b0) / 2 : 0);
