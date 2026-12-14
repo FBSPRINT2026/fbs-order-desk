@@ -12,7 +12,7 @@
  * The numbers are defaults with sources in the project doc (claude/embroidery.md); the shop's own are in Settings →
  * Production (spmFlat, spmCap…).
  */
-import { deltaE, matchWord } from "@/lib/inkColors";
+import { deltaE, matchWord, isFluorescent } from "@/lib/inkColors";
 import { PMS_COATED } from "@/lib/pms";
 
 export type { Thread } from "@/lib/threadData";
@@ -77,7 +77,9 @@ export function closestThreads(hex: string, o: { line?: Thread["line"]; n?: numb
   const line = o.line || "Polyneon 40";
   const v = parseInt(hex.replace("#", ""), 16), r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
   const plain = Math.max(r, g, b) - Math.min(r, g, b) < 24 ? (Math.max(r, g, b) < 60 ? PLAIN[line]?.black : Math.min(r, g, b) > 235 ? PLAIN[line]?.white : "") : "";
-  return threads().filter((t) => t.line === line)
+  // never a fluorescent thread by itself (the ink rule, Nick, Dec 2): #50350's BMWC red was matched to Madeira 1837
+  // Fluorescent Red Orange (Amanda, Dec 14); a fluorescent comes only from a person picking it
+  return threads().filter((t) => t.line === line && !isFluorescent(t.name))
     .map((t) => { const dE = Math.round(Math.min(deltaE(hex, t.hex), ...t.alt.map((a) => deltaE(hex, a))) * 10) / 10; return { ...t, dE, word: matchWord(dE), stocked: !!o.stock?.has(threadKey(t.line, t.code)) }; })
     // a thread we stock wins when it's about as close (under 1.5 apart): it's on the wall, nothing to order; black
     // and white are the line's own black and white
