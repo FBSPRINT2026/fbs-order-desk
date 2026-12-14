@@ -36,8 +36,12 @@ export async function cacheAccount(admin: SupabaseClient, acct: MailAccount, dea
   const tally = { saved: 0, gone: 0, folders: 0 };
   // the Inbox first, then the folder that waited longest (Oct 13: the runs ran out of time before INBOX/Archive every
   // time, so it hadn't been looked at since the day before and most of its emails weren't kept)
-  const { data: states } = await admin.from("mail_cache_state").select("folder, checked_at").eq("account_id", acct.id);
-  const lastLook = new Map(((states || []) as { folder: string; checked_at: string | null }[]).map((x) => [x.folder, x.checked_at || ""]));
+  // ordered by the last TRY, not the last success (Dec 14: Nick's INBOX/Archive, 577,000 emails, couldn't finish its
+  // search inside a run's share; it never succeeded, so it stayed "oldest" and was tried first every run, the connection
+  // was cut on it, and no other folder (@SaneReceipts, Sent…) was looked at for 3 days). A folder that can't finish
+  // now goes to the back of the line and the others get their turn.
+  const { data: states } = await admin.from("mail_cache_state").select("folder, checked_at, tried_at").eq("account_id", acct.id);
+  const lastLook = new Map(((states || []) as { folder: string; checked_at: string | null; tried_at: string | null }[]).map((x) => [x.folder, [x.tried_at || "", x.checked_at || ""].sort().pop() || ""]));
   // emails kept without a body, over EWS first (no IMAP connection needed, and it hands over the big ones IMAP drops)
   if (Date.now() < deadline - 12000) await fixBodiesEws(admin, acct, Math.min(deadline - 10000, Date.now() + 7000)).catch((e) => console.warn(`mail cache ews ${acct.email}: ${e instanceof Error ? e.message : e}`));
   await withBox(acct, async (c) => {
@@ -45,22 +49,41 @@ export async function cacheAccount(admin: SupabaseClient, acct: MailAccount, dea
       .sort((a, b) => (a.at === b.at ? a.i - b.i : a.at < b.at ? -1 : 1)).map((x) => x.f);
     // Inbox first, always
     order.sort((a, b) => (/^inbox$/i.test(a.path) ? -1 : /^inbox$/i.test(b.path) ? 1 : 0));
-    for (const f of order) {
+    await cacheIn(admin, acct, c, order.map((f) => ({ path: f.path })), deadline, tally, false);
+  }, deadline); // a hard stop at the deadline: never left hanging past the time limit
+  return tally;
+}
+
+type Tally = { saved: number; gone: number; folders: number };
+/** keep these folders current on an open connection; `full`: always the whole 45-day check, never the quick one */
+async function cacheIn(admin: SupabaseClient, acct: MailAccount, c: ImapFlow, folders: { path: string }[], deadline: number, tally: Tally, full: boolean) {
+    for (const f of folders) {
       if (Date.now() > deadline - 4000) break;
+      // written before the folder is opened, so a folder that gets cut off still moves to the back of the line
+      if (!/^inbox$/i.test(f.path)) await admin.from("mail_cache_state").upsert({ account_id: acct.id, folder: f.path, tried_at: new Date().toISOString() }, { onConflict: "account_id,folder" });
       const lock = await c.getMailboxLock(f.path);
       try {
         const mb = c.mailbox && typeof c.mailbox === "object" ? c.mailbox : null;
         const validity = Number(mb?.uidValidity || 0);
-        // a search that fails (the connection dropped) is NOT an empty folder: skip the folder this time, never mark its
-        // emails gone (Oct 12: a dropped search marked all 474 of Nick's Sent emails gone)
-        const found = await c.search({ since: since() }, { uid: true }).catch(() => null);
-        if (!Array.isArray(found)) continue;
-        const inWindow = new Set(found);
         const { data: have } = await allRows((r0, r1) => admin.from("mail_cache").select("id, uid, uidvalidity").eq("account_id", acct.id).eq("folder", f.path).is("gone_at", null).order("id").range(r0, r1));
         const rows = (have || []) as { id: string; uid: number; uidvalidity: number }[];
         const cached = new Set(rows.filter((r) => Number(r.uidvalidity) === validity).map((r) => Number(r.uid)));
-        // left the folder (or the folder was rebuilt): gone
-        const gone = rows.filter((r) => Number(r.uidvalidity) !== validity || !inWindow.has(Number(r.uid))).map((r) => r.id);
+        // a huge folder (an archive of years) with little time left: only what came in since the newest one kept, a
+        // quick search by number, and the full 45-day check (which also finds what left the folder) on a run with time
+        // for it. Any folder, any mailbox: a search too slow for the run never stops new mail being kept.
+        const huge = Number((mb as { exists?: number } | null)?.exists || 0) > 20000;
+        const top = cached.size ? Math.max(...cached) : 0;
+        const quick = !full && huge && top > 0 && deadline - Date.now() < 25000;
+        // a search that fails (the connection dropped) is NOT an empty folder: skip the folder this time, never mark its
+        // emails gone (Oct 12: a dropped search marked all 474 of Nick's Sent emails gone)
+        const found = quick
+          ? await c.search({ uid: `${top + 1}:*`, since: since() }, { uid: true }).catch(() => null)
+          : await c.search({ since: since() }, { uid: true }).catch(() => null);
+        if (!Array.isArray(found)) continue;
+        // "N:*" always includes the folder's last email, even when it's older than N: only the new ones
+        const inWindow = new Set(quick ? [...cached, ...found.filter((u) => u > top)] : found);
+        // left the folder (or the folder was rebuilt): gone (only known from the full check)
+        const gone = quick ? [] : rows.filter((r) => Number(r.uidvalidity) !== validity || !inWindow.has(Number(r.uid))).map((r) => r.id);
         for (let i = 0; i < gone.length; i += 200) await admin.from("mail_cache").update({ gone_at: new Date().toISOString() }).in("id", gone.slice(i, i + 200));
         tally.gone += gone.length;
         // not cached yet: newest first
@@ -109,12 +132,13 @@ export async function cacheAccount(admin: SupabaseClient, acct: MailAccount, dea
         }
         // emails saved before Oct 13 without their HTML (pasted pictures made it too big, or over 5 MB): read once more
         // and kept without the big pictures, a few per run, so they open from the cache instead of the mailbox
-        await admin.from("mail_cache_state").upsert({ account_id: acct.id, folder: f.path, uidvalidity: validity, in_window: inWindow.size, cached: cached.size + saved, checked_at: new Date().toISOString() });
+        // a quick look only counts what it saw: the full check is what says the folder is complete (folderCached)
+        const now = new Date().toISOString();
+        await admin.from("mail_cache_state").upsert({ account_id: acct.id, folder: f.path, uidvalidity: validity, huge, checked_at: now,
+          ...(quick ? {} : { in_window: inWindow.size, cached: cached.size + saved, full_at: now }) }, { onConflict: "account_id,folder" });
         tally.folders++;
       } finally { lock.release(); }
     }
-  }, deadline); // a hard stop at the deadline: never left hanging past the time limit
-  return tally;
 }
 
 /** readable text from email HTML (when it has no plain-text part) */
@@ -200,6 +224,12 @@ export async function fixBodiesSlow(admin: SupabaseClient, acct: MailAccount, de
   // the header index first (Search older mail), then bodies of emails up to 6 MB (bigger ones never came through)
   const until = Math.min(deadline, Date.now() + 100000);
   return withBox(acct, async (c) => {
+    // a huge folder's full 45-day check (the emails the quick looks miss, and the ones that left it), with the time
+    // the 2-minute cache run doesn't have: one folder per run, the one checked longest ago, at most once an hour
+    const { data: due } = await admin.from("mail_cache_state").select("folder, full_at").eq("account_id", acct.id).eq("huge", true)
+      .or(`full_at.is.null,full_at.lt.${new Date(Date.now() - 3600e3).toISOString()}`).order("full_at", { ascending: true, nullsFirst: true }).limit(1);
+    if (due?.length) await cacheIn(admin, acct, c, [{ path: String(due[0].folder) }], Math.min(until - 40000, Date.now() + 50000), { saved: 0, gone: 0, folders: 0 }, true)
+      .catch((e) => console.warn(`mail cache full ${acct.email} ${due[0].folder}: ${e instanceof Error ? e.message : e}`));
     const { indexAccount } = await import("./mailIndex");
     const idx = await indexAccount(admin, acct, c, until - 30000).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     if (!skipBodies) await fixBodies(admin, acct.id, c, until - 10000);
