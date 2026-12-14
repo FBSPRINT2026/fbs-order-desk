@@ -1123,3 +1123,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 13 6:43pm · 1.3.1391 · Nick · DraftPunk whirlpool counts down like the boil: one timer as long as the longest whirlpool hop, each later set called out with its minutes left and temperature (alarm, push alert, NEXT ADDITION IN on the bar, the list under the step)
 - Dec 13 8:54pm · 1.3.1392 · Nick · DraftPunk chambers: a brew's fermenter picture comes from its equipment (Speidel, conical or Fermzilla by the fermenter's name), drawn smaller for a small fermenter and filled to what went in
 - Dec 13 8:55pm · 1.3.1393 · Nick · DraftPunk: finishing the brew day asks which chamber it's in and shows the fermentation schedule (temps and days to change), and one OK locks the day, puts the beer in the chamber and starts the autopilot that sets it
+- Dec 14 3:38am · 1.3.1394 · Amanda · Memory: proof from an old mockup via the Helper (Amanda, Dec 14, #40492)

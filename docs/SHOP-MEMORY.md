@@ -539,6 +539,14 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   prices for a few seconds while the program loads ("$5.00 each", "$685"); wait, it settles, and the saved total stays.
   If this chat is linked to Amanda's laptop, the portal isn't signed in there: use AM-AI-PC's Chrome (Browser 1).
 
+- **A proof from an old mockup** (Amanda, Dec 14, #40492 HP Seniors: "take the artwork off of it… front left chest and a
+  full back"): Mockup Creator → Helper → upload the old mockup PDF ("Remove art from a t-shirt"), pick a page; it finds
+  every print on the drawn shirts with its spot and size (3" Left Chest, 12" Full Back, read right) and guesses PMS inks.
+  Check the inks against the sheet (it read the front's "gold" as orange 2025 C; the sheet said Navy + Gold, so both prints
+  got 2766 C + 1365 C), Put On The Mockup, Save Mockups To Order, then Documents → Proof PDF. Uploads over 10 MB fail from
+  Chrome: an Illustrator PDF is mostly its private editing data, so strip `PieceInfo` (pymupdf) and save; 11.6 MB → 4.2 MB.
+  **Saving prints to an order prices them:** a $0 reprint picked up $110 of screens and PMS matching. Say so when it happens.
+
 - **A location change shows on every printed page** (Amanda, Dec 9, #50121: the Perth Essential Quarter-Zip sews the
   logo on the Left Sleeve, everything else Left Chest): set it on the order as a location change on the print (one
   logo, one file), never a second print. The quote says each garment's own spot, the proof "Left Chest + Left Sleeve"
