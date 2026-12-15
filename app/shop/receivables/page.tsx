@@ -31,6 +31,8 @@ export default function Receivables() {
   const [q, setQ] = useState("");
   const [one, setOne] = useState<string | null>(null);
   const [many, setMany] = useState(false);
+  /** "do I have any $0 items?": the $0 lines on everyone's open invoices in the view */
+  const [zero, setZero] = useState(false);
   /** bills to review and send, one after another */
   const [queue, setQueue] = useState<{ id: string; how: SendHow }[]>([]);
 
@@ -67,6 +69,7 @@ export default function Receivables() {
       <div className="page-head">
         <div><h1>Receivables</h1><div className="eyebrow">Who owes us and how late, by account owner · as of {d ? dayOf(d.asOf + "T12:00:00") : "today"}{d?.qboAt ? ` · QuickBooks checked ${new Date(d.qboAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" })}` : ""}</div></div>
         <div className="row">
+          <button type="button" className="btn" disabled={!rows.length} onClick={() => setZero(true)}>Any $0 lines?</button>
           <button type="button" className="btn primary" disabled={!rows.length} onClick={() => setMany(true)}>{`Check ${label} accounts`}</button>
         </div>
       </div>
@@ -110,6 +113,7 @@ export default function Receivables() {
         onSend={(how) => { setOne(null); setQueue([{ id: oneRow.id, how }]); }} />}
       {many && d && !queue.length && <CheckMany rows={rows} label={label} onClose={() => setMany(false)} onChecked={(m) => setD((x) => (x ? { ...x, rows: x.rows.map((r) => (m[r.id] ? { ...r, check: m[r.id] } : r)) } : x))}
         onFix={(id) => { setMany(false); setOne(id); }} onSend={(list) => { setMany(false); setQueue(list); }} />}
+      {zero && d && !queue.length && <ZeroPanel rows={rows} label={label} onClose={() => setZero(false)} onChecked={(m) => setD((x) => (x ? { ...x, rows: x.rows.map((r) => (m[r.id] ? { ...r, check: m[r.id] } : r)) } : x))} />}
       {queue.length > 0 && <SendBillTool key={queue[0].id + queue.length} customerId={queue[0].id} start={queue[0].how === "some" ? undefined : "ready"} how={queue[0].how === "each" ? "each" : queue[0].how === "statement" ? "statement" : undefined}
         onClose={() => setQueue((x) => { const rest = x.slice(1); if (!rest.length) load(); return rest; })} />}
     </>
@@ -133,7 +137,7 @@ function CheckOne({ row, onClose, onChecked, onSend }: { row: ArRow; onClose: ()
   useEffect(() => { void arCheck([row.id]).then((r) => { if (r.ok && r.checks[row.id]) { setC(r.checks[row.id]); onChecked(r.checks[row.id]); } else if (!r.ok) setErr(r.error); }); }, [row.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const ok = async (f: Finding, all = false) => {
     setBusy(f.kind + (f.orderId || "") + (all ? "*" : ""));
-    const r = await arOk(row.id, { kind: f.kind, orderId: f.orderId || null, note: f.key || "", all });
+    const r = await arOk(row.id, { kind: f.kind, orderId: f.kind === "zero" ? null : f.orderId || null, note: f.key || "", all });
     setBusy("");
     if (!r.ok) { setErr(r.error); return; }
     setC(r.check); onChecked(r.check);
@@ -146,6 +150,7 @@ function CheckOne({ row, onClose, onChecked, onSend }: { row: ArRow; onClose: ()
     !has("making", "notfinal") && "Every job is finished and final",
     !has("ship", "shiptbd") && "Shipping is charged on everything we shipped",
     !has("asked") && "No open questions from them",
+    !has("zero") && "No $0 lines next to priced ones",
   ].filter(Boolean) as string[] : [];
   return (
     <div className="dla-bg dock" role="dialog" aria-label={`Check and send: ${row.name}`}>
@@ -167,9 +172,9 @@ function CheckOne({ row, onClose, onChecked, onSend }: { row: ArRow; onClose: ()
             {passed.map((t) => <div key={t} className="arxc-pass"><svg viewBox="0 0 24 24" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t}</div>)}
             {c.found.map((f, i) => (
               <div key={i} className={"arxc-find" + (f.fix ? " fix" : "")}>
-                <div className="arxc-ft">{f.text}</div>
+                <div className="arxc-ft">{f.text}{f.lines && <ZeroLines lines={f.lines} />}</div>
                 <div className="arxc-fa">
-                  {f.href && <Link className="btn sm" href={f.href}>{f.kind === "ship" ? "Add shipping" : f.kind === "asked" ? "Open support" : "Open"}</Link>}
+                  {f.href && <Link className="btn sm" href={f.href}>{f.kind === "ship" ? "Add shipping" : f.kind === "asked" ? "Open support" : f.kind === "zero" ? "Price it" : "Open"}</Link>}
                   {f.kind === "qbo" && <Link className="btn sm" href="/shop/settings?tab=quickbooks">QuickBooks sync</Link>}
                   {f.fix && okLabel(f) && <button type="button" className="btn sm" disabled={!!busy} onClick={() => void ok(f)}>{okLabel(f)}</button>}
                   {f.fix && f.kind === "ship" && <button type="button" className="btn sm" disabled={!!busy} title="Never asked again for this customer" onClick={() => void ok(f, true)}>Never for them</button>}
@@ -259,6 +264,60 @@ function CheckMany({ rows, label, onClose, onChecked, onFix, onSend }: { rows: A
           <button type="button" className="btn" onClick={() => run()} disabled={!m}>Check again</button>
           <button type="button" className="btn primary" disabled={!picked.length} onClick={() => onSend(picked.map((r) => ({ id: r.id, how: how[r.id] || "statement" })))}>{`Review & send ${picked.length || ""}`.trim()}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** a finding's $0 lines: style, color, what it is, pieces */
+function ZeroLines({ lines }: { lines: NonNullable<Finding["lines"]> }) {
+  return <ul className="arxc-zl">{lines.map((l, i) => <li key={i}><b>{l.pcs} pcs</b> {[l.style, l.color].filter(Boolean).join(" · ") || "No style"}{l.what ? <span className="faint"> · {l.what}</span> : null}</li>)}</ul>;
+}
+
+/**
+ * Any $0 lines? (Nick, Dec 14 2026: "add that as a tool to the page… do I have any $0 items on this report?"): the open
+ * invoices in the view with lines that have pieces and no price beside priced ones, the "$0 line items" report kept live.
+ * Price it on the order, or say it's fine (a free extra, a replacement): never asked about that invoice again.
+ */
+function ZeroPanel({ rows, label, onClose, onChecked }: { rows: ArRow[]; label: string; onClose: () => void; onChecked: (m: Record<string, ArCheck>) => void }) {
+  const [m, setM] = useState<Record<string, ArCheck> | null>(null);
+  const [err, setErr] = useState(""), [busy, setBusy] = useState("");
+  useEffect(() => { void arCheck(rows.map((r) => r.id)).then((x) => { if (!x.ok) { setErr(x.error); return; } setM(x.checks); onChecked(x.checks); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const hits = m ? rows.map((r) => ({ r, f: (m[r.id]?.found || []).filter((f) => f.kind === "zero") })).filter((x) => x.f.length) : [];
+  const n = hits.reduce((a, x) => a + x.f.length, 0);
+  const fine = async (r: ArRow, f: Finding) => {
+    setBusy(f.key || "");
+    const x = await arOk(r.id, { kind: "zero", orderId: null, note: f.key || "" });
+    setBusy("");
+    if (!x.ok) { setErr(x.error); return; }
+    setM((v) => (v ? { ...v, [r.id]: x.check } : v)); onChecked({ [r.id]: x.check });
+  };
+  return (
+    <div className="dla-bg dock wide" role="dialog" aria-label="$0 lines">
+      <div className="dla arxc">
+        <div className="arxc-head">
+          <div><div className="arxc-eye">Any $0 lines?</div><h2>{!m ? "Looking…" : n ? `${n} invoice${n === 1 ? "" : "s"} with $0 lines` : "No $0 lines"}</h2>
+            <div className="faint">Open invoices in {label} accounts with pieces and no price next to priced lines</div></div>
+          <button type="button" className="btn ghost sbl-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </div>
+        {err && <p className="err">{err}</p>}
+        {!m ? <p className="faint">Reading every open invoice in {rows.length} account{rows.length === 1 ? "" : "s"}…</p>
+          : !n ? <p className="faint">Every line with pieces on an open invoice has a price.</p>
+          : hits.map(({ r, f }) => (
+            <section key={r.id} className="arxc-sec">
+              <h3 data-notranslate>{r.name} <small className="faint">{money(r.total)} open</small></h3>
+              {f.map((x) => (
+                <div key={x.key} className="arxc-find fix">
+                  <div className="arxc-ft">{x.text}{x.lines && <ZeroLines lines={x.lines} />}</div>
+                  <div className="arxc-fa">
+                    {x.href && <Link className="btn sm" href={x.href}>Price it</Link>}
+                    <button type="button" className="btn sm" disabled={!!busy} title="A free extra or a replacement: never asked about this invoice again" onClick={() => void fine(r, x)}>No charge, fine</button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          ))}
+        <div className="sbl-acts"><button type="button" className="btn" onClick={onClose}>Close</button></div>
       </div>
     </div>
   );

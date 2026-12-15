@@ -25,7 +25,8 @@ import { Qbo, qboConnected } from "@/lib/qbo/client";
 export const BUCKETS = ["Not due yet", "1–30", "31–60", "61–90", "91+"] as const;
 export type ArInvoice = { id: string; old: boolean; customer_id: string; number: number; nickname: string; po_number: string; created_at: string; total: number; paid: number; balance: number;
   /** the day it was to be paid; null while it's still being made */ due: string | null; late: number; bucket: number };
-export type Finding = { kind: "making" | "notfinal" | "ship" | "shiptbd" | "qbohold" | "qbosync" | "asked" | "qbo" | "contact";
+export type Finding = { kind: "making" | "notfinal" | "ship" | "shiptbd" | "qbohold" | "qbosync" | "asked" | "qbo" | "contact" | "zero";
+  /** the $0 lines themselves (kind "zero") */ lines?: ZeroLine[];
   /** blocks "ready to send" until it's fixed or said to be fine */ fix: boolean; text: string; orderId?: string; number?: number; href?: string; amount?: number;
   /** what "it's fine" is said about (a QuickBooks total, the question's date): asked again only when it changes */ key?: string };
 export type Verdict = "ready" | "fix" | "call" | "clear";
@@ -166,7 +167,28 @@ export async function arRows(admin: SupabaseClient): Promise<{ rows: ArRow[]; as
   return { rows, asOf: today, qboAt: qbo?.at || null };
 }
 
-type OrderBits = { id: string; number: number; nickname: string | null; customer_id: string; pay_not_final: boolean | null; pay_mode: string | null; qbo_hold: string | null; fees: { label?: string; ship?: boolean; amount: number | ""; free?: boolean; tbd?: boolean }[] | null };
+/** a line with pieces and no price on an invoice (the "$0 line items" report, Nick, Nov 18 / Dec 14 2026) */
+export type ZeroLine = { style: string; color: string; what: string; pcs: number };
+type PvLine = { items?: number; price?: number; itemNumber?: string; style?: string; color?: string; description?: string };
+type NewLine = { style?: string; garment?: string; color?: string; note?: string; sizes?: Record<string, number>; priceOverride?: number | null };
+const pcsOf = (z: Record<string, number> | undefined) => Object.values(z || {}).reduce((a, n) => a + (+n || 0), 0);
+/** a new order's lines priced at $0 by hand (a price set by hand is the price, so 0 is $0) with pieces on them */
+export function zeroNew(groups: { lines?: NewLine[] }[] | null | undefined): ZeroLine[] {
+  const out: ZeroLine[] = [];
+  for (const g of groups || []) for (const l of g.lines || []) {
+    const pcs = pcsOf(l.sizes);
+    if (pcs > 0 && l.priceOverride !== null && l.priceOverride !== undefined && +l.priceOverride === 0) out.push({ style: (l.style || "").trim(), color: (l.color || "").trim(), what: (l.note || l.garment || "").trim().slice(0, 80), pcs });
+  }
+  return out;
+}
+/** an old (Printavo) invoice's lines with pieces and no price */
+export function zeroOld(data: { groups?: { lines?: PvLine[] }[] } | null | undefined): ZeroLine[] {
+  const out: ZeroLine[] = [];
+  for (const g of data?.groups || []) for (const l of g.lines || []) if ((+(l.items || 0)) > 0 && !(+(l.price || 0))) out.push({ style: (l.itemNumber || l.style || "").trim(), color: (l.color || "").trim(), what: (l.description || "").replace(/\s+/g, " ").trim().slice(0, 80), pcs: +(l.items || 0) });
+  return out;
+}
+
+type OrderBits = { id: string; number: number; nickname: string | null; customer_id: string; pay_not_final: boolean | null; pay_mode: string | null; qbo_hold: string | null; fees: { label?: string; ship?: boolean; amount: number | ""; free?: boolean; tbd?: boolean }[] | null; groups: { lines?: NewLine[] }[] | null };
 
 /**
  * Check customers' open invoices and keep the result (ar_checks). A finding staff said is fine (ar_ok) is left out:
@@ -182,11 +204,17 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
   for (let i = 0; i < newIds.length; i += 200) {
     const part = newIds.slice(i, i + 200);
     const [{ data: o }, { data: s }, { data: q }] = await Promise.all([
-      admin.from("orders").select("id, number, nickname, customer_id, pay_not_final, pay_mode, qbo_hold, fees").in("id", part),
+      admin.from("orders").select("id, number, nickname, customer_id, pay_not_final, pay_mode, qbo_hold, fees, groups").in("id", part),
       admin.from("shipments").select("order_id, bill_to, ship_on, bill_account, status, cost").in("order_id", part),
       admin.from("qbo_queue").select("local_id, status, last_error").eq("entity", "invoice").in("local_id", part).in("status", ["pending", "error", "needs_review"]),
     ]);
     orders.push(...((o || []) as OrderBits[])); ships.push(...((s || []) as typeof ships)); queue.push(...((q || []) as typeof queue));
+  }
+  // old (Printavo) invoices still owed: their lines, for the $0 check
+  const oldIds = inv.filter((o) => o.old).map((o) => o.id.slice(3)), oldData = new Map<string, { groups?: { lines?: PvLine[] }[] }>();
+  for (let i = 0; i < oldIds.length; i += 200) {
+    const { data } = await admin.from("archived_orders").select("id, data").in("id", oldIds.slice(i, i + 200));
+    for (const a of (data || []) as { id: string; data: { groups?: { lines?: PvLine[] }[] } | null }[]) oldData.set(`pv:${a.id}`, a.data || {});
   }
   const [{ data: oks }, { data: asks }, { data: cs }] = await Promise.all([
     admin.from("ar_ok").select("customer_id, order_id, kind, note").in("customer_id", ids),
@@ -204,9 +232,16 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
     const f: Finding[] = [];
     if (!list.length) { out.set(cid, { at: now, by, verdict: "clear", found: [] }); rows.push({ customer_id: cid, checked_at: now, checked_by: by, verdict: "clear", found: [] }); continue; }
     for (const i of list) {
+      const href = i.old ? `/shop/search?q=${i.number}` : `/shop/orders/${i.id}`, tag = `#${i.number}${i.nickname ? ` ${i.nickname}` : ""}`;
+      // lines with pieces and no price on an invoice that charges for others: a missed price, unless staff said it's fine
+      // (a free extra, a replacement); kept per invoice (ar_ok note = the invoice's id)
+      const zl = i.old ? zeroOld(oldData.get(i.id)) : zeroNew(ord.get(i.id)?.groups);
+      if (zl.length && i.total > 0.004 && !isOk(cid, "zero", undefined, i.id)) {
+        const pcs = zl.reduce((a, l) => a + l.pcs, 0);
+        f.push({ kind: "zero", fix: true, text: `${tag} has ${zl.length === 1 ? "a line" : `${zl.length} lines`} at $0 (${pcs} piece${pcs === 1 ? "" : "s"}) next to priced lines`, orderId: i.old ? undefined : i.id, number: i.number, href, amount: i.balance, key: i.id, lines: zl });
+      }
       if (i.old) continue;
       const o = ord.get(i.id);
-      const href = `/shop/orders/${i.id}`, tag = `#${i.number}${i.nickname ? ` ${i.nickname}` : ""}`;
       if (!i.due) f.push({ kind: "making", fix: false, text: `${tag} is still being made (left off until it's finished)`, orderId: i.id, number: i.number, href, amount: i.balance });
       if (!o) continue;
       if ((o.pay_not_final || o.pay_mode === "not_yet") && !isOk(cid, "notfinal", i.id)) f.push({ kind: "notfinal", fix: true, text: `${tag} is marked "not final yet"`, orderId: i.id, number: i.number, href, amount: i.balance });

@@ -281,7 +281,8 @@ decide; never re-suggest what's under its "Not doing" (Nick, Nov 11 2026).**
   balance; QuickBooks' own total sits beside it (linked through `qbo_links`, else matched by name) and a difference is a
   finding. The check (`checkCustomers`) looks for jobs not finished or "not final", a label we paid for with no shipping
   charged (not one on the customer's own carrier account), shipping "to be decided", held back from or stuck on the way
-  to QuickBooks, open support questions, and no billing contact; "Fine as is" is kept in `ar_ok` and never asked again.
+  to QuickBooks, open support questions, lines with pieces at $0 next to priced lines (the "$0 line items" report kept
+  live: `zeroNew` / `zeroOld`; "Any $0 lines?" lists them for the view), and no billing contact; "Fine as is" is kept in `ar_ok` and never asked again.
   It sends through Send a bill, never a send path of its own.
 - **A customer's message says what it's about** (Nick, Nov 16 2026: "select like a reason for the message… if they just…
   add tracking… there's no task associated with that"). In the portal, a message about an order starts with "What's your
