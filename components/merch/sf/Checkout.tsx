@@ -4,7 +4,7 @@ import { staxReason } from "@/lib/staxReason";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checkout } from "@/app/s/actions";
 import type { PublicStore } from "@/lib/merchServer";
-import { isYouthSize, orderTotals, r2, shortSize, storeImg, type Field } from "@/lib/merch";
+import { byClassroom, isYouthSize, orderTotals, r2, shortSize, storeImg, type Field } from "@/lib/merch";
 import { day, money, Stepper, type Bag, type BagView } from "./kit";
 
 type StaxJsT = { showCardForm: () => Promise<unknown>; tokenize: (d: Record<string, unknown>) => Promise<{ id: string }> };
@@ -133,7 +133,7 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
           {fields.length > 0 && (
             <section className="sf-sec">
               <h2><span className="sf-num">1</span>Who it&apos;s for</h2>
-              <p className="sf-sec-p">Every order is packed in its own bag, labeled with this{store.delivery?.org?.on ? ", and sorted to the classroom" : ""}. Ordering for more than one student? Add each one: they each get their own bag.</p>
+              <p className="sf-sec-p">Every order is packed in its own bag, labeled with this{store.delivery?.org?.on && byClassroom(store.fields) ? ", and sorted to the classroom" : ""}. Ordering for more than one {byClassroom(store.fields) ? "student" : "person"}? Add each one: they each get their own bag.</p>
               {students.map((s, i) => (
                 <div key={i} className={"sf-student" + (many ? " many" : "")}>
                   {many && <div className="sf-student-h"><b>{label(i)}</b><button type="button" className="sf-link" onClick={() => { setStudents(students.filter((_, j) => j !== i)); setSplit({}); }}>Remove</button></div>}
@@ -180,7 +180,7 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
                 {ways.map((w) => (
                   <label key={w} className={"sf-opt" + (delivery === w ? " on" : "")}>
                     <input type="radio" name="sf-del" checked={delivery === w} onChange={() => setDelivery(w)} />
-                    <div>{w === "org" ? <><b>Delivered to {store.delivery.org.label || store.brand?.school || "school"} <em>Free</em></b><span>{store.delivery.org.note || "Sorted by classroom and handed out at school."}</span></>
+                    <div>{w === "org" ? <><b>Delivered to {store.delivery.org.label || store.brand?.school || "school"} <em>Free</em></b><span>{store.delivery.org.note || (byClassroom(store.fields) ? "Sorted by classroom and handed out at school." : "Each order labeled with its name.")}</span></>
                       : w === "pickup" ? <><b>Pick up at FBS Print <em>Free</em></b><span>{store.delivery.pickup.note || "Richardson, TX. We'll email you when it's ready."}</span></>
                       : <><b>Ship to my home <em>{money(+store.delivery.ship.flat || 0)}</em></b><span>Shipped once everything is printed.</span></>}</div>
                   </label>

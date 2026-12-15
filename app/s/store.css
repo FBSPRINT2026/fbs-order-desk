@@ -60,6 +60,8 @@
 .sf-when{font-size:15px;line-height:1.35;opacity:.92}
 .sf-when b{font-weight:700}
 .sf-hero-side{display:none}
+/* phones: the badge sits top right of the banner (Nick, Dec 15 2026: "you don't see the bird head logo on the mobile version") */
+@media (max-width:859px){.sf-hero:not(.compact) .sf-hero-side{display:flex;position:absolute;right:16px;top:24px}.sf-hero:not(.compact) .sf-hero-side .sf-badge{width:68px!important;height:68px!important;box-shadow:0 0 0 3px var(--a),0 6px 16px rgba(0,0,0,.25)}.sf-hero:not(.compact) .sf-hero-text .sf-kicker,.sf-hero:not(.compact) .sf-hero-text .sf-school{padding-right:76px}.sf-hero:not(.compact) .sf-hero-side .sf-raised{display:none}}
 @media (min-width:860px){.sf-hero-side{display:flex;flex-direction:column;align-items:center;gap:22px}}
 .sf-hero-side .sf-badge{box-shadow:0 0 0 5px var(--a),0 10px 30px rgba(0,0,0,.25)}
 .sf-raised{width:100%;background:color-mix(in srgb,#000 18%,var(--c));border-radius:16px;padding:14px 16px;color:var(--on-c)}

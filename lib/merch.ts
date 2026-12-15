@@ -147,4 +147,7 @@ export const DEFAULT_FIELDS: Field[] = [
 ];
 
 /** store-image paths are served by /api/store-img (private storage) */
+/** a store that sorts orders to classrooms: its checkout asks for a teacher, class, grade or homeroom (school spirit
+ *  stores). Others (an admin team's gift store) are labeled by name: the shopper sees wording for their store. */
+export const byClassroom = (fields: Pick<Field, "label">[] | null | undefined) => (fields || []).some((f) => /teacher|class|grade|homeroom/i.test(f.label || ""));
 export const storeImg = (path: string | undefined | null) => (!path ? "" : /^(https?:|data:|\/)/.test(path) ? path : `/api/store-img?p=${encodeURIComponent(path)}`);
