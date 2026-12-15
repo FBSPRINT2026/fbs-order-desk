@@ -17,6 +17,18 @@ const box = (ops: string) => {
   }
   return { x0: a, y0: b, x1: c, y1: d };
 };
+/**
+ * Where a shape puts ink: its outline's box, plus how far its line reaches past the outline when it's drawn as a stroke
+ * (Nick, Dec 15 2026, #50340's Toler "T": the art's white and navy borders are strokes, and measuring the outline alone
+ * cut them off the separation). Half the line's width each side; a mitered corner can poke out further, so a full width
+ * (the separation's ink frame trims any blank edge that leaves).
+ */
+export const inkBoxOf = (sh: VArt["shapes"][number]) => {
+  const b = box(sh.ops), w = sh.stroke?.w || 0;
+  if (!(w > 0) || !isFinite(b.x0)) return b;
+  const e = (sh.stroke?.join || 0) === 0 ? w : w / 2;
+  return { x0: b.x0 - e, y0: b.y0 - e, x1: b.x1 + e, y1: b.y1 + e };
+};
 const area = (r: { x0: number; y0: number; x1: number; y1: number }) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
 
 export function findBackdrop(v: VArt | null): Backdrop | null {
@@ -28,7 +40,7 @@ export function findBackdrop(v: VArt | null): Backdrop | null {
     if (s.grad || s.ink) break; // a gradient or a spot swatch: the designer meant it
     const b = box(s.ops);
     // everything above it
-    const rest = v.shapes.slice(i + 1).map((t) => box(t.ops)).reduce((m, r) => ({ x0: Math.min(m.x0, r.x0), y0: Math.min(m.y0, r.y0), x1: Math.max(m.x1, r.x1), y1: Math.max(m.y1, r.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+    const rest = v.shapes.slice(i + 1).map((t) => inkBoxOf(t)).reduce((m, r) => ({ x0: Math.min(m.x0, r.x0), y0: Math.min(m.y0, r.y0), x1: Math.max(m.x1, r.x1), y1: Math.max(m.y1, r.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
     const coversPage = area(b) >= 0.9 * area(page);
     const pad = 0.01 * Math.max(v.w, v.h);
     const coversArt = b.x0 <= rest.x0 + pad && b.y0 <= rest.y0 + pad && b.x1 >= rest.x1 - pad && b.y1 >= rest.y1 - pad && area(b) >= 1.05 * area(rest);
@@ -65,7 +77,7 @@ export function colorWord(hex: string): string {
 export function fitToShapes(v: VArt): VArt {
   if (!v.ok || !v.shapes.length) return v;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const sh of v.shapes) { const b = box(sh.ops); if (b.x0 < x0) x0 = b.x0; if (b.y0 < y0) y0 = b.y0; if (b.x1 > x1) x1 = b.x1; if (b.y1 > y1) y1 = b.y1; }
+  for (const sh of v.shapes) { const b = inkBoxOf(sh); if (b.x0 < x0) x0 = b.x0; if (b.y0 < y0) y0 = b.y0; if (b.x1 > x1) x1 = b.x1; if (b.y1 > y1) y1 = b.y1; }
   if (!isFinite(x0) || x1 <= x0 || y1 <= y0) return v;
   // nothing to gain: the art already fills the page
   if (x1 - x0 >= v.w * 0.97 && y1 - y0 >= v.h * 0.97) return v;
