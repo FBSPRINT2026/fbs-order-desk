@@ -24295,6 +24295,12 @@ main.main .rvg-sub{margin-bottom:10px}
 .sbl-ask{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 10%,var(--surface))}
 .sbl-ask b{font-size:14px;color:var(--ink)}
 .sbl-ask p{margin:0;font-size:13.5px;color:var(--ink-2)}
+/* Send a bill: Send as (one email / each on its own), and "make these the billing contacts?" after a send (Dec 14 2026) */
+.sbl-how{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sbl-keep{align-self:stretch;display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.sbl-keep b{font-size:14px;color:var(--ink)}
+.sbl-keep p{margin:0;font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
+.sbl-keep .sbl-acts{margin-top:4px;border-top:0;padding-top:0}
 /* the named tiles fit the panel's width: Planning 3 and Sales 2 share the first line, Press & crew's 5 the second */
 .mzc-tools.shut .msk-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
 .mzc-tools.shut .msk-g{display:grid;align-content:start;column-gap:2px}

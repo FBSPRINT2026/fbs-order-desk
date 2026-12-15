@@ -256,7 +256,9 @@ export default function AccountAreas({ simple = false, titleAsk, newMockup, prog
   const [pg, setPg] = useState<Record<string, number>>({});
   // "Pay this statement" arrives with ?pay=all: everything open is checked
   // a bill's Pay button arrives with ?pay=<id,id>: just those invoices (lib/bills.ts)
-  const [paySel, setPaySel] = useState<string[]>(() => { const p = sp.get("pay") || ""; const open = orders.filter((o) => o.type === "invoice" && !o.archived && o.balance > 0.004); if (p === "all") return open.map((o) => o.id); const want = new Set(p.split(",").filter(Boolean)); return open.filter((o) => want.has(o.id)).map((o) => o.id); });
+  const [paySel, setPaySel] = useState<string[]>(() => { const p = sp.get("pay") || ""; const open = orders.filter((o) => o.type === "invoice" && !o.archived && o.balance > 0.004); if (p === "all") return open.map((o) => o.id); const want = new Set(p.split(",").filter(Boolean));
+    // an old (Printavo) invoice on a bill or statement comes as "pv:<id>" (lib/receivables.ts); it's picked by its own id
+    return [...open.filter((o) => want.has(o.id)).map((o) => o.id), ...orders.filter((o) => o.archived && o.balance > 0.004 && want.has(`pv:${o.id}`)).map((o) => o.id)]; });
   const [stNote, setStNote] = useState("");
   // payment history: its own search, 10 per page, one line per payment (open it to see the invoices it paid)
   const [hq, setHq] = useState("");
