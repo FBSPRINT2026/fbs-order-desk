@@ -28,6 +28,7 @@ export default function ProductsTab({ b, reload }: { b: StoreBundle; reload: () 
       <div className="row">
         <button type="button" className="btn primary" onClick={() => setEdit("new")}>+ Add a product</button>
         <span className="faint" style={{ fontSize: 13 }}>Pick the art, the shirt and the colors: the mockups and FBS&apos;s price are made for you.</span>
+        {b.staff && b.products.length > 0 && <a className="btn" href={`/shop/artwork/mockup?store=${b.store.id}`} title="Every product in the Mockup Creator: move and size the logo, then save the pictures back here">Edit mockups</a>}
         <span className="spacer" />
         {b.products.some((p) => !p.active) && <label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" style={{ width: "auto" }} checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />Show hidden</label>}
       </div>
@@ -47,6 +48,7 @@ export default function ProductsTab({ b, reload }: { b: StoreBundle; reload: () 
                 </div>
                 <div className="ms-prod-a">
                   <button type="button" className="btn sm" onClick={() => setEdit(p)}>Edit</button>
+                  {b.staff && <a className="btn sm ghost" href={`/shop/artwork/mockup?store=${b.store.id}&product=${p.id}`}>Mockup</a>}
                   <button type="button" className="btn sm ghost" onClick={async () => { await setProductActive(b.store.id, p.id, !p.active); reload(); }}>{p.active ? "Hide" : "Show"}</button>
                   <span className="row" style={{ gap: 2 }}><button type="button" className="btn icon ghost sm" aria-label="Move up" onClick={() => move(i, -1)}>↑</button><button type="button" className="btn icon ghost sm" aria-label="Move down" onClick={() => move(i, 1)}>↓</button></span>
                 </div>
@@ -165,7 +167,7 @@ function Builder({ b, product, onClose, onSaved }: { b: StoreBundle; product: Pr
       const youth: YouthBlank | null = yg && sizes.some(isYouthSize) ? { supplier: yg.supplier || "ss", style: supplierStyleOf(yg), brand: yg.brand, garment_id: yg.id, sizes: sizes.filter(isYouthSize), cost: yg.size_costs || {} } : null;
       const r = await saveProduct(b.store.id, {
         id: product?.id, name, description: desc, design_id: designId || null,
-        imprint: { location: loc, width, colors: inks, method, inks: design?.inks || "", youth },
+        imprint: { location: loc, width, colors: inks, method, inks: design?.inks || "", youth, ...(product?.imprint?.mockup && product.design_id === designId && product.imprint.location === loc && product.imprint.width === width ? { mockup: product.imprint.mockup } : {}) },
         supplier: g.supplier || "ss", style: supplierStyleOf(g), brand: g.brand, garment_id: g.id,
         colors: out, sizes, cost: g.size_costs || {}, base_price: base, giveback: give, upcharges: ups, personalize: pers?.label ? [pers] : [], active: product?.active ?? true,
       });

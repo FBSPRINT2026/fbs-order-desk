@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 import { BrandCtx, InkSelect, OrderInkCtx, resolveInk, type Brand, type BrandInk } from "@/components/InkSelect";
 import { orderInks } from "@/lib/orderInks";
 import { useSearchParams } from "next/navigation";
+import { saveStoreMockups, storeMockupSetup, uploadStoreImage } from "@/app/merch-actions";
 import { createClient } from "@/lib/supabase/client";
 import { cleanPhoto } from "@/lib/cleanPhoto";
 import type { WebBack } from "@/lib/backFinder";
@@ -210,6 +211,10 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   const sp = useSearchParams();
   const orderId = portal ? "" : sp.get("order") || "";
   const groupId = sp.get("group") || "";
+  /** a merch store's product mockups (Nick, Dec 15 2026: "a button… opens all the products in the mockup creator"): the
+   *  store's products one at a time, each color a garment; Save puts the pictures back on the store */
+  const storeId = portal ? "" : sp.get("store") || "", storeProd = sp.get("product") || "";
+  const [store, setStore] = useState<{ name: string; products: { id: string; name: string }[]; product: string } | null>(null);
   /** Inbox → Create order: build and save this group's mockup by itself (the art at the size and place the AI read from
    *  the customer's mockup, one-color prints in their ink), then go on to the next group, then the order */
   const auto = sp.get("auto") === "1";
@@ -666,6 +671,25 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       setCatalog((cat.data || []) as Garment[]);
       setCustomers(((cu.data || []) as Customer[]).sort((a, b) => custLabel(a).localeCompare(custLabel(b))));
       if (!orderId && reopenId) await reopenMockup();
+      if (!orderId && storeId) {
+        const r = await storeMockupSetup(storeId);
+        if (!r.ok) return setMsg(r.error);
+        if (!r.data.customer_id) return setMsg("Pick the store's customer on its Setup tab first: the logo comes from their artwork.");
+        const ps = r.data.products, p = ps.find((x) => x.id === storeProd) || ps[0];
+        if (!p) return setMsg("This store has no products yet.");
+        setStore({ name: r.data.name, products: ps.map((x) => ({ id: x.id, name: x.name })), product: p.id });
+        setCustomerId(r.data.customer_id);
+        setGroupName(p.name);
+        setLines(p.colors.map((c, i) => ({ id: `${p.id}-${i}`, style: p.style, brand: p.brand, color: c.name, garment: "" })));
+        const w = +(p.imprint?.width || 0);
+        const m = (p.imprint?.method === "embroidery" || p.imprint?.method === "dtf" ? p.imprint.method : "screen") as Imprint["method"];
+        setImprints([{ id: `store-${p.id}`, method: m, location: p.imprint?.location || "Full Front", colors: p.imprint?.colors || 1, inks: p.imprint?.inks || "", size: w ? `${w}" wide` : "", notes: "", design_id: p.design_id || "" } as Imprint]);
+        const mk = p.imprint?.mockup;
+        setOffsets(mk?.offsets || {});
+        setZoomMap(mk ? mk.zoom : {});
+        if (mk?.size) setShownSize(mk.size);
+        setMsg("");
+      }
       if (!orderId && wbChat && wbCard) {
         const r = await mockupSpec(wbChat, wbCard);
         if (!r.ok) { wbInk.current = "done"; return setMsg(r.error); }
@@ -717,7 +741,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
         }
       }
     })().catch((e) => setMsg(`Couldn't load it: ${e instanceof Error ? e.message : String(e)}. Refresh the page.`));
-  }, [sb, orderId, groupId, portal, changeId, viewId, wbChat, wbCard, reopenId, loadTry]);
+  }, [sb, orderId, groupId, portal, changeId, viewId, wbChat, wbCard, reopenId, loadTry, storeId, storeProd]);
 
   // art saved without a picture to draw (a PDF / AI from an email made into a design on the server): the preview is
   // made here, once, and kept on the design, so the logo shows on the mockup instead of "No logo yet"
@@ -3617,6 +3641,28 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   }, [backIn, orderId]);
   async function saveAll(force = false) {
     if (!customerId) return setMsg("Pick a customer so the mockups save to their account.");
+    if (store) {
+      // a store product: each color's picture (the photo with the logo, as placed here) back on the store's product
+      if (!imprints.length || !imprints.every((im) => designOf(im))) return setMsg("Put the logo on before saving.");
+      setSaving(true); setMsg("Saving the store's mockups…");
+      try {
+        const images: Record<string, string> = {};
+        for (const l of lines.filter((z) => z.style && z.color)) {
+          const blob = await render(l, true);
+          const fd = new FormData(); fd.set("store", storeId); fd.set("kind", "mockup"); fd.set("file", new File([blob], "mockup.jpg", { type: blob.type || "image/jpeg" }));
+          const up = await uploadStoreImage(fd);
+          if (!up.ok) throw new Error(up.error);
+          images[l.color] = up.data.path;
+        }
+        const im = imprints[0], w = parseFloat(String(im.size || "")) || null;
+        const r = await saveStoreMockups(storeId, store.product, { images, width: w, location: im.location, mockup: { offsets, zoom: zoomMap, size: shownSize || null } });
+        if (!r.ok) throw new Error(r.error);
+        saveOk.current = true; baseSig.current = sigNowRef.current();
+        setMsg(`Saved ${Object.keys(images).length} mockup${Object.keys(images).length === 1 ? "" : "s"} to the store.`);
+      } catch (e) { setMsg("Couldn't save: " + (e instanceof Error ? e.message : String(e))); }
+      setSaving(false);
+      return;
+    }
     // a visual-only reorder print keeps its colors as uploaded on purpose (production sets the inks on the run): not asked
     if (!force && imprints.some((im) => !(im.visualOnly && !im.confirmed) && unsetColors(im).length)) { setAskUploaded(true); return; }
     setAskUploaded(false);
@@ -4336,7 +4382,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
         );
       })()}
       <div className="page-head mk-head">
-        <div><div className="eyebrow">{custLabel(customers.find((c) => c.id === customerId)) || (portal ? "Your artwork" : "Artwork")}</div><h1>{orderId ? `${logoOnly ? "Logo" : "Mockup"} · ${groupName}` : "Mockup Creator"}</h1></div>
+        <div><div className="eyebrow">{custLabel(customers.find((c) => c.id === customerId)) || (portal ? "Your artwork" : "Artwork")}</div><h1>{orderId ? `${logoOnly ? "Logo" : "Mockup"} · ${groupName}` : store ? `Store mockup · ${groupName}` : "Mockup Creator"}</h1></div>
         <div className="row"><span className="save-state">{msg}</span>{orderId && <button className="btn" type="button" disabled={saving} onClick={async () => { if (await syncOrder()) { baseSig.current = sigNowRef.current(); setMsg("Order updated."); } }}>Update order only</button>}{orderId && !portal && imprints.some((im) => im.method === "screen") && <button className="btn" type="button" disabled={saving || !ready} title="A separation for each screen-print location (front, back, sleeve), from each logo's print plan; opens the first" onClick={createSeps}>Create Separations</button>}{<span className="mk-sales"><button className={"btn" + (salesOpen ? " on" : "")} type="button" disabled={!ready} aria-haspopup="menu" aria-expanded={salesOpen} title={ready ? "Sales sheets and other things to sell from" : notReady} onClick={() => setSalesOpen((o) => !o)}>Sales tools ▾</button>
           {salesOpen && <div className="mk-sales-menu" role="menu"><button type="button" role="menuitem" onClick={() => { setSalesOpen(false); void openSheet(); }}><b>Sales sheet creator</b><span>Every color on one page: lay it out, add text and pictures, download a picture or PDF</span></button></div>}</span>}
           <button className={"btn" + (pdfOpen ? " on" : "")} type="button" disabled={!ready || pdfBusy} title={ready ? "A PDF of the mockup to send the customer" : notReady} onClick={() => setPdfOpen((o) => !o)}>Export PDF</button>{!viewId && !lock && <button className={"btn primary" + (backIn != null ? " mk-back-cd" : "")} type="button" disabled={(saving && backIn == null) || !ready} title={backIn != null ? "Click to stay here" : ready ? undefined : notReady} style={backIn != null ? { ["--cd" as string]: `${backIn / 3}` } : undefined} onClick={async () => {
@@ -4350,8 +4396,14 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           // clicked again (Oct 23, Nick: "a 3-second countdown to return to the order, unless you click it again… just
           // like the archive email button")
           if (saveOk.current && orderId && !portal) setBackIn(3);
-        }}>{backIn != null && <span className="mk-cd-tip" aria-live="polite">Back to the order in {backIn}… click to stay</span>}{saving && backIn == null ? "Saving…" : imprints.length > 0 && imprints.every((im) => im.visualOnly && !im.confirmed) ? "Save visual mockup" : orderId ? "Save mockups to order" : "Save mockup"}</button>}</div>
+        }}>{backIn != null && <span className="mk-cd-tip" aria-live="polite">Back to the order in {backIn}… click to stay</span>}{saving && backIn == null ? "Saving…" : imprints.length > 0 && imprints.every((im) => im.visualOnly && !im.confirmed) ? "Save visual mockup" : orderId ? "Save mockups to order" : store ? "Save to the store" : "Save mockup"}</button>}</div>
       </div>
+      {store && (
+        <div className="toolbar mkst-bar" data-toolbar>
+          <a className="btn sm ghost" href={`/shop/stores/${storeId}?tab=products`}>← {store.name}</a>
+          <div className="chips">{store.products.map((x) => <a key={x.id} className={"chip" + (x.id === store.product ? " on" : "")} href={`/shop/artwork/mockup?store=${storeId}&product=${x.id}`}>{x.name}</a>)}</div>
+        </div>
+      )}
 
         {sheetOpen && (
           <SalesSheet colors={lines.filter((z) => z.style && z.color).map((z) => ({ key: z.id, color: z.color, style: [z.brand, z.style].filter(Boolean).join(" "), hex: shirtHex(z) }))}

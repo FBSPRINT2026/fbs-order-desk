@@ -4,7 +4,7 @@ import {
   autoClose, blanksNeeded, defaultUpcharges, emailShoppers, loadOrders, makeProductionJob, merchAccess, stepMessage, storeFor, suggestBasePrice, uniqueSlug, withEvent,
   type MerchAccess,
 } from "@/lib/merchServer";
-import { DEFAULT_FIELDS, r2, type Field, type MerchOrder, type Product, type Store, type StoreStatus } from "@/lib/merch";
+import { DEFAULT_FIELDS, r2, type Field, type MerchOrder, type Product, type StoreMockupSet, type Store, type StoreStatus } from "@/lib/merch";
 import type { Garment } from "@/lib/pricing";
 import { allRows } from "@/lib/readAll";
 
@@ -262,6 +262,33 @@ export async function storeDesigns(storeId: string): Promise<R<{ id: string; num
     const { data: urls } = withPv.length ? await a.admin.storage.from("proofs").createSignedUrls(withPv.map((d) => d.preview_path), 3600 * 6) : { data: [] };
     const url = new Map(withPv.map((d, i) => [d.id, (urls || [])[i]?.signedUrl || ""]));
     return { ok: true, data: ds.map((d) => ({ id: d.id, number: d.number, name: d.name, url: url.get(d.id) || "", width_px: d.width_px, height_px: d.height_px, colors: d.colors, inks: d.inks })) };
+  } catch (e) { return fail(e); }
+}
+
+/* ------------------------------------------------------------------ mockups in the Mockup Creator (Nick, Dec 15 2026) */
+
+/** a store's products for the Mockup Creator's store mode: one product at a time is its group, each color a garment */
+export async function storeMockupSetup(storeId: string): Promise<R<{ name: string; customer_id: string | null; products: Pick<Product, "id" | "name" | "style" | "brand" | "garment_id" | "design_id" | "imprint" | "colors">[] }>> {
+  try {
+    const a = await staffOnly();
+    const st = await storeFor(a, storeId);
+    const { data } = await a.admin.from("merch_products").select("id, name, style, brand, garment_id, design_id, imprint, colors, position").eq("store_id", storeId).order("position").order("id");
+    return { ok: true, data: { name: st.name, customer_id: st.customer_id || null, products: (data || []) as Product[] } };
+  } catch (e) { return fail(e); }
+}
+
+/** the Mockup Creator's pictures for a store product: each color's mockup, the print's size, and how it was placed */
+export async function saveStoreMockups(storeId: string, productId: string, v: { images: Record<string, string>; width: number | null; location: string; mockup: StoreMockupSet }): Promise<R> {
+  try {
+    const a = await staffOnly();
+    await storeFor(a, storeId);
+    const { data: cur } = await a.admin.from("merch_products").select("store_id, colors, imprint").eq("id", productId).maybeSingle();
+    if (!cur || cur.store_id !== storeId) return { ok: false, error: "That product isn't in this store." };
+    const prefix = `stores/${storeId}/`;
+    const colors = ((cur.colors || []) as Product["colors"]).map((c) => { const img = v.images[c.name]; return img && img.startsWith(prefix) ? { ...c, image: img } : c; });
+    const imprint = { ...(cur.imprint as Product["imprint"]), location: v.location || (cur.imprint as Product["imprint"])?.location, ...(v.width && v.width > 0 ? { width: Math.round(v.width * 100) / 100 } : {}), mockup: v.mockup };
+    const { error } = await a.admin.from("merch_products").update({ colors, imprint, updated_at: now() }).eq("id", productId);
+    return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
   } catch (e) { return fail(e); }
 }
 

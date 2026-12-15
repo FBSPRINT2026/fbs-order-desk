@@ -22,9 +22,13 @@ export type Store = {
 export type ProductColor = { name: string; hex: string; /** mockup (storage path under stores/) */ image: string; /** blank photo URL (supplier) */ photo: string; back?: string; /** sizes offered in this color */ sizes: string[] };
 /** a second blank for youth sizes ("Spirit Tee" = Gildan 5000 adult + 5000B youth) */
 export type YouthBlank = { supplier: string; style: string; brand: string; garment_id: string | null; sizes: string[]; cost: Record<string, number> };
+/** what the Mockup Creator keeps of a store product's mockup: the art's nudge per print, the − / + scale per style and side */
+export type StoreMockupSet = { offsets: Record<string, { dx: number; dy: number }>; zoom: Record<string, number> | null; size: string | null };
 export type Product = {
   id: string; store_id: string; position: number; name: string; description: string; design_id: string | null;
-  imprint: { location?: string; width?: number; inks?: string; method?: string; colors?: number; back_design_id?: string | null; back_location?: string; youth?: YouthBlank | null };
+  imprint: { location?: string; width?: number; inks?: string; method?: string; colors?: number; back_design_id?: string | null; back_location?: string; youth?: YouthBlank | null;
+    /** the logo moved and sized by hand in the Mockup Creator (its Edit mockups, Nick, Dec 15 2026): reopened there as it was left */
+    mockup?: StoreMockupSet | null };
   supplier: string; style: string; brand: string; garment_id: string | null; colors: ProductColor[]; sizes: string[];
   cost: Record<string, number>; base_price: number; giveback: number; upcharges: Record<string, number>;
   personalize: { label: string; price: number; max: number }[]; active: boolean;

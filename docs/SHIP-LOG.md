@@ -1158,3 +1158,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 8:04pm · 1.3.1431 · Amanda · Fitted cap sizes (M/L) read as one-size lines with a Size note, so they count and print
 - Dec 14 8:11pm · 1.3.1432 · Amanda · Shop memory: Midway blue logo on white goods
 - Dec 14 8:23pm · 1.3.1433 · Amanda · Production-confirm notes say Reorder only for a reorder
+- Dec 15 8:33am · 1.3.1434 · Nick · Store Edit mockups: the store's products open in the Mockup Creator (move and size the logo), Save to the store puts each color's picture back
