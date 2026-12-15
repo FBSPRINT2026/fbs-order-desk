@@ -1129,6 +1129,19 @@ export function shapeGroups(gs: Group[]): Group[] {
       if (x.cost == null) x.cost = "";
       if (!x.sizes || typeof x.sizes !== "object") x.sizes = {};
       if (x.priceOverride === undefined) x.priceOverride = null;
+      // a size we don't keep (a fitted cap's "M/L", "S/M", "7 1/4": Amanda, Dec 14, #50167's 64 Flexfit 115 hats
+      // were saved as sizes.M/L, counted as 0 everywhere and left off the work order) is the house way: a one-size line
+      // with "Size M/L" in its note (what the work order and invoice show as the size)
+      const sz = x.sizes as Record<string, unknown>;
+      const odd = Object.keys(sz).filter((k) => !(SIZES as readonly string[]).includes(k) && +(sz[k] as number) > 0);
+      if (odd.length === 1 && !Object.keys(sz).some((k) => (SIZES as readonly string[]).includes(k) && +(sz[k] as number) > 0)) {
+        const k = odd[0], n = +(sz[k] as number);
+        x.sizes = { [ONE_SIZE]: n };
+        x.oneSize = true;
+        x.sizeRun = [ONE_SIZE];
+        const note = String(x.note || "");
+        if (!/^\s*size\s/i.test(note)) x.note = `Size ${k}${note ? ` · ${note}` : ""}`;
+      }
       // a one-size line that's been given a size run (M 4 · L 12) is sized now: the flag follows its sizes, or the order
       // page shows a one-size box with 0 in it (Nov 16, #50026's hoodies, sized by the order helper)
       if (x.oneSize && Object.entries(x.sizes as Record<string, unknown>).some(([z, n]) => z !== "OS" && +(n as number) > 0)) { delete x.oneSize; delete (x.sizes as Record<string, unknown>).OS; }
