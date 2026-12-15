@@ -75,7 +75,7 @@ function WhyIcon({ w, title }: { w: "lock" | "cap" | "me" | "ai"; title: string 
     : <svg viewBox="0 0 16 16"><rect x="1.5" y="5" width="7" height="6" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" /><rect x="7.5" y="5" width="7" height="6" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>}</span>;
 }
 const firmLbl = (j: Job) => (j.due ? `${new Date(j.due + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}${j.dueTime != null ? " " + clock(j.dueTime) : ""}` : "");
-type Slot = { /** a booking of the order's sample run */ sample?: boolean; /** a booking of an Issue's pieces */ issue_id?: string | null; id: string; order_id: string | null; archived_order_id: string | null; /** Jose's lock (Nov 11 2026): spot = press + time, press, day; re-plan never moves it */ locked?: "spot" | "press" | "day" | "person" | null; /** a Planner hold (a job we know is coming) */ hold_id?: string | null; machine: string; day: string; position: number; minutes: number; start_min: number | null; kind: string; label: string; status: "scheduled" | "running" | "paused" | "done"; /** a running job's finish time set by hand (Where things stand) */ ends_at?: string | null; source: string; note: string; rolled_from: string | null; /** print spots finished on the press timer ("Front") */ sides_done?: string[] | null;
+type Slot = { /** a booking of the order's sample run */ sample?: boolean; /** a booking of an Issue's pieces */ issue_id?: string | null; id: string; order_id: string | null; archived_order_id: string | null; /** Jose's lock (Nov 11 2026): spot = press + time, press, day; re-plan never moves it */ locked?: "spot" | "press" | "day" | "person" | null; /** a Planner hold (a job we know is coming) */ hold_id?: string | null; machine: string; day: string; position: number; minutes: number; start_min: number | null; kind: string; label: string; status: "scheduled" | "running" | "paused" | "done"; /** a running job's finish time set by hand (Where things stand) */ ends_at?: string | null; source: string; note: string; rolled_from: string | null; /** a run time set by hand (minutes): wins over the figured one (Amanda, Dec 15, #50257: "that's going to take about 3 to 4 days") */ set_minutes?: number | null; /** print spots finished on the press timer ("Front") */ sides_done?: string[] | null;
   /** job log: when it really started / finished, how far along (0–1) as of progress_at; which print locations this booking covers (null = all) */
   started_at?: string | null; finished_at?: string | null; progress?: number; progress_at?: string | null; locations?: string[] | null };
 /** a job on the calendar; startMin = asked-for start (minutes after midnight), null = right after the job before it */
@@ -943,7 +943,7 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
       if (!need0) continue;
       const need = subNeed(need0, sl.locations);
       // live estimate: follows the press crew's speed sliders and the time standards as they change
-      const est = estimate(s, need, mach).minutes || sl.minutes, prog = Math.max(0, Math.min(1, +(sl.progress || 0)));
+      const est = (sl.set_minutes && sl.set_minutes > 0 ? sl.set_minutes : 0) || estimate(s, need, mach).minutes || sl.minutes, prog = Math.max(0, Math.min(1, +(sl.progress || 0)));
       let minutes = est, startMin = sl.start_min, ran = false, dayShown = sl.day;
       // started: it sits where it really started; what's left is the estimate less the share already done
       const st0 = sl.started_at ? shopTime(sl.started_at) : null, pa = sl.progress_at ? shopTime(sl.progress_at) : null;
@@ -2453,6 +2453,12 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
     await createClient().from("production_issues").update({ goods_at: new Date().toISOString() }).eq("id", id);
     setMsg("Goods are here: ready to schedule."); load();
   }
+  /** a run time set by hand on a booking (hours typed on the right-click): kept on the booking, wins over the figured time */
+  async function setRunTime(sl: Slot, minutes: number | null) {
+    const r = await createClient().from("production_slots").update({ set_minutes: minutes, ...(minutes ? { minutes } : {}), updated_at: new Date().toISOString() }).eq("id", sl.id);
+    setMsg(r.error ? r.error.message : minutes ? `Run time set to ${fmtMin(minutes)}.` : "Back to the figured run time.");
+    load();
+  }
   async function rcDo(c: Card, g: Seg, action: "start" | "pause" | "resume" | "progress" | "done" | "not_started" | "restart", why?: string) {
     const sl = await slotFor(c, g); if (!sl) return;
     const when = isoAt(rcF.t);
@@ -2703,6 +2709,13 @@ export default function MachineSchedule({ when, hold, title }: { /** the page's 
               {tile("v", "move", "Move", () => { setLockMenu(null); setOpenMove(true); setOpen(c); })}
               {tile("l", "lock", "Lock", () => { setLockMenu(null); setLockSide({ c, g, k: (c.slot?.locked as "spot" | "press" | "day" | "person") || "spot" }); })}
             </div>
+            {c.slot && st === "scheduled" && <div className="mrb-flags" title="How long this run takes. Set by hand, it stays until you go back to the figured time">
+              <span className="faint">Run time</span>
+              <input key={c.slot.id + ":" + (c.slot.set_minutes || 0)} className="input" style={{ width: 84 }} type="number" min={0.25} step={0.25} defaultValue={+(c.minutes / 60).toFixed(2)} aria-label="Run time in hours"
+                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                onBlur={(e) => { const h = parseFloat(e.target.value); if (h > 0 && Math.round(h * 60) !== Math.round(c.minutes)) void setRunTime(c.slot!, Math.round(h * 60)); }} /><span className="faint">h</span>
+              {c.slot.set_minutes ? <button type="button" className="linkbtn" onClick={() => void setRunTime(c.slot!, null)}>Use figured time</button> : null}
+            </div>}
             {c.job.kind === "o" && <div className="mrb-flags"><button type="button" className={c.job.rush ? "on rush" : ""} onClick={() => void flagJob(c, { rush: !c.job.rush })}>Rush</button><button type="button" className={c.job.priority ? "on prio" : ""} title="High priority: an extra set of eyes" onClick={() => void flagJob(c, { priority: !c.job.priority })}>Priority</button><button type="button" className={c.job.firm ? "on firm" : ""} onClick={() => void flagJob(c, c.job.firm ? { firm: false, due_time: null } : { firm: true })}>Firm{c.job.firm ? ` · ${firmLbl(c.job)}` : ""}</button></div>}
             {c.slot && (rcSure
               ? <div className="mrb-sure">{c.job.hold ? "Bump this hold?" : "Take it off the schedule?"}<button type="button" className="btn sm danger" onClick={() => { const sl = c.slot!; setRcSure(false); setLockMenu(null); setOpen(null); void unbook(sl); }}>Yes</button><button type="button" className="btn sm" onClick={() => setRcSure(false)}>No</button></div>
