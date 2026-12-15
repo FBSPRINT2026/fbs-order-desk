@@ -22,19 +22,27 @@ export let zbpState: "unknown" | "ok" | "none" | "noprinter" = "unknown";
 export async function zbpPrinter(): Promise<ZbpDevice | null> {
   if (cached && Date.now() - cached.at < 60_000) return cached.dev;
   zbpState = "none";
-  for (const b of good ? [good, ...BASES.filter((x) => x !== good)] : BASES) {
-    try {
-      const r = await fetch(b + "/default?type=printer", { signal: timed(6000) });
-      if (!r.ok) continue;
-      good = b;
-      const t = (await r.text()).trim();
-      const d = t ? (JSON.parse(t) as ZbpDevice) : null;
-      if (d?.uid) { cached = { at: Date.now(), dev: d }; zbpState = "ok"; return d; }
-      zbpState = "noprinter"; return null;
-    } catch { /* the next address */ }
-  }
-  return null;
+  // every address is asked at once (Nick, Dec 15 2026: the shipping computer, which has no Browser Print, never printed a
+  // box label: each label waited on four addresses in turn, up to 6 seconds each, while Chrome held them for its "apps on
+  // this device" question). A computer that has had Browser Print waits for it as long as before (8s, the first-time
+  // question); one that never has gets 2 seconds, then the print window.
+  const ms = seenHere() ? 8000 : 2000;
+  const ask = async (b: string): Promise<{ b: string; d: ZbpDevice | null }> => {
+    const r = await fetch(b + "/default?type=printer", { signal: timed(ms) });
+    if (!r.ok) throw new Error(String(r.status));
+    const t = (await r.text()).trim();
+    return { b, d: t ? (JSON.parse(t) as ZbpDevice) : null };
+  };
+  const order = good ? [good, ...BASES.filter((x) => x !== good)] : BASES;
+  const hit = await Promise.any(order.map(ask)).catch(() => null);
+  if (!hit) return null;
+  good = hit.b;
+  if (hit.d?.uid) { cached = { at: Date.now(), dev: hit.d }; zbpState = "ok"; markSeen(); return hit.d; }
+  zbpState = "noprinter"; return null;
 }
+const SEEN = "fbs:zbpSeen";
+function seenHere() { try { return localStorage.getItem(SEEN) === "1"; } catch { return false; } }
+function markSeen() { try { localStorage.setItem(SEEN, "1"); } catch { /* private window */ } }
 
 /** send Zebra code to the printer; throws with a reason when it doesn't take it */
 export async function zbpWrite(dev: ZbpDevice, zpl: string): Promise<void> {

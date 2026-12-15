@@ -1174,3 +1174,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 15 11:12am · 1.3.1447 · Nick · Create merch store from any order (AI menu): its groups become the store's products with their mockups; the store fills in that order's sizes as people buy and the order is the job when it closes; a step-by-step setup on the new store
 - Dec 15 11:16am · 1.3.1448 · Nick · Create merch store: each product is named with its group's name first, so groups on the same blank tell apart
 - Dec 15 11:29am · 1.3.1449 · Amanda · Schedule: run time set by hand on a booking (right-click), wins over the figured time
+- Dec 15 4:14pm · 1.3.1450 · Nick · Labels: a computer without Zebra Browser Print (the shipping computer) goes straight to the print window: Browser Print's addresses are asked at once, 2 seconds on a computer that's never had it (8 on one that has), instead of up to four 6-second waits in turn that held every box label
