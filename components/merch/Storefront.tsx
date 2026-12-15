@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { unlockStore } from "@/app/s/actions";
 import type { PublicProduct, PublicStore } from "@/lib/merchServer";
-import { bySize, isYouthSize, storeImg } from "@/lib/merch";
+import { bySize, giftOf, isYouthSize, storeImg } from "@/lib/merch";
 import { brandVars, day, money, price, useBag, useRoute, type Route } from "./sf/kit";
 import { Footer, Hero, HowItWorks, notYet, StoreProgress, TopBar } from "./sf/Chrome";
 import ProductView from "./sf/ProductView";
@@ -23,6 +23,8 @@ export default function Storefront({ store, products, preview, staxToken, initia
   const [toast, setToast] = useState(0);
   const bagPushed = useRef(false);
   const canBuy = store.open || preview;
+  /** a gift store: no prices anywhere, a set number of items per person (Nick, Dec 15 2026) */
+  const gift = giftOf(store);
   const item = route.view === "item" ? products.find((p) => p.id === route.item) || null : null;
 
   // a link to an item that's gone: back to the front page
@@ -59,7 +61,7 @@ export default function Storefront({ store, products, preview, staxToken, initia
             )}
             <div className="sf-shop-h"><h2>{canBuy ? "Shop the store" : soon ? "Coming to the store" : "What was in the store"}</h2><span>{products.length} item{products.length === 1 ? "" : "s"}</span></div>
             <div className="sf-grid">
-              {products.map((p) => <Tile key={p.id} p={p} slug={store.slug} onOpen={() => go({ view: "item", item: p.id })} />)}
+              {products.map((p) => <Tile key={p.id} p={p} slug={store.slug} hidePrice={!!gift} onOpen={() => go({ view: "item", item: p.id })} />)}
               {!products.length && <p className="sf-empty-grid">{soon ? "Items are on their way. Check back when the store opens." : "No items in this store."}</p>}
             </div>
           </main>
@@ -68,7 +70,7 @@ export default function Storefront({ store, products, preview, staxToken, initia
 
       {route.view === "item" && item && (
         <main id="sf-main" className="sf-wrap sf-main">
-          <ProductView key={item.id} p={item} bag={bag} canBuy={canBuy} closedNote={closedNote} onBack={home} onAdded={(n) => setToast(n)} />
+          <ProductView key={item.id} p={item} bag={bag} gift={gift} canBuy={canBuy} closedNote={closedNote} onBack={home} onAdded={(n) => setToast(n)} />
         </main>
       )}
 
@@ -89,7 +91,7 @@ export default function Storefront({ store, products, preview, staxToken, initia
 
       {route.view === "home" && bag.count > 0 && !route.bag && (
         <div className="sf-bagbar" role="region" aria-label="Your bag">
-          <button type="button" onClick={openBag}><span><b>{bag.count} item{bag.count === 1 ? "" : "s"}</b> · {money(bag.subtotal)}</span><span>View bag</span></button>
+          <button type="button" onClick={openBag}><span><b>{bag.count} item{bag.count === 1 ? "" : "s"}</b>{gift ? "" : ` · ${money(bag.subtotal)}`}</span><span>View bag</span></button>
         </div>
       )}
       {toast > 0 && !route.bag && (
@@ -98,13 +100,13 @@ export default function Storefront({ store, products, preview, staxToken, initia
           <button type="button" onClick={openBag}>View bag</button>
         </div>
       )}
-      {route.bag && <BagDrawer bag={bag} canBuy={canBuy} preorder={preorder} onClose={closeBag} onCheckout={toCheckout} />}
+      {route.bag && <BagDrawer bag={bag} gift={gift} canBuy={canBuy} preorder={preorder} onClose={closeBag} onCheckout={toCheckout} />}
     </div>
   );
 }
 
 /** A product on the front page: the picture, the colors, the price. */
-function Tile({ p, slug, onOpen }: { p: PublicProduct; slug: string; onOpen: () => void }) {
+function Tile({ p, slug, hidePrice, onOpen }: { p: PublicProduct; slug: string; hidePrice?: boolean; onOpen: () => void }) {
   const [hover, setHover] = useState(0);
   const prices = Object.values(p.prices), min = Math.min(...prices);
   const c = p.colors[hover] || p.colors[0];
@@ -115,7 +117,7 @@ function Tile({ p, slug, onOpen }: { p: PublicProduct; slug: string; onOpen: () 
       <div className="sf-tile-ph">{c && (c.image || c.photo) ? <img src={storeImg(c.image || c.photo)} alt={`${p.name} in ${c.name}`} loading="lazy" /> : null}</div>
       <div className="sf-tile-b">
         <h3 data-notranslate>{p.name}</h3>
-        <p className="sf-tile-price">{prices.length ? price(min) : ""}</p>
+        {!hidePrice && <p className="sf-tile-price">{prices.length ? price(min) : ""}</p>}
         <p className="sf-tile-sub">{youth && adult ? "Youth & adult sizes" : youth ? "Youth sizes" : `${sizes[0] || ""}${sizes.length > 1 ? `–${sizes[sizes.length - 1]}` : ""}`}</p>
         {p.colors.length > 1 && (
           <div className="sf-dots" onMouseLeave={() => setHover(0)}>

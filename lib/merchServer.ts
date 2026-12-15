@@ -7,9 +7,9 @@ import { SHOP_NOTIFY_EMAIL } from "@/lib/config";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
-import { calcGroup, mergeSettings, type Group, type Settings } from "@/lib/pricing";
+import { calcGroup, calcOrder, mergeSettings, type Group, type Order, type Settings } from "@/lib/pricing";
 import {
-  bySize, canChange, fmtDate, isOpen, isYouthSize, orderCode, orderTotals, preorderLine, r2, slugify, unitPrice, DEFAULT_FIELDS, STORE_STEPS,
+  bySize, canChange, fmtDate, giftOf, isOpen, isYouthSize, orderCode, orderTotals, preorderLine, r2, slugify, unitPrice, DEFAULT_FIELDS, STORE_STEPS,
   type Field, type MerchOrder, type OrderItem, type Product, type Store, type StoreStatus,
 } from "@/lib/merch";
 
@@ -120,11 +120,12 @@ export async function publicStore(slug: string, pass = ""): Promise<{ store: Pub
   // bought until it opens (placeOrder checks isOpen). A store's own password still locks it.
   const locked = !!st.password && pass.trim().toLowerCase() !== st.password.trim().toLowerCase();
   const { data: ps } = locked ? { data: [] } : await admin.from("merch_products").select("*").eq("store_id", st.id).eq("active", true).order("position");
+  const gift = giftOf(st);
   const products = ((ps || []) as Product[]).map((p) => {
     const { cost: _c, base_price: _b, giveback: _g, garment_id: _gi, ...rest } = p;
     // nothing about our costs or blanks goes to the browser: just what the shopper sees
     const { youth, ...imprint } = p.imprint || {};
-    return { ...rest, imprint: { ...imprint, youth: youth ? { supplier: "", style: youth.style, brand: youth.brand, garment_id: null, sizes: youth.sizes, cost: {} } : null }, prices: Object.fromEntries((p.sizes || []).map((z) => [z, unitPrice(p, z)])) } as PublicProduct;
+    return { ...rest, imprint: { ...imprint, youth: youth ? { supplier: "", style: youth.style, brand: youth.brand, garment_id: null, sizes: youth.sizes, cost: {} } : null }, prices: Object.fromEntries((p.sizes || []).map((z) => [z, gift ? 0 : unitPrice(p, z)])), ...(gift ? { personalize: (p.personalize || []).map((f) => ({ ...f, price: 0 })) } : {}) } as PublicProduct;
   });
   // the fundraiser meter (only when the store has a goal)
   let raised = 0;
@@ -174,7 +175,9 @@ async function priceCart(admin: SupabaseClient, st: Store, cart: CartLine[]) {
     let extra = 0;
     for (const f of p.personalize || []) { const v = clean(c.personalization?.[f.label], f.max || 30); if (v) { pers[f.label] = v; extra += +f.price || 0; } }
     const style = p.imprint?.youth && isYouthSize(c.size) ? p.imprint.youth.style : p.style;
-    return { product_id: p.id, name: p.name, style, color: color.name, size: c.size, qty, unit_price: r2(unitPrice(p, c.size) + extra), base_price: r2(+p.base_price + +(p.upcharges?.[c.size] || 0) + extra), giveback: r2(+p.giveback), personalization: pers };
+    // a gift store: the shopper pays nothing; what it's worth (base_price) goes on the customer's invoice
+    const gift = !!giftOf(st);
+    return { product_id: p.id, name: p.name, style, color: color.name, size: c.size, qty, unit_price: gift ? 0 : r2(unitPrice(p, c.size) + extra), base_price: r2(+p.base_price + +(p.upcharges?.[c.size] || 0) + extra), giveback: gift ? 0 : r2(+p.giveback), personalization: pers };
   });
   return items;
 }
@@ -222,6 +225,17 @@ export async function placeOrder(input: CheckoutInput): Promise<{ ok: true; toke
     // one bag per student (empty ones are dropped)
     const raw = (input.students?.length ? input.students : [{ answers: input.answers || {}, cart: input.cart || [] }]).filter((s) => (s.cart || []).some((c) => +c.qty > 0)).slice(0, 8);
     if (!raw.length) return { ok: false, error: "Your bag is empty." };
+    // a gift store: one person, their set number of items, one order each (by email, and by name on a test order too)
+    const gift = giftOf(st);
+    if (gift) {
+      if (raw.length > 1) return { ok: false, error: "One order per person: each person places their own." };
+      const n = raw[0].cart.reduce((a, c) => a + Math.max(0, Math.round(+c.qty || 0)), 0);
+      if (n > gift.limit) return { ok: false, error: `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person. Take ${n - gift.limit === 1 ? "one" : n - gift.limit} out of your bag.` };
+      if (!test) {
+        const { data: had } = await admin.from("merch_orders").select("number").eq("store_id", st.id).not("status", "in", "(cancelled,refunded)").filter("shopper->>email", "eq", shopper.email).limit(1);
+        if (had?.length) return { ok: false, error: `You've already placed your order (${orderCode(st, (had[0] as { number: number }).number)}). Check your email for the link to see or change it.` };
+      }
+    }
     const many = raw.length > 1;
     const bags: { answers: Record<string, string>; items: OrderItem[]; t: ReturnType<typeof orderTotals> }[] = [];
     for (const [i, s] of raw.entries()) {
@@ -238,6 +252,7 @@ export async function placeOrder(input: CheckoutInput): Promise<{ ok: true; toke
     // payment (Stax), or a staff test order
     let processor = "", payMethod = "";
     if (test) payMethod = "Test (no charge)";
+    else if (gift) payMethod = "Gift (no charge)";
     else {
       if (!process.env.STAX_API_KEY) return { ok: false, error: "Online payments aren't set up yet. Please contact FBS Print." };
       if (!/^[\w-]{6,}$/.test(input.paymentMethodId || "")) return { ok: false, error: "Enter your payment details again." };
@@ -286,7 +301,8 @@ export async function placeOrder(input: CheckoutInput): Promise<{ ok: true; toke
     }
     // the order confirmation email: off while automatic customer contact is off (lib/customerContact.ts); the shopper
     // sees the confirmation on the page and can look their orders up
-    if (AUTO_CUSTOMER_CONTACT) await sendConfirmation(st, saved).catch(() => false);
+    // a gift store's shoppers pay nothing, so the email is their only receipt: it goes to them (Nick asked, Dec 15 2026)
+    if (AUTO_CUSTOMER_CONTACT || (gift && !test)) await sendConfirmation(st, saved).catch(() => false);
     return { ok: true, token: saved[0].token, code: orderCode(st, saved[0].number), total, orders: saved.map((o) => ({ token: o.token, code: orderCode(st, o.number) })) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Something went wrong. Try again." };
@@ -306,7 +322,9 @@ export async function orderByToken(token: string) {
   const { data: items } = await admin.from("merch_order_items").select("*").eq("order_id", o.id).order("created_at");
   const { data: ps0 } = await admin.from("merch_products").select("id, name, colors, sizes, base_price, giveback, upcharges, imprint, active, style").eq("store_id", st.id);
   // the browser gets prices and pictures, not our blank costs
-  const ps = ((ps0 || []) as (Product & { style: string })[]).map(({ imprint, style: _s, ...p }) => ({ ...p, imprint: { youth: imprint?.youth ? { ...imprint.youth, cost: {}, garment_id: null } : null } }));
+  // a gift store's items cost the shopper nothing, so a size or color swap is always even
+  const gift = !!giftOf(st);
+  const ps = ((ps0 || []) as (Product & { style: string })[]).map(({ imprint, style: _s, ...p }) => ({ ...p, ...(gift ? { base_price: 0, giveback: 0, upcharges: {} } : {}), imprint: { youth: imprint?.youth ? { ...imprint.youth, cost: {}, garment_id: null } : null } }));
   // brothers and sisters from the same checkout (their own bags)
   const { data: sib } = o.checkout_id ? await admin.from("merch_orders").select("number, token, answers").eq("checkout_id", o.checkout_id).neq("id", o.id).order("number") : { data: [] };
   const siblings = ((sib || []) as Pick<MerchOrder, "number" | "token" | "answers">[]).map((x) => ({ code: orderCode(st, x.number), token: x.token, student: x.answers?.student || "" }));
@@ -391,17 +409,19 @@ export async function sendConfirmation(st: Store, orders: MerchOrder[]) {
   const fields = (st.fields || []) as Field[];
   const c = st.brand?.primary || "#1F3A8A";
   const many = orders.length > 1;
+  // a gift store: no prices or charges anywhere in the email
+  const gift = !!giftOf(st);
   const bag = (o: MerchOrder) => {
     const code = orderCode(st, o.number), url = `${siteUrl()}/s/${st.slug}/o/${o.token}`;
-    const rows = (o.items || []).map((i) => `<tr><td style="padding:7px 0;border-bottom:1px solid #eef1f4">${esc(i.name)}<div style="color:#7A8599;font-size:12px">${esc(i.color)} · ${esc(sizeWords(i.size))}${Object.values(i.personalization || {}).length ? " · " + esc(Object.values(i.personalization).join(", ")) : ""}</div></td><td style="padding:7px 0;border-bottom:1px solid #eef1f4;text-align:center">${i.qty}</td><td style="padding:7px 0;border-bottom:1px solid #eef1f4;text-align:right">${money(i.qty * i.unit_price)}</td></tr>`).join("");
+    const rows = (o.items || []).map((i) => `<tr><td style="padding:7px 0;border-bottom:1px solid #eef1f4">${esc(i.name)}<div style="color:#7A8599;font-size:12px">${esc(i.color)} · ${esc(sizeWords(i.size))}${Object.values(i.personalization || {}).length ? " · " + esc(Object.values(i.personalization).join(", ")) : ""}</div></td><td style="padding:7px 0;border-bottom:1px solid #eef1f4;text-align:center">${i.qty}</td>${gift ? "" : `<td style="padding:7px 0;border-bottom:1px solid #eef1f4;text-align:right">${money(i.qty * i.unit_price)}</td>`}</tr>`).join("");
     const ans = fields.map((f) => (o.answers?.[f.key] ? `${esc(f.label)}: <b>${esc(o.answers[f.key])}</b>` : "")).filter(Boolean).join(" &nbsp;·&nbsp; ");
     return `<div style="border:1px solid #e3e7ee;border-radius:10px;padding:14px 16px;margin:0 0 14px">
       <div style="font-weight:800;font-size:16px">${many && o.answers?.student ? `${esc(o.answers.student)}'s bag` : "Your bag"} <span style="color:#7A8599;font-weight:600;font-size:13px">· ${code}</span></div>
       ${ans ? `<div style="font-size:13px;color:#4A5568;margin-top:4px">${ans}</div>` : ""}
       <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:8px">${rows}
-      <tr><td colspan="2" style="padding:6px 0 0;text-align:right;color:#7A8599">Items</td><td style="padding:6px 0 0;text-align:right">${money(o.subtotal)}</td></tr>
+      ${gift ? "</table>" : `<tr><td colspan="2" style="padding:6px 0 0;text-align:right;color:#7A8599">Items</td><td style="padding:6px 0 0;text-align:right">${money(o.subtotal)}</td></tr>
       ${o.shipping ? `<tr><td colspan="2" style="text-align:right;color:#7A8599">Shipping</td><td style="text-align:right">${money(o.shipping)}</td></tr>` : ""}
-      <tr><td colspan="2" style="text-align:right;color:#7A8599">Tax</td><td style="text-align:right">${money(o.tax)}</td></tr></table>
+      <tr><td colspan="2" style="text-align:right;color:#7A8599">Tax</td><td style="text-align:right">${money(o.tax)}</td></tr></table>`}
       <p style="margin:12px 0 0"><a href="${esc(url)}" style="color:${esc(c)};font-weight:700">${many ? `See or change ${esc(o.answers?.student || code)}'s order` : "See or change your order"} →</a></p></div>`;
   };
   const total = r2(orders.reduce((a, o) => a + o.total, 0));
@@ -410,9 +430,9 @@ export async function sendConfirmation(st: Store, orders: MerchOrder[]) {
     <div style="background:#FFF7E0;border:1px solid #F0D58A;border-radius:8px;padding:10px 12px;font-size:14px;margin-bottom:16px"><b>${esc(preorderLine(st))}</b></div>
     ${many ? `<p style="font-size:14px;margin:0 0 12px">Each student's things are packed in their own labeled bag.</p>` : ""}
     ${orders.map(bag).join("")}
-    <table style="width:100%;font-size:15px"><tr><td style="font-weight:700">${first.pay_method === "Test (no charge)" ? "Test order (no charge)" : "Charged"}</td><td style="text-align:right;font-weight:800">${money(total)}</td></tr></table>
-    <p style="font-size:13px;color:#4A5568;margin-top:14px"><b>The charge on your statement will say FBS Print</b>: we print and fulfill this store for ${esc(st.brand?.school || st.name)}.</p>
-    <p style="font-size:13px;color:#4A5568">Need a different size, or to fix a student's info? Use the link${many ? "s" : ""} above: you can change it yourself until we order the goods${st.closes_at ? ` (after the store closes ${fmtDate(st.closes_at, false)})` : ""}. Keep this email: the link${many ? "s" : ""} always show${many ? "" : "s"} where your order is.</p>`);
+    ${gift ? `<p style="font-size:14px;margin:0 0 6px"><b>No charge to you.</b> It's a gift from ${esc(st.brand?.school || st.name)}.</p>` : `<table style="width:100%;font-size:15px"><tr><td style="font-weight:700">${first.pay_method === "Test (no charge)" ? "Test order (no charge)" : "Charged"}</td><td style="text-align:right;font-weight:800">${money(total)}</td></tr></table>
+    <p style="font-size:13px;color:#4A5568;margin-top:14px"><b>The charge on your statement will say FBS Print</b>: we print and fulfill this store for ${esc(st.brand?.school || st.name)}.</p>`}
+    <p style="font-size:13px;color:#4A5568">Need a different size${gift ? "" : ", or to fix a student's info"}? Use the link${many ? "s" : ""} above: you can change it yourself until we order the goods${st.closes_at ? ` (after the store closes ${fmtDate(st.closes_at, false)})` : ""}. Keep this email: the link${many ? "s" : ""} always show${many ? "" : "s"} where your order is.</p>`);
   return sendEmail({ to: first.shopper.email, subject: many ? `${orders.length} orders confirmed: ${st.name}` : `Order ${orderCode(st, first.number)} confirmed: ${st.name}`, html, replyTo: SHOP_NOTIFY_EMAIL || undefined });
 }
 
@@ -488,6 +508,8 @@ export async function makeProductionJob(a: MerchAccess, st: Store) {
   const products = (ps || []) as Product[];
   const live = orders.filter((o) => !["cancelled", "refunded", "pending"].includes(o.status));
   if (!live.length) throw new Error("This store has no orders to produce.");
+  // a gift store: the customer pays for everything on this invoice, at FBS's store price (each size's upcharge on top)
+  const gift = !!giftOf(st);
   const groups: Group[] = [];
   for (const p of products) {
     const its = live.flatMap((o) => (o.items || []).filter((i) => i.product_id === p.id));
@@ -496,21 +518,23 @@ export async function makeProductionJob(a: MerchAccess, st: Store) {
     for (const it of its) {
       const youth = p.imprint?.youth && isYouthSize(it.size) ? p.imprint.youth : null;
       const k = `${it.style}|${it.color}`;
-      const l = byBlank.get(k) || { id: crypto.randomUUID(), style: it.style || (youth ? youth.style : p.style), brand: youth ? youth.brand : p.brand, garment: "", color: it.color, cost: +(youth ? youth.cost?.[it.size] : p.cost?.[it.size]) || 0, sizes: {}, priceOverride: 0 };
+      const l = byBlank.get(k) || { id: crypto.randomUUID(), style: it.style || (youth ? youth.style : p.style), brand: youth ? youth.brand : p.brand, garment: "", color: it.color, cost: +(youth ? youth.cost?.[it.size] : p.cost?.[it.size]) || 0, sizes: {}, priceOverride: gift ? r2(+p.base_price) : 0, ...(gift ? { sizeUpSet: Object.fromEntries(Object.entries(p.upcharges || {}).filter(([, v]) => +v)) } : {}) };
       (l.sizes as Record<string, number>)[it.size] = ((l.sizes as Record<string, number>)[it.size] || 0) + it.qty;
       byBlank.set(k, l);
     }
-    groups.push({ id: crypto.randomUUID(), name: p.name, lines: [...byBlank.values()], imprints: [{ id: crypto.randomUUID(), method: (p.imprint?.method || "screen") as "screen", location: p.imprint?.location || "Full Front", colors: p.imprint?.colors || 1, inks: p.imprint?.inks || "", size: p.imprint?.width ? `${p.imprint.width}" wide` : "", notes: "", design_id: p.design_id || undefined }] });
+    groups.push({ id: crypto.randomUUID(), name: p.name, lines: [...byBlank.values()], imprints: [{ id: crypto.randomUUID(), method: (p.imprint?.method || "screen") as "screen", location: p.imprint?.location || "Full Front", colors: p.imprint?.colors || 1, inks: p.imprint?.inks || "", size: p.imprint?.width ? `${p.imprint.width}" wide` : "", notes: "", design_id: p.design_id || undefined }], ...(gift ? { allIn: true } : {}) });
   }
   const pcs = live.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + i.qty, 0), 0);
   const sales = r2(live.reduce((s, o) => s + o.total, 0));
   const { data: job, error } = await a.admin.from("orders").insert({
-    customer_id: st.customer_id, nickname: `${st.name} ONLINE STORE`.slice(0, 120), type: "invoice", status: "approved", approved_at: new Date().toISOString(), approved_name: "Merch store (paid by shoppers)",
+    customer_id: st.customer_id, nickname: `${st.name} ONLINE STORE`.slice(0, 120), type: "invoice", status: "approved", approved_at: new Date().toISOString(), approved_name: gift ? "Merch gift store (billed to the customer)" : "Merch store (paid by shoppers)",
     due_date: st.deliver_by, groups, lines: [], tax_exempt: true, waive_setup: true, source: "merch", po_number: `STORE ${st.slug}`.slice(0, 60),
     delivery_method: st.delivery?.org?.on ? "deliver" : "pickup", ship_to: st.delivery?.org?.address || "", qty: pcs,
-    notes: `Merch store: ${live.length} orders, ${pcs} pcs, ${sales.toLocaleString("en-US", { style: "currency", currency: "USD" })} paid by shoppers online (no balance here). FOLD GARMENTS: every order is packed in its own bag (Merch Stores → ${st.name} → Packing).`,
+    notes: gift ? `Merch gift store: ${live.length} orders, ${pcs} pcs, no charge to the shoppers. Billed to the customer on this invoice at the store's prices. FOLD GARMENTS: every order is packed in its own bag (Merch Stores → ${st.name} → Packing).` : `Merch store: ${live.length} orders, ${pcs} pcs, ${sales.toLocaleString("en-US", { style: "currency", currency: "USD" })} paid by shoppers online (no balance here). FOLD GARMENTS: every order is packed in its own bag (Merch Stores → ${st.name} → Packing).`,
   }).select("id, number").single();
   if (error) throw new Error(error.message);
+  // a gift store's invoice is what its lines work out to (the lists, the portal and QuickBooks read orders.total)
+  if (gift) { const { data: full } = await a.admin.from("orders").select("*").eq("id", job.id).single(); if (full) await a.admin.from("orders").update({ total: calcOrder(full as Order, a.settings).total }).eq("id", job.id); }
   await a.admin.from("merch_stores").update({ order_id: job.id, timeline: withEvent(st, "job", a.email, `production job #${job.number}`), updated_at: new Date().toISOString() }).eq("id", st.id);
   return job.id as string;
 }

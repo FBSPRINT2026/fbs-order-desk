@@ -8,8 +8,8 @@ import { money, price, Stepper, type Bag, type BagLine } from "./kit";
  * One item: pick a color, then how many of each size, all at once ("2 Adult M and 1 Youth S"). Youth and adult sizes sit
  * side by side (tabs on a phone), each with a quick size guide. Personalized items get a box per piece.
  */
-export default function ProductView({ p, bag, canBuy, closedNote, onAdded, onBack }: {
-  p: PublicProduct; bag: Bag; canBuy: boolean; closedNote: string; onAdded: (n: number) => void; onBack: () => void;
+export default function ProductView({ p, bag, gift, canBuy, closedNote, onAdded, onBack }: {
+  p: PublicProduct; bag: Bag; gift?: { limit: number } | null; canBuy: boolean; closedNote: string; onAdded: (n: number) => void; onBack: () => void;
 }) {
   const [color, setColor] = useState(p.colors[0]?.name || "");
   const c = p.colors.find((x) => x.name === color) || p.colors[0];
@@ -34,7 +34,9 @@ export default function ProductView({ p, bag, canBuy, closedNote, onAdded, onBac
 
   function add() {
     setErr("");
-    if (!n) return setErr("Enter how many of each size you'd like.");
+    if (!n) return setErr(gift ? "Pick your size." : "Enter how many of each size you'd like.");
+    // a gift store: no more than the set number of items in the bag (one per person, by default)
+    if (gift && bag.count + n > gift.limit) return setErr(bag.count ? `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person: your bag already has ${bag.count}. Remove it to pick this one instead.` : `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person.`);
     const lines: Omit<BagLine, "key">[] = fields.length
       ? pieces.map((x) => {
         const v = Object.fromEntries(Object.entries(pers[x.k] || {}).map(([k, s]) => [k, s.trim()]).filter(([, s]) => s));
@@ -52,7 +54,7 @@ export default function ProductView({ p, bag, canBuy, closedNote, onAdded, onBac
     return (
       <div key={z} className={"sf-szrow" + (qty[z] ? " on" : "")}>
         <div className="sf-szname">
-          <b>{shortSize(z)}{d > 0 && <em className="sf-up">+{price(d)}</em>}</b>
+          <b>{shortSize(z)}{d > 0 && !gift && <em className="sf-up">+{price(d)}</em>}</b>
           <span>{SIZE_GUIDE[z] || (isYouthSize(z) ? "Youth" : "")}</span>
           {had > 0 && <span className="sf-had">{had} in your bag</span>}
         </div>
@@ -77,7 +79,7 @@ export default function ProductView({ p, bag, canBuy, closedNote, onAdded, onBac
 
         <div className="sf-pv-info">
           <h1 className="sf-pv-name" data-notranslate>{p.name}</h1>
-          <p className="sf-pv-price">{price(base)}{top > base && <span> · larger sizes a little more</span>}{youth.length > 0 && adult.length > 0 && <span> · youth &amp; adult</span>}</p>
+          <p className="sf-pv-price">{gift ? `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person · no charge` : price(base)}{!gift && top > base && <span> · larger sizes a little more</span>}{youth.length > 0 && adult.length > 0 && <span> · youth &amp; adult</span>}</p>
           {p.description && <p className="sf-pv-desc">{p.description}</p>}
 
           {p.colors.length > 0 && (
@@ -127,7 +129,7 @@ export default function ProductView({ p, bag, canBuy, closedNote, onAdded, onBac
             {err && <p className="sf-err" role="alert">{err}</p>}
             {!canBuy && <p className="sf-buy-note">{closedNote}</p>}
             <button type="button" className="sf-btn big" disabled={!canBuy} onClick={add}>
-              {!canBuy ? "Not taking orders" : n ? `Add ${n} to bag · ${money(total)}` : "Add to bag"}
+              {!canBuy ? "Not taking orders" : n ? (gift ? `Add ${n} to bag` : `Add ${n} to bag · ${money(total)}`) : "Add to bag"}
             </button>
           </div>
         </div>

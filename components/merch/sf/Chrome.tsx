@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { findMyOrders } from "@/app/s/actions";
 import type { PublicStore } from "@/lib/merchServer";
-import { byClassroom, storeImg } from "@/lib/merch";
+import { byClassroom, giftOf, storeImg } from "@/lib/merch";
 import { closeTime, day, money, useCountdown } from "./kit";
 
 /* The store's frame: the top bar, the school's banner, how a pre-order works, the store's progress, the footer. */
@@ -98,7 +98,7 @@ export function HowItWorks({ store }: { store: PublicStore }) {
   return (
     <section className="sf-how" aria-label="How this pre-order works">
       <div className="sf-wrap sf-how-in">
-        <div><b>1</b><p><strong>Order by {store.closes_at ? day(store.closes_at, false) : "the close date"}</strong><span>{byClassroom(store.fields) ? "Pick sizes for everyone. Pay once." : "Pick your items and sizes."}</span></p></div>
+        <div><b>1</b><p><strong>Order by {store.closes_at ? day(store.closes_at, false) : "the close date"}</strong><span>{giftOf(store) ? `Pick your gift and your size. Limit ${giftOf(store)!.limit} item${giftOf(store)!.limit === 1 ? "" : "s"} per person, no charge.` : byClassroom(store.fields) ? "Pick sizes for everyone. Pay once." : "Pick your items and sizes."}</span></p></div>
         <div><b>2</b><p><strong>We print after the store closes</strong><span>Nothing ships right away: it&apos;s a pre-order.</span></p></div>
         <div><b>3</b><p><strong>{where ? `Delivered to ${where}` : store.delivery?.pickup?.on ? "Ready for pickup" : "Shipped to you"}{store.deliver_by ? ` around ${day(store.deliver_by, false)}` : ""}</strong><span>{where && byClassroom(store.fields) ? "Each order in its own labeled bag, sorted by classroom." : "Each order in its own bag, labeled with your name."}</span></p></div>
       </div>

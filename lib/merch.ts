@@ -17,7 +17,10 @@ export type Store = {
   tax_rate: number; tax_exempt: boolean; contact: { name?: string; email?: string; phone?: string }; password: string;
   order_id: string | null; goods_ordered_at: string | null; timeline: TimelineEvent[]; owner: "staff" | "customer"; notes: string;
   /** expected: pieces per design (for prices); notify: email shoppers at each step */
-  settings: { expected?: number; notify?: boolean };
+  settings: { expected?: number; notify?: boolean;
+    /** a gift store (Nick, Dec 15 2026, Aubrey ISD's admin team): no prices shown, no payment, a set number of items per person
+     *  (one by default) and one order each; the customer is billed for everything on the store's production invoice */
+    gift?: { on?: boolean; limit?: number } };
   created_by: string; created_at: string; updated_at: string;
 };
 export type ProductColor = { name: string; hex: string; /** mockup (storage path under stores/) */ image: string; /** blank photo URL (supplier) */ photo: string; back?: string; /** sizes offered in this color */ sizes: string[] };
@@ -150,4 +153,9 @@ export const DEFAULT_FIELDS: Field[] = [
 /** a store that sorts orders to classrooms: its checkout asks for a teacher, class, grade or homeroom (school spirit
  *  stores). Others (an admin team's gift store) are labeled by name: the shopper sees wording for their store. */
 export const byClassroom = (fields: Pick<Field, "label">[] | null | undefined) => (fields || []).some((f) => /teacher|class|grade|homeroom/i.test(f.label || ""));
+/** a gift store's setting (no prices, no payment, `limit` items per person, one order each) */
+export const giftOf = (st: { settings?: Store["settings"] | null } | null | undefined) => {
+  const g = st?.settings?.gift;
+  return g?.on ? { on: true as const, limit: Math.max(1, Math.round(+(g.limit || 1))) } : null;
+};
 export const storeImg = (path: string | undefined | null) => (!path ? "" : /^(https?:|data:|\/)/.test(path) ? path : `/api/store-img?p=${encodeURIComponent(path)}`);

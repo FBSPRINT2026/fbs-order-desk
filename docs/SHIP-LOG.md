@@ -1166,3 +1166,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 15 9:43am · 1.3.1439 · Nick · Stores not open yet show to anyone with the link (Opens soon, no ordering), so customers can look before it opens
 - Dec 15 9:50am · 1.3.1440 · Amanda · Down Sleeve: sleeve edge measured on every long-sleeve photo, strays dropped, never past 30 degrees
 - Dec 15 9:52am · 1.3.1441 · Nick · Stores on phones show the logo in the banner; how-it-works and checkout say classroom only for stores that ask for a teacher or grade
+- Dec 15 10:06am · 1.3.1442 · Nick · Gift stores: a store setting for no prices and no payment, N items per person (1 by default), one order per email, a confirmation email, and the customer billed on the store's invoice at the store's prices

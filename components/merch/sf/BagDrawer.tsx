@@ -4,7 +4,7 @@ import { shortSize, isYouthSize, storeImg } from "@/lib/merch";
 import { money, Stepper, type Bag } from "./kit";
 
 /** The bag, sliding in from the side: change how many, remove, then check out. */
-export default function BagDrawer({ bag, canBuy, preorder, onClose, onCheckout }: { bag: Bag; canBuy: boolean; preorder: string; onClose: () => void; onCheckout: () => void }) {
+export default function BagDrawer({ bag, gift, canBuy, preorder, onClose, onCheckout }: { bag: Bag; gift?: { limit: number } | null; canBuy: boolean; preorder: string; onClose: () => void; onCheckout: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -34,15 +34,16 @@ export default function BagDrawer({ bag, canBuy, preorder, onClose, onCheckout }
                   <button type="button" className="sf-link" onClick={() => bag.remove(l.key)}>Remove</button>
                 </div>
               </div>
-              <b className="sf-bline-price">{l.ok ? money(l.total) : ""}</b>
+              {!gift && <b className="sf-bline-price">{l.ok ? money(l.total) : ""}</b>}
             </div>
           ))}
         </div>
         {bag.live.length > 0 && (
           <div className="sf-drawer-f">
-            <div className="sf-sumrow"><span>Subtotal</span><b>{money(bag.subtotal)}</b></div>
-            <p className="sf-fine">Tax{preorder ? " and delivery" : ""} are figured at checkout. {preorder}</p>
-            <button type="button" className="sf-btn big" disabled={!canBuy} onClick={onCheckout}>{canBuy ? "Check out" : "The store isn't taking orders"}</button>
+            {gift ? <p className="sf-fine">{bag.count > gift.limit ? <b>Limit {gift.limit} item{gift.limit === 1 ? "" : "s"} per person: remove {bag.count - gift.limit === 1 ? "one" : bag.count - gift.limit} to check out. </b> : null}No charge. {preorder}</p>
+              : <><div className="sf-sumrow"><span>Subtotal</span><b>{money(bag.subtotal)}</b></div>
+            <p className="sf-fine">Tax{preorder ? " and delivery" : ""} are figured at checkout. {preorder}</p></>}
+            <button type="button" className="sf-btn big" disabled={!canBuy || (!!gift && bag.count > gift.limit)} onClick={onCheckout}>{canBuy ? "Check out" : "The store isn't taking orders"}</button>
             <button type="button" className="sf-btn ghost big" onClick={onClose}>Keep shopping</button>
           </div>
         )}

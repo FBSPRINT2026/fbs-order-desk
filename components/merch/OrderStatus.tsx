@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { askForChange, changeMyOrder } from "@/app/s/actions";
 import type { PublicStore } from "@/lib/merchServer";
-import { bySize, fmtDateTime, isYouthSize, orderCode, shortSize, sizeName, storeImg, unitPrice, type Field, type MerchOrder, type Product } from "@/lib/merch";
+import { bySize, fmtDateTime, giftOf, isYouthSize, orderCode, shortSize, sizeName, storeImg, unitPrice, type Field, type MerchOrder, type Product } from "@/lib/merch";
 import { brandVars, day, money } from "./sf/kit";
 import { Footer, TopBar } from "./sf/Chrome";
 
@@ -18,6 +18,7 @@ export default function OrderStatus({ store, order, products, canChange, isNew, 
   const router = useRouter();
   const fields = (store.fields || []) as Field[];
   const code = orderCode(store, order.number);
+  const gift = !!giftOf(store);
   const where = store.delivery?.org?.on ? store.delivery.org.label || store.brand?.school || "the school" : "";
   const flow = ["closed", "ordered", "production", "packing", "ready", "delivered", "archived"];
   const reached = (s: string) => flow.indexOf(store.status) >= flow.indexOf(s);
@@ -113,7 +114,7 @@ export default function OrderStatus({ store, order, products, canChange, isNew, 
                         </div>
                       ) : <span>{it.color} · {isYouthSize(it.size) ? "Youth" : "Adult"} {shortSize(it.size)}{Object.values(it.personalization || {}).length ? ` · “${Object.values(it.personalization).join(" · ")}”` : ""}</span>}
                     </div>
-                    <span>{money(it.qty * it.unit_price)}</span>
+                    {!gift && <span>{money(it.qty * it.unit_price)}</span>}
                   </div>
                 );
               })}
@@ -131,13 +132,13 @@ export default function OrderStatus({ store, order, products, canChange, isNew, 
               </div>
             )}
             {msg && <p className={msg.ok ? "sf-okmsg" : "sf-err"} role="status">{msg.text}</p>}
-            <div className="sf-totals">
+            {gift ? <p className="sf-fine"><b>No charge.</b> It&apos;s a gift from {store.brand?.school || store.name}.</p> : <div className="sf-totals">
               <span>Items</span><span>{money(order.subtotal)}</span>
               {order.shipping > 0 && <><span>Shipping</span><span>{money(order.shipping)}</span></>}
               <span>Tax</span><span>{money(order.tax)}</span>
               <span className="tot">{order.pay_method === "Test (no charge)" ? "Test order" : "Paid"}</span><span className="tot">{money(order.total)}</span>
-            </div>
-            <p className="sf-fine">{order.pay_method === "Test (no charge)" ? "Test order: no card was charged." : <>Charged as <b>FBS Print</b> on {day(order.paid_at || order.created_at, false)}.</>} {order.delivery === "org" ? `Delivered to ${where}.` : order.delivery === "pickup" ? "Pick up at FBS Print, Richardson TX." : order.ship_to?.street1 ? `Ships to ${order.ship_to.street1}, ${order.ship_to.city}.` : ""}</p>
+            </div>}
+            <p className="sf-fine">{gift ? null : order.pay_method === "Test (no charge)" ? "Test order: no card was charged." : <>Charged as <b>FBS Print</b> on {day(order.paid_at || order.created_at, false)}.</>} {order.delivery === "org" ? `Delivered to ${where}.` : order.delivery === "pickup" ? "Pick up at FBS Print, Richardson TX." : order.ship_to?.street1 ? `Ships to ${order.ship_to.street1}, ${order.ship_to.city}.` : ""}</p>
             {!canChange && !cancelled && <p className="sf-fine">The shirts for this store have been ordered, so changes go through FBS Print now (below).</p>}
           </section>
 
