@@ -22,9 +22,12 @@ type O = Pick<Order, "order_type" | "notes" | "groups"> & { sample?: SampleRule 
 type T = NonNullable<Order["order_type"]>;
 export const CONFIRM_WHY: Record<T, string> = { new: "New order: production confirms the details before printing", reorder: "Reorder: production confirms on the run", reorder_changes: "Reorder: production confirms on the run", sample: "Sample: production confirms the details before printing" };
 /** a print waiting on production from a new order (not a reorder): its banner and links say so */
-export const isNewOrderConfirm = (why?: string | null) => /^(new order|full color art)\b/i.test(why || "");
-/** the banner on a print waiting on production: a reorder's details, a new order's details, or full color art's colors */
-export const confirmTitle = (why?: string | null) => (/^full color art\b/i.test(why || "") ? "Production to confirm colors" : /^new order\b/i.test(why || "") ? "Production to confirm details" : "Reorder details needed");
+/** a print's "production confirms" is a reorder's only when its reason says so (reorder, last time, previous order…);
+ *  anything else (a new order's guess at a size from the customer's mockup, a thread matched to a cart picture) is a new
+ *  order's details (Amanda, Dec 14, #50400: "not sure why there's reorder notes everywhere, this is not a reorder") */
+const REORDER_WHY = /\b(re-?order|reprint|repeat|last (time|order|run)|previous( order)?|as before|same as (before|last))\b/i;
+export const isNewOrderConfirm = (why?: string | null) => !REORDER_WHY.test(why || "");
+export const confirmTitle = (why?: string | null) => (/^full color art\b/i.test(why || "") ? "Production to confirm colors" : isNewOrderConfirm(why) ? "Production to confirm details" : "Reorder details needed");
 
 export const orderTypeOf = (o: O): T => o.order_type || (isReorder(o) ? "reorder" : "new");
 export const ORDER_TYPE_LABEL: Record<T, string> = { new: "New order", reorder: "Reorder", reorder_changes: "Reorder with changes", sample: "Sample" };
