@@ -115,11 +115,9 @@ export async function publicStore(slug: string, pass = ""): Promise<{ store: Pub
   const { data } = await admin.from("merch_stores").select("*").eq("slug", slug).maybeSingle();
   if (!data) return null;
   const [st] = await autoClose(admin, [data as Store]);
-  if (st.status === "draft" || st.status === "review") {
-    // only staff (and the store's own customer) can preview a store that isn't open yet
-    const { isStaff } = await getViewer().catch(() => ({ isStaff: false }));
-    if (!isStaff) return { store: shape(st, true), products: [] };
-  }
+  // a store not open yet shows to anyone with its link, as "Opens soon" with ordering off (Nick, Dec 15 2026: Aubrey ISD
+  // couldn't see the store we sent them, "this is to the public site, so should be a public link"); nothing can be
+  // bought until it opens (placeOrder checks isOpen). A store's own password still locks it.
   const locked = !!st.password && pass.trim().toLowerCase() !== st.password.trim().toLowerCase();
   const { data: ps } = locked ? { data: [] } : await admin.from("merch_products").select("*").eq("store_id", st.id).eq("active", true).order("position");
   const products = ((ps || []) as Product[]).map((p) => {
