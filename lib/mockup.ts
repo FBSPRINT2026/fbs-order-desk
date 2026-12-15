@@ -492,10 +492,20 @@ export function measureGarment(img: HTMLImageElement, view: View, opts: { tee?: 
     const edge = side === "right" ? R : L, y0 = Math.round(shY + 0.193 * (B - shY)), y1 = Math.round(shY + 0.8 * (B - shY));
     const q: [number, number][] = []; for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) if (edge[y] >= 0) q.push([y, edge[y]]);
     if (q.length < 10) return undefined;
-    const n = q.length, my0 = q.reduce((a, v) => a + v[0], 0) / n, mx0 = q.reduce((a, v) => a + v[1], 0) / n;
-    const syy0 = q.reduce((a, v) => a + (v[0] - my0) ** 2, 0), sxy0 = q.reduce((a, v) => a + (v[0] - my0) * (v[1] - mx0), 0), m = syy0 ? sxy0 / syy0 : 0;
-    const xAt = (y: number) => mx0 + m * (y - my0);
-    return { top: { x: xAt(y0), y: y0 }, bot: { x: xAt(y1), y: y1 } };
+    // a line through the edge, then again without the strays (a light shirt whose outline breaks up on a white
+    // background, a hand or a fold: Amanda, Dec 15, #50308's Irongreyht print ran off the arm at 70°)
+    const fit = (p: [number, number][]) => {
+      const n = p.length, my0 = p.reduce((a, v) => a + v[0], 0) / n, mx0 = p.reduce((a, v) => a + v[1], 0) / n;
+      const syy0 = p.reduce((a, v) => a + (v[0] - my0) ** 2, 0), sxy0 = p.reduce((a, v) => a + (v[0] - my0) * (v[1] - mx0), 0), m = syy0 ? sxy0 / syy0 : 0;
+      const xAt = (y: number) => mx0 + m * (y - my0), r = (v: [number, number]) => Math.abs(v[1] - xAt(v[0]));
+      return { m, xAt, r, res: Math.sqrt(p.reduce((a, v) => a + r(v) ** 2, 0) / n) };
+    };
+    let f = fit(q);
+    for (let pass = 0; pass < 2; pass++) { const keep = q.filter((v) => f.r(v) <= Math.max(3 * s, 1.5 * f.res)); if (keep.length >= 10 && keep.length < q.length) f = fit(keep); }
+    // a sleeve hanging down runs within ~30° of straight down; past that it's not the sleeve's edge that was read:
+    // straight down from where the upper arm meets the edge
+    if (Math.abs(Math.atan(f.m)) > (30 * Math.PI) / 180) { const x = q.map((v) => v[1]).sort((a, b) => a - b)[q.length >> 1]; return { top: { x, y: y0 }, bot: { x, y: y1 } }; }
+    return { top: { x: f.xAt(y0), y: y0 }, bot: { x: f.xAt(y1), y: y1 } };
   };
   if (longL) left = { ...lc!.pt, long: true, upper: upper("left", lc!.pt.rot) } as typeof left;
   if (longR) right = { ...rc!.pt, long: true, upper: upper("right", rc!.pt.rot) } as typeof right;
@@ -503,8 +513,10 @@ export function measureGarment(img: HTMLImageElement, view: View, opts: { tee?: 
   // arm still comes off the outline, never the tee spot by the elbow
   if (opts.long && !longL) { const u = upper("left", left.rot); if (u) left = { ...left, upper: u } as typeof left; }
   if (opts.long && !longR) { const u = upper("right", right.rot); if (u) right = { ...right, upper: u } as typeof right; }
-  if (opts.long || longL) { const d = downOf("left"); if (d) left = { ...left, down: d } as typeof left; }
-  if (opts.long || longR) { const d = downOf("right"); if (d) right = { ...right, down: d } as typeof right; }
+  // measured on every photo, not only one read as a long sleeve (Amanda, Dec 15, #50308: the Irongreyht ST350LS's cuff
+  // wasn't read on its light gray photo, so its Down Sleeve print fell back to the tee's fold angle and stuck off the arm)
+  { const d = downOf("left"); if (d) left = { ...left, down: d } as typeof left; }
+  { const d = downOf("right"); if (d) right = { ...right, down: d } as typeof right; }
   // sanity: a sleeve fold runs ~25-45° (a hanging sleeve can be nearly straight down); if one side reads wrong, mirror the other side's angle
   const ok = (r: number) => (longL || longR ? Math.abs(r) <= 48 : Math.abs(r) >= 22 && Math.abs(r) <= 48);
   if (!ok(left.rot) && ok(right.rot)) left = { ...left, rot: -right.rot };
