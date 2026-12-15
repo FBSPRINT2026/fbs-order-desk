@@ -23339,6 +23339,9 @@ tr.wo-on td{background:var(--accent-soft,#e8f1fc)}
 .arxc-as select{height:32px;border-radius:6px;border:1px solid var(--line);padding:0 6px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink)}
 .arxc-left{margin-right:auto;align-self:center;font-size:12.5px}
 .arxc .sbl-acts{flex-wrap:wrap}
+.arxc-zl{margin:6px 0 0;padding:0 0 0 18px;font-size:13px;color:var(--ink-2)}
+.arxc-zl li{margin:2px 0;overflow-wrap:anywhere}
+.arxc-zl b{white-space:nowrap}
 
 /* ===== Job Center D (Nick, Nov 16 2026): FBS Messages on the left while nothing is open, the steps in one bar under the four
    parts of the work, the job on the right with where it is, its pieces, one timeline and a reply ===== */
