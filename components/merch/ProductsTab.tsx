@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { reorderProducts, saveProduct, setProductActive, storeDesigns, suggestPrice, uploadStoreImage, type StoreBundle } from "@/app/merch-actions";
 import { bySize, isYouthSize, r2, storeImg, unitPrice, type Product, type ProductColor, type YouthBlank } from "@/lib/merch";
 import { guessHex, garmentHex, ssImg } from "@/lib/mockup";
-import { renderMockup } from "@/lib/mockupRender";
+import { renderMockup, trimToItem } from "@/lib/mockupRender";
 import type { Garment } from "@/lib/pricing";
 import { useUrlSearch } from "@/lib/useUrlSearch";
 
@@ -154,8 +154,8 @@ function Builder({ b, product, onClose, onSaved }: { b: StoreBundle; product: Pr
         const same = old && product?.design_id === designId && product?.imprint?.location === loc && product?.imprint?.width === width;
         if (same && old?.image) image = old.image;
         else if (design?.url && photo) {
-          const blob = await renderMockup({ photo, art: design.url, location: loc, widthIn: width, artRatio: design.width_px && design.height_px ? design.height_px / design.width_px : undefined, garment: { description: g.description, style: g.style, brand: g.brand, widthIn: g.specs?.sizes?.OS?.width, specs: g.specs } });
-          const fd = new FormData(); fd.set("store", b.store.id); fd.set("kind", "mockup"); fd.set("file", new File([blob], "mockup.png", { type: "image/png" }));
+          const blob = await trimToItem(await renderMockup({ photo, art: design.url, location: loc, widthIn: width, artRatio: design.width_px && design.height_px ? design.height_px / design.width_px : undefined, garment: { description: g.description, style: g.style, brand: g.brand, widthIn: g.specs?.sizes?.OS?.width, specs: g.specs } }));
+          const fd = new FormData(); fd.set("store", b.store.id); fd.set("kind", "mockup"); fd.set("file", new File([blob], "mockup.jpg", { type: blob.type || "image/jpeg" }));
           const up = await uploadStoreImage(fd);
           if (!up.ok) throw new Error(up.error);
           image = up.data.path;

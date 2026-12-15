@@ -22,6 +22,7 @@ import { BrandCtx, InkSelect, OrderInkCtx, resolveInk, type Brand, type BrandInk
 import { orderInks } from "@/lib/orderInks";
 import { useSearchParams } from "next/navigation";
 import { saveStoreMockups, storeMockupSetup, uploadStoreImage } from "@/app/merch-actions";
+import { trimToItem } from "@/lib/mockupRender";
 import { createClient } from "@/lib/supabase/client";
 import { cleanPhoto } from "@/lib/cleanPhoto";
 import type { WebBack } from "@/lib/backFinder";
@@ -3638,7 +3639,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       try {
         const images: Record<string, string> = {};
         for (const l of lines.filter((z) => z.style && z.color)) {
-          const blob = await render(l, true);
+          const blob = await trimToItem(await render(l, true));
           const fd = new FormData(); fd.set("store", storeId); fd.set("kind", "mockup"); fd.set("file", new File([blob], "mockup.jpg", { type: blob.type || "image/jpeg" }));
           const up = await uploadStoreImage(fd);
           if (!up.ok) throw new Error(up.error);

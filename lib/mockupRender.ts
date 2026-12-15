@@ -91,3 +91,34 @@ export async function renderMockup(o: { photo: string; art: string; location: st
   x.drawImage(layer, 0, 0);
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't make the picture"))), "image/png"));
 }
+
+/**
+ * A store picture cut to the item (Nick, Dec 15 2026: the lunch cooler "seems really small": its supplier photo is mostly
+ * white around a small bag, so it showed small in its tile beside bags and shirts that fill theirs). The white around the
+ * item is cut off and the item set in a square with an even margin, so every product fills its tile the same way.
+ */
+export async function trimToItem(blob: Blob, margin = 0.06): Promise<Blob> {
+  const url = URL.createObjectURL(blob);
+  try {
+    const im = await load(url);
+    const W = im.naturalWidth, H = im.naturalHeight;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    if (!x) return blob;
+    x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, W, H).data;
+    let t = H, b = -1, l = W, r = -1;
+    for (let y = 0; y < H; y += 2) for (let X = 0; X < W; X += 2) {
+      const i = (y * W + X) * 4;
+      if (d[i + 3] > 20 && Math.min(d[i], d[i + 1], d[i + 2]) < 238) { if (y < t) t = y; if (y > b) b = y; if (X < l) l = X; if (X > r) r = X; }
+    }
+    if (b < 0 || r - l < 20 || b - t < 20) return blob;
+    const side = Math.max(r - l, b - t) * (1 + margin * 2);
+    const out = document.createElement("canvas"), n = Math.min(1200, Math.round(side));
+    out.width = n; out.height = n;
+    const o = out.getContext("2d")!; o.fillStyle = "#fff"; o.fillRect(0, 0, n, n);
+    const cx = (l + r) / 2, cy = (t + b) / 2;
+    o.drawImage(c, cx - side / 2, cy - side / 2, side, side, 0, 0, n, n);
+    return await new Promise<Blob>((res) => out.toBlob((bl) => res(bl || blob), "image/jpeg", 0.92));
+  } catch { return blob; } finally { URL.revokeObjectURL(url); }
+}
