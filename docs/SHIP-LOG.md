@@ -1162,3 +1162,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 15 8:38am · 1.3.1435 · Nick · Bags and totes in store mockups are measured as bags (real size), not shirts: one bag check (isBagGarment / bagSizeIn) shared by the Mockup Creator and lib/mockupRender
 - Dec 15 8:47am · 1.3.1436 · Nick · Store pictures are cut to the item and set in a square, so a small bag in a mostly-white supplier photo fills its tile like the rest
 - Dec 15 8:54am · 1.3.1437 · Nick · Store pictures never cut off: tiles and the product picture show the whole picture, and store mockups are cut to the item in the tile's 4:5 shape
+- Dec 15 9:01am · 1.3.1438 · Nick · Store welcome message: a Signed by field (a team name, or - for none) in place of always the contact's name

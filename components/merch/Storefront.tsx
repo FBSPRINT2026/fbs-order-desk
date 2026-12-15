@@ -54,7 +54,7 @@ export default function Storefront({ store, products, preview, staxToken, initia
             {store.welcome && (
               <figure className="sf-note">
                 <blockquote>{store.welcome}</blockquote>
-                {store.contactName && <figcaption>— {store.contactName}{store.brand?.school ? `, ${store.brand.school}` : ""}</figcaption>}
+                {(() => { const so = (store.brand?.signoff || "").trim(); if (so === "-") return null; if (so) return <figcaption>— {so}</figcaption>; return store.contactName ? <figcaption>— {store.contactName}{store.brand?.school ? `, ${store.brand.school}` : ""}</figcaption> : null; })()}
               </figure>
             )}
             <div className="sf-shop-h"><h2>{canBuy ? "Shop the store" : soon ? "Coming to the store" : "What was in the store"}</h2><span>{products.length} item{products.length === 1 ? "" : "s"}</span></div>

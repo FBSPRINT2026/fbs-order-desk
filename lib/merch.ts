@@ -7,7 +7,8 @@
 export type StoreStatus = "draft" | "review" | "open" | "closed" | "ordered" | "production" | "packing" | "ready" | "delivered" | "archived";
 export type Field = { key: string; label: string; kind: "text" | "select"; options: string[]; required: boolean; /** packing sort order: 0 first; -1 = not used for sorting */ sort: number };
 export type Delivery = { org: { on: boolean; label: string; address: string; note: string }; pickup: { on: boolean; note: string }; ship: { on: boolean; flat: number } };
-export type Brand = { school?: string; mascot?: string; district?: string; city?: string; logo?: string; banner?: string; primary?: string; accent?: string; text?: string; tagline?: string };
+export type Brand = { school?: string; mascot?: string; district?: string; city?: string; logo?: string; banner?: string; primary?: string; accent?: string; text?: string; tagline?: string;
+  /** who the welcome message is signed by (Nick, Dec 15 2026: "Aubrey ISD admin team", not the contact's name): blank signs it with the contact, "-" shows no signature */ signoff?: string };
 export type TimelineEvent = { status: string; at: string; by: string; note?: string };
 export type Store = {
   id: string; customer_id: string | null; name: string; slug: string; status: StoreStatus;

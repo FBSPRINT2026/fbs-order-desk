@@ -176,6 +176,7 @@ function Setup({ b, onSaved }: { b: StoreBundle; onSaved: (s: Store) => void }) 
         <div className="field"><label>Delivered around</label><input type="date" disabled={!b.staff} value={s.deliver_by || ""} onChange={(e) => set("deliver_by", e.target.value || null)} /><small className="faint">{b.staff ? "Shown to shoppers. Usually 10–14 business days after it closes." : "FBS Print sets this."}</small></div>
         <div className="field"><label>Store password (optional)</label><input value={s.password} onChange={(e) => set("password", e.target.value)} placeholder="Leave blank for an open link" /></div>
         <div className="field" style={{ gridColumn: "1/-1" }}><label>Welcome message</label><textarea rows={3} value={s.welcome} onChange={(e) => set("welcome", e.target.value)} placeholder="Show your Wolf pride! Every purchase gives back to the Whitt PTA." /></div>
+        <div className="field"><label>Signed by</label><input value={s.brand.signoff || ""} onChange={(e) => brand("signoff", e.target.value)} placeholder={`The contact's name (type - for none)`} /></div>
       </div></div>
 
       <div className="panel"><div className="panel-h"><b>The school&apos;s look</b><span className="faint">The store looks like the school, not like FBS. “Fulfilled by FBS Print” is in the footer.</span></div><div className="panel-b">
