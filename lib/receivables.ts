@@ -30,7 +30,8 @@ export type Finding = { kind: "making" | "notfinal" | "ship" | "shiptbd" | "qboh
   /** what "it's fine" is said about (a QuickBooks total, the question's date): asked again only when it changes */ key?: string };
 export type Verdict = "ready" | "fix" | "call" | "clear";
 export type ArCheck = { at: string; by: string; verdict: Verdict; found: Finding[] };
-export type ArRow = { id: string; name: string; terms: string; owner: string; b: number[]; total: number; late: number; count: number;
+export type ArRow = { id: string; name: string; terms: string; owner: string;
+  /** where the owner comes from: set on the customer, or the owner of their latest Printavo order (lib/accountOwners.ts' rule) */ ownerFrom: "set" | "printavo" | ""; b: number[]; total: number; late: number; count: number;
   billTo: string[]; billSet: boolean; billAs: "" | "statement" | "each"; lastBill: string | null; qbo: number | null; check: ArCheck | null };
 
 export const todayCT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
@@ -81,30 +82,47 @@ type Cell = { value?: string; id?: string };
 type Row = { type?: string; ColData?: Cell[]; Rows?: { Row?: Row[] } };
 /** QuickBooks' A/R Aging total per customer of ours (kept 10 minutes), or null when QuickBooks isn't connected */
 export async function qboOwed(admin: SupabaseClient, fresh = false): Promise<{ at: string; by: Map<string, number> } | null> {
+  // a customer never linked to QuickBooks (an old Printavo-only one, States Made) is matched by its QuickBooks name, so its
+  // QuickBooks total is still compared
   const key = "ar-owed-by-customer";
-  let got: { at: string; byQbo: Record<string, number> } | null = null;
+  let got: { at: string; byQbo: Record<string, number>; names?: Record<string, string> } | null = null;
   if (!fresh) {
     const { data: c } = await admin.from("qbo_report_cache").select("data, fetched_at").eq("key", key).maybeSingle();
-    if (c && Date.now() - Date.parse(c.fetched_at) < 10 * 60000) got = c.data as { at: string; byQbo: Record<string, number> };
+    if (c && Date.now() - Date.parse(c.fetched_at) < 10 * 60000 && (c.data as { names?: unknown })?.names) got = c.data as { at: string; byQbo: Record<string, number>; names: Record<string, string> };
   }
   if (!got) {
     if (!(await qboConnected(admin))) return null;
     try {
       const r = await new Qbo(admin, { entity: "Report" }).request<{ Rows?: { Row?: Row[] } }>("GET", "reports/AgedReceivables", { params: { report_date: todayCT(), aging_method: "Report_Date" }, label: "report AgedReceivables (receivables)" });
-      const byQbo: Record<string, number> = {};
-      const walk = (rows: Row[] = []) => { for (const x of rows) { const id = x.ColData?.[0]?.id; if (id && x.type !== "Section") byQbo[id] = r2(parseFloat(String(x.ColData![x.ColData!.length - 1]?.value || "0").replace(/,/g, "")) || 0); if (x.Rows?.Row) walk(x.Rows.Row); } };
+      const byQbo: Record<string, number> = {}, names: Record<string, string> = {};
+      const walk = (rows: Row[] = []) => { for (const x of rows) { const id = x.ColData?.[0]?.id; if (id && x.type !== "Section") { byQbo[id] = r2(parseFloat(String(x.ColData![x.ColData!.length - 1]?.value || "0").replace(/,/g, "")) || 0); names[id] = String(x.ColData?.[0]?.value || ""); } if (x.Rows?.Row) walk(x.Rows.Row); } };
       walk(r.Rows?.Row);
-      got = { at: new Date().toISOString(), byQbo };
+      got = { at: new Date().toISOString(), byQbo, names };
       await admin.from("qbo_report_cache").upsert({ key, data: got, fetched_at: got.at });
     } catch { return null; }
   }
   const { data: links } = await admin.from("qbo_links").select("local_id, qbo_id").eq("entity", "customer");
   const by = new Map<string, number>();
-  for (const l of (links || []) as { local_id: string; qbo_id: string }[]) by.set(l.local_id, r2((by.get(l.local_id) || 0) + (got.byQbo[l.qbo_id] || 0)));
+  const used = new Set<string>();
+  for (const l of (links || []) as { local_id: string; qbo_id: string }[]) { by.set(l.local_id, r2((by.get(l.local_id) || 0) + (got.byQbo[l.qbo_id] || 0))); used.add(l.qbo_id); }
+  // QuickBooks customers owing money that no customer of ours is linked to: matched by name (company, else name), only
+  // when exactly one customer of ours has that name
+  const loose = Object.entries(got.names || {}).filter(([id]) => !used.has(id) && (got!.byQbo[id] || 0) > 0.004);
+  if (loose.length) {
+    const want = new Map(loose.map(([id, n]) => [norm(n), id]));
+    const { data: cs } = await allRows((r0, r1) => admin.from("customers").select("id, name, company").order("id").range(r0, r1));
+    const hits = new Map<string, string[]>();
+    for (const c of (cs || []) as { id: string; name: string | null; company: string | null }[]) {
+      const k = norm(c.company || c.name || "");
+      if (k && want.has(k)) hits.set(k, [...(hits.get(k) || []), c.id]);
+    }
+    for (const [k, ids] of hits) if (ids.length === 1 && !by.has(ids[0])) by.set(ids[0], got.byQbo[want.get(k)!] || 0);
+  }
   return { at: got.at, by };
 }
 
 const low = (s: string) => s.trim().toLowerCase();
+function norm(s: string) { return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
 
 /** the whole list: every customer who owes, aged, with owner, who gets their bills, last bill, QuickBooks' total, last check */
 export async function arRows(admin: SupabaseClient): Promise<{ rows: ArRow[]; asOf: string; qboAt: string | null }> {
@@ -112,7 +130,7 @@ export async function arRows(admin: SupabaseClient): Promise<{ rows: ArRow[]; as
   const ids = await owingCustomers(admin);
   const [inv, qbo] = await Promise.all([arInvoices(admin, ids, today), qboOwed(admin)]);
   const cust: { id: string; name: string | null; company: string | null; is_test?: boolean; payment_terms: string | null; email: string | null; email_prefs: { invoices?: { on?: boolean; to?: string[] } } | null; bill_as: string | null }[] = [];
-  const own = new Map<string, string>(), last = new Map<string, string>(), checks = new Map<string, ArCheck>();
+  const own = new Map<string, string>(), pvOwn = new Map<string, string>(), last = new Map<string, string>(), checks = new Map<string, ArCheck>();
   for (let i = 0; i < ids.length; i += 150) {
     const part = ids.slice(i, i + 150);
     const [{ data: c }, { data: p }, { data: b }, { data: k }] = await Promise.all([
@@ -121,6 +139,9 @@ export async function arRows(admin: SupabaseClient): Promise<{ rows: ArRow[]; as
       admin.from("bills").select("customer_id, sent_at").in("customer_id", part).order("sent_at", { ascending: false }).limit(1000),
       admin.from("ar_checks").select("customer_id, checked_at, checked_by, verdict, found").in("customer_id", part),
     ]);
+    // no owner set: the owner of their latest Printavo order, the same rule as every "My accounts" view (lib/accountOwners.ts)
+    const { data: pv } = await admin.rpc("archived_owners", { p_ids: part });
+    for (const x of (pv || []) as { customer_id: string; owner: string | null }[]) if (x.owner && !pvOwn.has(x.customer_id)) pvOwn.set(x.customer_id, x.owner);
     cust.push(...((c || []) as typeof cust));
     for (const x of (p || []) as { customer_id: string; account_owner: string | null }[]) if (x.account_owner) own.set(x.customer_id, x.account_owner);
     for (const x of (b || []) as { customer_id: string; sent_at: string }[]) if (!last.has(x.customer_id)) last.set(x.customer_id, x.sent_at);
@@ -136,7 +157,7 @@ export async function arRows(admin: SupabaseClient): Promise<{ rows: ArRow[]; as
     const b = [0, 0, 0, 0, 0];
     for (const o of list) b[o.bucket] = r2(b[o.bucket] + o.balance);
     const to = (c.email_prefs?.invoices?.to || []).map(low).filter(Boolean);
-    rows.push({ id: c.id, name: c.company || c.name || "Customer", terms: PAY_TERMS[(c.payment_terms || "receipt") as PayTerms] || "", owner: own.get(c.id) || "",
+    rows.push({ id: c.id, name: c.company || c.name || "Customer", terms: PAY_TERMS[(c.payment_terms || "receipt") as PayTerms] || "", owner: own.get(c.id) || pvOwn.get(c.id) || "", ownerFrom: own.has(c.id) ? "set" : pvOwn.has(c.id) ? "printavo" : "",
       b, total: r2(b.reduce((a, x) => a + x, 0)), late: Math.max(0, ...list.map((o) => o.late)), count: list.length,
       billTo: to.length ? to : c.email ? [low(c.email)] : [], billSet: to.length > 0, billAs: c.bill_as === "each" || c.bill_as === "statement" ? c.bill_as : "",
       lastBill: last.get(c.id) || null, qbo: qbo ? (qbo.by.has(c.id) ? qbo.by.get(c.id)! : null) : null, check: checks.get(c.id) || null });
@@ -157,12 +178,12 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
   if (!ids.length) return out;
   const [inv, qbo] = await Promise.all([arInvoices(admin, ids), qboOwed(admin, true)]);
   const newIds = inv.filter((o) => !o.old).map((o) => o.id);
-  const orders: OrderBits[] = [], ships: { order_id: string; bill_to: string | null; ship_on: string | null; bill_account: string | null; status: string }[] = [], queue: { local_id: string; status: string; last_error: string | null }[] = [];
+  const orders: OrderBits[] = [], ships: { order_id: string; bill_to: string | null; ship_on: string | null; bill_account: string | null; status: string; cost: number | null }[] = [], queue: { local_id: string; status: string; last_error: string | null }[] = [];
   for (let i = 0; i < newIds.length; i += 200) {
     const part = newIds.slice(i, i + 200);
     const [{ data: o }, { data: s }, { data: q }] = await Promise.all([
       admin.from("orders").select("id, number, nickname, customer_id, pay_not_final, pay_mode, qbo_hold, fees").in("id", part),
-      admin.from("shipments").select("order_id, bill_to, ship_on, bill_account, status").in("order_id", part),
+      admin.from("shipments").select("order_id, bill_to, ship_on, bill_account, status, cost").in("order_id", part),
       admin.from("qbo_queue").select("local_id, status, last_error").eq("entity", "invoice").in("local_id", part).in("status", ["pending", "error", "needs_review"]),
     ]);
     orders.push(...((o || []) as OrderBits[])); ships.push(...((s || []) as typeof ships)); queue.push(...((q || []) as typeof queue));
@@ -170,11 +191,12 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
   const [{ data: oks }, { data: asks }, { data: cs }] = await Promise.all([
     admin.from("ar_ok").select("customer_id, order_id, kind, note").in("customer_id", ids),
     admin.from("support_issues").select("customer_id, message, page, created_at").in("customer_id", ids).in("status", ["open", "working"]),
-    admin.from("customers").select("id, email, email_prefs").in("id", ids),
+    admin.from("customers").select("id, email, email_prefs, ship_on").in("id", ids),
   ]);
   const okList = (oks || []) as { customer_id: string; order_id: string | null; kind: string; note: string }[];
   const isOk = (cid: string, kind: string, orderId?: string, note?: string) => okList.some((k) => k.customer_id === cid && k.kind === kind && (!k.order_id || k.order_id === orderId) && (note === undefined || k.note === note));
   const ord = new Map(orders.map((o) => [o.id, o]));
+  const custOf = (cid: string) => ((cs || []) as { id: string; email: string | null; email_prefs: { invoices?: { to?: string[] } } | null; ship_on: string | null }[]).find((x) => x.id === cid);
   const rows: { customer_id: string; checked_at: string; checked_by: string; verdict: Verdict; found: Finding[] }[] = [];
   const now = new Date().toISOString();
   for (const cid of ids) {
@@ -189,7 +211,10 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
       if (!o) continue;
       if ((o.pay_not_final || o.pay_mode === "not_yet") && !isOk(cid, "notfinal", i.id)) f.push({ kind: "notfinal", fix: true, text: `${tag} is marked "not final yet"`, orderId: i.id, number: i.number, href, amount: i.balance });
       const shipFee = (o.fees || []).find(isShipFee);
-      const ours = ships.some((s) => s.order_id === i.id && s.status !== "void" && s.status !== "draft" && (s.bill_to || "fbs") === "fbs" && !s.ship_on && !s.bill_account);
+      // a label we paid for (a cost on it) on our own carrier account: not one billed to their account (bill_account), nor
+      // on the carrier account they ship on (customers.ship_on: Nine18's own FedEx), nor tracking typed in with no cost
+      const theirAcct = custOf(cid)?.ship_on || "";
+      const ours = ships.some((s) => s.order_id === i.id && s.status !== "void" && s.status !== "draft" && (s.bill_to || "fbs") === "fbs" && !s.bill_account && !(s.ship_on && s.ship_on === theirAcct) && (+(s.cost || 0)) > 0.004);
       if (shipFee?.tbd && !isOk(cid, "shiptbd", i.id)) f.push({ kind: "shiptbd", fix: true, text: `${tag}: shipping is still "to be decided"`, orderId: i.id, number: i.number, href, amount: i.balance });
       else if (ours && !shipFee && !isOk(cid, "ship", i.id)) f.push({ kind: "ship", fix: true, text: `${tag} shipped on our account with no shipping on the invoice`, orderId: i.id, number: i.number, href, amount: i.balance });
       if (o.qbo_hold && !isOk(cid, "qbohold", i.id)) f.push({ kind: "qbohold", fix: true, text: `${tag} is held back from QuickBooks: ${o.qbo_hold}`, orderId: i.id, number: i.number, href, amount: i.balance });
@@ -202,7 +227,7 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
     const theirs = qbo ? qbo.by.get(cid) : undefined;
     if (theirs !== undefined && Math.abs(theirs - ours) > 0.009 && !isOk(cid, "qbo", undefined, theirs.toFixed(2)))
       f.push({ kind: "qbo", fix: true, text: `QuickBooks shows $${theirs.toFixed(2)} owed; we show $${ours.toFixed(2)} (${theirs > ours ? "QuickBooks is higher" : "we're higher"} by $${Math.abs(theirs - ours).toFixed(2)})`, amount: theirs, key: theirs.toFixed(2) });
-    const c = ((cs || []) as { id: string; email: string | null; email_prefs: { invoices?: { to?: string[] } } | null }[]).find((x) => x.id === cid);
+    const c = custOf(cid);
     if (!(c?.email_prefs?.invoices?.to || []).length) f.push({ kind: "contact", fix: false, text: c?.email ? `Nobody set to get their bills yet: it goes to ${c.email}` : "Nobody set to get their bills, and no main email" });
     const ready = list.filter((o) => o.due);
     const late91 = ready.filter((o) => o.bucket === 4).reduce((a, o) => a + o.balance, 0);
