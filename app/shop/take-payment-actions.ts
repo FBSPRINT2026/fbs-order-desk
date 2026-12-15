@@ -250,10 +250,9 @@ export async function shopRefundCredit(customerId: string, amount: number, pin: 
 
 /** old Printavo invoices still owed (archived_orders), as invoices a check, ACH or cash can pay ("pv:<id>", as recordLumpPayment takes them) */
 async function oldOpen(admin: ReturnType<typeof createAdminClient>, customerIds: string[]): Promise<(TPInvoice & { customer_id: string })[]> {
-  if (!customerIds.length) return [];
-  const { data } = await admin.from("archived_orders").select("id, visual_id, nickname, po_number, total, balance, order_date, due_date, imported_at, customer_id").in("customer_id", customerIds).eq("kind", "invoice").is("removed_at", null).gt("balance", 0.004).order("id").limit(1000);
-  return ((data || []) as { id: string; visual_id: string; nickname: string | null; po_number: string | null; total: number; balance: number; order_date: string | null; due_date: string | null; imported_at: string | null; customer_id: string }[])
-    .map((a) => ({ old: true, id: `pv:${a.id}`, number: +a.visual_id || 0, nickname: a.nickname || "Printavo invoice", po_number: a.po_number || "", created_at: a.order_date || a.imported_at || "", total: r2(+a.total || 0), paid: r2((+a.total || 0) - (+a.balance || 0)), balance: r2(+a.balance || 0), pay_due: a.due_date || null, customer_id: a.customer_id }));
+  // one reading of old invoices still owed, shared with Receivables and bills (lib/receivables.ts)
+  const { oldOpenInvoices } = await import("@/lib/receivables");
+  return oldOpenInvoices(admin, customerIds);
 }
 
 export type PayerHit = { kind: "customer"; id: string; name: string; balance: number; open: number } | { kind: "invoice"; id: string; customerId: string; customer: string; number: number; nickname: string; balance: number };
