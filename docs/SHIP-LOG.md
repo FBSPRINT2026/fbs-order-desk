@@ -1168,3 +1168,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 15 9:52am · 1.3.1441 · Nick · Stores on phones show the logo in the banner; how-it-works and checkout say classroom only for stores that ask for a teacher or grade
 - Dec 15 10:06am · 1.3.1442 · Nick · Gift stores: a store setting for no prices and no payment, N items per person (1 by default), one order per email, a confirmation email, and the customer billed on the store's invoice at the store's prices
 - Dec 15 10:09am · 1.3.1443 · Nick · Checkout's pre-order note names the store's delivery place, not school, for stores that aren't school stores
+- Dec 15 10:29am · 1.3.1444 · Nick · A store link's preview picture shows the store's own logo (not initials) and says Opens soon for a store not open yet

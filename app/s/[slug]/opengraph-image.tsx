@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { publicStore } from "@/lib/merchServer";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * The picture shown when a store link is shared (group texts, Facebook, email): the school's colors and name, the
@@ -27,6 +28,19 @@ async function display(): Promise<ArrayBuffer | null> {
   } catch { return null; }
 }
 
+/** the store's own logo as a picture the preview can draw (Nick, Dec 15 2026: the text preview showed "AI" initials, not
+ *  Aubrey's bird head), the same file the store's badge shows; null when there's none or it can't be read */
+async function logoData(path?: string): Promise<string | null> {
+  if (!path || !/^stores\/[\w-]+\/[\w.\-/]+$/.test(path) || path.includes("..")) return null;
+  try {
+    const { data } = await createAdminClient().storage.from("proofs").download(path);
+    if (!data) return null;
+    const type = data.type || (/\.png$/i.test(path) ? "image/png" : /\.jpe?g$/i.test(path) ? "image/jpeg" : /\.svg$/i.test(path) ? "image/svg+xml" : "");
+    if (!/^image\/(png|jpe?g|svg\+xml)$/.test(type)) return null;
+    return `data:${type};base64,${Buffer.from(await data.arrayBuffer()).toString("base64")}`;
+  } catch { return null; }
+}
+
 export default async function Image({ params }: { params: Promise<{ slug: string }> | { slug: string } }) {
   const { slug } = await Promise.resolve(params);
   const got = await publicStore(slug).catch(() => null);
@@ -34,7 +48,9 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const c = st?.brand?.primary || "#1F3A8A", a = st?.brand?.accent || "#F2B705";
   const school = st?.brand?.school || st?.name || "School store";
   const goal = +(st?.giveback?.goal || 0);
-  const font = await display();
+  const [font, logo] = await Promise.all([display(), logoData(st?.brand?.logo)]);
+  // the same words as the store's own pennant: not open yet is "Opens soon", never "closed"
+  const soon = !!st && (["draft", "review"].includes(st.status) || (st.status === "open" && !!st.opens_at && Date.parse(st.opens_at) > Date.now()));
   const fam = font ? "Big Shoulders" : "sans-serif";
   const ini = school.replace(/\b(elementary|middle|high|school|academy|the|of)\b/gi, "").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return new ImageResponse(
@@ -48,14 +64,14 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         </div>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
           <div style={{ display: "flex", background: a, color: onColor(a), fontFamily: fam, fontSize: 46, padding: "14px 30px 16px 26px", borderRadius: 6 }}>
-            {st?.open && st.closes_at ? `Order by ${day(st.closes_at)}` : st && !st.open ? "Ordering is closed" : "Spirit wear pre-order"}
+            {st?.open && st.closes_at ? `Order by ${day(st.closes_at)}` : soon ? (st?.opens_at && Date.parse(st.opens_at) > Date.now() ? `Opens ${day(st.opens_at)}` : "Opens soon") : st && !st.open ? "Ordering is closed" : "Spirit wear pre-order"}
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", fontSize: 26, opacity: 0.92 }}>
             {goal > 0 && <div style={{ display: "flex" }}>{`Supports ${school} · goal $${goal.toLocaleString("en-US")}`}</div>}
             <div style={{ display: "flex", marginTop: 6 }}>Printed &amp; fulfilled by FBS Print</div>
           </div>
         </div>
-        <div style={{ position: "absolute", right: 72, top: 64, width: 150, height: 150, borderRadius: 999, background: "#fff", color: c, border: `8px solid ${a}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fam, fontSize: 70 }}>{ini}</div>
+        <div style={{ position: "absolute", right: 72, top: 64, width: 150, height: 150, borderRadius: 999, background: "#fff", color: c, border: `8px solid ${a}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: fam, fontSize: 70, overflow: "hidden" }}>{logo ? <img src={logo} width={134} height={134} style={{ width: 134, height: 134, objectFit: "cover", borderRadius: 999 }} alt="" /> : ini}</div>
       </div>
     ),
     { ...size, ...(font ? { fonts: [{ name: "Big Shoulders", data: font, weight: 900 as const, style: "normal" as const }] } : {}) },
