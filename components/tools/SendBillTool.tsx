@@ -17,7 +17,7 @@ import { money } from "@/lib/format";
 type Pick = "all" | "ready" | "pick";
 
 export default function SendBillTool({ customerId, orderIds, start, how, onClose, onSent }: { customerId: string; /** start with just these invoices (the order page) */ orderIds?: string[]; /** "all": a statement, everything owed (Messages ▾ → Send a statement); "ready": everything finished (Receivables) */ start?: "all" | "ready";
-  /** one email for all, or each invoice on its own (Receivables' Send as); else how they were billed last */ how?: "one" | "each"; onClose: () => void; onSent?: () => void }) {
+  /** one email for all, or each invoice on its own (Receivables' Send as); else how they were billed last */ how?: "statement" | "each"; onClose: () => void; onSent?: () => void }) {
   const [v, setV] = useState<BillView | null>(null);
   const [err, setErr] = useState("");
   const [mode, setMode] = useState<Pick>(orderIds?.length ? "pick" : "ready");
@@ -31,6 +31,8 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
   const [ask, setAsk] = useState(false);
   /** each invoice in its own email */
   const [each, setEach] = useState(how === "each");
+  /** everything picked on one statement (Receivables' Send as: a statement of what's ready), not a bill */
+  const stmt = how === "statement" || start === "all";
   /** sent to other people than the ones saved: make them the billing contacts? (null: not asked) */
   const [keep, setKeep] = useState<null | { to: string[]; saving?: boolean; saved?: boolean; err?: string }>(null);
 
@@ -61,7 +63,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
   const early = picked.filter((o) => !o.ready);
   async function send() {
     setAsk(false); setBusy(true); setErr("");
-    const statement = mode === "all" && !each;
+    const statement = (mode === "all" || stmt) && !each;
     const r = await sendBillNow(customerId, { orderIds: sel, to: to.split(/[,;\s]+/).filter(Boolean), note, remind, each, statement }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
@@ -77,7 +79,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
     <div className="dla-bg dock" role="dialog" aria-label="Send a bill">
       <div className="dla sbl">
         <div className="sbl-head">
-          <div><h2>{mode === "all" && !each ? "Send a statement" : each ? "Send each invoice" : "Send a bill"}</h2><div className="faint">{v ? `${v.name}${v.terms ? ` · terms: ${v.terms}` : ""}` : "Loading…"}</div></div>
+          <div><h2>{(mode === "all" || stmt) && !each ? "Send a statement" : each ? "Send each invoice" : "Send a bill"}</h2><div className="faint">{v ? `${v.name}${v.terms ? ` · terms: ${v.terms}` : ""}` : "Loading…"}</div></div>
           <button type="button" className="btn ghost sbl-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
         {done ? (
@@ -115,7 +117,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
           </div>
           <div className="sbl-tot"><span>{picked.length} invoice{picked.length === 1 ? "" : "s"}</span><b>{money(total)}</b></div>
           <div className="sbl-seg sbl-how" role="group" aria-label="Send as">
-            <button type="button" className={!each ? "on" : ""} aria-pressed={!each} onClick={() => setEach(false)}>{mode === "all" ? "A statement" : "One email"}<b>{mode === "all" ? "everything on one" : "all picked on one bill"}</b></button>
+            <button type="button" className={!each ? "on" : ""} aria-pressed={!each} onClick={() => setEach(false)}>{mode === "all" || stmt ? "A statement" : "One email"}<b>{mode === "all" || stmt ? "everything on one" : "all picked on one bill"}</b></button>
             <button type="button" className={each ? "on" : ""} aria-pressed={each} disabled={picked.length < 2} onClick={() => setEach(true)}>Each on its own<b>{picked.length > 1 ? `${picked.length} emails` : "one invoice"}</b></button>
           </div>
           <div className="field"><label htmlFor="sbl-to">To</label><input id="sbl-to" type="text" value={to} onChange={(e) => setTo(e.target.value)} placeholder="their billing email" list="sbl-people" />
@@ -138,7 +140,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
           ) : (
           <div className="sbl-acts">
             <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-            <button type="button" className="btn primary" onClick={() => (early.length ? setAsk(true) : void send())} disabled={busy || !picked.length || !to.trim()}>{busy ? "Sending…" : `${each && picked.length > 1 ? `Send ${picked.length} emails` : mode === "all" ? "Send statement" : "Send bill"} · ${money(total)}`}</button>
+            <button type="button" className="btn primary" onClick={() => (early.length ? setAsk(true) : void send())} disabled={busy || !picked.length || !to.trim()}>{busy ? "Sending…" : `${each && picked.length > 1 ? `Send ${picked.length} emails` : mode === "all" || stmt ? "Send statement" : "Send bill"} · ${money(total)}`}</button>
           </div>
           )}
         </>}

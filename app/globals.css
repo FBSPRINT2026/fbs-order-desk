@@ -23288,6 +23288,58 @@ tr.wo-on td{background:var(--accent-soft,#e8f1fc)}
 .sbl-acts{margin-top:auto;display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--line-2)}
 .sbl-done{display:flex;flex-direction:column;gap:12px;align-items:flex-start;font-size:14px}
 
+/* ===== Sales → Receivables (Nick, Dec 14 2026): aging by owner, Check & send, Check my accounts; app/shop/receivables ===== */
+.arx-n{margin-left:4px;font-size:11.5px;font-weight:600;color:var(--ink-3);white-space:nowrap}
+.chip.on .arx-n{color:var(--accent)}
+.arx-q{height:36px;border-radius:6px;border:1px solid var(--line);padding:0 10px;font:inherit;font-size:14px;color:var(--ink);background:var(--surface);min-width:180px;flex:1 1 200px;max-width:320px}
+.arx-tbl tbody tr{cursor:pointer}
+.arx-tbl tbody tr:hover td{background:var(--surface-2)}
+.arx-tbl .r{text-align:right}
+.arx-tbl tfoot td{border-top:2px solid var(--line);background:var(--surface-2)}
+.arx-own{height:32px;border-radius:6px;border:1px solid var(--line);padding:0 6px;font:inherit;font-size:13.5px;color:var(--ink);background:var(--surface);max-width:120px}
+.arx-warn{color:var(--warn)}
+.arx-late{color:var(--danger);font-weight:700}
+.arx-dot{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.arx-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
+.arx-dot.ok{color:var(--ok)}.arx-dot.ok::before{background:var(--ok)}
+.arx-dot.warn{color:var(--warn)}.arx-dot.warn::before{background:var(--warn)}
+.arx-dot.bad{color:var(--danger)}.arx-dot.bad::before{background:var(--danger)}
+.arx-dot.faint::before{background:var(--line)}
+.dla.arxc{display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+.arxc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.arxc-head h2{margin:2px 0 0;font-family:var(--display);font-size:22px;font-weight:800;color:var(--ink)}
+.arxc-head .faint{font-size:12.5px;margin-top:2px}
+.arxc-eye{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.arxc-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--line)}
+.arxc-nums>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--surface)}
+.arxc-nums span{font-size:12px;font-weight:700;color:var(--ink-3)}
+.arxc-nums span.ok{color:var(--ok)}.arxc-nums span.warn{color:var(--warn)}.arxc-nums span.bad{color:var(--danger)}
+.arxc-nums b{font-size:17px;color:var(--ink);white-space:nowrap}
+.arxc-nums b.bad{color:var(--danger)}
+.arxc-sec{display:flex;flex-direction:column;gap:8px}
+.arxc-sec h3{margin:0;font-family:var(--display);font-size:15px;font-weight:800;color:var(--ink);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.arxc-sec h3 small{font-family:var(--body);font-weight:400;font-size:12.5px}
+.arxc-g.ready{color:var(--ok)}.arxc-g.fix{color:var(--warn)}.arxc-g.call{color:var(--danger)}
+.arxc-pass{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink-2)}
+.arxc-pass svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--ok);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.arxc-find{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface-2)}
+.arxc-find.fix{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--surface))}
+.arxc-ft{flex:1 1 240px;min-width:0;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}
+.arxc-fa{display:flex;flex-wrap:wrap;gap:6px}
+.arxc-how{display:flex;flex-direction:column;gap:6px}
+.arxc-opt{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;background:var(--surface)}
+.arxc-opt.on{border-color:var(--accent);background:color-mix(in srgb,var(--fbs-blue) 8%,var(--surface))}
+.arxc-opt input{margin-top:3px}
+.arxc-opt b{display:block;font-size:14px;color:var(--ink)}
+.arxc-opt small{display:block;font-size:12.5px;color:var(--ink-3)}
+.arxc-note{margin:0;font-size:12.5px}
+.arxc-tbl td{vertical-align:middle}
+.arxc-ck{width:28px}
+.arxc-as{width:1%;white-space:nowrap;text-align:right}
+.arxc-as select{height:32px;border-radius:6px;border:1px solid var(--line);padding:0 6px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink)}
+.arxc-left{margin-right:auto;align-self:center;font-size:12.5px}
+.arxc .sbl-acts{flex-wrap:wrap}
+
 /* ===== Job Center D (Nick, Nov 16 2026): FBS Messages on the left while nothing is open, the steps in one bar under the four
    parts of the work, the job on the right with where it is, its pieces, one timeline and a reply ===== */
 .jx{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}

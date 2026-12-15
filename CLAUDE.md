@@ -271,6 +271,18 @@ decide; never re-suggest what's under its "Not doing" (Nick, Nov 11 2026).**
   picked). Everything owed / Ready to pay / Pick invoices; one email with each invoice and one Pay button that opens their
   portal with exactly those picked (`?area=payments&pay=<ids>`); kept in `bills`, logged on each order, one reminder 7
   days later for what's still unpaid (`billReminders`, the daily cron). Every "send a bill / statement" button opens it.
+  It sends a statement or each invoice in its own email (remembered on `customers.bill_as`), old Printavo invoices included
+  (`pv:<id>`, `bills.old_ids`), and after sending to people other than the saved ones asks "Make these their billing
+  contacts?" (`saveBillTo`: the customer's Invoices and statements email setting, new addresses as contacts without sign-in).
+- **Receivables** (Nick, Dec 14 2026: "separated by Amanda and me… who's past due, just like QuickBooks… checks… your
+  invoices are finalized"): Sales → Receivables (`app/shop/receivables`, `lib/receivables.ts`) is what every customer
+  owes, new and old invoices together, aged Not due / 1–30 / 31–60 / 61–90 / 91+ from each invoice's pay date, by account
+  owner (set on the customer, else their latest Printavo order's, as `lib/accountOwners.ts`). The portal's balance is the
+  balance; QuickBooks' own total sits beside it (linked through `qbo_links`, else matched by name) and a difference is a
+  finding. The check (`checkCustomers`) looks for jobs not finished or "not final", a label we paid for with no shipping
+  charged (not one on the customer's own carrier account), shipping "to be decided", held back from or stuck on the way
+  to QuickBooks, open support questions, and no billing contact; "Fine as is" is kept in `ar_ok` and never asked again.
+  It sends through Send a bill, never a send path of its own.
 - **A customer's message says what it's about** (Nick, Nov 16 2026: "select like a reason for the message… if they just…
   add tracking… there's no task associated with that"). In the portal, a message about an order starts with "What's your
   message about?": A question, Change my order, Art or a proof, Payment, Sending tracking, Just letting you know

@@ -57,9 +57,9 @@ export default function Receivables() {
   const oneRow = d?.rows.find((r) => r.id === one) || null;
 
   const pickOwner = async (r: ArRow, owner: string) => {
-    patch(r.id, { owner });
+    patch(r.id, { owner, ownerFrom: owner ? "set" : "" });
     const x = await setOwners([{ id: r.id, owner }]);
-    if (!x.ok) { patch(r.id, { owner: r.owner }); setErr(x.error); }
+    if (!x.ok) { patch(r.id, { owner: r.owner, ownerFrom: r.ownerFrom }); setErr(x.error); }
   };
 
   return (
@@ -94,7 +94,7 @@ export default function Receivables() {
                   <select className="arx-own" value={r.owner} aria-label={`Owner of ${r.name}`} onChange={(e) => void pickOwner(r, e.target.value)}>
                     <option value="">—</option>
                     {[...new Set([...(d.owners || []), ...(r.owner ? [r.owner] : [])])].map((o) => <option key={o} value={o}>{first(o)}</option>)}
-                  </select></td>
+                  </select>{r.ownerFrom === "printavo" && <div className="sub" title="Nobody set as their owner here yet: the owner of their latest Printavo order. Picking one saves it.">from Printavo</div>}</td>
                 {r.b.map((x, i) => <td key={i} className={"r nowrap" + (i >= 3 && x > 0.004 ? " arx-late" : "")}>{x > 0.004 ? money(x) : <span className="faint">—</span>}</td>)}
                 <td className="r nowrap"><b>{money(r.total)}</b>{r.qbo !== null && Math.abs(r.qbo - r.total) > 0.009 && <div className="sub arx-warn" title="QuickBooks' A/R for this customer">QB {money(r.qbo)}</div>}</td>
                 <td className="nowrap">{r.check ? <span className={"arx-dot " + VERDICT[r.check.verdict][1]}>{verdictText(r.check)}<small className="faint"> · {dayOf(r.check.at)}</small></span> : <span className="faint">Not checked</span>}</td>
@@ -110,7 +110,7 @@ export default function Receivables() {
         onSend={(how) => { setOne(null); setQueue([{ id: oneRow.id, how }]); }} />}
       {many && d && !queue.length && <CheckMany rows={rows} label={label} onClose={() => setMany(false)} onChecked={(m) => setD((x) => (x ? { ...x, rows: x.rows.map((r) => (m[r.id] ? { ...r, check: m[r.id] } : r)) } : x))}
         onFix={(id) => { setMany(false); setOne(id); }} onSend={(list) => { setMany(false); setQueue(list); }} />}
-      {queue.length > 0 && <SendBillTool key={queue[0].id + queue.length} customerId={queue[0].id} start={queue[0].how === "some" ? undefined : "ready"} how={queue[0].how === "each" ? "each" : queue[0].how === "statement" ? "one" : undefined}
+      {queue.length > 0 && <SendBillTool key={queue[0].id + queue.length} customerId={queue[0].id} start={queue[0].how === "some" ? undefined : "ready"} how={queue[0].how === "each" ? "each" : queue[0].how === "statement" ? "statement" : undefined}
         onClose={() => setQueue((x) => { const rest = x.slice(1); if (!rest.length) load(); return rest; })} />}
     </>
   );
