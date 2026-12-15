@@ -1172,3 +1172,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 15 10:36am · 1.3.1445 · Nick · Separations of vector art with stroked borders keep the borders: the art's box counts how far each stroke reaches, not just its outline (#50340 Toler T)
 - Dec 15 10:46am · 1.3.1446 · Nick · Gift stores: one item at a time (picking a size picks only that one, a new pick replaces the bag's item, the bag can't go over the limit); optional Show what each item costs
 - Dec 15 11:12am · 1.3.1447 · Nick · Create merch store from any order (AI menu): its groups become the store's products with their mockups; the store fills in that order's sizes as people buy and the order is the job when it closes; a step-by-step setup on the new store
+- Dec 15 11:16am · 1.3.1448 · Nick · Create merch store: each product is named with its group's name first, so groups on the same blank tell apart

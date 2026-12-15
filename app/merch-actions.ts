@@ -430,7 +430,8 @@ export async function storeFromOrder(orderId: string): Promise<R<{ id: string }>
         const sizes = (gar?.sizes || ["S", "M", "L", "XL", "2XL"]).filter((z: string) => !/^[4-6]XL$/.test(z));
         const cost = +(gar?.size_costs?.M || gar?.cost || 0);
         rows.push({
-          store_id: st.id, position: pos++, name: `${gar?.brand || ls[0].brand || ""} ${gar?.description?.split(/[-–.]/)[0].replace(new RegExp(`\\b${style}\\b`, "i"), "").trim() || style}`.trim().slice(0, 100),
+          // the group's own name first (several groups often share a blank: "Front logo · Bella+Canvas Jersey Tee")
+          store_id: st.id, position: pos++, name: [(g.name || "").trim(), `${gar?.brand || ls[0].brand || ""} ${gar?.description?.split(/[-–.]/)[0].replace(new RegExp(`\\b${style}\\b`, "i"), "").trim() || style}`.trim()].filter(Boolean).join(" · ").slice(0, 100),
           description: "", design_id: im?.design_id || null,
           imprint: { location: im?.location || "Full Front", ...(width ? { width } : {}), colors: im?.colors || 1, method: im?.method || "screen", inks: im?.inks || "", group: g.id },
           supplier: gar?.supplier || "", style: gar ? supplierStyleOf(gar as Garment & { supplier_style?: string | null }) : style, brand: gar?.brand || ls[0].brand || "", garment_id: gar?.id || null,
