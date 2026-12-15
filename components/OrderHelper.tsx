@@ -10,10 +10,11 @@ import type { HelperAction, HelperOrder } from "@/lib/orderHelperShared";
  * Outlook emails. Quick ask (Oct 21: the pop-up that made changes on the page with Undo) is folded into it. Then the
  * other order tools: Order goods, Send for digitizing, Create DTF gang sheet.
  */
-export default function OrderHelper({ orderId, onChat, onDigitize }: {
+export default function OrderHelper({ orderId, onChat, onDigitize, onStore }: {
   orderId: string;
   /** the Digitizer (components/tools/DigitizerTool.tsx), when the order has embroidery (Oct 27) */ onDigitize?: () => void;
   /** the AI order helper on the right (components/tools/OrderReview.tsx) */ onChat?: () => void;
+  /** Create merch store from this order (app/merch-actions.ts storeFromOrder; Nick, Dec 15 2026) */ onStore?: () => void;
   /** kept for the order page's call; the helper works on the saved order now */ snapshot?: () => HelperOrder | null;
   apply?: (a: HelperAction[]) => Promise<string[]>; undo?: () => boolean;
 }) {
@@ -33,6 +34,7 @@ export default function OrderHelper({ orderId, onChat, onDigitize }: {
             <button type="button" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; openOrderGoodsForOrder(orderId); }} title="Buy this order's garments: the Order goods panel on the right, S&S and SanMar side by side; you place it"><MenuItem icon="shirt" tone="orange" title="Order goods" sub="S&amp;S and SanMar side by side" /></button>
             {/* Create DTF gang sheet (Oct 26, Nick; first "Order DTF transfers"): the one Gang sheet builder, filled from this order's heat press prints */}
             {onDigitize && <button type="button" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; onDigitize(); }} title="Send an embroidered logo to Volikes to be digitized: the email, the digitizing sheet and the original art; you press Send"><MenuItem icon="needle" tone="violet" title="Send for digitizing" sub="Email the logo to Volikes" /></button>}
+            {onStore && <button type="button" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; onStore(); }} title="A merch store made from this order: each group's products in its colors, with their mockups; what people buy fills in this order's sizes, and it's the job when the store closes"><MenuItem icon="shirt" tone="green" title="Create merch store" sub="This order's groups become the store" /></button>}
             <a href={`/shop/gang-sheet/builder?order=${orderId}`} title="Opens the Gang sheet builder with this order's heat press prints: their art (background off), sizes and how many, saved with the order (or this order's sheet if it already has one); you order it from DTF Dallas"><MenuItem icon="grid" tone="green" title="Create DTF gang sheet" sub="The heat press prints on one sheet" /></a>
           </div>
         </details>

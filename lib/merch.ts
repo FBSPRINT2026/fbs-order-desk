@@ -18,6 +18,9 @@ export type Store = {
   order_id: string | null; goods_ordered_at: string | null; timeline: TimelineEvent[]; owner: "staff" | "customer"; notes: string;
   /** expected: pieces per design (for prices); notify: email shoppers at each step */
   settings: { expected?: number; notify?: boolean;
+    /** the order this store was made from (Make it a store; Nick, Dec 15 2026: "you would just have the store filling in
+     *  the invoice"): each product is a garment of a group on it, and what people buy is that group's sizes (syncStoreOrder) */
+    source_order?: string;
     /** a gift store (Nick, Dec 15 2026, Aubrey ISD's admin team): no prices shown, no payment, a set number of items per person
      *  (one by default) and one order each; the customer is billed for everything on the store's production invoice */
     gift?: { on?: boolean; limit?: number; /** show what each item costs (on the tiles and item pages); the bag and checkout still say no charge */ prices?: boolean } };
@@ -32,7 +35,9 @@ export type Product = {
   id: string; store_id: string; position: number; name: string; description: string; design_id: string | null;
   imprint: { location?: string; width?: number; inks?: string; method?: string; colors?: number; back_design_id?: string | null; back_location?: string; youth?: YouthBlank | null;
     /** the logo moved and sized by hand in the Mockup Creator (its Edit mockups, Nick, Dec 15 2026): reopened there as it was left */
-    mockup?: StoreMockupSet | null };
+    mockup?: StoreMockupSet | null;
+    /** the group on the store's order (settings.source_order) this product is a garment of */
+    group?: string };
   supplier: string; style: string; brand: string; garment_id: string | null; colors: ProductColor[]; sizes: string[];
   cost: Record<string, number>; base_price: number; giveback: number; upcharges: Record<string, number>;
   personalize: { label: string; price: number; max: number }[]; active: boolean;

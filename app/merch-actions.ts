@@ -1,11 +1,13 @@
 "use server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  autoClose, blanksNeeded, defaultUpcharges, emailShoppers, loadOrders, makeProductionJob, merchAccess, stepMessage, storeFor, suggestBasePrice, uniqueSlug, withEvent,
+  autoClose, blanksNeeded, syncStoreOrder, defaultUpcharges, emailShoppers, loadOrders, makeProductionJob, merchAccess, stepMessage, storeFor, suggestBasePrice, uniqueSlug, withEvent,
   type MerchAccess,
 } from "@/lib/merchServer";
 import { DEFAULT_FIELDS, r2, type Field, type MerchOrder, type Product, type StoreMockupSet, type Store, type StoreStatus } from "@/lib/merch";
-import type { Garment } from "@/lib/pricing";
+import { orderGroups, type Garment, type Order } from "@/lib/pricing";
+import { garmentFor } from "@/lib/garmentMatch";
+import { supplierStyleOf } from "@/lib/garmentSup";
 import { allRows } from "@/lib/readAll";
 
 type R<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
@@ -319,6 +321,8 @@ export async function setOrderStatus(orderId: string, status: MerchOrder["status
     if (status === "paid") { patch.packed_at = null; patch.packed_by = ""; }
     if (extra.tracking !== undefined) patch.tracking = String(extra.tracking).trim().slice(0, 60);
     const { data, error } = await a.admin.from("merch_orders").update(patch).eq("id", orderId).select("*").single();
+    // a cancel or refund comes off the store's order (a store made from an order)
+    if (!error && ["cancelled", "refunded", "paid"].includes(status)) { const { data: sd } = await a.admin.from("merch_stores").select("*").eq("id", (data as MerchOrder).store_id).maybeSingle(); if (sd) await syncStoreOrder(a.admin, sd as Store, a.settings).catch(() => null); }
     return error ? { ok: false, error: error.message } : { ok: true, data: data as MerchOrder };
   } catch (e) { return fail(e); }
 }
@@ -363,5 +367,79 @@ export async function setMerchClient(customerId: string, on: boolean): Promise<R
     const { error } = await createAdminClient().from("customers").update({ merch_client: on }).eq("id", customerId);
     void a;
     return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  } catch (e) { return fail(e); }
+}
+
+/**
+ * Make it a store (Nick, Dec 15 2026: "create a store from any invoice… you would just have the store filling in the
+ * invoice"): a draft store for the order's customer, one product per garment style on each group, in that group's colors,
+ * with its print and the group's saved mockup pictures. The order is the store's order from then on (settings.source_order):
+ * what people buy fills in its sizes (syncStoreOrder), and it is the production job when the store closes.
+ */
+export async function storeFromOrder(orderId: string): Promise<R<{ id: string }>> {
+  try {
+    const a = await staffOnly();
+    const { data: od } = await a.admin.from("orders").select("*").eq("id", orderId).maybeSingle();
+    if (!od) return { ok: false, error: "That order wasn't found." };
+    const o = od as Order;
+    const { data: had } = await a.admin.from("merch_stores").select("id").eq("settings->>source_order", orderId).limit(1);
+    if (had?.length) return { ok: true, data: { id: (had[0] as { id: string }).id } };
+    const groups = orderGroups(o).filter((g) => (g.lines || []).some((l) => (l.style || "").trim()));
+    if (!groups.length) return { ok: false, error: "Add the garments to the order first: each style on a group becomes a product." };
+    const { data: cu } = o.customer_id ? await a.admin.from("customers").select("company, name, email, phone").eq("id", o.customer_id).maybeSingle() : { data: null };
+    const name = (o.nickname || cu?.company || cu?.name || `Order ${o.number}`).toString().slice(0, 100);
+    const slug = await uniqueSlug(a.admin, name);
+    const { data: st, error } = await a.admin.from("merch_stores").insert({
+      customer_id: o.customer_id || null, name, slug, status: "draft", owner: "staff", created_by: a.email, fields: DEFAULT_FIELDS,
+      ...(cu ? { contact: { name: cu.name || "", email: cu.email || "", phone: cu.phone || "" }, brand: { school: cu.company || "" } } : {}),
+      tax_exempt: !!o.tax_exempt, settings: { source_order: orderId },
+      timeline: [{ status: "draft", at: now(), by: a.email, note: `made from order #${o.number}` }],
+    }).select("*").single();
+    if (error || !st) return { ok: false, error: error?.message || "Couldn't make the store." };
+    // the garments, and the group's saved mockup pictures (one per color, by their titles)
+    const styles = [...new Set(groups.flatMap((g) => g.lines.map((l) => (l.style || "").trim()).filter(Boolean)))];
+    const { data: cat } = await a.admin.from("garments").select("*").in("style", styles);
+    const { data: mks } = await a.admin.from("mockups").select("group_id, title, file_path").eq("order_id", orderId).is("archived_at", null);
+    const rows: Record<string, unknown>[] = [];
+    let pos = 0;
+    for (const g of groups) {
+      const im = g.imprints?.[0];
+      const width = parseFloat(String(im?.size || "")) || undefined;
+      const byStyle = new Map<string, typeof g.lines>();
+      for (const l of g.lines) { const k = (l.style || "").trim(); if (!k) continue; byStyle.set(k, [...(byStyle.get(k) || []), l]); }
+      for (const [style, ls] of byStyle) {
+        const gar = garmentFor((cat || []) as Garment[], style, ls[0].brand) as (Garment & { size_costs?: Record<string, number> }) | undefined;
+        const colorNames = [...new Set(ls.map((l) => (l.color || "").trim()).filter(Boolean))];
+        const colors = [];
+        for (const cname of colorNames) {
+          const ci = gar?.color_images?.[cname] || Object.entries(gar?.color_images || {}).find(([k]) => k.toLowerCase() === cname.toLowerCase())?.[1];
+          const photo = ci?.front ? String(ci.front) : "";
+          // the saved mockup of this group in this color: copied to the store's own pictures
+          let image = "";
+          const mk = ((mks || []) as { group_id: string; title: string; file_path: string }[]).find((m) => m.group_id === g.id && m.title.toLowerCase().endsWith(` ${cname.toLowerCase()}`) && m.title.toLowerCase().includes(style.toLowerCase()));
+          if (mk?.file_path) {
+            const thumb = mk.file_path.replace(/\.png$/, "-thumb.png");
+            for (const from of [thumb, mk.file_path]) {
+              const to = `stores/${st.id}/mockup-${crypto.randomUUID().slice(0, 12)}.${/\.jpe?g$/i.test(from) ? "jpg" : "png"}`;
+              const { error: ce } = await a.admin.storage.from("proofs").copy(from, to);
+              if (!ce) { image = to; break; }
+            }
+          }
+          colors.push({ name: cname, hex: (ci as { hex?: string } | undefined)?.hex || "", image, photo, sizes: gar?.sizes || [] });
+        }
+        const sizes = (gar?.sizes || ["S", "M", "L", "XL", "2XL"]).filter((z: string) => !/^[4-6]XL$/.test(z));
+        const cost = +(gar?.size_costs?.M || gar?.cost || 0);
+        rows.push({
+          store_id: st.id, position: pos++, name: `${gar?.brand || ls[0].brand || ""} ${gar?.description?.split(/[-–.]/)[0].replace(new RegExp(`\\b${style}\\b`, "i"), "").trim() || style}`.trim().slice(0, 100),
+          description: "", design_id: im?.design_id || null,
+          imprint: { location: im?.location || "Full Front", ...(width ? { width } : {}), colors: im?.colors || 1, method: im?.method || "screen", inks: im?.inks || "", group: g.id },
+          supplier: gar?.supplier || "", style: gar ? supplierStyleOf(gar as Garment & { supplier_style?: string | null }) : style, brand: gar?.brand || ls[0].brand || "", garment_id: gar?.id || null,
+          colors, sizes, cost: gar?.size_costs || {}, giveback: 0, upcharges: defaultUpcharges(a.settings, sizes), personalize: [], active: true,
+          base_price: suggestBasePrice(a.settings, { cost, color: colorNames[0] || "White", method: im?.method || "screen", colors: im?.colors || 1, expected: 48 }),
+        });
+      }
+    }
+    if (rows.length) { const { error: pe } = await a.admin.from("merch_products").insert(rows); if (pe) return { ok: false, error: pe.message }; }
+    return { ok: true, data: { id: st.id } };
   } catch (e) { return fail(e); }
 }

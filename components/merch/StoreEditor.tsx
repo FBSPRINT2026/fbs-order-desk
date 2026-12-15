@@ -15,6 +15,9 @@ export type Tab = "overview" | "setup" | "products" | "orders" | "goods" | "pack
 export default function StoreEditor({ id, base }: { id: string; base: string }) {
   const [b, setB] = useState<StoreBundle | null>(null), [err, setErr] = useState("");
   const [tab, setTab] = useSticky<Tab>("store.tab", "overview");
+  const [wizard, setWizard] = useState(() => typeof window !== "undefined" && new URLSearchParams(location.search).get("wizard") === "1");
+  const [wizStep, setWizStep] = useState(0);
+  useEffect(() => { if (wizard) setTab("products"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const load = useCallback(async () => { const r = await getStore(id); if (!r.ok) setErr(r.error); else setB(r.data); }, [id]);
   useEffect(() => { load(); }, [load]);
   if (err) return <div className="pv-err">{err} <Link href={base}>Back to stores</Link></div>;
@@ -28,13 +31,24 @@ export default function StoreEditor({ id, base }: { id: string; base: string }) 
   return (
     <>
       <div className="page-head">
-        <div><div className="eyebrow"><Link href={base}>Merch Stores</Link>{b.customer ? <> · {b.customer.name}</> : null}</div><h1 data-notranslate>{st.name}</h1></div>
+        <div><div className="eyebrow"><Link href={base}>Merch Stores</Link>{b.customer ? <> · {b.customer.name}</> : null}{b.staff && st.settings?.source_order ? <> · <Link href={`/shop/orders/${st.settings.source_order}`}>its order</Link></> : null}</div><h1 data-notranslate>{st.name}</h1></div>
         <div className="row" style={{ gap: 8 }}>
           <span className="pill" style={{ ["--sc" as string]: "#1E9D5B" }}>{stepOf(st.status).label}</span>
           <a className="btn" href={`/s/${st.slug}`} target="_blank" rel="noreferrer">View store</a>
           <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(url)} title={url}>Copy link</button>
         </div>
       </div>
+      {/* a store being set up (Make it a store from an order opens here with ?wizard=1): the steps, one at a time */}
+      {b.staff && st.status === "draft" && wizard && (
+        <div className="panel mswz">
+          <div className="panel-b mswz-b">
+            {WIZ.map((w, i) => <button key={w.tab + i} type="button" className={"mswz-s" + (cur === w.tab && wizStep === i ? " on" : "")} onClick={() => { setWizStep(i); setTab(w.tab); }}><b>{i + 1}</b><span><strong>{w.title}</strong><small>{w.sub}</small></span></button>)}
+            <span className="spacer" />
+            {wizStep < WIZ.length - 1 ? <button type="button" className="btn primary" onClick={() => { const n = wizStep + 1; setWizStep(n); setTab(WIZ[n].tab); }}>Next: {WIZ[wizStep + 1].title}</button>
+              : <button type="button" className="btn" onClick={() => { setWizard(false); history.replaceState(null, "", location.pathname); }}>Done</button>}
+          </div>
+        </div>
+      )}
       <div className="aa-sub" role="tablist" style={{ marginBottom: 14 }}>
         {tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={cur === k} className={cur === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>)}
       </div>
@@ -48,6 +62,15 @@ export default function StoreEditor({ id, base }: { id: string; base: string }) 
     </>
   );
 }
+
+/** Create merch store's steps (Nick, Dec 15 2026: "it just opens up the create merch store wizard and walks you through"):
+ *  the products came from the order's groups; check them and their mockups and prices, then the store's details, then open it */
+const WIZ: { tab: Tab; title: string; sub: string }[] = [
+  { tab: "products", title: "Products & mockups", sub: "From the order's groups" },
+  { tab: "products", title: "Prices", sub: "Edit each product's price" },
+  { tab: "setup", title: "Store details", sub: "Name, dates, delivery, gift" },
+  { tab: "overview", title: "Preview & open", sub: "Look it over, then open it" },
+];
 
 /* ------------------------------------------------------------------ overview */
 

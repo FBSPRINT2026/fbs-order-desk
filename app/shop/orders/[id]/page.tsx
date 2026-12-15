@@ -1768,7 +1768,8 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
             </div>
           </details>
           <OrderHelper orderId={o.id} snapshot={helperSnapshot} apply={applyHelper} undo={undoHelper} onChat={async () => { await save(); openOrderCheck(o.id); }}
-            onDigitize={orderGroups(o).some((g) => g.imprints.some((d) => d.method === "embroidery" && d.design_id)) ? async () => { await save(); setDigitize(""); } : undefined} />
+            onDigitize={orderGroups(o).some((g) => g.imprints.some((d) => d.method === "embroidery" && d.design_id)) ? async () => { await save(); setDigitize(""); } : undefined}
+            onStore={!o.draft ? async () => { await save(); const r = await (await import("@/app/merch-actions")).storeFromOrder(o.id); if (!r.ok) { setMovedMsg(r.error); return; } location.href = `/shop/stores/${r.data.id}?wizard=1`; } : undefined} />
           <details className="ot-more" onBlur={closeSoon}>
             <summary className="btn">More ▾</summary>
             <div className="ot-menu">

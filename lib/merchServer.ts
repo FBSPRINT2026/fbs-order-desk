@@ -303,10 +303,65 @@ export async function placeOrder(input: CheckoutInput): Promise<{ ok: true; toke
     // sees the confirmation on the page and can look their orders up
     // a gift store's shoppers pay nothing, so the email is their only receipt: it goes to them (Nick asked, Dec 15 2026)
     if (AUTO_CUSTOMER_CONTACT || (gift && !test)) await sendConfirmation(st, saved).catch(() => false);
+    if (!test && st.settings?.source_order) await syncStoreOrder(admin, st, mergeSettings((await admin.from("settings").select("data").eq("id", 1).maybeSingle()).data?.data)).catch(() => null);
     return { ok: true, token: saved[0].token, code: orderCode(st, saved[0].number), total, orders: saved.map((o) => ({ token: o.token, code: orderCode(st, o.number) })) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Something went wrong. Try again." };
   }
+}
+
+/* ------------------------------------------------------------------ a store made from an order */
+
+const lk = (x: string | null | undefined) => (x || "").trim().toLowerCase();
+
+/**
+ * The store's order, filled in by the store (Nick, Dec 15 2026: "you would just have the store filling in the invoice").
+ * For a store made from an order (settings.source_order), each product is a garment of a group on that order: its lines
+ * for the product's style in the store's colors are the store's, and their sizes are what people bought (paid orders, not
+ * test orders, not cancelled). A line someone added by hand (another style, another color) is left alone. Run after an
+ * order is placed or changed, and when the store closes.
+ */
+export async function syncStoreOrder(admin: SupabaseClient, st: Store, settings: Settings): Promise<void> {
+  const src = st.settings?.source_order;
+  if (!src) return;
+  const [{ data: od }, { data: ps }, orders] = await Promise.all([
+    admin.from("orders").select("*").eq("id", src).maybeSingle(),
+    admin.from("merch_products").select("*").eq("store_id", st.id),
+    loadOrders(admin, st.id),
+  ]);
+  if (!od) return;
+  const order = od as Order;
+  const products = (ps || []) as Product[];
+  const live = orders.filter((o) => !["cancelled", "refunded", "pending"].includes(o.status) && o.pay_method !== "Test (no charge)");
+  const gift = !!giftOf(st);
+  const groups = (order.groups || []).map((g) => ({ ...g, lines: [...(g.lines || [])] }));
+  for (const p of products) {
+    const g = groups.find((x) => x.id === p.imprint?.group);
+    if (!g) continue;
+    const youth = p.imprint?.youth || null;
+    const styles = [p.style, youth?.style || ""].filter(Boolean);
+    for (const style of styles) {
+      for (const c of p.colors) {
+        const sizes: Record<string, number> = {};
+        for (const o of live) for (const it of o.items || []) if (it.product_id === p.id && lk(it.color) === lk(c.name) && lk(it.style || p.style) === lk(style)) sizes[it.size] = (sizes[it.size] || 0) + it.qty;
+        let i = g.lines.findIndex((l) => lk(l.style) === lk(style) && lk(l.color) === lk(c.name));
+        if (i < 0) {
+          if (!Object.keys(sizes).length) continue;
+          const isYouth = !!youth && style === youth.style;
+          g.lines.push({ id: crypto.randomUUID(), style, brand: isYouth ? youth!.brand : p.brand, garment: "", color: c.name, cost: 0, sizes: {}, priceOverride: null } as Group["lines"][number]);
+          i = g.lines.length - 1;
+        }
+        const l = { ...g.lines[i], sizes } as Group["lines"][number];
+        if (gift) Object.assign(l, { priceOverride: r2(+p.base_price), sizeUpSet: Object.fromEntries(Object.entries(p.upcharges || {}).filter(([, v]) => +v)) });
+        g.lines[i] = l;
+      }
+    }
+  }
+  const next = { ...order, groups } as Order;
+  const qty = groups.reduce((n, g) => n + g.lines.reduce((m, l) => m + Object.values(l.sizes || {}).reduce((a: number, v) => a + (+(v || 0) || 0), 0), 0), 0);
+  let total = order.total;
+  try { total = calcOrder(next, settings).total; } catch { /* keep the old total */ }
+  await admin.from("orders").update({ groups, qty, total, updated_at: new Date().toISOString() }).eq("id", src);
 }
 
 /* ------------------------------------------------------------------ the shopper's order (by its private link) */
@@ -368,6 +423,7 @@ export async function changeOrder(token: string, ch: { items: { id: string; colo
   }
   if (!what.length) return { ok: true };
   await admin.from("merch_orders").update({ answers, changes: [...(order.changes || []), { at: new Date().toISOString(), by: "shopper", what: what.join("; ") }], updated_at: new Date().toISOString() }).eq("id", order.id);
+  if (st.settings?.source_order) await syncStoreOrder(admin, st, mergeSettings((await admin.from("settings").select("data").eq("id", 1).maybeSingle()).data?.data)).catch(() => null);
   return { ok: true };
 }
 
@@ -504,6 +560,16 @@ export function blanksNeeded(products: Product[], orders: MerchOrder[]) {
  */
 export async function makeProductionJob(a: MerchAccess, st: Store) {
   if (st.order_id) return st.order_id;
+  // a store made from an order: that order is the job, its sizes filled in by the store
+  const src = st.settings?.source_order;
+  if (src) {
+    await syncStoreOrder(a.admin, st, a.settings);
+    const { data: o } = await a.admin.from("orders").select("id, number, type, status").eq("id", src).single();
+    const gift = !!giftOf(st);
+    await a.admin.from("orders").update({ type: "invoice", ...(["quote", "request"].includes(o?.status || "") ? { status: "approved", approved_at: new Date().toISOString(), approved_name: gift ? "Merch gift store (billed to the customer)" : "Merch store" } : {}), updated_at: new Date().toISOString() }).eq("id", src);
+    await a.admin.from("merch_stores").update({ order_id: src, timeline: withEvent(st, "job", a.email, `production job #${o?.number} (the store's own order)`), updated_at: new Date().toISOString() }).eq("id", st.id);
+    return src;
+  }
   const [{ data: ps }, orders] = await Promise.all([a.admin.from("merch_products").select("*").eq("store_id", st.id), loadOrders(a.admin, st.id)]);
   const products = (ps || []) as Product[];
   const live = orders.filter((o) => !["cancelled", "refunded", "pending"].includes(o.status));
