@@ -1175,3 +1175,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 15 11:16am · 1.3.1448 · Nick · Create merch store: each product is named with its group's name first, so groups on the same blank tell apart
 - Dec 15 11:29am · 1.3.1449 · Amanda · Schedule: run time set by hand on a booking (right-click), wins over the figured time
 - Dec 15 4:14pm · 1.3.1450 · Nick · Labels: a computer without Zebra Browser Print (the shipping computer) goes straight to the print window: Browser Print's addresses are asked at once, 2 seconds on a computer that's never had it (8 on one that has), instead of up to four 6-second waits in turn that held every box label
+- Dec 15 4:23pm · 1.3.1451 · Nick · Shipping labels are bought as a 4x6 picture (PNG) instead of Zebra code only: FedEx labels bought as ZPL since Nov 23 came with no picture or PDF, so with the relay gone the print window, Open 4x6 PDF and Reprint said 'Couldn't open the label' (#50190, #50283)

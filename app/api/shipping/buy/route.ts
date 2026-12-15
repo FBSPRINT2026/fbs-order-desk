@@ -56,7 +56,11 @@ export async function POST(req: Request) {
     // blind ship: our address under the customer's name (shipments.from_name; Nick, Nov 23 2026)
     const fromName = String(sh.from_name || "").trim();
     const from = fromName ? { ...s.from, company: fromName.slice(0, 60) } : s.from;
-    const q = await rateShipment({ labelFormat: "ZPL", from, to, boxes, bill: shipOn ? "fbs" : bill, account: sh.bill_account || "", zip: sh.bill_zip || "", reference: ref, carrierAccounts });
+    const q = await rateShipment({
+      // bought as a 4×6 picture (Nick, Dec 15 2026: the shipping computer prints through the Windows print window, and every
+      // FedEx label bought as Zebra code since Nov 23 came with no picture or PDF, so "Couldn't open the label"); the
+      // Zebra code is still fetched after (buyOrder) for anything that wants it
+      labelFormat: "PNG", from, to, boxes, bill: shipOn ? "fbs" : bill, account: sh.bill_account || "", zip: sh.bill_zip || "", reference: ref, carrierAccounts });
     const rate = q.rates.find((r) => r.carrier === carrier && r.service === service);
     if (!rate) { await undo(); return NextResponse.json({ error: `${carrier} ${service} isn't offered for this shipment any more. Check rates again.` }, { status: 409 });
     }

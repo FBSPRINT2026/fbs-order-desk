@@ -41,7 +41,8 @@ type EpRate = { id: string; carrier: string; service: string; rate: string; deli
 
 /** Rates for a multi-box shipment (one EasyPost "order" with a shipment per box). */
 export async function rateShipment(p: { from: ShipAddress; to: ShipAddress; boxes: Box[]; bill: BillTo; account: string; zip: string; reference: string;
-  /** the label's format when it's bought: ZPL for the Zebra (Create labels), PDF otherwise */ labelFormat?: "PDF" | "ZPL";
+  /** the label's format when it's bought: PNG (Create labels; a picture every computer prints, through the print window or
+   *  Zebra Browser Print), PDF otherwise. ZPL only for a relay, gone since Dec 3 2026 */ labelFormat?: "PDF" | "ZPL" | "PNG";
   /** the carrier accounts to rate on (EasyPost ids): a customer's own account, else FBS's; none = every connected one */ carrierAccounts?: string[] }): Promise<{ orderId: string; rates: Omit<Rate, "price">[] }> {
   const payment = p.bill === "fbs" ? undefined : { type: "THIRD_PARTY", account: p.account, country: "US", postal_code: p.zip };
   const o = await ep<{ id: string; rates: EpRate[]; messages?: { carrier: string; message: string }[] }>("/orders", {
