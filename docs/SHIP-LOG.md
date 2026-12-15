@@ -1154,3 +1154,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 14 5:20pm · 1.3.1427 · Amanda · Tag Print picture drawn in the tag's ink (Light gray), not the art file's black
 - Dec 14 5:36pm · 1.3.1428 · Amanda · Shop memory: States Made / Victor Vale order setup (Amanda, Dec 14)
 - Dec 14 5:43pm · 1.3.1429 · Amanda · Shop memory: Bullseye/Hutchins T05 location tees
+- Dec 14 7:58pm · 1.3.1430 · Amanda · Work orders: the order's thread wins over the stitch file's sheet (needleThreads, withSewThreads)

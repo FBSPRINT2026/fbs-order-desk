@@ -50,7 +50,7 @@ export function needleThreads(ws: Worksheet | null | undefined, inks: string, se
     const i = want === "#9aa1ab" ? 0 : left.reduce((b, c, j) => (dist(c.hex, want) < dist(left[b].hex, want) ? j : b), 0);
     return left.splice(i, 1)[0].n;
   };
-  return ws.threads.map((x) => {
+  const base = ws.threads.map((x): NeedleThread => {
     if (x.skip) { const st = sheetThread(x); return { needle: x.needle, label: "Don't sew", hex: "", thread: null, from: "ours" as const, sheet: st ? threadLabel(st) : `${x.code}${x.name ? ` ${x.name}` : ""}`, why: "staff" as const, skip: true }; }
     if (sewn?.[x.needle]) return fromName(sewn[x.needle], x.needle, "order");
     // the thread we really run (picked on the logo's page, or the client's standard for that color) wins over the sheet
@@ -68,6 +68,23 @@ export function needleThreads(ws: Worksheet | null | undefined, inks: string, se
     const n = pickFor(x.name);
     if (n) return fromName(n, x.needle, "order");
     return { needle: x.needle, label: `${x.name || "No thread named"} (worksheet color)`, hex: defaultHex(x.name), thread: null, from: "default" };
+  });
+  // The order says what's sewn (Amanda, Dec 14, #50167: the order said White, the digitizer's sheet said 1800 Black,
+  // and the work order told the floor Black). A needle whose thread isn't one of the order's threads, or near one in
+  // color, takes the order's thread nearest it that no other needle has; the sheet's (or the logo's) thread is kept as
+  // what the sheet said. A needle sewn per a sew-out, or skipped, stays as it is.
+  if (!left.length) return base;
+  const same = (a: NeedleThread, o: { n: string; hex: string }) => {
+    const t = threadByName(o.n);
+    return (!!t && !!a.thread && t.code === a.thread.code && t.line === a.thread.line) || dist(a.hex, o.hex) < 40;
+  };
+  const fixed = base.map((t) => !!t.skip || (!!sewn?.[t.needle]) || t.from === "order" || t.from === "default");
+  base.forEach((t, i) => { if (fixed[i]) return; const j = left.findIndex((o) => same(t, o)); if (j >= 0) { left.splice(j, 1); fixed[i] = true; } });
+  return base.map((t, i) => {
+    if (fixed[i] || !left.length) return t;
+    const j = left.reduce((b, c, k) => (dist(c.hex, t.hex) < dist(left[b].hex, t.hex) ? k : b), 0);
+    const o = left.splice(j, 1)[0];
+    return { ...fromName(o.n, t.needle, "order"), sheet: t.sheet || t.label };
   });
 }
 

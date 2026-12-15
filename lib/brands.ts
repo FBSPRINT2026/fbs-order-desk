@@ -1,9 +1,9 @@
 import type { DigitizedSet } from "@/lib/digitizedFiles";
 import { garmentHex, guessHex, mainLine } from "@/lib/mockup";
 import { needleThreads, sheetThread } from "@/lib/needleThreads";
-import { colorHex } from "@/lib/inkColors";
+import { colorHex, deltaE } from "@/lib/inkColors";
 import { inkKey } from "@/lib/inkBy";
-import { threadByName } from "@/lib/embroidery";
+import { closestThread, threadByName, threadLabel } from "@/lib/embroidery";
 import { newImprint, type Design, type GLine, type Imprint, type Method } from "@/lib/pricing";
 
 /**
@@ -448,13 +448,29 @@ export function withSewFile<T extends Pick<Imprint, "method" | "emb" | "size" | 
 /**
  * An embroidered print whose threads were only written as plain colors ("Black, Green, White", Oct 31: All My Sons
  * orders made before their logo's sew file came back) shows the threads its sew file actually sews ("Madeira 1800
- * Black, Madeira 1902 Hunter Green…"). Any thread named by a number stays as it is: it was picked on purpose.
+ * Black, Madeira 1902 Hunter Green…"), each plain color by the file's thread OF THAT COLOR. A plain color the file
+ * doesn't sew in (the order says White, the digitizer's sheet says 1800 Black: Amanda, Dec 14, #50167's work order
+ * said Black thread while the order said White) becomes our closest thread to that color, never the file's: the order
+ * says what's sewn, the sheet only says what the digitizer picked. Any thread named by a number stays as it is.
  */
 export function withSewThreads<T extends Pick<Imprint, "method" | "emb" | "inks">>(im: T): T {
-  if (im.method !== "embroidery" || /\d/.test(im.inks || "")) return im;
+  if (im.method !== "embroidery" || !(im.inks || "").trim()) return im;
+  const names = (im.inks || "").split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean);
+  if (names.every((n) => /\d/.test(n))) return im;
   const file = im.emb?.file as SewFile | undefined;
-  const t = file?.ws?.threads?.length ? sewThreads(file) : [];
-  return t.length ? { ...im, inks: t.join(", ") } : im;
+  const left = (file?.ws?.threads?.length ? sewThreads(file) : []).map((n) => ({ n, hex: threadByName(n)?.hex || guessHex(n) }));
+  const known = (n: string) => guessHex(n) !== "#9aa1ab" || /gr[ae]y/i.test(n);
+  const out = names.map((n) => {
+    if (/\d/.test(n)) return n;
+    if (!known(n)) { const i = left.length ? 0 : -1; return i < 0 ? n : left.splice(i, 1)[0].n; }
+    const want = guessHex(n);
+    const i = left.reduce((b, c, j) => (b < 0 || deltaE(c.hex, want) < deltaE(left[b].hex, want) ? j : b), -1);
+    if (i >= 0 && deltaE(left[i].hex, want) < 25) return left.splice(i, 1)[0].n;
+    const t = closestThread(want);
+    return t ? threadLabel(t) : n;
+  });
+  const inks = out.join(", ");
+  return inks === im.inks ? im : { ...im, inks };
 }
 
 /** the kind of sew file a group's goods take (caps, bags, fleece; else flat) */
