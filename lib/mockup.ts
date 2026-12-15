@@ -605,6 +605,21 @@ export function measureCap(img: HTMLImageElement, view: View, o?: { widthIn?: nu
 }
 
 /**
+ * A bag, tote or other flat carry piece, and its real size: measured as a bag (measureBag), never as a shirt (Nick, Dec 15
+ * 2026: the Aubrey store's lunch tote, cooler and canvas tote were drawn at a shirt's scale, so a 4" logo looked tiny).
+ * One answer for the Mockup Creator and every mockup made outside it (lib/mockupRender.ts: stores, the AI Workbench).
+ */
+export const BAG_WORDS = /\b(tote|bag|backpack|duffel|cinch|sack|pouch|cooler|messenger)\b/i;
+type BagLike = { description?: string; style?: string; specs?: { sizes?: Record<string, { width?: number | null; length?: number | null }> } | null } | null | undefined;
+export function isBagGarment(g: BagLike, extra = ""): boolean { return BAG_WORDS.test(`${g?.description || ""} ${extra} ${g?.style || ""}`); }
+export function bagSizeIn(g: BagLike, extra = ""): { w: number; h: number } {
+  const sp = g?.specs?.sizes?.OS, text = `${g?.description || ""} ${extra}`;
+  const mw = text.match(/(\d+(?:\.\d+)?)\s*["”]?\s*w\b/i), mh = text.match(/(\d+(?:\.\d+)?)\s*["”]?\s*h\b/i);
+  const w = sp?.width && sp.width > 4 ? sp.width : mw ? +mw[1] : 15;
+  return { w, h: sp?.length && sp.length > 4 ? sp.length : mh ? +mh[1] : w };
+}
+
+/**
  * A bag or tote photo (white background): the body of the bag (the wide part under the handles) and its scale from the
  * bag's real width. Prints are placed on the body, centered, at real size (no shirt geometry).
  */

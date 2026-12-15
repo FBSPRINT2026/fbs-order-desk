@@ -77,7 +77,7 @@ import { drawNeckView, setFor, type NeckLabelSet } from "@/lib/neckLabels";
 import NeckLabelView, { labelFor } from "@/components/NeckLabelView";
 import { isRelabel, mainSize } from "@/components/NeckLabelPick";
 import { registerAreas, isCustomSpot, setHeadwearSpots, LOCATION_SPOTS, lookStyle, type SleevePt } from "@/lib/mockup";
-import { garmentHex, SLEEVE_HEM_GAP, CENTER_X, COLLAR_Y, PHOTO_H, PHOTO_W, PX_PER_IN, REF, REF_NECK, measureBag, measureCap, headwearFit, neckPicture, autoSpot as autoSpot0, basePlacement as basePlacement0, maxWidthFor as maxWidthFor0, sideMaxWidth as sideMaxWidth0, viewsFor, guessHex, measureGarment, isShortSleeveTee, isLongSleeve, printWidth as printWidth0, spotFor as spotFor0, type Fit, ssImg, type View, isHeather } from "@/lib/mockup";
+import { garmentHex, SLEEVE_HEM_GAP, CENTER_X, COLLAR_Y, PHOTO_H, PHOTO_W, PX_PER_IN, REF, REF_NECK, measureBag, measureCap, headwearFit, isBagGarment, bagSizeIn, neckPicture, autoSpot as autoSpot0, basePlacement as basePlacement0, maxWidthFor as maxWidthFor0, sideMaxWidth as sideMaxWidth0, viewsFor, guessHex, measureGarment, isShortSleeveTee, isLongSleeve, printWidth as printWidth0, spotFor as spotFor0, type Fit, ssImg, type View, isHeather } from "@/lib/mockup";
 import { fillRun, bodyAt, bodyOf, smallestOrdered, sortSizes, REF_BODY, type Body } from "@/lib/garmentBody";
 import { useSticky } from "@/lib/useSticky";
 import { canvasPage } from "@/lib/imagePdf";
@@ -1647,19 +1647,9 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   };
 
   // bags and totes: flat, no collar; measured as a bag and printed centered on the body at real size (Oct 9: totes)
-  const isBag = (l?: Line) => { if (!l) return false; const g = garmentFor(l); return /\b(tote|bag|backpack|duffel|cinch|sack|pouch)\b/i.test(`${g?.description || ""} ${l.garment || ""} ${g?.style || ""}`); };
-  const bagWidth = (l: Line) => {
-    const g = garmentFor(l), sp = g?.specs?.sizes?.OS;
-    if (sp?.width && sp.width > 4) return sp.width;
-    const m = `${g?.description || ""} ${l.garment || ""}`.match(/(\d+(?:\.\d+)?)\s*["”]?\s*w\b/i);
-    return m ? +m[1] : 15;
-  };
-  const bagLength = (l: Line) => {
-    const g = garmentFor(l), sp = g?.specs?.sizes?.OS;
-    if (sp?.length && sp.length > 4) return sp.length;
-    const m = `${g?.description || ""} ${l.garment || ""}`.match(/(\d+(?:\.\d+)?)\s*["”]?\s*h\b/i);
-    return m ? +m[1] : bagWidth(l);
-  };
+  const isBag = (l?: Line) => !!l && isBagGarment(garmentFor(l), l.garment || "");
+  const bagWidth = (l: Line) => bagSizeIn(garmentFor(l), l.garment || "").w;
+  const bagLength = (l: Line) => bagSizeIn(garmentFor(l), l.garment || "").h;
   // a cap: measured as a cap, at real size (lib/mockup.ts measureCap; Oct 31, a 4.5" front logo drew an inch wide)
   /** a made-here photo of a shirt: placed on the reference shirt, not measured (a cap's or bag's is measured) */
   const dataFlat = (l: Line, u: string) => u.startsWith("data:") && !hwOf(l) && !isBag(l);

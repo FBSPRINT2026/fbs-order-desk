@@ -154,7 +154,7 @@ function Builder({ b, product, onClose, onSaved }: { b: StoreBundle; product: Pr
         const same = old && product?.design_id === designId && product?.imprint?.location === loc && product?.imprint?.width === width;
         if (same && old?.image) image = old.image;
         else if (design?.url && photo) {
-          const blob = await renderMockup({ photo, art: design.url, location: loc, widthIn: width, artRatio: design.width_px && design.height_px ? design.height_px / design.width_px : undefined, garment: { description: g.description, style: g.style, brand: g.brand, widthIn: g.specs?.sizes?.OS?.width } });
+          const blob = await renderMockup({ photo, art: design.url, location: loc, widthIn: width, artRatio: design.width_px && design.height_px ? design.height_px / design.width_px : undefined, garment: { description: g.description, style: g.style, brand: g.brand, widthIn: g.specs?.sizes?.OS?.width, specs: g.specs } });
           const fd = new FormData(); fd.set("store", b.store.id); fd.set("kind", "mockup"); fd.set("file", new File([blob], "mockup.png", { type: "image/png" }));
           const up = await uploadStoreImage(fd);
           if (!up.ok) throw new Error(up.error);
@@ -208,7 +208,7 @@ function Builder({ b, product, onClose, onSaved }: { b: StoreBundle; product: Pr
             </div>}
           </div>
           <div className="stack" style={{ gap: 12 }}>
-            <div className="ms-mock">{design?.url && g && colors[0] && photoOf(g, colors[0]) ? <MockPreview photo={photoOf(g, colors[0])} art={design.url} loc={loc} width={width} ratio={design.width_px && design.height_px ? design.height_px / design.width_px : undefined} /> : g && colors[0] && photoOf(g, colors[0]) ? <img src={photoOf(g, colors[0])} alt="" /> : <span className="faint">The mockup shows here.</span>}</div>
+            <div className="ms-mock">{design?.url && g && colors[0] && photoOf(g, colors[0]) ? <MockPreview photo={photoOf(g, colors[0])} art={design.url} loc={loc} width={width} ratio={design.width_px && design.height_px ? design.height_px / design.width_px : undefined} garment={{ description: g.description, style: g.style, brand: g.brand, widthIn: g.specs?.sizes?.OS?.width, specs: g.specs }} /> : g && colors[0] && photoOf(g, colors[0]) ? <img src={photoOf(g, colors[0])} alt="" /> : <span className="faint">The mockup shows here.</span>}</div>
             <div className="field"><label>Product name (shoppers see this)</label><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Wolves Spirit Tee" /></div>
             <div className="field"><label>Description (optional)</label><textarea rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Soft, classic-fit cotton tee." /></div>
             <div className="ms-pricebox">
@@ -237,11 +237,11 @@ function Builder({ b, product, onClose, onSaved }: { b: StoreBundle; product: Pr
 }
 
 /** a live mockup while picking (the same renderer as the saved ones) */
-function MockPreview({ photo, art, loc, width, ratio }: { photo: string; art: string; loc: string; width: number; ratio?: number }) {
+function MockPreview({ photo, art, loc, width, ratio, garment }: { photo: string; art: string; loc: string; width: number; ratio?: number; garment?: Parameters<typeof renderMockup>[0]["garment"] }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     let dead = false, made = "";
-    renderMockup({ photo, art, location: loc, widthIn: width, artRatio: ratio, size: 600 }).then((bl) => { if (dead) return; made = URL.createObjectURL(bl); setUrl(made); }).catch(() => setUrl(photo));
+    renderMockup({ photo, art, location: loc, widthIn: width, artRatio: ratio, size: 600, garment }).then((bl) => { if (dead) return; made = URL.createObjectURL(bl); setUrl(made); }).catch(() => setUrl(photo));
     return () => { dead = true; if (made) URL.revokeObjectURL(made); };
   }, [photo, art, loc, width, ratio]);
   return url ? <img src={url} alt="Mockup" /> : <span className="faint">Making the mockup…</span>;

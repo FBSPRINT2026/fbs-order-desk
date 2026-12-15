@@ -1,5 +1,5 @@
 "use client";
-import { PHOTO_H, PHOTO_W, basePlacement, headwearFit, measureCap, measureGarment, printWidth, spotFor, type View } from "@/lib/mockup";
+import { PHOTO_H, PHOTO_W, bagSizeIn, basePlacement, headwearFit, isBagGarment, measureBag, measureCap, measureGarment, printWidth, spotFor, type View } from "@/lib/mockup";
 import { headwearOf } from "@/lib/pricing";
 
 /**
@@ -57,7 +57,7 @@ function prepArt(art: HTMLImageElement, ink?: string): HTMLCanvasElement | HTMLI
 }
 
 export async function renderMockup(o: { photo: string; art: string; location: string; widthIn?: number; artRatio?: number; youth?: boolean; size?: number; /** print the art as this one ink (hex) */ ink?: string;
-  /** the blank (its name, style, brand, width): headwear is measured as headwear, never as a shirt */ garment?: { description?: string; style?: string; brand?: string; widthIn?: number | null } }): Promise<Blob> {
+  /** the blank (its name, style, brand, width): headwear is measured as headwear and a bag as a bag, never as a shirt */ garment?: { description?: string; style?: string; brand?: string; widthIn?: number | null; specs?: { sizes?: Record<string, { width?: number | null; length?: number | null }> } | null } }): Promise<Blob> {
   const spot = spotFor(o.location);
   const view: View = spot.view === "back" ? "back" : "front";
   const [bg, raw] = await Promise.all([load(o.photo), load(o.art)]);
@@ -65,7 +65,8 @@ export async function renderMockup(o: { photo: string; art: string; location: st
   const ratio = o.artRatio || (raw.naturalWidth ? raw.naturalHeight / raw.naturalWidth : 1);
   // an upper arm or cuff print is on a long sleeve (Nov 16, #50051)
   const hw = o.garment ? headwearOf(o.garment) : null;
-  const fit = (hw ? measureCap(bg, view, hw === "hat" ? undefined : headwearFit(hw, o.garment?.widthIn)) : null) || measureGarment(bg, view, { long: !!spot.arm, hood: /\bhood/i.test(o.garment?.description || "") });
+  const bag = !hw && o.garment && isBagGarment(o.garment) ? bagSizeIn({ ...o.garment, specs: o.garment.specs || (o.garment.widthIn ? { sizes: { OS: { width: o.garment.widthIn } } } : null) }) : null;
+  const fit = (hw ? measureCap(bg, view, hw === "hat" ? undefined : headwearFit(hw, o.garment?.widthIn)) : bag ? measureBag(bg, bag.w) : null) || measureGarment(bg, view, { long: !!spot.arm, hood: /\bhood/i.test(o.garment?.description || "") });
   // the width asked for, never shrunk to the spot (Nov 30: a mockup never shows another size than the order)
   const wIn = o.widthIn ? o.widthIn : printWidth(spot.defW ? `${spot.defW}` : "11", o.location, ratio);
   const p = basePlacement(o.location, wIn, ratio, null, o.youth ? 22 / 18 : 1, view, fit);
