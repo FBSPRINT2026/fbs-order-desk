@@ -95,7 +95,7 @@ export async function renderMockup(o: { photo: string; art: string; location: st
 /**
  * A store picture cut to the item (Nick, Dec 15 2026: the lunch cooler "seems really small": its supplier photo is mostly
  * white around a small bag, so it showed small in its tile beside bags and shirts that fill theirs). The white around the
- * item is cut off and the item set in a square with an even margin, so every product fills its tile the same way.
+ * item is cut off and the item set in a 4:5 frame (the store's tile) with an even margin, never cut, so every product fills its tile the same way.
  */
 export async function trimToItem(blob: Blob, margin = 0.06): Promise<Blob> {
   const url = URL.createObjectURL(blob);
@@ -113,12 +113,14 @@ export async function trimToItem(blob: Blob, margin = 0.06): Promise<Blob> {
       if (d[i + 3] > 20 && Math.min(d[i], d[i + 1], d[i + 2]) < 238) { if (y < t) t = y; if (y > b) b = y; if (X < l) l = X; if (X > r) r = X; }
     }
     if (b < 0 || r - l < 20 || b - t < 20) return blob;
-    const side = Math.max(r - l, b - t) * (1 + margin * 2);
-    const out = document.createElement("canvas"), n = Math.min(1200, Math.round(side));
-    out.width = n; out.height = n;
-    const o = out.getContext("2d")!; o.fillStyle = "#fff"; o.fillRect(0, 0, n, n);
+    // the store's tiles are 4:5 (app/s/store.css .sf-tile-ph): the item set whole inside that shape, never cut
+    const iw = (r - l) * (1 + margin * 2), ih = (b - t) * (1 + margin * 2);
+    const fw = Math.max(iw, ih * 0.8), fh = fw / 0.8;
+    const out = document.createElement("canvas"), k = Math.min(1, 1000 / fw);
+    out.width = Math.round(fw * k); out.height = Math.round(fh * k);
+    const o = out.getContext("2d")!; o.fillStyle = "#fff"; o.fillRect(0, 0, out.width, out.height);
     const cx = (l + r) / 2, cy = (t + b) / 2;
-    o.drawImage(c, cx - side / 2, cy - side / 2, side, side, 0, 0, n, n);
+    o.drawImage(c, cx - fw / 2, cy - fh / 2, fw, fh, 0, 0, out.width, out.height);
     return await new Promise<Blob>((res) => out.toBlob((bl) => res(bl || blob), "image/jpeg", 0.92));
   } catch { return blob; } finally { URL.revokeObjectURL(url); }
 }
