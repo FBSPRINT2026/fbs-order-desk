@@ -125,7 +125,7 @@ export async function publicStore(slug: string, pass = ""): Promise<{ store: Pub
     const { cost: _c, base_price: _b, giveback: _g, garment_id: _gi, ...rest } = p;
     // nothing about our costs or blanks goes to the browser: just what the shopper sees
     const { youth, ...imprint } = p.imprint || {};
-    return { ...rest, imprint: { ...imprint, youth: youth ? { supplier: "", style: youth.style, brand: youth.brand, garment_id: null, sizes: youth.sizes, cost: {} } : null }, prices: Object.fromEntries((p.sizes || []).map((z) => [z, gift ? 0 : unitPrice(p, z)])), ...(gift ? { personalize: (p.personalize || []).map((f) => ({ ...f, price: 0 })) } : {}) } as PublicProduct;
+    return { ...rest, imprint: { ...imprint, youth: youth ? { supplier: "", style: youth.style, brand: youth.brand, garment_id: null, sizes: youth.sizes, cost: {} } : null }, prices: Object.fromEntries((p.sizes || []).map((z) => [z, gift && !gift.prices ? 0 : unitPrice(p, z)])), ...(gift ? { personalize: (p.personalize || []).map((f) => ({ ...f, price: 0 })) } : {}) } as PublicProduct;
   });
   // the fundraiser meter (only when the store has a goal)
   let raised = 0;

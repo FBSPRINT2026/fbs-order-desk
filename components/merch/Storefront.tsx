@@ -61,7 +61,7 @@ export default function Storefront({ store, products, preview, staxToken, initia
             )}
             <div className="sf-shop-h"><h2>{canBuy ? "Shop the store" : soon ? "Coming to the store" : "What was in the store"}</h2><span>{products.length} item{products.length === 1 ? "" : "s"}</span></div>
             <div className="sf-grid">
-              {products.map((p) => <Tile key={p.id} p={p} slug={store.slug} hidePrice={!!gift} onOpen={() => go({ view: "item", item: p.id })} />)}
+              {products.map((p) => <Tile key={p.id} p={p} slug={store.slug} hidePrice={!!gift && !gift.prices} onOpen={() => go({ view: "item", item: p.id })} />)}
               {!products.length && <p className="sf-empty-grid">{soon ? "Items are on their way. Check back when the store opens." : "No items in this store."}</p>}
             </div>
           </main>

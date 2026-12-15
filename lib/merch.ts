@@ -20,7 +20,7 @@ export type Store = {
   settings: { expected?: number; notify?: boolean;
     /** a gift store (Nick, Dec 15 2026, Aubrey ISD's admin team): no prices shown, no payment, a set number of items per person
      *  (one by default) and one order each; the customer is billed for everything on the store's production invoice */
-    gift?: { on?: boolean; limit?: number } };
+    gift?: { on?: boolean; limit?: number; /** show what each item costs (on the tiles and item pages); the bag and checkout still say no charge */ prices?: boolean } };
   created_by: string; created_at: string; updated_at: string;
 };
 export type ProductColor = { name: string; hex: string; /** mockup (storage path under stores/) */ image: string; /** blank photo URL (supplier) */ photo: string; back?: string; /** sizes offered in this color */ sizes: string[] };
@@ -156,6 +156,6 @@ export const byClassroom = (fields: Pick<Field, "label">[] | null | undefined) =
 /** a gift store's setting (no prices, no payment, `limit` items per person, one order each) */
 export const giftOf = (st: { settings?: Store["settings"] | null } | null | undefined) => {
   const g = st?.settings?.gift;
-  return g?.on ? { on: true as const, limit: Math.max(1, Math.round(+(g.limit || 1))) } : null;
+  return g?.on ? { on: true as const, limit: Math.max(1, Math.round(+(g.limit || 1))), prices: !!g.prices } : null;
 };
 export const storeImg = (path: string | undefined | null) => (!path ? "" : /^(https?:|data:|\/)/.test(path) ? path : `/api/store-img?p=${encodeURIComponent(path)}`);

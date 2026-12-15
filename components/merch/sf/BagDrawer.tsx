@@ -30,7 +30,7 @@ export default function BagDrawer({ bag, gift, canBuy, preorder, onClose, onChec
                 <span>{l.ok ? <>{l.color} · {isYouthSize(l.size) ? "Youth" : "Adult"} {shortSize(l.size)}</> : "This isn't in the store anymore."}</span>
                 {Object.values(l.personalization || {}).length > 0 && <span className="sf-bline-p">“{Object.values(l.personalization || {}).join(" · ")}”</span>}
                 <div className="sf-bline-row">
-                  {l.ok ? <Stepper size="sm" value={l.qty} min={0} onChange={(v) => bag.setQty(l.key, v)} label={`${l.name} ${l.color} ${l.size}`} /> : <span />}
+                  {l.ok ? <Stepper size="sm" value={l.qty} min={0} max={gift ? Math.max(l.qty, gift.limit - (bag.count - l.qty)) : 99} onChange={(v) => bag.setQty(l.key, v)} label={`${l.name} ${l.color} ${l.size}`} /> : <span />}
                   <button type="button" className="sf-link" onClick={() => bag.remove(l.key)}>Remove</button>
                 </div>
               </div>

@@ -9,7 +9,7 @@ import { money, price, Stepper, type Bag, type BagLine } from "./kit";
  * side by side (tabs on a phone), each with a quick size guide. Personalized items get a box per piece.
  */
 export default function ProductView({ p, bag, gift, canBuy, closedNote, onAdded, onBack }: {
-  p: PublicProduct; bag: Bag; gift?: { limit: number } | null; canBuy: boolean; closedNote: string; onAdded: (n: number) => void; onBack: () => void;
+  p: PublicProduct; bag: Bag; gift?: { limit: number; prices?: boolean } | null; canBuy: boolean; closedNote: string; onAdded: (n: number) => void; onBack: () => void;
 }) {
   const [color, setColor] = useState(p.colors[0]?.name || "");
   const c = p.colors.find((x) => x.name === color) || p.colors[0];
@@ -36,7 +36,9 @@ export default function ProductView({ p, bag, gift, canBuy, closedNote, onAdded,
     setErr("");
     if (!n) return setErr(gift ? "Pick your size." : "Enter how many of each size you'd like.");
     // a gift store: no more than the set number of items in the bag (one per person, by default)
-    if (gift && bag.count + n > gift.limit) return setErr(bag.count ? `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person: your bag already has ${bag.count}. Remove it to pick this one instead.` : `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person.`);
+    // one item per person: a new pick takes the place of what's in the bag
+    if (gift && gift.limit === 1 && n === 1 && bag.count) bag.clear();
+    else if (gift && bag.count + n > gift.limit) return setErr(bag.count ? `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person: your bag already has ${bag.count}. Remove it to pick this one instead.` : `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person.`);
     const lines: Omit<BagLine, "key">[] = fields.length
       ? pieces.map((x) => {
         const v = Object.fromEntries(Object.entries(pers[x.k] || {}).map(([k, s]) => [k, s.trim()]).filter(([, s]) => s));
@@ -54,11 +56,11 @@ export default function ProductView({ p, bag, gift, canBuy, closedNote, onAdded,
     return (
       <div key={z} className={"sf-szrow" + (qty[z] ? " on" : "")}>
         <div className="sf-szname">
-          <b>{shortSize(z)}{d > 0 && !gift && <em className="sf-up">+{price(d)}</em>}</b>
+          <b>{shortSize(z)}{d > 0 && (!gift || gift.prices) && <em className="sf-up">+{price(d)}</em>}</b>
           <span>{SIZE_GUIDE[z] || (isYouthSize(z) ? "Youth" : "")}</span>
           {had > 0 && <span className="sf-had">{had} in your bag</span>}
         </div>
-        <Stepper value={qty[z] || 0} onChange={(v) => { setErr(""); setQty({ ...qty, [z]: v }); }} label={`${isYouthSize(z) ? "Youth" : youth.length ? "Adult" : "Size"} ${shortSize(z)}`} />
+        <Stepper value={qty[z] || 0} max={gift ? Math.max(0, gift.limit - (n - (qty[z] || 0))) || (gift.limit === 1 ? 1 : 0) : 99} onChange={(v) => { setErr(""); setQty(gift?.limit === 1 ? (v ? { [z]: 1 } : {}) : { ...qty, [z]: v }); }} label={`${isYouthSize(z) ? "Youth" : youth.length ? "Adult" : "Size"} ${shortSize(z)}`} />
       </div>
     );
   };
@@ -79,7 +81,7 @@ export default function ProductView({ p, bag, gift, canBuy, closedNote, onAdded,
 
         <div className="sf-pv-info">
           <h1 className="sf-pv-name" data-notranslate>{p.name}</h1>
-          <p className="sf-pv-price">{gift ? `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person · no charge` : price(base)}{!gift && top > base && <span> · larger sizes a little more</span>}{youth.length > 0 && adult.length > 0 && <span> · youth &amp; adult</span>}</p>
+          <p className="sf-pv-price">{gift && !gift.prices ? `Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person · no charge` : price(base)}{gift?.prices && <span> · limit {gift.limit} item{gift.limit === 1 ? "" : "s"} per person</span>}{(!gift || gift.prices) && top > base && <span> · larger sizes a little more</span>}{youth.length > 0 && adult.length > 0 && <span> · youth &amp; adult</span>}</p>
           {p.description && <p className="sf-pv-desc">{p.description}</p>}
 
           {p.colors.length > 0 && (
