@@ -28,7 +28,7 @@ function fitLabel(src: HTMLCanvasElement, dpi: number): HTMLCanvasElement {
   o.fillStyle = "#fff"; o.fillRect(0, 0, LW, LH);
   const bw = rot ? ch : cw, bh = rot ? cw : ch, k = Math.min(LW / bw, LH / bh);
   o.save(); o.translate(LW / 2, LH / 2); if (rot) o.rotate(Math.PI / 2);
-  o.imageSmoothingEnabled = true; o.drawImage(src, x0, y0, cw, ch, (-cw * k) / 2, (-ch * k) / 2, cw * k, ch * k); o.restore();
+  o.imageSmoothingEnabled = true; o.imageSmoothingQuality = "high"; o.drawImage(src, x0, y0, cw, ch, (-cw * k) / 2, (-ch * k) / 2, cw * k, ch * k); o.restore();
   return out;
 }
 

@@ -28,7 +28,14 @@ export async function printLabelPages(pages: ({ svg: string } | { src: string })
       return;
     } catch { /* the print window below */ }
   }
-  const mono = await Promise.all(pages.map((p) => ("svg" in p ? toDots(p.svg, size).then((src) => (src ? { src } : p)) : Promise.resolve(p))));
+  // a picture (a carrier's label) is drawn here at the Zebra's own 203 dpi, smoothed then made black and white, so the
+  // print window prints one picture pixel to one printer dot (Nick, Dec 15 2026: FedEx's small print came out broken,
+  // "you can't read it": the 300-dpi picture was shrunk by dropping pixels)
+  const mono = await Promise.all(pages.map(async (p) => {
+    if ("svg" in p) return toDots(p.svg, size).then((src) => (src ? { src } : p));
+    const c = await toCanvas(p, size);
+    return c ? { src: monoCanvas(c).toDataURL("image/png") } : p;
+  }));
   return framePrint(mono, title, size);
 }
 
@@ -44,11 +51,19 @@ async function toCanvas(p: { svg: string } | { src: string }, size: { w: string;
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const x = c.getContext("2d", { willReadFrequently: true })!;
     x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
     // fit the picture inside the label, centred (a 4x6 PDF page onto a 4x6 label is the whole label)
     const r = Math.min(W / (img.naturalWidth || W), H / (img.naturalHeight || H)), dw = (img.naturalWidth || W) * r, dh = (img.naturalHeight || H) * r;
     x.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
     return c;
   } catch { return null; }
+}
+/** a drawn label made pure black and white in place (the same cut as the Zebra's dots, canvasZpl) */
+function monoCanvas(c: HTMLCanvasElement): HTMLCanvasElement {
+  const x = c.getContext("2d", { willReadFrequently: true })!, im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const v = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 < 150 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  x.putImageData(im, 0, 0);
+  return c;
 }
 /** a canvas as one Zebra graphic (^GFA): every dark dot printed, nothing else */
 function canvasZpl(c: HTMLCanvasElement): string {
