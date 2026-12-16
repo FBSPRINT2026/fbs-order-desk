@@ -5,6 +5,7 @@ import { payItemFor } from "@/lib/payItemFor";
 import { cardFeeInOld } from "@/lib/cardFeeIn";
 import type { PayItem } from "@/components/PayPanel";
 import PayAll from "./view";
+import { PAY_TERMS } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your invoices · FBS Print", robots: { index: false } };
@@ -25,7 +26,7 @@ export default async function PayLinkPage({ params, searchParams }: { params: Pr
   const want = new Set([...x.order_ids, ...x.old_ids.map((o) => `pv:${o}`)]);
   const [inv, { data: cu }] = await Promise.all([
     billInvoices(admin, x.customer_id).then((l) => l.filter((o) => want.has(o.id))),
-    admin.from("customers").select("name, company, email").eq("id", x.customer_id).maybeSingle(),
+    admin.from("customers").select("name, company, email, address, payment_terms").eq("id", x.customer_id).maybeSingle(),
   ]);
   const links = await billLinks(admin, inv, [], "Pay link");
   const items: PayItem[] = [];
@@ -38,8 +39,10 @@ export default async function PayLinkPage({ params, searchParams }: { params: Pr
       items.push(pi ? { ...pi.item, balance: o.balance, deposit: undefined, part: false } : { id: o.id, number: o.number, nickname: o.nickname || "", balance: o.balance });
     }
   }
-  const c = (cu || {}) as { name?: string; company?: string; email?: string };
-  return <PayAll shop={settings.shop} name={c.company || c.name || ""} token={x.id} openPay={pay === "1" && items.length > 0}
-    rows={inv.map((o) => ({ id: o.id, number: o.number, nickname: o.nickname || "", date: o.created_at, due: o.pay_due || "", balance: o.balance, view: links[o.id]?.pdf || "" }))}
+  const c = (cu || {}) as { name?: string; company?: string; email?: string; address?: string; payment_terms?: string };
+  return <PayAll shop={settings.shop} token={x.id} openPay={pay === "1" && items.length > 0}
+    // the statement we already built, the same one the portal shows (components/StatementDoc.tsx; Nick, Dec 16 2026)
+    rows={inv.map((o) => ({ id: o.id, num: String(o.number), old: !!o.old, date: o.created_at.slice(0, 10), job: o.nickname || "Order", po: o.po_number || "", due: o.pay_due, total: o.total, paid: o.paid, balance: o.balance, href: links[o.id]?.pdf || "" }))}
+    acct={{ company: c.company, name: c.name, address: c.address, terms: PAY_TERMS[(c.payment_terms || "receipt") as keyof typeof PAY_TERMS] || "" }}
     items={items} pay={settings.pay} staxToken={(process.env.STAX_WEB_PAYMENTS_TOKEN || "").trim()} receiptEmail={c.email || ""} />;
 }

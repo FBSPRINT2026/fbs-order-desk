@@ -1195,3 +1195,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 16 4:32pm · 1.3.1468 · Nick · Receivables: click a column header to sort (customer, owner, terms, each aging column, total), remembered
 - Dec 16 4:39pm · 1.3.1469 · Nick · Bill emails: View Bill / Open Portal / Pay Bill drawn as one even grid of table cells so Outlook keeps them square
 - Dec 16 4:46pm · 1.3.1470 · Nick · Receivables: See statement says it's a preview only, with Send this statement right there
+- Dec 16 4:51pm · 1.3.1471 · Nick · Statements: the no-sign-in statement a bill or statement email opens is now the portal's statement (one shared StatementDoc), with Print / Save PDF and Pay this statement

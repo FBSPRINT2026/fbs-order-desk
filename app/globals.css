@@ -25753,29 +25753,8 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 tr.arx-sending > td{background:color-mix(in srgb,var(--fbs-blue) 6%,var(--surface))}
 tr.arx-tool > td{padding:10px 8px 18px;background:var(--surface-2)}
 /* An easy pay link / a statement's Pay All (app/pay/[id]; Nick, Dec 16 2026) */
-.eplk{min-height:100vh;background:var(--surface-2);padding:0 16px 40px;font-family:var(--body);color:var(--ink)}
-.eplk-top{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:16px 0}
-.eplk-top img{height:40px}
-.eplk-sp{flex:1}
-.eplk-card{max-width:760px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px 24px;display:flex;flex-direction:column;gap:14px}
-.eplk-card h1{margin:2px 0 0;font-family:var(--display);font-size:32px}
-.eplk-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-.eplk-k{font-size:13px;color:var(--ink-3)}
-.eplk-late{color:var(--danger);font-weight:700;font-size:14px}
-.eplk-age{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line-2);border-radius:6px;overflow:hidden;text-align:center;font-size:12.5px}
-.eplk-age div{padding:7px 4px;border-left:1px solid var(--line-2);display:flex;flex-direction:column}
-.eplk-age div:first-child{border-left:0}
-.eplk-age span{color:var(--ink-3)}
-.eplk-age .bad{background:color-mix(in srgb,var(--danger) 8%,var(--surface))}
-.eplk-age .bad b{color:var(--danger)}
-.eplk-tbl{width:100%;border-collapse:collapse;font-size:14px}
-.eplk-tbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);padding:6px 6px 6px 0;border-bottom:1px solid var(--line-2)}
-.eplk-tbl td{padding:9px 6px 9px 0;border-bottom:1px solid var(--line-2);vertical-align:top}
-.eplk-tbl .r{text-align:right}
-.eplk-bad{color:var(--danger);font-weight:700}
-.eplk-warn{color:var(--warn);font-weight:700}
-.eplk-pay{height:48px;font-size:16px}
-.eplk-fine{text-align:center;margin:0}
+.eplk-link{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
+.eplk-wrap{min-height:100vh;background:var(--surface-2)}
 @media print{.eplk-print,.eplk-pay,.eplk-fine{display:none}.eplk{background:#fff}}
 .sbl-noportal{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 10%,var(--surface));font-size:13px}
 .sbl-noportal b{color:var(--ink);font-size:14px}

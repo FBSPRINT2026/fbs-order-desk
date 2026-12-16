@@ -3,12 +3,11 @@ import BackLink from "@/components/BackLink";
 import { getPortalCtx } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { openInvoices } from "@/lib/statementServer";
-import { fmtDateLong, money } from "@/lib/format";
+import { money } from "@/lib/format";
 import { PAY_TERMS } from "@/lib/pricing";
 import PrintButton from "./print";
-import { fmtPhone } from "@/lib/phone";
 import { allRows } from "@/lib/readAll";
-import PrintavoMark from "@/components/PrintavoMark";
+import StatementDoc, { type StatementRow } from "@/components/StatementDoc";
 
 /** A statement: every open invoice (new and old-system) with what's still owed, aging, how to pay, and a stub. Printable. */
 export default async function Statement({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
@@ -24,37 +23,16 @@ export default async function Statement({ searchParams }: { searchParams: Promis
   const old = (oldRows || []) as Old[];
   const acct = ctx.customers[0];
   const shop = ctx.settings.shop;
-  const today = new Date().toISOString().slice(0, 10);
-  const age = (d: string | null) => (d ? Math.floor((Date.parse(today) - Date.parse(d)) / 86400000) : null);
   // one table of every open invoice (Nov 2, Nick: "rethink the statement"): new ones and old-system ones (the P) together,
   // "Ready to pay" then "Being made", subtotals, the total; a due date is red only once it's more than a week past
-  type Row = { id: string; num: string; old: boolean; date: string; job: string; po: string; due: string | null; total: number; paid: number; balance: number; href: string };
+  type Row = StatementRow;
   const rows: Row[] = [
     ...open.map((o) => ({ id: o.id, num: String(o.number), old: false, date: o.created_at.slice(0, 10), job: o.nickname || "Order", po: o.po_number || "", due: o.pay_due, total: o.total, paid: o.paid, balance: o.balance, href: `/portal/orders/${o.id}${qs}` })),
     ...old.map((o) => ({ id: o.id, num: String(o.visual_id), old: true, date: (o.order_date || "").slice(0, 10), job: o.nickname || "Order", po: "", due: o.due_date ? o.due_date.slice(0, 10) : (o.order_date || "").slice(0, 10) || null, total: +o.total || 0, paid: +o.paid || 0, balance: +o.balance || 0, href: `/portal/archive/${o.id}${qs}` })),
   ];
-  const ready = rows.filter((r) => r.due).sort((a, b) => (a.due || "").localeCompare(b.due || "") || a.num.localeCompare(b.num));
-  const making = rows.filter((r) => !r.due).sort((a, b) => a.num.localeCompare(b.num));
-  const sum = (l: Row[]) => l.reduce((a, r) => a + r.balance, 0);
-  const total = sum(rows);
-  const buckets = [
-    { k: "Not due yet", f: (n: number | null) => n === null || n < 0 },
-    { k: "1–30 days", f: (n: number | null) => n !== null && n >= 0 && n <= 30 },
-    { k: "31–60 days", f: (n: number | null) => n !== null && n > 30 && n <= 60 },
-    { k: "61–90 days", f: (n: number | null) => n !== null && n > 60 && n <= 90 },
-    { k: "Over 90 days", f: (n: number | null) => n !== null && n > 90 },
-  ].map((b) => ({ ...b, amt: sum(rows.filter((r) => b.f(age(r.due)))) }));
+  const total = rows.reduce((a, r) => a + r.balance, 0);
   const { data: lastPay } = ctx.customerIds.length && open.length ? await admin.from("payments").select("amount, paid_on").in("order_id", open.map((o) => o.id).slice(0, 300)).order("paid_on", { ascending: false }).limit(1) : { data: [] };
   const payHref = `/portal${qs ? qs + "&" : "?"}area=payments&pay=all`;
-  const line = (r: Row) => { const a = age(r.due); return (
-    <tr key={(r.old ? "o" : "n") + r.id}>
-      <td className="num st-n"><Link href={r.href}>{r.num}</Link>{r.old && <PrintavoMark />}</td>
-      <td className="st-d">{r.date ? fmtDateLong(r.date).replace(/, \d{4}$/, "") : ""}</td>
-      <td className="st-j">{r.job}</td>
-      <td className="st-po">{r.po ? <span className="stx-po" title={r.po}><span className="st-ph">PO </span>{r.po}</span> : ""}</td>
-      <td className={"r st-pd" + (a !== null && a > 7 ? " st-late" : "")}><span className="st-ph">Due </span>{r.due ? fmtDateLong(r.due).replace(/, \d{4}$/, "") : "—"}</td>
-      <td className="r num st-t"><span className="st-ph">of </span>{money(r.total)}</td><td className="r num st-p">{money(r.paid)}</td><td className="r num b st-b">{money(r.balance)}</td>
-    </tr>); };
   const pay = ctx.settings.pay;
   return (
     <>
@@ -66,40 +44,9 @@ export default async function Statement({ searchParams }: { searchParams: Promis
           <PrintButton />
           {rows.length > 0 && <Link className="btn primary" href={payHref}>Pay this statement ({money(total)})</Link>}
         </div>
-        <section className="st-page stx">
-          {/* the invoice's look (Nick, Nov 26 2026, option A): logo and title, who it's for and what's owed, how late, the list, how to pay */}
-          <header className="stx-h">
-            <img src={shop.logoUrl || "/brand/fbs-logo.svg"} alt={shop.name} className="stx-logo" />
-            <div className="stx-title"><h1>Statement</h1><div>{fmtDateLong(today)} · {rows.length} open invoice{rows.length === 1 ? "" : "s"}</div></div>
-          </header>
-          <div className="stx-info">
-            <div><span className="stx-lb">Bill to</span><b className="stx-co">{acct?.company || acct?.name}</b>{acct?.company && acct?.name && <div>{acct.name}</div>}{acct?.address && <div style={{ whiteSpace: "pre-line" }}>{acct.address}</div>}
-              <div className="stx-terms">Terms {PAY_TERMS[acct?.payment_terms || "receipt"]}{lastPay?.[0] ? ` · last payment ${fmtDateLong(String(lastPay[0].paid_on || "").slice(0, 10))}, ${money(+lastPay[0].amount)}` : ""}</div></div>
-            <div className="stx-due"><span className="stx-lb">Amount due</span><b>{money(total)}</b>{sum(making) > 0.004 && <small>{money(sum(making))} of it is still being made</small>}</div>
-          </div>
-          <div className="stx-age">{buckets.map((b, i) => <div key={b.k}><span>{b.k}</span><b className={i >= 3 && b.amt > 0.004 ? "late" : ""}>{money(b.amt)}</b></div>)}</div>
-          <table className="st-tbl stx-tbl" data-nofit>
-            <thead><tr><th>Invoice</th><th>Date</th><th>Job</th><th>PO</th><th className="r stx-dueh">Due date</th><th className="r">Total</th><th className="r">Paid</th><th className="r">Balance</th></tr></thead>
-            <tbody>
-              {/* "Ready to pay" and "Being made" as their own groups only when there are both */}
-              {making.length > 0 && ready.length > 0 && <tr className="stx-grp"><td colSpan={8}>Ready to pay</td></tr>}
-              {ready.map(line)}
-              {making.length > 0 && ready.length > 0 && <tr className="stx-sub"><td colSpan={7}>Ready to pay · {ready.length} invoice{ready.length === 1 ? "" : "s"}</td><td className="r num">{money(sum(ready))}</td></tr>}
-              {making.length > 0 && <tr className="stx-grp"><td colSpan={8}>Being made (due when it&apos;s done)</td></tr>}
-              {making.map(line)}
-              {making.length > 0 && ready.length > 0 && <tr className="stx-sub"><td colSpan={7}>Being made · {making.length} order{making.length === 1 ? "" : "s"}</td><td className="r num">{money(sum(making))}</td></tr>}
-              {!rows.length && <tr><td colSpan={8} className="st-none">Nothing is owed right now. Thank you!</td></tr>}
-            </tbody>
-          </table>
-          {rows.length > 0 && <div className="stx-total"><div><span>Total due</span><span>{money(total)}</span></div></div>}
-          {old.length > 0 && <p className="stx-note"><PrintavoMark /> an invoice from our old system. A due date in red is more than a week past.</p>}
-          <div className="stx-pay">
-            <div><span className="stx-lb">Pay online</span>Your portal → Payments, by card or bank (ACH, no card fee).{rows.length > 0 && <> <Link className="no-print" href={payHref}>Pay this statement</Link></>}</div>
-            {(pay.zelle || pay.venmo) && <div><span className="stx-lb">{pay.zelle && pay.venmo ? "Zelle / Venmo" : pay.zelle ? "Zelle" : "Venmo"}</span>{pay.zelle && <div>Zelle {pay.zelle}</div>}{pay.venmo && <div>Venmo {pay.venmo}</div>}<div>Put the invoice numbers in the note.</div></div>}
-            <div><span className="stx-lb">By check</span>Payable to {shop.name}{shop.address && <div>{shop.address}</div>}</div>
-          </div>
-          <div className="stx-foot"><div className="stx-strip" /><div><span>{[shop.name, shop.address, fmtPhone(shop.phone)].filter(Boolean).join(" · ").replace(/\n+/g, ", ")}</span><b>Thank you for your business</b></div></div>
-        </section>
+        <StatementDoc rows={rows} shop={shop} pay={pay}
+          acct={{ company: acct?.company, name: acct?.name, address: acct?.address, terms: PAY_TERMS[acct?.payment_terms || "receipt"], lastPay: lastPay?.[0] ? { amount: +lastPay[0].amount, on: String(lastPay[0].paid_on || "") } : null }}
+          payLink={<Link href={payHref}>Pay this statement</Link>} />
       </main>
     </>
   );
