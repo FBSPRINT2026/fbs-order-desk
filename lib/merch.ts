@@ -18,6 +18,9 @@ export type Store = {
   order_id: string | null; goods_ordered_at: string | null; timeline: TimelineEvent[]; owner: "staff" | "customer"; notes: string;
   /** expected: pieces per design (for prices); notify: email shoppers at each step */
   settings: { expected?: number; notify?: boolean;
+    /** how the close date shows in the store's banner: "banner" (Order by … with time left, the default) or "clock" (a live
+     *  days/hours/min/sec countdown; Nick, Dec 16 2026: "make that an option moving forward") */
+    countdown?: "banner" | "clock";
     /** the order this store was made from (Make it a store; Nick, Dec 15 2026: "you would just have the store filling in
      *  the invoice"): each product is a garment of a group on it, and what people buy is that group's sizes (syncStoreOrder) */
     source_order?: string;

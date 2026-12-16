@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { findMyOrders } from "@/app/s/actions";
 import type { PublicStore } from "@/lib/merchServer";
 import { byClassroom, giftOf, storeImg } from "@/lib/merch";
-import { closeTime, day, money, useCountdown } from "./kit";
+import { closeTime, day, money, useClock, useCountdown } from "./kit";
 
 /* The store's frame: the top bar, the school's banner, how a pre-order works, the store's progress, the footer. */
 
@@ -49,6 +49,10 @@ export function Hero({ store, compact }: { store: PublicStore; compact?: boolean
   const soon = notYet(store);
   // before it opens, count down to the opening, and turn the page on by itself when it does (Nick, Dec 16 2026)
   const toOpen = useCountdown(soon ? store.opens_at : null);
+  // the live countdown clock, when the store is set to show one (settings.countdown)
+  const clock = useClock(store.open && store.settings?.countdown === "clock" ? store.closes_at : null);
+  useEffect(() => { if (clock?.done) window.location.reload(); }, [clock?.done]);
+  const two = (n: number) => String(n).padStart(2, "0");
   useEffect(() => { if (soon && toOpen.gone) window.location.reload(); }, [soon, toOpen.gone]);
   const closed = !store.open && !soon;
   const goal = +(store.giveback?.goal || 0);
@@ -63,11 +67,16 @@ export function Hero({ store, compact }: { store: PublicStore; compact?: boolean
           {b.tagline && <p className="sf-tagline" data-notranslate>{b.tagline}</p>}
           {!compact && (
             <div className="sf-hero-row">
-              <div className={"sf-pennant" + (cd.soon ? " hot" : "")}>
+              {clock ? (
+                <div className={"sf-clock" + (clock.lastDay ? " hot" : "")} role="timer" aria-label={`Store closes in ${clock.d} days ${clock.h} hours ${clock.m} minutes`}>
+                  <span className="sf-clock-t">Store closes {day(store.closes_at)}{t ? ` at ${t}` : " at midnight"}</span>
+                  <div className="sf-clock-u">{([[clock.d, "Days"], [two(clock.h), "Hours"], [two(clock.m), "Min"], [two(clock.s), "Sec"]] as const).map(([v, k]) => <div key={k}><b>{v}</b><i>{k}</i></div>)}</div>
+                </div>
+              ) : <div className={"sf-pennant" + (cd.soon ? " hot" : "")}>
                 {store.open ? <><b>Order by {day(store.closes_at)}{t ? `, ${t}` : ""}</b><span>{cd.text}</span></>
                   : soon ? <><b>Opens {store.opens_at ? day(store.opens_at) : "soon"}</b><span>{toOpen.text && !toOpen.gone ? `Opens in ${toOpen.text.replace(/ left$/, "")}` : "Check back then"}</span></>
                   : <><b>Ordering closed {store.closes_at ? day(store.closes_at, false) : ""}</b><span>Orders are on their way</span></>}
-              </div>
+              </div>}
               {store.deliver_by && <p className="sf-when">{whereTo(store) ? <>Delivered to {whereTo(store)}<br />around <b>{day(store.deliver_by)}</b></> : <>Ready around <b>{day(store.deliver_by)}</b></>}</p>}
             </div>
           )}

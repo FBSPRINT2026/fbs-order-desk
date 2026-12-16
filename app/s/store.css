@@ -57,6 +57,15 @@
 .sf-pennant b{font-family:var(--display);font-weight:800;font-size:23px;letter-spacing:.01em}
 .sf-pennant span{font-weight:700;font-size:14px;opacity:.8}
 .sf-pennant.hot span{opacity:1}
+/* the live countdown clock (settings.countdown "clock") */
+.sf-clock{display:flex;flex-direction:column;gap:8px}
+.sf-clock-t{font-weight:700;font-size:14px;opacity:.85}
+.sf-clock-u{display:flex;gap:8px}
+.sf-clock-u>div{background:#fff;color:var(--c);border-radius:8px;min-width:72px;padding:10px 8px 8px;text-align:center}
+.sf-clock-u b{display:block;font-family:var(--display);font-weight:900;font-size:36px;line-height:1;font-variant-numeric:tabular-nums}
+.sf-clock-u i{display:block;font-style:normal;font-weight:700;font-size:11px;color:var(--ink3);margin-top:4px;letter-spacing:.04em}
+.sf-clock.hot .sf-clock-u b{color:var(--bad)}
+@media(max-width:600px){.sf-clock-u>div{min-width:60px}.sf-clock-u b{font-size:28px}}
 .sf-when{font-size:15px;line-height:1.35;opacity:.92}
 .sf-when b{font-weight:700}
 .sf-hero-side{display:none}

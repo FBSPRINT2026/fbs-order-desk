@@ -150,6 +150,18 @@ export function useCountdown(iso: string | null) {
   return { text, soon: h < 48, gone: false };
 }
 
+/** a live clock to a time: days, hours, minutes, seconds, ticking every second */
+export function useClock(iso: string | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!iso) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [iso]);
+  if (!iso) return null;
+  let ms = Math.max(0, Date.parse(iso) - now);
+  const d = Math.floor(ms / 864e5); ms -= d * 864e5;
+  const h = Math.floor(ms / 36e5); ms -= h * 36e5;
+  const m = Math.floor(ms / 6e4), s = Math.floor((ms - m * 6e4) / 1e3);
+  return { d, h, m, s, done: d + h + m + s === 0, lastDay: d === 0 };
+}
+
 /** a date for people: "Friday, Oct 17" / "Oct 17" */
 export function day(iso: string | null | undefined, weekday = true) {
   if (!iso) return "";
