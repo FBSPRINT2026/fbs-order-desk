@@ -74,14 +74,14 @@ export async function bundlePreview(orderId: string, pick: Pick3) {
 }
 /** can this person send from their own mailbox, and the emails from these people it could answer (newest first) */
 /** the emails from this order's account that a send from your own mailbox could answer, the likely one first */
-export async function sendFromChoices(orderId: string, emails: string[]) {
+export async function sendFromChoices(orderId: string, emails: string[], /** who it's going to: their emails first */ to: string[] = []) {
   try {
     const who = await me(); const box = await myBox(who);
     if (!box) return { ok: true as const, box: "", choices: [] };
     const admin = createAdminClient();
     const { data: o } = await admin.from("orders").select("number, nickname").eq("id", orderId).maybeSingle();
     const { replyChoices } = await import("@/lib/customerSend");
-    return { ok: true as const, box: box.email, choices: await replyChoices(admin, box, emails, { name: o?.nickname || "", number: o?.number || null, orderId }) };
+    return { ok: true as const, box: box.email, choices: await replyChoices(admin, box, emails, { name: o?.nickname || "", number: o?.number || null, orderId }, to) };
   } catch (e) { return fail(e); }
 }
 export async function bundleSend(orderId: string, pick: Pick3) {
