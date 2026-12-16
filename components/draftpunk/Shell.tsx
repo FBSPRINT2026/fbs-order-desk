@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Icon from "./icons";
 import { APP_VERSION } from "@/lib/version";
-import { isFermenting, type FermBrew } from "@/lib/draftpunk/fermenting";
+import { fermentingNow, type FermBrew } from "@/lib/draftpunk/fermenting";
 
 /**
  * DraftPunk's frame, laid out like BeerSmith: the "folders" down the left (a bottom tab bar on a phone), the work on the
@@ -54,14 +54,15 @@ function useSideStatus() {
       const me = u.user?.id;
       if (!me) return;
       const today = iso(new Date()), back = iso(new Date(Date.now() - 70 * 86400000));
-      const [rc, ac, bk, nx, fb, out, cr] = await Promise.all([
+      const [rc, ac, bk, nx, fb, out, cr, kg] = await Promise.all([
         sb.from("dp_recipes").select("id", { count: "exact", head: true }).eq("owner_id", me),
         sb.from("dp_archive").select("id", { count: "exact", head: true }).eq("owner_id", me),
         sb.from("dp_refs").select("id", { count: "exact", head: true }).neq("collection", "NHC"),
         sb.from("dp_brews").select("brewed_on, plan, recipe_snapshot->name").eq("owner_id", me).eq("status", "planned").gte("brewed_on", today).order("brewed_on").limit(1),
-        sb.from("dp_brews").select("id, brewed_on, status, measured, recipe_snapshot->name, recipe_snapshot->ferment").eq("owner_id", me).eq("status", "brewed").gte("brewed_on", back).order("brewed_on", { ascending: false }),
+        sb.from("dp_brews").select("id, brewed_on, status, measured, recipe_snapshot->name, recipe_snapshot->ferment").eq("owner_id", me).eq("status", "brewed").or(`brewed_on.gte.${back},measured->>chamberId.not.is.null`).order("brewed_on", { ascending: false }),
         sb.from("dp_ingredients").select("id", { count: "exact", head: true }).eq("owner_id", me).not("in_stock", "is", null).lte("in_stock", 0),
         sb.from("dp_readings").select("temp_f, read_at").eq("owner_id", me).not("chamber_id", "is", null).order("read_at", { ascending: false }).limit(1),
+        sb.from("dp_kegs").select("brew_id").eq("owner_id", me).not("brew_id", "is", null),
       ]);
       const s: Status = {};
       if (rc.count) s.recipes = { x: String(rc.count) };
@@ -70,7 +71,7 @@ function useSideStatus() {
       const n = (nx.data || [])[0] as { brewed_on: string; plan: { label?: string }; name: string } | undefined;
       if (n) s.next = { pill: n.brewed_on === today ? "Today" : dayName(n.brewed_on), sub: `Next: ${n.name}${n.plan?.label ? ` ${n.plan.label}` : ""}` };
       // still in the fermenter: brewed within its own fermentation schedule
-      const ferm = ((fb.data || []) as (FermBrew & { id: string; name: string; ferment: { days?: number; tempF?: number }[] | null })[]).filter((b) => isFermenting(b));
+      const ferm = fermentingNow((fb.data || []) as (FermBrew & { id: string; name: string; ferment: { days?: number; tempF?: number }[] | null })[], ((kg.data || []) as { brew_id: string }[]).map((x) => x.brew_id));
       if (ferm.length) {
         const f = ferm[0], day = Math.max(1, Math.floor((Date.now() - new Date(f.brewed_on + "T12:00:00").getTime()) / 86400000) + 1);
         const { data: rd } = await sb.from("dp_readings").select("temp_f").eq("brew_id", f.id).order("read_at", { ascending: false }).limit(1);

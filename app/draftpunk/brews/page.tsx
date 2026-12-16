@@ -3,7 +3,7 @@ import { requireBrewer } from "@/lib/draftpunk/server";
 import { createClient } from "@/lib/supabase/server";
 import Shell from "@/components/draftpunk/Shell";
 import { fmtDate } from "@/lib/draftpunk/defaults";
-import { isFermenting } from "@/lib/draftpunk/fermenting";
+import { fermentingNow } from "@/lib/draftpunk/fermenting";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,8 @@ export default async function Brews() {
   // planned brews (Brew it, for another day) first, soonest on top
   const plans = all.filter((b) => b.status === "planned" && !todays.includes(b)).sort((a, b) => a.brewed_on.localeCompare(b.brewed_on));
   const rows = all.filter((b) => b.status !== "planned" && !todays.includes(b));
-  const live = rows.filter((b) => isFermenting(b));
+  const { data: kg } = await sb.from("dp_kegs").select("brew_id").eq("owner_id", userId).not("brew_id", "is", null);
+  const live = fermentingNow(rows, ((kg || []) as { brew_id: string }[]).map((x) => x.brew_id));
   const done = rows.filter((b) => !live.includes(b));
   const card = (b: Row, fermenting = false) => {
     const step = b.measured?.autopilot?.on ? b.ferment?.[b.measured.autopilot.stage]?.name : undefined;

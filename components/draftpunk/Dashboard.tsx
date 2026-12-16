@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { calcRecipe, sgFmt } from "@/lib/draftpunk/calc";
 import { normalize } from "@/lib/draftpunk/defaults";
-import { isFermenting } from "@/lib/draftpunk/fermenting";
+import { fermentingNow } from "@/lib/draftpunk/fermenting";
 import { groupShelf } from "@/lib/draftpunk/shelfGroups";
 import { chambersSvg, chamberCardSvg, fermenterOf, vesselArt, type ChamberCard, type Vessel } from "@/lib/draftpunk/fermArt";
 import { useWide } from "@/components/draftpunk/RecipeSheet";
@@ -67,6 +67,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   const [ch, setCh] = useState<Ch[] | null>(null);
   const [reads, setReads] = useState<{ chamber_id: string; temp_f: number | null; set_f: number | null }[]>([]);
   const [brews, setBrews] = useState<Brew[]>([]);
+  const [kegged, setKegged] = useState<string[]>([]);
   const [tilts, setTilts] = useState<{ brew_id: string; sg: number | null }[]>([]);
   const [kegs, setKegs] = useState<Keg[]>([]);
   const [ings, setIngs] = useState<Ing[]>([]);
@@ -88,7 +89,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
         sb.from("dp_chambers").select("id, name, kind, vessel, sort, device_id").eq("owner_id", userId).order("sort").order("name"),
         sb.from("dp_readings").select("chamber_id, temp_f, set_f, read_at").eq("owner_id", userId).eq("source", "inkbird").gte("read_at", new Date(Date.now() - 6 * 3600000).toISOString()).order("read_at", { ascending: false }).limit(300),
         sb.from("dp_brews").select("id, recipe_id, brewed_on, status, plan, recipe_snapshot, measured").eq("owner_id", userId).order("brewed_on", { ascending: false }).limit(400),
-        sb.from("dp_kegs").select("id, beer, color, size_gal, left_gal, status").eq("owner_id", userId).eq("status", "serving").order("slot"),
+        sb.from("dp_kegs").select("id, beer, color, size_gal, left_gal, status, brew_id").eq("owner_id", userId).order("slot"),
         sb.from("dp_ingredients").select("id, kind, name, in_stock, data").eq("owner_id", userId).in("kind", ["fermentable", "hop", "yeast", "misc"]).gt("in_stock", 0).order("name"),
         sb.from("dp_entries").select("id, competition, held_on, entry_name").eq("owner_id", userId).gte("held_on", today).order("held_on").limit(4),
         sb.from("dp_recipes").select("id, name, data").eq("owner_id", userId).order("updated_at", { ascending: false }).limit(200),
@@ -98,8 +99,8 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
       readAll<Old>((a, z) => sb.from("dp_archive").select("id, name, brewed_on, calc").eq("owner_id", userId).order("id").range(a, z)).then(setOld, () => setOld([]));
       sb.from("dp_awards").select("id, title, year, place, image, major").order("year").then(({ data }) => setAw((data || []) as Aw[]));
       setCh((c.data || []) as Ch[]); setReads((r.data || []) as typeof reads); setBrews((b.data || []) as Brew[]);
-      setKegs((k.data || []) as Keg[]); setIngs((i.data || []) as Ing[]); setEntries((e.data || []) as Entry[]); setRecipes((rc.data || []) as { id: string; name: string; data?: Partial<Recipe> }[]);
-      const live = ((b.data || []) as Brew[]).filter((x) => x.status !== "planned" && isFermenting({ ...x, ferment: x.recipe_snapshot?.ferment })).map((x) => x.id);
+      setKegs(((k.data || []) as (Keg & { status?: string })[]).filter((x) => x.status === "serving")); setKegged(((k.data || []) as { brew_id: string | null }[]).map((x) => x.brew_id).filter(Boolean) as string[]); setIngs((i.data || []) as Ing[]); setEntries((e.data || []) as Entry[]); setRecipes((rc.data || []) as { id: string; name: string; data?: Partial<Recipe> }[]);
+      const live = fermentingNow(((b.data || []) as Brew[]).map((x) => ({ ...x, ferment: x.recipe_snapshot?.ferment })), ((k.data || []) as { brew_id: string | null }[]).map((x) => x.brew_id)).map((x) => x.id);
       if (live.length) {
         const { data: t } = await sb.from("dp_readings").select("brew_id, sg, read_at").in("brew_id", live).eq("source", "tilt").gte("read_at", new Date(Date.now() - 2 * 86400000).toISOString()).order("read_at", { ascending: false }).limit(400);
         setTilts((t || []) as typeof tilts);
@@ -109,7 +110,7 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
   }, [userId]);
 
   const planned = useMemo(() => brews.filter((b) => b.status === "planned" && daysSince(b.brewed_on) <= 0).sort((a, b) => a.brewed_on.localeCompare(b.brewed_on))[0], [brews]);
-  const live = useMemo(() => brews.filter((b) => b.status !== "planned" && isFermenting({ ...b, ferment: b.recipe_snapshot?.ferment })), [brews]);
+  const live = useMemo(() => { const ids = new Set(fermentingNow(brews.map((b) => ({ ...b, ferment: b.recipe_snapshot?.ferment })), kegged).map((x) => x.id)); return brews.filter((b) => ids.has(b.id)); }, [brews, kegged]);
 
   // the keezer is served from, not fermented in: it shows on the On tap card (kind "keezer")
   // chambers with beer in them first (as drawn cards), the empty ones folded up under them; each group keeps its own order
