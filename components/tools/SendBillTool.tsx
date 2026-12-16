@@ -128,7 +128,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
     let live = true; setPvBusy(true);
     const t = setTimeout(() => {
       const statement = (mode === "all" || stmt) && !each;
-      void previewBillNow(customerId, { orderIds: sel, to: tos.length ? tos : v.to, note, remind, each, statement, fromMe, reply: fromMe ? reply : null, after: fromMe ? after : undefined, kind })
+      void previewBillNow(customerId, { orderIds: sel, to: tos.length ? tos : v.to, note: each && !typed ? "" : note, remind, each, statement, fromMe, reply: fromMe ? reply : null, after: fromMe ? after : undefined, kind })
         .then((r) => { if (!live) return; setPvBusy(false); if (r.ok) setPv({ from: r.from, to: r.to, subject: r.subject, html: r.html, count: r.count }); });
     }, 600);
     return () => { live = false; clearTimeout(t); };
@@ -140,7 +140,8 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
     setAsk(false); setBusy(true); setErr("");
     const statement = (mode === "all" || stmt) && !each;
     const all = [...tos, ...typing.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(isEmail)];
-    const r = await sendBillNow(customerId, { orderIds: sel, to: all, note, remind, each, statement, fromMe, reply: fromMe ? reply : null, after: fromMe ? after : undefined, kind }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+    // each on its own: our words are written per email on the server (one invoice each), unless they typed their own
+    const r = await sendBillNow(customerId, { orderIds: sel, to: all, note: each && !typed ? "" : note, remind, each, statement, fromMe, reply: fromMe ? reply : null, after: fromMe ? after : undefined, kind }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
     const whatSent = kind === "followup" ? "Follow-up" : each ? `${r.count} invoice${r.count === 1 ? "" : "s"}, each in its own email,` : statement ? "Statement" : "Bill";
