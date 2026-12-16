@@ -78,9 +78,9 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
   useEffect(() => {
     if (!v?.box || !fromMe) { setChoices([]); return; }
     let live = true;
-    const t = setTimeout(() => { void billReplies(customerId, sel, [...v.people.map((p) => p.email), ...tos]).then((r) => { if (live) setChoices((r.choices || []) as Choice[]); }); }, 250);
+    const t = setTimeout(() => { void billReplies(customerId, sel, [...v.people.map((p) => p.email), ...tos], tos).then((r) => { if (live) setChoices((r.choices || []) as Choice[]); }); }, 250);
     return () => { live = false; clearTimeout(t); };
-  }, [v, fromMe, selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [v, fromMe, selKey, tos.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   /** everyone to pick from: the account's people, then whoever at their company wrote lately */
   const pool = useMemo(() => {
     const m = new Map<string, string>();

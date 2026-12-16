@@ -162,7 +162,9 @@ export const THREAD_PREFIX = "msg:";
  * and go like, hey, we think you're responding to Michael here"). Likely = the newest that names this job (its words or
  * its number), else the newest from the last 30 days; nothing when no one's written in that time.
  */
-export async function replyChoices(admin: SupabaseClient, box: Box, emails: string[], job?: { name?: string; number?: number | null; orderId?: string }) {
+export async function replyChoices(admin: SupabaseClient, box: Box, emails: string[], job?: { name?: string; number?: number | null; orderId?: string },
+  /** the people it's going to (Nick, Dec 16 2026: "I put in Dawn Dooley's name, but it doesn't find reply to… search
+   *  [her emails] in my inbox"): their emails are searched on their own, further back, and come first */ focus: string[] = []) {
   const em = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))];
   const doms = companyDomains(em).filter((d) => d !== domainOf(box.email || ""));
   // what the customer wrote on this order itself (the message center, the portal, a text): it's about this job by
@@ -192,6 +194,25 @@ export async function replyChoices(admin: SupabaseClient, box: Box, emails: stri
     out.push({ messageId: r.message_id, subject: r.subject || "(no subject)", from: r.from_name || r.from_email, fromEmail: String(r.from_email || "").toLowerCase(), at: r.sent_at });
     if (out.length >= 10) break;
   }
+  // whoever it's going to: their own emails, the last year, ahead of everyone else's (a busy account's newest ten can
+  // all be from someone else)
+  const fo = [...new Set(focus.map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))];
+  let mine: ReplyChoice[] = [];
+  if (fo.length) {
+    const fw = fo.map((e) => `from_email.ilike.${clean(e)}`).join(","), yr = new Date(Date.now() - 365 * 864e5).toISOString();
+    const [{ data: fa }, { data: fb }] = await Promise.all([
+      admin.from("mail_cache").select("message_id, subject, from_name, from_email, sent_at").eq("account_id", box.id).or(fw).gte("sent_at", yr).not("message_id", "is", null).order("sent_at", { ascending: false }).limit(20),
+      admin.from("mail_index").select("message_id, subject, from_name, from_email, sent_at").eq("account_id", box.id).or(fw).gte("sent_at", yr).not("message_id", "is", null).order("sent_at", { ascending: false }).limit(20),
+    ]);
+    const fseen = new Set<string>();
+    for (const r of [...(fa || []), ...(fb || [])].sort((x, y) => String(y.sent_at).localeCompare(String(x.sent_at))) as { message_id: string; subject: string | null; from_name: string | null; from_email: string; sent_at: string }[]) {
+      if (!r.message_id || fseen.has(r.message_id)) continue; fseen.add(r.message_id);
+      mine.push({ messageId: r.message_id, subject: r.subject || "(no subject)", from: r.from_name || r.from_email, fromEmail: String(r.from_email || "").toLowerCase(), at: r.sent_at });
+      if (mine.length >= 8) break;
+    }
+    const ids = new Set(mine.map((c) => c.messageId));
+    for (let i = out.length - 1; i >= 0; i--) if (ids.has(out[i].messageId)) out.splice(i, 1);
+  }
   // which one this send answers: one that names the job, else the newest lately
   const STOP = new Set(["the", "and", "for", "with", "shirts", "shirt", "tees", "order", "quote", "new"]);
   const words = String(job?.name || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
@@ -200,8 +221,9 @@ export async function replyChoices(admin: SupabaseClient, box: Box, emails: stri
   // the newest of: their messages on this order and the emails that name this job; an email about nothing in particular
   // only when neither exists
   const about = [...thread, ...out.filter((c) => names(c.subject))].sort((x, y) => y.at.localeCompare(x.at));
-  const all = [...thread, ...out];
-  const best = about[0] || out.find(fresh);
+  const all = [...thread, ...mine, ...out];
+  // sending to someone in particular: their email about this job, else their newest; then the account's as before
+  const best = (mine.length ? mine.find((c) => names(c.subject)) || mine[0] : null) || about[0] || out.find(fresh);
   if (best) { best.likely = true; all.splice(all.indexOf(best), 1); all.unshift(best); }
   return all;
 }

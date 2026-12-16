@@ -42,14 +42,14 @@ export async function billView(customerId: string): Promise<{ ok: true; v: BillV
  * how the proof email works"): what the customer's people (and anyone at their company's address) wrote lately, the one
  * about the picked invoice first (lib/customerSend.ts replyChoices). Offered, never picked for them.
  */
-export async function billReplies(customerId: string, orderIds: string[], emails: string[]) {
+export async function billReplies(customerId: string, orderIds: string[], emails: string[], /** who it's going to: their emails first */ to: string[] = []) {
   try {
     const st = await staff(); const box = await myBox(st);
     if (!box) return { ok: true as const, choices: [] };
     const first = orderIds.find((id) => !id.startsWith("pv:"));
     const { data: o } = first ? await st.admin.from("orders").select("id, number, nickname").eq("id", first).maybeSingle() : { data: null };
     const { replyChoices } = await import("@/lib/customerSend");
-    const choices = await replyChoices(st.admin, box, emails, o ? { name: o.nickname || "", number: o.number, orderId: orderIds.length === 1 ? o.id : undefined } : undefined);
+    const choices = await replyChoices(st.admin, box, emails, o ? { name: o.nickname || "", number: o.number, orderId: orderIds.length === 1 ? o.id : undefined } : undefined, to);
     return { ok: true as const, choices };
   } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : String(e), choices: [] }; }
 }
