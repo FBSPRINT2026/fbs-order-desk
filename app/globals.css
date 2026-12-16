@@ -23302,7 +23302,7 @@ tr.wo-on td{background:var(--accent-soft,#e8f1fc)}
 .arx-ini.bill{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
 .arx-terms{color:var(--ink-3);font-size:13px;white-space:nowrap}
 .arx-who{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:13px;padding:2px 0 10px}
-.arx-who label{display:flex;gap:6px;align-items:center;font-weight:600}
+.arx-who label{display:flex;gap:6px;align-items:center;font-weight:600;white-space:nowrap;flex:none}
 .arx-late{color:var(--danger);font-weight:700}
 .arx-dot{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
 .arx-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
