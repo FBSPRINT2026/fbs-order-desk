@@ -85,7 +85,8 @@ export function customerEmailHtml(e: {
   shop: { name: string; phone?: string; email?: string; logoUrl?: string };
   chip: { text: string; tone: Chip }; head: string; big?: string; hi?: string; lines?: string[];
   job?: { title: string; sub: string; pic?: string };
-  rows?: [string, string][]; button?: { label: string; url: string }; after?: string; foot?: string;
+  rows?: [string, string][]; button?: { label: string; url: string }; /** a quieter second choice under the button
+   *  (Nick, Dec 16 2026: "open in portal or just pay") */ alt?: { label: string; url: string }; after?: string; foot?: string;
 }) {
   const sh = e.shop, site = siteUrl();
   const logo = sh.logoUrl ? (/^https?:/.test(sh.logoUrl) ? sh.logoUrl : `${site}${sh.logoUrl.startsWith("/") ? "" : "/"}${sh.logoUrl}`) : "";
@@ -105,6 +106,7 @@ ${(e.lines || []).map((l) => `<div style="font-size:15px;line-height:1.5;color:#
 ${job}${rows}
 </td></tr>
 ${e.button ? `<tr><td style="padding:6px 24px 8px;text-align:center">${emailButton(e.button.url, e.button.label)}</td></tr>` : ""}
+${e.alt ? `<tr><td style="padding:0 24px 8px;text-align:center;font-size:13px"><a href="${esc(e.alt.url)}" style="color:#1479C4;font-weight:700;text-decoration:underline">${esc(e.alt.label)}</a></td></tr>` : ""}
 ${e.after ? `<tr><td style="padding:4px 24px 16px;text-align:center;font-size:12px;color:#6B7686">${esc(e.after)}</td></tr>` : `<tr><td style="padding:0 0 10px"></td></tr>`}
 <tr><td style="padding:12px 24px;border-top:1px solid #EEF1F5;font-size:12px;color:#6B7686">${esc(sh.name)}${contact ? ` · ${contact}` : ""}${e.foot ? ` · ${esc(e.foot)}` : ""}</td></tr>
 </table></div>`;

@@ -305,10 +305,18 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   "TENNESSEE TRACKING" Oct 21, the June 22 Florida list). Their order # (e.g. 378445) is the FedEx customer reference.
   Nov 13 batch: 131 shipments $2,194.54 (POs 1884986648 ×110, 1884984052 ×9, 1884982937 ×6, 1884982142 ×4,
   1884983031 ×2); resent with PO + store Dec 4. Dec 4 batch (invoices Nov 13–Dec 4): 32 shipments $501.80, all PO
-  1884986648, sent as a reply-all on that thread with "Fedex Rebills 12-4.xlsx". Next time start after Dec 4. Filter on
+  1884986648, sent as a reply-all on that thread with "Fedex Rebills 12-4.xlsx". Dec 16 batch (invoices Dec 5–16): 18 shipments
+  $286.25 (PO 1884986648 ×17, 1884982937 ×1), "Fedex Rebills 12-16.xlsx" (two Nashville rows had no store: matched by
+  address, 4040 Nolensville Pike = #3717, 2421 Powell Ave = #5616). Next time start after Dec 16; drop any tracking # already
+  on an earlier sheet. Filter on
   Ground "Collect" (many rows have no shipper or recipient name, so don't filter on names); pick 4–6 weeks of invoices
   because rebills show up weeks after the ship date. In the FedEx download pick Excel + All columns. History: Florida overprint on PO 29053 → credit memo $3,786.29 →
   placeholder PO #29104 (1,702 pcs @ $1.30), shipped to stores as Walmart orders came in.
+- **Bills come from the account owner's own email (Nick, Dec 16 2026: "they should come from my email because they're my
+  clients… I like the replies").** Send a bill defaults to the signed-in person's mailbox, picks who from the account's
+  people (or anyone typed/pasted), and offers to reply on the customer's last email about that job (never picked for you).
+  Each invoice in a bill has its own no-sign-in Pay link and a PDF link, because many contacts (Dawn Dooley at Aubrey ISD)
+  have no portal login; paying several at once is in the portal.
 - **Bank feed, every day (Nick, Dec 7 2026: "start logging the bank transactions every day… learn kind of what they
   are"):** feeds on Capital One (Nick) card 99, Bank of America 137, BofA card, AMEX NEW. QuickBooks' suggested category
   comes from past logs and is right almost always (Nick: "everything in there looks right, except… Amazon"): post those

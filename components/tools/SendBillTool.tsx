@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { billView, sendBillNow, type BillView } from "@/app/shop/bill-actions";
+import { billReplies, billView, sendBillNow, type BillView } from "@/app/shop/bill-actions";
 import { saveBillTo } from "@/app/shop/receivables-actions";
 import { money } from "@/lib/format";
 
@@ -15,6 +15,9 @@ import { money } from "@/lib/format";
  * to get their bills, it asks once whether they're the customer's billing contacts from now on.
  */
 type Pick = "all" | "ready" | "pick";
+type Choice = { messageId: string; subject: string; from: string; fromEmail: string; at: string; likely?: boolean; thread?: boolean };
+const isEmail = (x: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x.trim());
+const day = (at: string) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 export default function SendBillTool({ customerId, orderIds, start, how, onClose, onSent }: { customerId: string; /** start with just these invoices (the order page) */ orderIds?: string[]; /** "all": a statement, everything owed (Messages ▾ → Send a statement); "ready": everything finished (Receivables) */ start?: "all" | "ready";
   /** one email for all, or each invoice on its own (Receivables' Send as); else how they were billed last */ how?: "statement" | "each"; onClose: () => void; onSent?: () => void }) {
@@ -22,8 +25,17 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
   const [err, setErr] = useState("");
   const [mode, setMode] = useState<Pick>(orderIds?.length ? "pick" : "ready");
   const [sel, setSel] = useState<string[]>(orderIds || []);
-  const [to, setTo] = useState("");
+  /** who gets it: picked from the people at the account (and anyone at their company who's written), or typed / pasted */
+  const [tos, setTos] = useState<string[]>([]);
+  const [typing, setTyping] = useState("");
   const [note, setNote] = useState("");
+  /** from my own email (Nick, Dec 16 2026: "they should come from my email because they're my clients… I like the
+   *  replies"), as a reply on one of their emails, like Send to customer (SendProofTool) */
+  const [fromMe, setFromMe] = useState(false);
+  const [reply, setReply] = useState<string | null>(null);
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const [after, setAfter] = useState("Thank you for your order!");
+  const [typed, setTyped] = useState(false);
   const [remind, setRemind] = useState(true);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
@@ -41,7 +53,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
     billView(customerId).then((r) => {
       if (!live) return;
       if (!r.ok) { setErr(r.error); return; }
-      setV(r.v); setTo(r.v.to.join(", "));
+      setV(r.v); setTos(r.v.to.map((e) => e.toLowerCase())); setFromMe(!!r.v.box);
       // nothing given: start on what's ready to pay (everything owed when nothing is ready yet)
       if (!how) setEach(r.v.billAs === "each");
       if (start === "all") { setMode("all"); setSel(r.v.invoices.map((o) => o.id)); }
@@ -61,14 +73,45 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
   const total = picked.reduce((a, o) => a + o.balance, 0);
 
   const early = picked.filter((o) => !o.ready);
+  // the emails it could answer, about the picked invoice first: offered, never picked for them (Nick, Nov 13)
+  const selKey = sel.join(",");
+  useEffect(() => {
+    if (!v?.box || !fromMe) { setChoices([]); return; }
+    let live = true;
+    const t = setTimeout(() => { void billReplies(customerId, sel, [...v.people.map((p) => p.email), ...tos]).then((r) => { if (live) setChoices((r.choices || []) as Choice[]); }); }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [v, fromMe, selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** everyone to pick from: the account's people, then whoever at their company wrote lately */
+  const pool = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of v?.people || []) m.set(p.email.toLowerCase(), p.name || "");
+    for (const c of choices) if (!c.thread && !m.has(c.fromEmail)) m.set(c.fromEmail, c.from !== c.fromEmail ? c.from : "");
+    return [...m].map(([email, name]) => ({ email, name, wrote: choices.find((c) => c.fromEmail === email)?.at || "" }));
+  }, [v, choices]);
+  const nameOf = (e: string) => pool.find((p) => p.email === e)?.name || "";
+  const addTo = (raw: string) => {
+    const got = raw.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(isEmail);
+    if (got.length) setTos((t) => [...new Set([...t, ...got])]);
+    setTyping("");
+  };
+  const firsts = tos.map((e) => nameOf(e).trim().split(/\s+/)[0]).filter((x) => x && !x.includes("@"));
+  const hiTo = firsts.length ? (firsts.length === 1 ? firsts[0] : `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}`) : "there";
+  const what = picked.length === 1 ? `the invoice for ${picked[0].nickname || `#${picked[0].number}`}` : (mode === "all" || stmt) && !each ? "your statement" : `${picked.length} invoices`;
+  const defNote = `Hi ${hiTo},\n\nHere's ${what}. You can pay from the link below.`;
+  // my words are written for me until I change them
+  useEffect(() => { if (fromMe && !typed) setNote(defNote); if (!fromMe && !typed) setNote(""); }, [fromMe, defNote]); // eslint-disable-line react-hooks/exhaustive-deps
+  function answer(c: Choice) { setReply(c.messageId); setTos([c.fromEmail]); }
+  const likely = choices.find((c) => c.likely);
+  const answering = choices.find((c) => c.messageId === reply);
   async function send() {
     setAsk(false); setBusy(true); setErr("");
     const statement = (mode === "all" || stmt) && !each;
-    const r = await sendBillNow(customerId, { orderIds: sel, to: to.split(/[,;\s]+/).filter(Boolean), note, remind, each, statement }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
+    const all = [...tos, ...typing.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(isEmail)];
+    const r = await sendBillNow(customerId, { orderIds: sel, to: all, note, remind, each, statement, fromMe, reply: fromMe ? reply : null, after: fromMe ? after : undefined }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
     const what = each ? `${r.count} invoice${r.count === 1 ? "" : "s"}, each in its own email,` : statement ? "Statement" : "Bill";
-    setDone(`${what} sent to ${r.sent.join(", ")}: ${money(r.total)}${each ? "" : ` for ${r.count} invoice${r.count === 1 ? "" : "s"}`}.${remind ? " They'll get one reminder in 7 days if it's still open." : ""}`);
+    setDone(`${what} sent${r.from ? ` from ${r.from}` : ""}${r.from && reply ? " as a reply" : ""} to ${r.sent.join(", ")}: ${money(r.total)}${each ? "" : ` for ${r.count} invoice${r.count === 1 ? "" : "s"}`}.${remind ? " They'll get one reminder in 7 days if it's still open." : ""}`);
     // went to other people than the ones saved for their bills: ask once whether these are their billing contacts now
     const went = [...r.sent].map((e) => e.toLowerCase()).sort();
     if (v && went.join() !== [...v.saved].sort().join()) setKeep({ to: went });
@@ -120,10 +163,37 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
             <button type="button" className={!each ? "on" : ""} aria-pressed={!each} onClick={() => setEach(false)}>{mode === "all" || stmt ? "A statement" : "One email"}<b>{mode === "all" || stmt ? "everything on one" : "all picked on one bill"}</b></button>
             <button type="button" className={each ? "on" : ""} aria-pressed={each} disabled={picked.length < 2} onClick={() => setEach(true)}>Each on its own<b>{picked.length > 1 ? `${picked.length} emails` : "one invoice"}</b></button>
           </div>
-          <div className="field"><label htmlFor="sbl-to">To</label><input id="sbl-to" type="text" value={to} onChange={(e) => setTo(e.target.value)} placeholder="their billing email" list="sbl-people" />
-            <datalist id="sbl-people">{v.people.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}</datalist>
-            <small className="faint">Whoever at {v.name} gets invoices. Separate several with commas.</small></div>
-          <div className="field"><label htmlFor="sbl-note">A note (optional)</label><textarea id="sbl-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Thanks for the business! Here's everything ready to pay." /></div>
+          {v.box && <div className="sbl-row"><span className="sbl-rl">From</span>
+            <div className="sbl-seg sbl-from" role="radiogroup" aria-label="Send from">
+              <button type="button" role="radio" aria-checked={fromMe} className={fromMe ? "on" : ""} onClick={() => setFromMe(true)} data-notranslate>My email<b>{v.box}</b></button>
+              <button type="button" role="radio" aria-checked={!fromMe} className={!fromMe ? "on" : ""} onClick={() => { setFromMe(false); setReply(null); }}>The shop<b>portal@</b></button>
+            </div></div>}
+          <div className="sbl-row"><span className="sbl-rl">To</span>
+            <div className="sbl-to">
+              <div className="sbl-tobox" onClick={(e) => (e.currentTarget.querySelector("input") as HTMLInputElement | null)?.focus()}>
+                {tos.map((e) => <span key={e} className="sbl-chip" title={e} data-notranslate>{nameOf(e) || e}<button type="button" aria-label={`Remove ${e}`} onClick={() => setTos((t) => t.filter((x) => x !== e))}>×</button></span>)}
+                <input aria-label="Add someone: type a name or paste an email" value={typing} placeholder={tos.length ? "Add another" : "Type a name or paste an email"}
+                  onChange={(e) => { const x = e.target.value; if (/[,;\s]$/.test(x) && isEmail(x.slice(0, -1))) addTo(x); else setTyping(x); }}
+                  onKeyDown={(e) => { if ((e.key === "Enter" || e.key === ",") && typing.trim()) { e.preventDefault(); const hit = pool.find((p) => !tos.includes(p.email) && (p.email.includes(typing.toLowerCase()) || p.name.toLowerCase().includes(typing.toLowerCase()))); if (isEmail(typing)) addTo(typing); else if (hit) { setTos((t) => [...t, hit.email]); setTyping(""); } } else if (e.key === "Backspace" && !typing && tos.length) setTos((t) => t.slice(0, -1)); }}
+                  onBlur={() => { if (isEmail(typing)) addTo(typing); }} onPaste={(e) => { const x = e.clipboardData.getData("text"); if (x.includes("@")) { e.preventDefault(); addTo(x); } }} />
+              </div>
+              {pool.filter((p) => !tos.includes(p.email) && (!typing || p.email.includes(typing.toLowerCase()) || p.name.toLowerCase().includes(typing.toLowerCase()))).length > 0 && <div className="sbl-pool" role="group" aria-label={`People at ${v.name}`}>
+                {pool.filter((p) => !tos.includes(p.email) && (!typing || p.email.includes(typing.toLowerCase()) || p.name.toLowerCase().includes(typing.toLowerCase()))).slice(0, 8).map((p) => (
+                  <button key={p.email} type="button" onClick={() => { setTos((t) => [...t, p.email]); setTyping(""); }} data-notranslate><span><b>{p.name || p.email}</b>{p.name && <small> · {p.email}</small>}</span>{p.wrote && <small>wrote you {day(p.wrote)}</small>}</button>
+                ))}
+              </div>}
+            </div></div>
+          {fromMe && <div className="sbl-row"><span className="sbl-rl">Reply to</span>
+            <div className="sbl-reply">
+              <select value={reply || ""} aria-label="As a reply to" onChange={(e) => { const c = choices.find((x) => x.messageId === e.target.value); if (c) answer(c); else setReply(null); }}>
+                <option value="">A new email (not a reply)</option>
+                {choices.map((c) => <option key={c.messageId} value={c.messageId}>{c.thread ? `${c.from}'s message on this order` : `${c.subject} · ${c.from}`} · {day(c.at)}</option>)}
+              </select>
+              {!reply && likely && <button type="button" className="sbl-guess" onClick={() => answer(likely)} data-notranslate>Reply to {likely.from.split(/\s+/)[0]}&apos;s {likely.thread ? "message on this order" : `email "${likely.subject}"`} from {day(likely.at)} instead?</button>}
+              {answering && <small className="faint" data-notranslate>Goes on {answering.from.split(/\s+/)[0]}&apos;s thread, their email quoted under yours.</small>}
+            </div></div>}
+          <div className="field"><label htmlFor="sbl-note">{fromMe ? "Your message, above the bill" : "A note (optional)"}</label><textarea id="sbl-note" rows={fromMe ? 4 : 2} value={note} onChange={(e) => { setTyped(true); setNote(e.target.value); }} placeholder="Thanks for the business! Here's everything ready to pay." /></div>
+          {fromMe && <div className="field"><label htmlFor="sbl-after">Under the bill</label><input id="sbl-after" value={after} onChange={(e) => setAfter(e.target.value)} /><small className="faint">Then your signature{reply ? ", then their email" : ""}. Each invoice has its own Pay link and PDF, no sign-in needed.</small></div>}
           <label className="check"><input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} /> Remind them in 7 days if it&apos;s still unpaid</label>
           {v.recent.length > 0 && <div className="faint sbl-last">Last bill: {v.recent[0].when}, {money(+v.recent[0].total)} to {v.recent[0].sent_to.join(", ")}</div>}
           {err && <p className="err">{err}</p>}
@@ -140,7 +210,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
           ) : (
           <div className="sbl-acts">
             <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-            <button type="button" className="btn primary" onClick={() => (early.length ? setAsk(true) : void send())} disabled={busy || !picked.length || !to.trim()}>{busy ? "Sending…" : `${each && picked.length > 1 ? `Send ${picked.length} emails` : mode === "all" || stmt ? "Send statement" : "Send bill"} · ${money(total)}`}</button>
+            <button type="button" className="btn primary" onClick={() => (early.length ? setAsk(true) : void send())} disabled={busy || !picked.length || !(tos.length || isEmail(typing))}>{busy ? "Sending…" : `${each && picked.length > 1 ? `Send ${picked.length} emails` : mode === "all" || stmt ? "Send statement" : "Send bill"}${fromMe ? " from my email" : ""} · ${money(total)}`}</button>
           </div>
           )}
         </>}

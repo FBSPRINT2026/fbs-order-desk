@@ -208,7 +208,7 @@ export async function replyChoices(admin: SupabaseClient, box: Box, emails: stri
 
 /** the email as it goes from someone's own mailbox: what they wrote, the portal email's card (the look and the Review
  *  button), their signature, and the email it answers quoted under it, in the same thread */
-async function mineEmail(admin: SupabaseClient, box: Box, card: { subject: string; html: string }, pick: Pick3, firstName: string) {
+export async function mineEmail(admin: SupabaseClient, box: Box, card: { subject: string; html: string }, pick: Pick3, firstName: string) {
   const { replyHtml, replyText, inlineImages } = await import("@/lib/mail/compose");
   let quote: { from: string; sent: string; to: string; cc?: string; subject: string; html?: string; text: string } | undefined, subject = card.subject, refs: string[] = [], inReplyTo = "";
   if (pick.reply?.messageId?.startsWith(THREAD_PREFIX)) {
