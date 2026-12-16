@@ -23,6 +23,18 @@ import { SHOP_NOTIFY_EMAIL } from "@/lib/config";
 const esc = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const low = (e: string) => e.trim().toLowerCase();
 
+/**
+ * The quieter buttons (View Bill · Open Portal) side by side over the main one, all one width, drawn as table cells so
+ * Outlook keeps them square: it ignores display:block on a link, so a border or color on the link only hugs the words
+ * (Nick, Dec 16 2026: "it's all over the place with the buttons").
+ */
+function actionGrid(actions: { label: string; url: string }[], button?: { url: string; label: string } | null) {
+  const n = actions.length, span = n * 2 - 1;
+  const cells = actions.map((a, i) => `${i ? `<td width="2%" style="width:2%;font-size:0;line-height:0">&nbsp;</td>` : ""}<td align="center" valign="middle" width="${Math.floor((100 - 2 * (n - 1)) / n)}%" style="border:1px solid #0E9BD8;border-radius:6px;mso-padding-alt:11px 8px;text-align:center"><a href="${esc(a.url)}" style="display:block;padding:11px 8px;color:#0E9BD8 !important;text-decoration:none !important;font-weight:700;font-size:14px;line-height:1.2"><span style="color:#0E9BD8 !important">${esc(a.label)}</span></a></td>`).join("");
+  const main = button ? `<tr><td colspan="${span}" height="10" style="height:10px;font-size:0;line-height:0">&nbsp;</td></tr><tr><td colspan="${span}" align="center" valign="middle" bgcolor="#0E9BD8" style="background:#0E9BD8;border-radius:6px;mso-padding-alt:13px 8px;text-align:center"><a href="${esc(button.url)}" style="display:block;padding:13px 8px;color:#ffffff !important;text-decoration:none !important;font-weight:700;font-size:15px;line-height:1.2"><span style="color:#ffffff !important">${esc(button.label)}</span></a></td></tr>` : "";
+  return `<tr><td style="padding:6px 24px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate"><tr>${cells}</tr>${main}</table></td></tr>`;
+}
+
 export async function peopleOf(admin: SupabaseClient, customerId: string): Promise<{ people: EmailPerson[]; prefs: EmailPrefs; name: string; company: string }> {
   const [{ data: c }, { data: cs }] = await Promise.all([
     admin.from("customers").select("name, company, email, email_prefs, contact2_name, contact2_email, message_email").eq("id", customerId).maybeSingle(),
@@ -107,8 +119,7 @@ ${e.hi ? `<div style="font-size:15px;line-height:1.5;color:#3C475A;margin-bottom
 ${(e.lines || []).map((l) => `<div style="font-size:15px;line-height:1.5;color:#3C475A;margin-bottom:8px">${esc(l)}</div>`).join("")}
 ${job}${rows}${e.block || ""}
 </td></tr>
-${(e.actions || []).length ? `<tr><td style="padding:6px 24px 4px"><table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate"><tr>${(e.actions || []).map((a, i) => `<td style="width:${Math.floor(100 / (e.actions || []).length)}%;padding:0 ${i < (e.actions || []).length - 1 ? 5 : 0}px 0 ${i ? 5 : 0}px"><a href="${esc(a.url)}" style="display:block;border:1px solid #0E9BD8;border-radius:6px;padding:11px 8px;text-align:center;color:#0E9BD8 !important;text-decoration:none !important;font-weight:700;font-size:14px;line-height:1.2"><span style="color:#0E9BD8 !important">${esc(a.label)}</span></a></td>`).join("")}</tr></table></td></tr>` : ""}
-${e.button ? `<tr><td style="padding:6px 24px 8px;text-align:center">${emailButton(e.button.url, e.button.label)}</td></tr>` : ""}
+${(e.actions || []).length ? actionGrid(e.actions || [], e.button) : e.button ? `<tr><td style="padding:6px 24px 8px;text-align:center">${emailButton(e.button.url, e.button.label)}</td></tr>` : ""}
 ${e.alt ? `<tr><td style="padding:0 24px 8px;text-align:center;font-size:13px"><a href="${esc(e.alt.url)}" style="color:#1479C4;font-weight:700;text-decoration:underline">${esc(e.alt.label)}</a></td></tr>` : ""}
 ${e.after ? `<tr><td style="padding:4px 24px 16px;text-align:center;font-size:12px;color:#6B7686">${esc(e.after)}</td></tr>` : `<tr><td style="padding:0 0 10px"></td></tr>`}
 <tr><td style="padding:12px 24px;border-top:1px solid #EEF1F5;font-size:12px;color:#6B7686">${esc(sh.name)}${contact ? ` · ${contact}` : ""}${e.foot ? ` · ${esc(e.foot)}` : ""}</td></tr>
