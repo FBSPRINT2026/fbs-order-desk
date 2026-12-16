@@ -35,6 +35,15 @@ export default function Receivables() {
   const [err, setErr] = useState("");
   const [view, setView] = useSticky<string>("receivables.view", "mine");
   const [late, setLate] = useSticky<boolean>("receivables.late", false);
+  // click a column's header to sort by it, again to flip it (Nick, Dec 16 2026: "organize it by customer or total")
+  const [sort, setSort] = useSticky<string>("receivables.sort", "total:desc");
+  const [sortKey, sortDir] = sort.split(":") as [string, "asc" | "desc"];
+  const sortBy = (k: string) => setSort(sortKey === k ? `${k}:${sortDir === "asc" ? "desc" : "asc"}` : `${k}:${k === "name" || k === "owner" || k === "terms" ? "asc" : "desc"}`);
+  const sortTh = (k: string, label: string, right = false) => (
+    <th className={(right ? "r " : "") + "arx-sort" + (sortKey === k ? " on" : "")} aria-sort={sortKey === k ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" onClick={() => sortBy(k)}>{label}{sortKey === k ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</button>
+    </th>
+  );
   const [q, setQ] = useState("");
   const [one, setOne] = useState<string | null>(null);
   const [many, setMany] = useState(false);
@@ -52,7 +61,12 @@ export default function Receivables() {
   const v = view === "mine" && !me ? "all" : view;
   const inView = useCallback((r: ArRow) => v === "all" ? true : v === "mine" ? r.owner === me : v === "none" ? !r.owner : r.owner === v.replace(/^owner:/, ""), [v, me]);
   const base = useMemo(() => (d?.rows || []).filter(inView), [d, inView]);
-  const rows = useMemo(() => base.filter((r) => (!late || r.b.slice(1).some((x) => x > 0.004)) && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()))), [base, late, q]);
+  const rows = useMemo(() => {
+    const list = base.filter((r) => (!late || r.b.slice(1).some((x) => x > 0.004)) && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase())));
+    const val = (r: ArRow): string | number => sortKey === "name" ? r.name.toLowerCase() : sortKey === "owner" ? (r.owner || "~").toLowerCase() : sortKey === "terms" ? r.terms.toLowerCase() : /^b\d$/.test(sortKey) ? r.b[+sortKey[1]] : r.total;
+    const dir = sortDir === "asc" ? 1 : -1;
+    return [...list].sort((x, y) => { const a = val(x), b = val(y); return (a < b ? -1 : a > b ? 1 : 0) * dir || y.total - x.total; });
+  }, [base, late, q, sortKey, sortDir]);
   const sums = [0, 1, 2, 3, 4].map((i) => base.reduce((a, r) => a + r.b[i], 0));
   const total = sums.reduce((a, x) => a + x, 0);
   const tally = (f: (r: ArRow) => boolean) => { const l = (d?.rows || []).filter(f); return `${l.length} · ${money(l.reduce((a, r) => a + r.total, 0))}`; };
@@ -103,7 +117,7 @@ export default function Receivables() {
       {!d ? <p className="faint">{err ? "" : "Adding up what everyone owes…"}</p> : !rows.length ? <p className="faint">Nobody here owes anything{late ? " past due" : ""}.</p> : (
         <div className="tbl-wrap">
           <table className="tbl arx-tbl">
-            <thead><tr><th>Customer</th><th>Owner</th><th>Billing</th><th>Terms</th>{BK.map((b, i) => <th key={i} className="r">{i ? b.replace(" late", "") : "Not due"}</th>)}<th className="r">Total</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr>{sortTh("name", "Customer")}{sortTh("owner", "Owner")}<th>Billing</th>{sortTh("terms", "Terms")}{BK.map((b, i) => <Fragment key={i}>{sortTh(`b${i}`, i ? b.replace(" late", "") : "Not due", true)}</Fragment>)}{sortTh("total", "Total", true)}<th aria-label="Actions" /></tr></thead>
             <tbody>{shown.map((r) => (<Fragment key={r.id}>
               <tr className={r.id === sendingId ? "arx-sending" : undefined} onClick={() => { setQueue([]); setPicked(picked === r.id ? null : r.id); }}>
                 <td><Link href={`/shop/customers/${r.id}`} onClick={(e) => e.stopPropagation()} data-notranslate><b>{r.name}</b></Link>

@@ -1192,3 +1192,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 16 4:13pm · 1.3.1465 · Nick · Stores: choose how the close date shows, a banner or a live countdown clock (Setup → Close date in the banner)
 - Dec 16 4:28pm · 1.3.1466 · Nick · Receivables: one list with columns (Customer, Owner initials, Billing contact initials, Terms, aging, Total, Select); owner is changed in Select; Last check column gone
 - Dec 16 4:31pm · 1.3.1467 · Nick · Receivables: Owner label on one line in the account panel
+- Dec 16 4:32pm · 1.3.1468 · Nick · Receivables: click a column header to sort (customer, owner, terms, each aging column, total), remembered
