@@ -286,7 +286,7 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 
 **Aubrey ISD** (Tera Murphy) · also **Tricia Noyes** (tnoyes@aubreyisd.net), McNabb Middle School secretary: gift blankets (#27286, Nov 2024) with a 2" × 3.5" holiday sticker — files in Dropbox
 `/Nick Backup Folder/Working Files/Aubrey Sticker 2x3.5*.pdf`.
-  Aubrey ISD Admin Store (Dec 2026, Nick, Dec 16): a gift store, prices hidden, 1 item each, open Thu Dec 17 to Fri Dec 18
+  Aubrey ISD Admin Store (Dec 2026, Nick, Dec 16): a gift store, prices hidden, 1 item each, opened Wed Dec 16 afternoon, closes Fri Dec 18
   11:59 PM, delivered Jan 5. Checkout asks only name, department, email and phone, then Place order (no payment). Aubrey A
   embroidered left chest. Added the L807 cardigan (Charcoal Heather, Estate Blue Heather) and L545 (Grey Smoke, Black).
 
