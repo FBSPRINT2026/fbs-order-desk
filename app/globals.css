@@ -25786,6 +25786,7 @@ tr.arx-tool > td{padding:10px 8px 18px;background:var(--surface-2)}
 .sbl-easy{margin:0;font-size:13px}
 /* Receivables: a customer's account under their row (Nick, Dec 16 2026) */
 .arac{display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;background:var(--surface-2);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:var(--r)}
+.arac-stmt-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:8px}
 .arac-h{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .arac-h h2{margin:0;font-family:var(--display);font-size:18px}
 .arac-x{width:36px;height:36px;padding:0;display:grid;place-items:center}

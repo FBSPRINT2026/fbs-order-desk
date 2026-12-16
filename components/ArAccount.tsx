@@ -57,7 +57,10 @@ export default function ArAccount({ customerId, name, onClose, onChanged, onChec
             </div>
             <button type="button" className="btn" disabled={!inv.length} onClick={seeStatement}>{stmt ? "Hide statement" : "See statement"}</button>
           </div>
-          {stmt && <div className="arac-stmt">{stmt === "loading" ? <p className="faint">Making the statement…</p> : <iframe title={`${name}'s statement`} srcDoc={stmt.html} sandbox="" />}</div>}
+          {stmt && <div className="arac-stmt">{stmt === "loading" ? <p className="faint">Making the statement…</p> : <>
+            {/* a preview only: say so, and send it from here (Nick, Dec 16 2026: thought Three Leaf's statement went out) */}
+            <div className="arac-stmt-bar"><span className="faint">Preview only. Nothing has been sent.</span><button type="button" className="btn primary sm" onClick={() => { setStmt(null); setAct("statement"); }}>Send this statement</button></div>
+            <iframe title={`${name}'s statement`} srcDoc={stmt.html} sandbox="" /></>}</div>}
           {!d ? <p className="faint">Loading their account…</p> : tab === "invoices" ? (
             !inv.length ? <p className="faint">{name} doesn&apos;t owe anything right now.</p> : <>
             <div className="tbl-wrap"><table className="tbl arac-tbl">
