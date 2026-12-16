@@ -316,7 +316,9 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   clients… I like the replies").** Send a bill defaults to the signed-in person's mailbox, picks who from the account's
   people (or anyone typed/pasted), and offers to reply on the customer's last email about that job (never picked for you).
   Each invoice in a bill has its own no-sign-in Pay link and a PDF link, because many contacts (Dawn Dooley at Aubrey ISD)
-  have no portal login; paying several at once is in the portal.
+  have no portal login; Open Portal only goes to people who can sign in (Nick, Dec 16: warn, offer "Give portal access").
+  Receivables: Select a customer → their invoices, bills sent, payments, See statement, and Actions (Send a bill, Follow
+  up, Send a statement, Easy pay link = one no-login link that pays several invoices together, /pay/<id>, 30 days).
 - **Bank feed, every day (Nick, Dec 7 2026: "start logging the bank transactions every day… learn kind of what they
   are"):** feeds on Capital One (Nick) card 99, Bank of America 137, BofA card, AMEX NEW. QuickBooks' suggested category
   comes from past logs and is right almost always (Nick: "everything in there looks right, except… Amazon"): post those

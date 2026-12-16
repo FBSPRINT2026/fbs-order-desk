@@ -64,33 +64,61 @@ export async function billLinks(admin: SupabaseClient, inv: BillInvoice[], to: s
 }
 const escA = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
-export function billHtml(shop: ReturnType<typeof mergeSettings>["shop"], who: { name: string; company: string }, inv: BillInvoice[], note: string, reminder: boolean, terms: string, how: BillHow = {}, links: BillLinks = {}) {
+/** days past its pay date (0: not due yet) */
+function lateDays(o: BillInvoice) {
+  if (!o.pay_due) return 0;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+  return Math.max(0, Math.floor((Date.parse(today) - Date.parse(o.pay_due.slice(0, 10))) / 86400000));
+}
+const shortDay = (d: string) => (d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+
+/**
+ * The bill's card. One invoice: View Bill · Open Portal, then Pay Bill (Nick, Dec 16 2026: "Open Portal should take them to
+ * the payments page in their portal… Pay Bill should just be a credit card payment link"). Several, or a statement: each
+ * line's own View and Pay, then Open Portal, and Pay All as one payment through an easy pay link (/pay/<id>, no sign-in).
+ * A statement adds the aging and each invoice's date and how late (Nick, Dec 16 2026). Open Portal only goes to people who
+ * can sign in (Nick, Dec 16 2026: "we shouldn't be able to send a link to get into the portal to somebody who doesn't have
+ * portal access").
+ */
+export function billHtml(shop: ReturnType<typeof mergeSettings>["shop"], who: { name: string; company: string }, inv: BillInvoice[], note: string, reminder: boolean, terms: string, how: BillHow = {}, links: BillLinks = {},
+  x: { /** everyone it's to can sign in to the portal */ portal?: boolean; /** the easy pay link for all of them */ payAll?: string; /** an easy pay link email: one payment for these */ easy?: boolean } = {}) {
   const st = !!how.statement && !reminder;
   const total = inv.reduce((a, o) => a + o.balance, 0);
   const first = (who.name || "").trim().split(/\s+/)[0];
   const ids = inv.map((o) => o.id).join(",");
   const portal = `${siteUrl()}/portal?area=payments&pay=${ids}`;
-  // one invoice: Pay opens its own page, no sign-in needed; several: each line has its own Pay and Invoice links, and the
-  // button pays them all together in their portal
-  const one = inv.length === 1 ? links[inv[0].id] : undefined;
-  const a = (url: string, label: string) => `<a href="${escA(url)}" style="color:#1479C4;font-weight:700;text-decoration:underline">${label}</a>`;
-  const right = (o: BillInvoice) => { const l = links[o.id]; return `${money(o.balance)}${l && inv.length > 1 ? `<div style="font-size:12px;font-weight:400;margin-top:2px">${a(l.pdf, "View")} · ${a(l.pay, "Pay")}</div>` : ""}`; };
+  const canPortal = x.portal !== false;
+  const one = inv.length === 1 && !st && !x.easy ? links[inv[0].id] : undefined;
+  const a = (url: string, label: string) => `<a href="${escA(url)}" style="color:#1479C4 !important;font-weight:700;text-decoration:underline">${label}</a>`;
+  const right = (o: BillInvoice) => { const l = links[o.id]; return `${money(o.balance)}${l && !one ? `<div style="font-size:12px;font-weight:400;margin-top:2px">${a(l.pdf, "View")} · ${a(l.pay, "Pay")}</div>` : ""}`; };
+  // a statement: the aging, then each invoice with its date and how late
+  let block = "";
+  if (st) {
+    const bk = [0, 0, 0, 0, 0];
+    for (const o of inv) { const d = lateDays(o); bk[d <= 0 ? 0 : d <= 30 ? 1 : d <= 60 ? 2 : d <= 90 ? 3 : 4] += o.balance; }
+    const names = ["Not due", "1–30", "31–60", "61–90", "91+"];
+    const cell = (i: number) => `<td style="width:20%;padding:6px 2px;text-align:center;font-size:12px;${i ? "border-left:1px solid #EEF1F5;" : ""}${i >= 3 && bk[i] > 0.004 ? "background:#FDF1EF;" : ""}"><div style="color:#6B7686">${names[i]}</div><div style="font-weight:700;color:${i >= 3 && bk[i] > 0.004 ? "#C23B2B" : "#141D2B"}">${bk[i] > 0.004 ? money(bk[i]) : "—"}</div></td>`;
+    const late = inv.reduce((s0, o) => s0 + (lateDays(o) > 0 ? o.balance : 0), 0);
+    block = `${late > 0.004 ? `<div style="font-size:13px;color:#C23B2B;font-weight:700;margin:0 0 6px">${money(late)} past due</div>` : ""}<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border:1px solid #EEF1F5;border-radius:6px;border-collapse:separate;margin:2px 0 10px"><tr>${[0, 1, 2, 3, 4].map(cell).join("")}</tr></table>`
+      + `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 8px;font-size:13px"><tr><td style="padding:4px 0;color:#6B7686;font-size:11px;font-weight:700">INVOICE</td><td style="padding:4px 0;color:#6B7686;font-size:11px;font-weight:700">DATE</td><td style="padding:4px 0;color:#6B7686;font-size:11px;font-weight:700">STATUS</td><td style="padding:4px 0;color:#6B7686;font-size:11px;font-weight:700;text-align:right">OPEN</td></tr>`
+      + inv.map((o) => { const d = lateDays(o), l = links[o.id]; return `<tr><td style="padding:7px 6px 7px 0;border-top:1px solid #EEF1F5;color:#141D2B">#${o.number}${o.nickname ? ` ${escA(o.nickname)}` : ""}${l ? `<div style="font-size:12px;margin-top:2px">${a(l.pdf, "View")} · ${a(l.pay, "Pay")}</div>` : ""}</td><td style="padding:7px 6px;border-top:1px solid #EEF1F5;white-space:nowrap">${shortDay(o.created_at)}</td><td style="padding:7px 6px;border-top:1px solid #EEF1F5;white-space:nowrap;font-weight:700;color:${d > 30 ? "#C23B2B" : d > 0 ? "#9A5B00" : "#6B7686"}">${d > 0 ? `${d} day${d === 1 ? "" : "s"} late` : "Not due yet"}</td><td style="padding:7px 0;border-top:1px solid #EEF1F5;text-align:right;font-weight:700;white-space:nowrap">${money(o.balance)}</td></tr>`; }).join("")
+      + `</table>`;
+  }
+  const payAll = x.payAll || portal;
   return customerEmailHtml({
-    shop, chip: { text: reminder ? "Still open" : st ? "Statement" : "Ready to pay", tone: reminder ? "amber" : "blue" },
-    head: reminder ? "Your bill" : st ? "Your statement" : "Your bill", big: money(total),
+    shop, chip: { text: x.easy ? "One payment" : reminder ? "Still open" : st ? `Statement · ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" })}` : "Ready to pay", tone: reminder ? "amber" : "blue" },
+    head: reminder ? "Your bill" : st ? `${who.company || "Your"} open balance`.replace(/^Your open balance$/, "Your open balance") : "Your bill", big: money(total),
     hi: first ? `Hi ${first}${who.company && who.company.toLowerCase() !== first.toLowerCase() ? ` with ${who.company}` : ""},` : undefined,
     lines: [
       ...(note.trim() ? [note.trim()] : []),
-      reminder ? `${inv.length === 1 ? "This invoice is" : `These ${inv.length} invoices are`} still open.`
-        : st ? `Here's where your account stands: ${inv.length === 1 ? "one open invoice" : `${inv.length} open invoices`}, oldest first.${inv.length > 1 ? " You can pay them all at once, or one at a time." : ""}`
-        : `Here ${inv.length === 1 ? "is your invoice" : `are ${inv.length} invoices`}, ready to pay.${inv.length > 1 ? " You can pay them all at once, or one at a time." : ""}`,
+      ...(st ? [] : [reminder ? `${inv.length === 1 ? "This invoice is" : `These ${inv.length} invoices are`} still open.`
+        : `Here ${inv.length === 1 ? "is your invoice" : `are ${inv.length} invoices`}, ready to pay.`]),
     ],
-    rows: inv.map((o): [string, string] => [`#${o.number}${o.nickname ? ` ${o.nickname}` : ""}${o.po_number ? ` · PO ${o.po_number}` : ""}${st || reminder ? lateWords(o) : ""}`, right(o)]),
-    // View Bill · Open Portal, then Pay Bill (Nick, Dec 16 2026: "Open Portal should take them to the payments page in
-    // their portal… Pay Bill should just be a credit card payment link")
-    actions: one ? [{ label: "View Bill", url: one.pdf }, { label: "Open Portal", url: portal }] : [{ label: "Open Portal", url: portal }],
-    button: one ? { label: `Pay Bill · ${money(total)}`, url: one.pay } : { label: `Pay All · ${money(total)}`, url: portal },
-    after: one ? `${terms ? `Terms: ${terms}. ` : ""}Pay Bill opens a card payment, no sign-in needed.` : `${terms ? `Terms: ${terms}. ` : ""}Pay one at a time from its own link, no sign-in needed, or all together in your portal.`,
+    rows: st ? [] : inv.map((o): [string, string] => [`#${o.number}${o.nickname ? ` ${o.nickname}` : ""}${o.po_number ? ` · PO ${o.po_number}` : ""}${reminder ? lateWords(o) : ""}`, right(o)]),
+    block,
+    actions: one ? [{ label: "View Bill", url: one.pdf }, ...(canPortal ? [{ label: "Open Portal", url: portal }] : [])] : st && x.payAll ? [{ label: "View Statement", url: x.payAll }, ...(canPortal ? [{ label: "Open Portal", url: portal }] : [])] : canPortal ? [{ label: "Open Portal", url: portal }] : [],
+    button: one ? { label: `Pay Bill · ${money(total)}`, url: one.pay } : { label: `${x.easy ? "Pay" : "Pay All ·"} ${money(total)}`, url: x.payAll ? `${x.payAll}?pay=1` : payAll },
+    after: `${terms ? `Terms: ${terms}. ` : ""}${one ? "Pay Bill opens a card payment, no sign-in needed." : x.payAll ? "Pay All is one card payment for everything, no sign-in needed." : "Pay one at a time from its own link, no sign-in needed."}`,
   });
 }
 
@@ -100,7 +128,7 @@ export type BillBox = import("@/lib/mail/config").MailAccount & { signature_html
 /** the first email, or a follow-up on one that's still open (Nick, Dec 16 2026: "one is… here's the invoice, please pay
  *  when you get a chance… two would be a follow-up… just checking in on this invoice… let me know if you have an update
  *  on payment") */
-export type BillKind = "invoice" | "followup";
+export type BillKind = "invoice" | "followup" | /** one link that pays the picked invoices together (pay_links) */ "easy";
 export type BillSend = { customerId: string; orderIds: string[]; to: string[]; note: string; remind: boolean; by: string; kind?: BillKind;
   box?: BillBox | null; /** the email it answers: an email's id, "msg:<id>" (an order message) or "bill:<id>" (a bill we sent) */ reply?: string | null;
   /** their words under the card */ after?: string } & BillHow;
@@ -109,14 +137,25 @@ type Composed = { set: BillInvoice[]; sum: number; to: string[]; subject: string
 
 const firstOfName = (n: string) => n.trim().split(/\s+/)[0] || "";
 /** what we write for them until they change it: the bill, or the follow-up */
+/** the emails that can sign in to this customer's portal (the same ones the sign-in page lets in: app/login/actions.ts) */
+export async function portalEmails(admin: SupabaseClient, customerId: string) {
+  const [{ data: c }, { data: cs }] = await Promise.all([
+    admin.from("customers").select("email, contact2_email").eq("id", customerId).maybeSingle(),
+    admin.from("customer_contacts").select("email").eq("customer_id", customerId).eq("portal_access", true).is("removed_at", null),
+  ]);
+  const cu = (c || {}) as { email?: string | null; contact2_email?: string | null };
+  return new Set([cu.email, cu.contact2_email, ...((cs || []) as { email: string }[]).map((x) => x.email)].filter(Boolean).map((e) => String(e).trim().toLowerCase()));
+}
+
 export function billWords(kind: BillKind, hi: string, inv: { nickname: string | null; number: number }[], statement: boolean) {
   const what = inv.length === 1 ? (inv[0].nickname || `#${inv[0].number}`) : "";
+  if (kind === "easy") return { note: `Hi ${hi},\n\nHere's one link to pay ${inv.length === 1 ? (what || "this invoice") : `these ${inv.length} invoices`} together.`, after: "Thank you!" };
   if (kind === "followup") return { note: `Hi ${hi},\n\nJust checking in on ${inv.length === 1 ? `this invoice for ${what}` : `these ${inv.length} invoices`}. Please let me know if you have an update on payment, or if you need anything from us.`, after: "Thank you!" };
   return { note: `Hi ${hi},\n\nThanks for the order! ${inv.length === 1 ? `${what} is all wrapped up, and here's the invoice` : statement ? "Here's your statement" : `Here are the ${inv.length} invoices`}. Please pay ${inv.length === 1 ? "it" : "them"} when you get a chance.`, after: "Thank you!" };
 }
 
 /** everything an email of this bill is, without sending it: for the preview and for the send */
-async function composeBill(admin: SupabaseClient, b: BillSend) {
+async function composeBill(admin: SupabaseClient, b: BillSend, forSend = false) {
   const [all, { data: s }, { data: c }, who] = await Promise.all([
     billInvoices(admin, b.customerId),
     admin.from("settings").select("data").eq("id", 1).maybeSingle(),
@@ -129,22 +168,34 @@ async function composeBill(admin: SupabaseClient, b: BillSend) {
   const to = [...new Set(b.to.map((x) => x.trim().toLowerCase()).filter((x) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x)))];
   const shop = mergeSettings(s?.data).shop;
   const terms = PAY_TERMS[((c as { payment_terms?: string } | null)?.payment_terms || "receipt") as PayTerms] || "";
-  const kind: BillKind = b.kind === "followup" ? "followup" : "invoice", follow = kind === "followup";
+  const kind: BillKind = b.kind === "followup" || b.kind === "easy" ? b.kind : "invoice", follow = kind === "followup", easy = kind === "easy";
   const links = await billLinks(admin, inv, to, b.by);
-  const sets = b.each ? inv.map((o) => [o]) : [inv];
+  // Open Portal only when everyone it's to can sign in
+  const canSign = await portalEmails(admin, b.customerId);
+  const portal = to.length > 0 && to.every((e) => canSign.has(e));
+  const sets = b.each && !easy ? inv.map((o) => [o]) : [inv];
+  // Pay All / an easy pay link: one no-sign-in link for the whole set (made when it's sent; the preview shows its place)
+  const payAllFor = async (set: BillInvoice[], statement: boolean) => {
+    if (!(easy || statement || set.length > 1)) return undefined;
+    if (!forSend) return `${siteUrl()}/pay/preview`;
+    const { makePayLink, payLinkUrl } = await import("@/lib/payLinks");
+    return payLinkUrl(await makePayLink(admin, { customerId: b.customerId, ids: set.map((o) => o.id), total: set.reduce((a, o) => a + o.balance, 0), by: b.by, kind: statement ? "statement" : "easy" }));
+  };
   const named = to.map((t) => who.people.find((p) => p.email.toLowerCase() === t)?.name || "").map(firstOfName).filter(Boolean);
   const hi = named.length ? named.join(" and ") : firstOfName(who.name || "") || "there";
   const out: Composed[] = [];
   for (const [i, set] of sets.entries()) {
     const sum = Math.round(set.reduce((a, o) => a + o.balance, 0) * 100) / 100;
-    const statement = !!b.statement && !b.each && !follow;
-    const subject = follow ? `Checking in: ${money(sum)} open with ${shop.name}` : statement ? `Your statement from ${shop.name}: ${money(sum)} open` : `Your bill from ${shop.name}: ${money(sum)}${set.length > 1 ? ` for ${set.length} invoices` : ` · #${set[0].number}`}`;
+    const statement = !!b.statement && !b.each && !follow && !easy;
+    const payAll = await payAllFor(set, statement);
+    const xo = { portal, payAll, easy };
+    const subject = easy ? `Pay ${set.length === 1 ? `#${set[0].number}` : `${set.length} invoices`} in one payment: ${money(sum)}` : follow ? `Checking in: ${money(sum)} open with ${shop.name}` : statement ? `Your statement from ${shop.name}: ${money(sum)} open` : `Your bill from ${shop.name}: ${money(sum)}${set.length > 1 ? ` for ${set.length} invoices` : ` · #${set[0].number}`}`;
     if (!b.box) {
-      const html = billHtml(shop, who, set, b.note, follow, terms, { statement }, links);
+      const html = billHtml(shop, who, set, b.note, follow, terms, { statement }, links, xo);
       out.push({ set, sum, to, subject, html, preview: html });
       continue;
     }
-    const card = billHtml(shop, { name: "", company: "" }, set, "", follow, terms, { statement }, links);
+    const card = billHtml(shop, { name: "", company: "" }, set, "", follow, terms, { statement }, links, xo);
     const words = billWords(kind, hi, set, statement);
     const typed = b.note.trim() || words.note, after = b.after ?? words.after;
     const reply = i === 0 ? b.reply || null : null;
@@ -167,7 +218,7 @@ async function composeBill(admin: SupabaseClient, b: BillSend) {
     const m = await mineEmail(admin, b.box, { subject, html: card }, { note: typed, after, reply: reply ? { messageId: reply } : null }, hi);
     out.push({ set, sum, to, subject: m.subject, html: m.html, preview: m.page, text: m.text, attachments: m.attachments, inReplyTo: m.inReplyTo || undefined, refs: m.refs });
   }
-  return { ok: true as const, emails: out, inv, to, who, total: Math.round(inv.reduce((a, o) => a + o.balance, 0) * 100) / 100, hi };
+  return { ok: true as const, emails: out, inv, to, who, total: Math.round(inv.reduce((a, o) => a + o.balance, 0) * 100) / 100, hi, portal, noPortal: to.filter((e) => !canSign.has(e)) };
 }
 
 /** the first email as it'll go, for the tool's preview */
@@ -175,7 +226,7 @@ export async function previewBill(admin: SupabaseClient, b: BillSend) {
   const c = await composeBill(admin, b);
   if (!c.ok) return c;
   const e = c.emails[0];
-  return { ok: true as const, from: b.box ? `${b.box.name || ""} <${b.box.email}>`.trim() : "FBS Print (portal@)", to: e.to.join(", "), subject: e.subject, html: e.preview, count: c.emails.length };
+  return { ok: true as const, from: b.box ? `${b.box.name || ""} <${b.box.email}>`.trim() : "FBS Print (portal@)", to: e.to.join(", "), subject: e.subject, html: e.preview, count: c.emails.length, noPortal: c.noPortal };
 }
 
 /**
@@ -185,7 +236,7 @@ export async function previewBill(admin: SupabaseClient, b: BillSend) {
  * words around the bill's card, their signature, as a reply on the thread they picked, kept in their Sent items.
  */
 export async function sendBill(admin: SupabaseClient, b: BillSend) {
-  const c = await composeBill(admin, b);
+  const c = await composeBill(admin, b, true);
   if (!c.ok) return c;
   if (!c.to.length) return { ok: false as const, error: "Add who it goes to." };
   const sent = new Set<string>();
@@ -204,18 +255,18 @@ export async function sendBill(admin: SupabaseClient, b: BillSend) {
     }
     if (!went.length) continue;
     went.forEach((t) => sent.add(t));
-    await recordBill(admin, { customerId: b.customerId, inv: e.set, total: e.sum, sent: went, note: b.note, by: b.by, remind: b.remind, fromAccount: b.box?.id || null, mail, followup: b.kind === "followup" });
+    await recordBill(admin, { customerId: b.customerId, inv: e.set, total: e.sum, sent: went, note: b.note, by: b.by, remind: b.remind, fromAccount: b.box?.id || null, mail, followup: b.kind === "followup", easy: b.kind === "easy" });
   }
   if (!sent.size) return { ok: false as const, error: "The email didn't go out. Check Settings → Site email." };
   // how they like to be billed is remembered for next time (Receivables' Send as)
-  if (b.kind !== "followup") await admin.from("customers").update({ bill_as: b.each ? "each" : b.statement ? "statement" : "" }).eq("id", b.customerId);
+  if (b.kind !== "followup" && b.kind !== "easy") await admin.from("customers").update({ bill_as: b.each ? "each" : b.statement ? "statement" : "" }).eq("id", b.customerId);
   return { ok: true as const, sent: [...sent], total: c.total, count: c.inv.length, emails: c.emails.length, from: b.box?.email || "" };
 }
 
 /** a bill that went out (from the shop, or from someone's own mailbox: CustomerMessageTool): kept for its reminder, each
  *  order opened to pay online now, and logged on each order */
 export async function recordBill(admin: SupabaseClient, x: { customerId: string; inv: BillInvoice[]; total: number; sent: string[]; note: string; by: string; remind: boolean;
-  /** sent from someone's own mailbox: which one, and its thread (the reminder goes the same way) */ fromAccount?: string | null; mail?: { subject: string; refs: string[] } | null; /** a follow-up on one already sent */ followup?: boolean }) {
+  /** sent from someone's own mailbox: which one, and its thread (the reminder goes the same way) */ fromAccount?: string | null; mail?: { subject: string; refs: string[] } | null; /** a follow-up on one already sent */ followup?: boolean; /** an easy pay link */ easy?: boolean }) {
   const b = { customerId: x.customerId, note: x.note, by: x.by, remind: x.remind }, inv = x.inv, total = x.total, sent = x.sent;
   const newIds = inv.map((o) => o.id).filter(isNew), oldIds = inv.map((o) => o.id).filter((id) => !isNew(id)).map((id) => id.slice(3));
   await admin.from("bills").insert({ customer_id: b.customerId, order_ids: newIds, old_ids: oldIds, total, sent_to: sent, note: b.note.trim(), sent_by: b.by, remind_at: b.remind ? new Date(Date.now() + REMIND_DAYS * 86400000).toISOString() : null,
@@ -224,7 +275,7 @@ export async function recordBill(admin: SupabaseClient, x: { customerId: string;
   // 2026, #50135: Fossil's bill went out while it was in production on due-on-receipt terms, and the link wouldn't take her
   // payment). Send a bill asks first when any isn't done yet (SendBillTool); this is the order page's Online payment → Ready.
   if (newIds.length) await admin.from("orders").update({ pay_mode: "ready" }).in("id", newIds).or("pay_mode.is.null,pay_mode.neq.ready");
-  if (newIds.length) await admin.from("order_events").insert(inv.filter((o) => isNew(o.id)).map((o) => ({ order_id: o.id, kind: "customer_email", detail: `bill · ${x.followup ? "Follow-up on the bill" : "Bill"} sent${x.fromAccount ? " from my email" : ""} to ${sent.join(", ")}${inv.length > 1 ? ` (with ${inv.length - 1} other invoice${inv.length > 2 ? "s" : ""}, ${money(total)} in all)` : ""}`, actor: b.by })));
+  if (newIds.length) await admin.from("order_events").insert(inv.filter((o) => isNew(o.id)).map((o) => ({ order_id: o.id, kind: "customer_email", detail: `bill · ${x.easy ? "Easy pay link" : x.followup ? "Follow-up on the bill" : "Bill"} sent${x.fromAccount ? " from my email" : ""} to ${sent.join(", ")}${inv.length > 1 ? ` (with ${inv.length - 1} other invoice${inv.length > 2 ? "s" : ""}, ${money(total)} in all)` : ""}`, actor: b.by })));
 }
 
 /** the daily reminders: a bill sent 7 days ago with anything still unpaid gets one reminder for what's left, then stops */
@@ -241,6 +292,10 @@ export async function billReminders(admin: SupabaseClient) {
     const terms = PAY_TERMS[((c as { payment_terms?: string } | null)?.payment_terms || "receipt") as PayTerms] || "";
     const total = left.reduce((a, o) => a + o.balance, 0);
     const links = await billLinks(admin, left, b.sent_to, "Automatic");
+    const canSign = await portalEmails(admin, b.customer_id);
+    let payAll: string | undefined;
+    if (left.length > 1) { const { makePayLink, payLinkUrl } = await import("@/lib/payLinks"); payAll = payLinkUrl(await makePayLink(admin, { customerId: b.customer_id, ids: left.map((o) => o.id), total, by: "Automatic" })); }
+    const xo = { portal: b.sent_to.every((e) => canSign.has(e.toLowerCase())), payAll };
     const sent: string[] = [];
     // a bill sent from someone's own mailbox: its reminder goes from that mailbox too, a reply on the same thread
     const { accountById } = await import("@/lib/mail/config");
@@ -248,7 +303,7 @@ export async function billReminders(admin: SupabaseClient) {
     if (box && box.enabled !== false && (b.mail_refs || []).length) {
       try {
         const { replyHtml, replyText, inlineImages } = await import("@/lib/mail/compose");
-        const card = billHtml(shop, { name: "", company: "" }, left, "", true, terms, {}, links);
+        const card = billHtml(shop, { name: "", company: "" }, left, "", true, terms, {}, links, xo);
         const first = b.sent_to.map((t) => who.people.find((p) => p.email.toLowerCase() === t.toLowerCase())?.name || "").map((x) => x.trim().split(/\s+/)[0]).filter(Boolean);
         const body = billWords("followup", first.length ? first.join(" and ") : "there", left, false).note;
         const signature = box.signature_on !== false ? box.signature_html || "" : "";
@@ -261,7 +316,7 @@ export async function billReminders(admin: SupabaseClient) {
       } catch (e) { console.warn(`bill reminder from ${box.email} failed, sending from the shop: ${e instanceof Error ? e.message : e}`); }
     }
     if (!sent.length) {
-      const html = billHtml(shop, who, left, "", true, terms, {}, links);
+      const html = billHtml(shop, who, left, "", true, terms, {}, links, xo);
       for (const t of b.sent_to) if (await sendEmail({ to: t, subject: `Reminder: ${money(total)} open with ${shop.name}`, html, replyTo: SHOP_NOTIFY_EMAIL || undefined })) sent.push(t);
     }
     if (sent.length) { n++; await admin.from("order_events").insert(left.filter((o) => isNew(o.id)).map((o) => ({ order_id: o.id, kind: "customer_email", detail: `bill-reminder · Bill reminder sent${box ? ` from ${box.email}` : ""} to ${sent.join(", ")}`, actor: "Automatic" }))); }

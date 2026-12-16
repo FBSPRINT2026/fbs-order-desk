@@ -24,22 +24,29 @@ const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e
  * Paying from the emailed link without signing in (Nov 12, Nick: Pay now on the proof page went to the sign-in): the link
  * (a proof of the order) pays that one order only, with a card or bank account typed in, never a saved one.
  */
-async function guestOrder(proofId: string /* the review link's id */): Promise<{ orderId: string; customerId: string | null }> {
+async function guestOrder(proofId: string /* the review link's id */): Promise<{ orderIds: string[]; customerId: string | null }> {
   const admin = createAdminClient();
+  // an easy pay link or a statement's Pay All (pay_links, /pay/<id>): the invoices on it, together
+  if (proofId.startsWith("pay:")) {
+    const { data: pl } = await admin.from("pay_links").select("customer_id, order_ids, old_ids, expires_at").eq("id", proofId.slice(4)).maybeSingle();
+    const x = pl as { customer_id: string; order_ids: string[]; old_ids: string[]; expires_at: string } | null;
+    if (!x || new Date(x.expires_at).getTime() < Date.now()) throw new Error("This payment link has run out. Open your portal to pay, or call us for a new one.");
+    return { orderIds: [...x.order_ids, ...x.old_ids.map((id) => `pv:${id}`)], customerId: x.customer_id };
+  }
   // an old (Printavo) invoice's own link (lib/oldBillLink.ts, /b/<token>): that one old invoice
   if (proofId.startsWith("old:")) {
     const { oldBillOpen } = await import("@/lib/oldBillLink");
     const id = oldBillOpen(proofId.slice(4));
     const { data: a } = id ? await admin.from("archived_orders").select("customer_id").eq("id", id).is("removed_at", null).maybeSingle() : { data: null };
     if (!a) throw new Error("This payment link isn't valid. Open your portal to pay, or call us.");
-    return { orderId: `pv:${id}`, customerId: (a as { customer_id?: string }).customer_id || null };
+    return { orderIds: [`pv:${id}`], customerId: (a as { customer_id?: string }).customer_id || null };
   }
   // the emailed review link (proof_links: the order's page), the key the customer was sent
   const { openLink } = await import("@/lib/proofLinks");
   const oid = (await openLink(admin, proofId))?.order_id;
   if (!oid) throw new Error("This payment link isn't valid. Open your portal to pay, or call us.");
   const { data: o } = await admin.from("orders").select("customer_id").eq("id", oid).maybeSingle();
-  return { orderId: oid, customerId: (o as { customer_id?: string } | null)?.customer_id || null };
+  return { orderIds: [oid], customerId: (o as { customer_id?: string } | null)?.customer_id || null };
 }
 
 async function owed(items: { orderId: string; kind: "deposit" | "balance" }[], applyAmount?: number, guestProof?: string) {
@@ -49,7 +56,7 @@ async function owed(items: { orderId: string; kind: "deposit" | "balance" }[], a
     // the emailed link: its one order, read as the shop (the link is the customer's key to it)
     const g = await guestOrder(guestProof);
     guestCustomer = g.customerId || "";
-    if (items.length !== 1 || items[0].orderId !== g.orderId) throw new Error("This link pays its own order only.");
+    if (!items.length || items.some((it) => !g.orderIds.includes(it.orderId))) throw new Error("This link pays its own invoices only.");
     supabase = createAdminClient() as unknown as typeof supabase;
     const { data: gc } = g.customerId ? await supabase.from("customers").select("email").eq("id", g.customerId).maybeSingle() : { data: null };
     email = (gc as { email?: string } | null)?.email || `link:${guestProof.slice(0, 8)}`;

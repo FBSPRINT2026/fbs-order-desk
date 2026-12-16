@@ -1,0 +1,45 @@
+import { createAdminClient } from "@/lib/supabase/admin";
+import { billInvoices, billLinks } from "@/lib/bills";
+import { mergeSettings } from "@/lib/pricing";
+import { payItemFor } from "@/lib/payItemFor";
+import { cardFeeInOld } from "@/lib/cardFeeIn";
+import type { PayItem } from "@/components/PayPanel";
+import PayAll from "./view";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Your invoices · FBS Print", robots: { index: false } };
+
+/**
+ * An easy pay link or a statement's Pay All (lib/payLinks.ts; Nick, Dec 16 2026): the invoices on it, still open, with
+ * how late each is, each one's own View, and one payment for all of them. No sign-in. ?pay=1 opens the card form.
+ */
+export default async function PayLinkPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pay?: string }> }) {
+  const { id } = await params;
+  const { pay } = await searchParams;
+  const admin = createAdminClient();
+  const { data: pl } = /^[\w-]{10,40}$/.test(id) ? await admin.from("pay_links").select("*").eq("id", id).maybeSingle() : { data: null };
+  const x = pl as { id: string; customer_id: string; order_ids: string[]; old_ids: string[]; expires_at: string; created_at: string } | null;
+  const { data: s } = await admin.from("settings").select("data").eq("id", 1).maybeSingle();
+  const settings = mergeSettings(s?.data);
+  if (!x || new Date(x.expires_at).getTime() < Date.now()) return <PayAll gone shop={settings.shop} />;
+  const want = new Set([...x.order_ids, ...x.old_ids.map((o) => `pv:${o}`)]);
+  const [inv, { data: cu }] = await Promise.all([
+    billInvoices(admin, x.customer_id).then((l) => l.filter((o) => want.has(o.id))),
+    admin.from("customers").select("name, company, email").eq("id", x.customer_id).maybeSingle(),
+  ]);
+  const links = await billLinks(admin, inv, [], "Pay link");
+  const items: PayItem[] = [];
+  for (const o of inv) {
+    if (o.id.startsWith("pv:")) {
+      const { data: a } = await admin.from("archived_orders").select("data").eq("id", o.id.slice(3)).maybeSingle();
+      items.push({ id: o.id, number: o.number, nickname: o.nickname || "", balance: o.balance, cardFeeIn: cardFeeInOld((a as { data?: unknown } | null)?.data as never, o.balance) });
+    } else {
+      const pi = await payItemFor(admin, o.id).catch(() => null);
+      items.push(pi ? { ...pi.item, balance: o.balance, deposit: undefined, part: false } : { id: o.id, number: o.number, nickname: o.nickname || "", balance: o.balance });
+    }
+  }
+  const c = (cu || {}) as { name?: string; company?: string; email?: string };
+  return <PayAll shop={settings.shop} name={c.company || c.name || ""} token={x.id} openPay={pay === "1" && items.length > 0}
+    rows={inv.map((o) => ({ id: o.id, number: o.number, nickname: o.nickname || "", date: o.created_at, due: o.pay_due || "", balance: o.balance, view: links[o.id]?.pdf || "" }))}
+    items={items} pay={settings.pay} staxToken={(process.env.STAX_WEB_PAYMENTS_TOKEN || "").trim()} receiptEmail={c.email || ""} />;
+}

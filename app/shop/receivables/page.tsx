@@ -6,6 +6,7 @@ import { money } from "@/lib/format";
 import { arCheck, arList, arOk, type ArList } from "@/app/shop/receivables-actions";
 import { setOwners } from "@/app/shop/customers/owners/actions";
 import SendBillTool from "@/components/tools/SendBillTool";
+import ArAccount from "@/components/ArAccount";
 import type { ArCheck, ArRow, Finding } from "@/lib/receivables";
 
 /**
@@ -59,7 +60,9 @@ export default function Receivables() {
   const oneRow = d?.rows.find((r) => r.id === one) || null;
   // sending to one: that customer goes to the top of the list and Send a bill opens right under it (Nick, Dec 16 2026:
   // "if you select from the list Aubrey, it pulls that to the top of the list and drops that screen underneath it")
-  const sendingId = queue[0]?.id || "";
+  /** the customer picked to work their account (Nick, Dec 16 2026: "Select… What would you like to do?") */
+  const [picked, setPicked] = useState<string | null>(null);
+  const sendingId = queue[0]?.id || picked || "";
   const shown = useMemo(() => { if (!sendingId) return rows; const top = (d?.rows || []).find((r) => r.id === sendingId); return top ? [top, ...rows.filter((r) => r.id !== sendingId)] : rows; }, [rows, sendingId, d]);
   useEffect(() => { if (sendingId) window.scrollTo({ top: 0, behavior: "smooth" }); }, [sendingId]);
   const nextBill = () => setQueue((x) => { const rest = x.slice(1); if (!rest.length) load(); return rest; });
@@ -96,7 +99,7 @@ export default function Receivables() {
           <table className="tbl arx-tbl">
             <thead><tr><th>Customer</th><th>Owner</th>{BK.map((b, i) => <th key={i} className="r">{i ? b.replace(" late", "") : "Not due"}</th>)}<th className="r">Total</th><th>Last check</th><th aria-label="Actions" /></tr></thead>
             <tbody>{shown.map((r) => (<Fragment key={r.id}>
-              <tr className={r.id === sendingId ? "arx-sending" : undefined} onClick={() => setOne(r.id)}>
+              <tr className={r.id === sendingId ? "arx-sending" : undefined} onClick={() => { setQueue([]); setPicked(picked === r.id ? null : r.id); }}>
                 <td><Link href={`/shop/customers/${r.id}`} onClick={(e) => e.stopPropagation()} data-notranslate><b>{r.name}</b></Link>
                   <div className="sub">{r.terms}{r.count > 1 ? ` · ${r.count} invoices` : ""} · {r.billSet ? <>bills to <span data-notranslate>{r.billTo.join(", ")}</span></> : <span className="arx-warn">no billing contact yet</span>}</div></td>
                 <td onClick={(e) => e.stopPropagation()}>
@@ -107,9 +110,12 @@ export default function Receivables() {
                 {r.b.map((x, i) => <td key={i} className={"r nowrap" + (i >= 3 && x > 0.004 ? " arx-late" : "")}>{x > 0.004 ? money(x) : <span className="faint">—</span>}</td>)}
                 <td className="r nowrap"><b>{money(r.total)}</b>{r.qbo !== null && Math.abs(r.qbo - r.total) > 0.009 && <div className="sub arx-warn" title="QuickBooks' A/R for this customer">QB {money(r.qbo)}</div>}</td>
                 <td className="nowrap">{r.check ? <span className={"arx-dot " + VERDICT[r.check.verdict][1]}>{verdictText(r.check)}<small className="faint"> · {dayOf(r.check.at)}</small></span> : <span className="faint">Not checked</span>}</td>
-                <td className="r" onClick={(e) => e.stopPropagation()}><button type="button" className="btn sm" onClick={() => setOne(r.id)}>Check &amp; send</button></td>
+                <td className="r" onClick={(e) => e.stopPropagation()}><button type="button" className={"btn sm" + (r.id === sendingId ? " primary" : "")} aria-pressed={r.id === sendingId} onClick={() => { setQueue([]); setPicked(picked === r.id ? null : r.id); }}>{r.id === sendingId ? "Selected" : "Select"}</button></td>
               </tr>
-              {r.id === sendingId && <tr className="arx-tool"><td colSpan={BK.length + 5} data-nofit>
+              {r.id === sendingId && !queue.length && <tr className="arx-tool"><td colSpan={BK.length + 5} data-nofit>
+                <ArAccount key={r.id} customerId={r.id} name={r.name} onClose={() => setPicked(null)} onChanged={load} onCheck={() => setOne(r.id)} />
+              </td></tr>}
+              {r.id === sendingId && queue.length > 0 && <tr className="arx-tool"><td colSpan={BK.length + 5} data-nofit>
                 <SendBillTool inline key={queue[0].id + queue.length} customerId={queue[0].id} start={queue[0].how === "some" ? undefined : "ready"} how={queue[0].how === "each" ? "each" : queue[0].how === "statement" ? "statement" : undefined}
                   onClose={nextBill} />
                 {queue.length > 1 && <p className="faint">Then {queue.length - 1} more to send.</p>}

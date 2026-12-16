@@ -25745,3 +25745,59 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .sbl-inline > .dla.sbl-wide{width:100%;max-height:none;box-shadow:none;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:var(--r);padding:16px 18px}
 tr.arx-sending > td{background:color-mix(in srgb,var(--fbs-blue) 6%,var(--surface))}
 tr.arx-tool > td{padding:10px 8px 18px;background:var(--surface-2)}
+/* An easy pay link / a statement's Pay All (app/pay/[id]; Nick, Dec 16 2026) */
+.eplk{min-height:100vh;background:var(--surface-2);padding:0 16px 40px;font-family:var(--body);color:var(--ink)}
+.eplk-top{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:16px 0}
+.eplk-top img{height:40px}
+.eplk-sp{flex:1}
+.eplk-card{max-width:760px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px 24px;display:flex;flex-direction:column;gap:14px}
+.eplk-card h1{margin:2px 0 0;font-family:var(--display);font-size:32px}
+.eplk-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.eplk-k{font-size:13px;color:var(--ink-3)}
+.eplk-late{color:var(--danger);font-weight:700;font-size:14px}
+.eplk-age{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line-2);border-radius:6px;overflow:hidden;text-align:center;font-size:12.5px}
+.eplk-age div{padding:7px 4px;border-left:1px solid var(--line-2);display:flex;flex-direction:column}
+.eplk-age div:first-child{border-left:0}
+.eplk-age span{color:var(--ink-3)}
+.eplk-age .bad{background:color-mix(in srgb,var(--danger) 8%,var(--surface))}
+.eplk-age .bad b{color:var(--danger)}
+.eplk-tbl{width:100%;border-collapse:collapse;font-size:14px}
+.eplk-tbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);padding:6px 6px 6px 0;border-bottom:1px solid var(--line-2)}
+.eplk-tbl td{padding:9px 6px 9px 0;border-bottom:1px solid var(--line-2);vertical-align:top}
+.eplk-tbl .r{text-align:right}
+.eplk-bad{color:var(--danger);font-weight:700}
+.eplk-warn{color:var(--warn);font-weight:700}
+.eplk-pay{height:48px;font-size:16px}
+.eplk-fine{text-align:center;margin:0}
+@media print{.eplk-print,.eplk-pay,.eplk-fine{display:none}.eplk{background:#fff}}
+.sbl-noportal{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 10%,var(--surface));font-size:13px}
+.sbl-noportal b{color:var(--ink);font-size:14px}
+.sbl-noportal .sbl-acts{margin-top:0;border-top:0;padding-top:0;justify-content:flex-start;flex-wrap:wrap}
+.sbl-link{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.sbl-link input{flex:1 1 220px;min-width:0;height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:inherit;font-size:13px;color:var(--ink);background:var(--surface-2)}
+.sbl-link small{flex-basis:100%}
+.sbl-easy{margin:0;font-size:13px}
+/* Receivables: a customer's account under their row (Nick, Dec 16 2026) */
+.arac{display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;background:var(--surface-2);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:var(--r)}
+.arac-h{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.arac-h h2{margin:0;font-family:var(--display);font-size:18px}
+.arac-x{width:36px;height:36px;padding:0;display:grid;place-items:center}
+.arac-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.arac-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:18px;align-items:start}
+@container (max-width: 760px){.arac-cols{grid-template-columns:1fr}}
+@media (max-width: 900px){.arac-cols{grid-template-columns:1fr}}
+.arac-main{display:flex;flex-direction:column;gap:10px;min-width:0}
+.arac-tabs{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.arac-tbl td:first-child,.arac-tbl th:first-child{width:28px}
+.arac-warn{color:var(--warn);font-weight:700}
+.arac-sum{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--ink-3)}
+.arac-stmt iframe{width:100%;height:min(70vh,760px);border:1px solid var(--line-2);border-radius:6px;background:#fff}
+.arac-acts{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.arac-k{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.arac-act{display:flex;flex-direction:column;gap:1px;text-align:left;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:inherit;color:var(--ink);cursor:pointer;text-decoration:none}
+.arac-act b{font-size:14px}
+.arac-act span{font-size:12px;color:var(--ink-3)}
+.arac-act:hover{border-color:var(--accent)}
+.arac-act.on{border-color:var(--accent);background:color-mix(in srgb,var(--fbs-blue) 10%,var(--surface))}
+.arac-act:disabled{opacity:.5;cursor:default}
+.arac-tool{border-top:1px solid var(--line-2);padding-top:12px}

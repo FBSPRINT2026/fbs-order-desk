@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { billReplies, billView, previewBillNow, sendBillNow, type BillView } from "@/app/shop/bill-actions";
+import { billReplies, billView, grantPortal, makePayLinkNow, previewBillNow, sendBillNow, type BillView } from "@/app/shop/bill-actions";
 import { saveBillTo } from "@/app/shop/receivables-actions";
 import { money } from "@/lib/format";
 
@@ -16,11 +16,11 @@ import { money } from "@/lib/format";
  */
 type Pick = "all" | "ready" | "pick";
 type Choice = { messageId: string; subject: string; from: string; fromEmail: string; at: string; likely?: boolean; thread?: boolean; /** a bill we sent from this mailbox */ bill?: boolean };
-type Kind = "invoice" | "followup";
+type Kind = "invoice" | "followup" | "easy";
 const isEmail = (x: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x.trim());
 const day = (at: string) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-export default function SendBillTool({ customerId, orderIds, start, how, onClose, onSent, inline }: { /** opened in the page under the customer's row (Receivables), not as a panel */ inline?: boolean; customerId: string; /** start with just these invoices (the order page) */ orderIds?: string[]; /** "all": a statement, everything owed (Messages ▾ → Send a statement); "ready": everything finished (Receivables) */ start?: "all" | "ready";
+export default function SendBillTool({ customerId, orderIds, start, how, onClose, onSent, inline, kind: kind0 }: { /** opened in the page under the customer's row (Receivables), not as a panel */ inline?: boolean; /** start as this email (Receivables' Actions) */ kind?: Kind; customerId: string; /** start with just these invoices (the order page) */ orderIds?: string[]; /** "all": a statement, everything owed (Messages ▾ → Send a statement); "ready": everything finished (Receivables) */ start?: "all" | "ready";
   /** one email for all, or each invoice on its own (Receivables' Send as); else how they were billed last */ how?: "statement" | "each"; onClose: () => void; onSent?: () => void }) {
   const [v, setV] = useState<BillView | null>(null);
   const [err, setErr] = useState("");
@@ -38,8 +38,11 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
   const [after, setAfter] = useState("Thank you for your order!");
   const [typed, setTyped] = useState(false);
   /** the first email (here's the invoice) or a follow-up on one that's still open (Nick, Dec 16 2026) */
-  const [kind, setKind] = useState<Kind>("invoice");
-  const [kindSet, setKindSet] = useState(false);
+  const [kind, setKind] = useState<Kind>(kind0 || "invoice");
+  const [kindSet, setKindSet] = useState(!!kind0);
+  /** who it's to that can't sign in to the portal (Open Portal is left out for them) */
+  const [granting, setGranting] = useState("");
+  const [link, setLink] = useState<{ url: string; copied?: boolean } | null>(null);
   /** the email exactly as it'll go, on the right (Nick, Dec 16 2026: "see the email like… in the proofing tool") */
   const [pv, setPv] = useState<null | { from: string; to: string; subject: string; html: string; count: number }>(null);
   const [pvBusy, setPvBusy] = useState(false);
@@ -104,7 +107,9 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
   const firsts = tos.map((e) => nameOf(e).trim().split(/\s+/)[0]).filter((x) => x && !x.includes("@"));
   const hiTo = firsts.length ? (firsts.length === 1 ? firsts[0] : `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}`) : "there";
   const what = picked.length === 1 ? picked[0].nickname || `#${picked[0].number}` : "";
-  const defNote = kind === "followup"
+  const defNote = kind === "easy"
+    ? `Hi ${hiTo},\n\nHere's one link to pay ${picked.length === 1 ? (what || "this invoice") : `these ${picked.length} invoices`} together.`
+    : kind === "followup"
     ? `Hi ${hiTo},\n\nJust checking in on ${picked.length === 1 ? `this invoice for ${what}` : `these ${picked.length} invoices`}. Please let me know if you have an update on payment, or if you need anything from us.`
     : `Hi ${hiTo},\n\nThanks for the order! ${picked.length === 1 ? `${what} is all wrapped up, and here's the invoice` : (mode === "all" || stmt) && !each ? "Here's your statement" : `Here are the ${picked.length} invoices`}. Please pay ${picked.length === 1 ? "it" : "them"} when you get a chance.`;
   // my words are written for me until I change them
@@ -122,7 +127,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
     if (b) setReply(b.messageId);
   }, [kind, fromMe, choices]); // eslint-disable-line react-hooks/exhaustive-deps
   // the preview follows everything on the left
-  const pvKey = JSON.stringify([sel, tos, fromMe, reply, note, after, kind, each, mode, stmt]);
+  const pvKey = JSON.stringify([sel, tos, fromMe, reply, note, after, kind, each, mode, stmt, (v?.portal || []).length]);
   useEffect(() => {
     if (!v || !sel.length) { setPv(null); return; }
     let live = true; setPvBusy(true);
@@ -144,7 +149,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
     const r = await sendBillNow(customerId, { orderIds: sel, to: all, note: each && !typed ? "" : note, remind, each, statement, fromMe, reply: fromMe ? reply : null, after: fromMe ? after : undefined, kind }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e) }));
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
-    const whatSent = kind === "followup" ? "Follow-up" : each ? `${r.count} invoice${r.count === 1 ? "" : "s"}, each in its own email,` : statement ? "Statement" : "Bill";
+    const whatSent = kind === "easy" ? "Easy pay link" : kind === "followup" ? "Follow-up" : each ? `${r.count} invoice${r.count === 1 ? "" : "s"}, each in its own email,` : statement ? "Statement" : "Bill";
     setDone(`${whatSent} sent${r.from ? ` from ${r.from}` : ""}${r.from && reply ? " as a reply" : ""} to ${r.sent.join(", ")}: ${money(r.total)}${each ? "" : ` for ${r.count} invoice${r.count === 1 ? "" : "s"}`}.${remind ? " They'll get one reminder in 7 days if it's still open." : ""}`);
     // went to other people than the ones saved for their bills: ask once whether these are their billing contacts now
     const went = [...r.sent].map((e) => e.toLowerCase()).sort();
@@ -156,7 +161,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
     <div className={inline ? "sbl-inline" : "dla-bg dock sbl-dock"} role={inline ? "region" : "dialog"} aria-label="Send a bill">
       <div className={"dla sbl" + (inline ? " sbl-wide" : "")}>
         <div className="sbl-head">
-          <div><h2>{(mode === "all" || stmt) && !each ? "Send a statement" : each ? "Send each invoice" : "Send a bill"}</h2><div className="faint">{v ? `${v.name}${v.terms ? ` · terms: ${v.terms}` : ""}` : "Loading…"}</div></div>
+          <div><h2>{kind === "easy" ? "Easy pay link" : kind === "followup" ? "Follow up" : (mode === "all" || stmt) && !each ? "Send a statement" : each ? "Send each invoice" : "Send a bill"}</h2><div className="faint">{v ? `${v.name}${v.terms ? ` · terms: ${v.terms}` : ""}` : "Loading…"}</div></div>
           <button type="button" className="btn ghost sbl-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
         {done ? (
@@ -178,10 +183,11 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
         ) : !v ? (err ? <p className="err">{err}</p> : <p className="faint">Loading their open invoices…</p>) : !inv.length ? (
           <div className="sbl-done"><p>{v.name} doesn&apos;t owe anything right now.</p><button type="button" className="btn" onClick={onClose}>Close</button></div>
         ) : <div className="sbl-cols"><div className="sbl-form">
-          <div className="sbl-seg sbl-kind" role="radiogroup" aria-label="Which email">
+          {kind !== "easy" && !stmt && <div className="sbl-seg sbl-kind" role="radiogroup" aria-label="Which email">
             <button type="button" role="radio" aria-checked={kind === "invoice"} className={kind === "invoice" ? "on" : ""} onClick={() => { setKind("invoice"); setKindSet(true); setTyped(false); if (reply?.startsWith("bill:")) setReply(null); }}>Send the invoice<b>the order&apos;s done, here&apos;s the bill</b></button>
             <button type="button" role="radio" aria-checked={kind === "followup"} className={kind === "followup" ? "on" : ""} onClick={() => { setKind("followup"); setKindSet(true); setTyped(false); }}>Follow up<b>checking in on payment</b></button>
-          </div>
+          </div>}
+          {kind === "easy" && <p className="faint sbl-easy">One link that pays the picked invoices together, in one payment, no sign-in. Email it from here, or make the link and paste it into a text.</p>}
           <div className="sbl-seg" role="group" aria-label="What to bill">
             <button type="button" className={mode === "all" ? "on" : ""} aria-pressed={mode === "all"} onClick={() => choose("all")}>Everything owed<b>{money(sum(allIds))}</b></button>
             <button type="button" className={mode === "ready" ? "on" : ""} aria-pressed={mode === "ready"} disabled={!readyIds.length} onClick={() => choose("ready")}>Ready to pay<b>{readyIds.length ? money(sum(readyIds)) : "None yet"}</b></button>
@@ -197,10 +203,10 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
             ))}
           </div>
           <div className="sbl-tot"><span>{picked.length} invoice{picked.length === 1 ? "" : "s"}</span><b>{money(total)}</b></div>
-          <div className="sbl-seg sbl-how" role="group" aria-label="Send as">
+          {kind !== "easy" && <div className="sbl-seg sbl-how" role="group" aria-label="Send as">
             <button type="button" className={!each ? "on" : ""} aria-pressed={!each} onClick={() => setEach(false)}>{mode === "all" || stmt ? "A statement" : "One email"}<b>{mode === "all" || stmt ? "everything on one" : "all picked on one bill"}</b></button>
             <button type="button" className={each ? "on" : ""} aria-pressed={each} disabled={picked.length < 2} onClick={() => setEach(true)}>Each on its own<b>{picked.length > 1 ? `${picked.length} emails` : "one invoice"}</b></button>
-          </div>
+          </div>}
           {v.box && <div className="sbl-row"><span className="sbl-rl">From</span>
             <div className="sbl-seg sbl-from" role="radiogroup" aria-label="Send from">
               <button type="button" role="radio" aria-checked={fromMe} className={fromMe ? "on" : ""} onClick={() => setFromMe(true)} data-notranslate>My email<b>{v.box}</b></button>
@@ -221,6 +227,18 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
                 ))}
               </div>}
             </div></div>
+          {(() => {
+            const out = tos.filter((e) => !(v.portal || []).includes(e));
+            return out.length > 0 && <div className="sbl-noportal" role="note">
+              <b>{out.map((e) => (nameOf(e) || e).split(/\s+/)[0]).join(" and ")} can&apos;t sign in to {v.name}&apos;s portal.</b>
+              <span>The email leaves out Open Portal. View Bill and Pay Bill work without a login.</span>
+              <div className="sbl-acts">{out.map((e) => <button key={e} type="button" className="btn sm" disabled={!!granting} onClick={() => { setGranting(e); void grantPortal(customerId, e, nameOf(e)).then((r) => { setGranting(""); if (r.ok) setV((x) => (x ? { ...x, portal: [...(x.portal || []), e] } : x)); else setErr(r.error); }); }}>{granting === e ? "Giving access…" : `Give ${(nameOf(e) || e).split(/\s+/)[0]} portal access`}</button>)}</div>
+            </div>;
+          })()}
+          {kind === "easy" && <div className="sbl-row"><span className="sbl-rl">Link</span>
+            <div className="sbl-link">{link ? <><input readOnly value={link.url} aria-label="The pay link" onFocus={(e) => e.currentTarget.select()} /><button type="button" className="btn" onClick={() => { void navigator.clipboard.writeText(link.url).then(() => setLink({ ...link, copied: true })); }}>{link.copied ? "Copied" : "Copy"}</button></>
+              : <button type="button" className="btn" disabled={!sel.length} onClick={() => { void makePayLinkNow(customerId, sel).then((r) => { if (r.ok) { setLink({ url: r.url }); void navigator.clipboard.writeText(r.url).then(() => setLink({ url: r.url, copied: true }), () => null); } else setErr(r.error); }); }}>Make the link to copy · {money(total)}</button>}
+              <small className="faint">Works without a login, by card or bank, for 30 days.</small></div></div>}
           {fromMe && <div className="sbl-row"><span className="sbl-rl">Reply to</span>
             <div className="sbl-reply">
               <select value={reply || ""} aria-label="As a reply to" onChange={(e) => { const c = choices.find((x) => x.messageId === e.target.value); if (c) answer(c); else setReply(null); }}>
@@ -248,7 +266,7 @@ export default function SendBillTool({ customerId, orderIds, start, how, onClose
           ) : (
           <div className="sbl-acts">
             <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-            <button type="button" className="btn primary" onClick={() => (early.length && kind === "invoice" ? setAsk(true) : void send())} disabled={busy || !picked.length || !(tos.length || isEmail(typing))}>{busy ? "Sending…" : `${kind === "followup" ? "Send the follow-up" : each && picked.length > 1 ? `Send ${picked.length} emails` : mode === "all" || stmt ? "Send statement" : "Send the invoice"}${fromMe ? " from my email" : ""} · ${money(total)}`}</button>
+            <button type="button" className="btn primary" onClick={() => (early.length && kind === "invoice" ? setAsk(true) : void send())} disabled={busy || !picked.length || !(tos.length || isEmail(typing))}>{busy ? "Sending…" : `${kind === "easy" ? "Email the link" : kind === "followup" ? "Send the follow-up" : each && picked.length > 1 ? `Send ${picked.length} emails` : mode === "all" || stmt ? "Send statement" : "Send the invoice"}${fromMe ? " from my email" : ""} · ${money(total)}`}</button>
           </div>
           )}
         </div>
