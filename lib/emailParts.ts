@@ -9,7 +9,7 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<":
  * - EMAIL_DOC_PIC: the little document picture for a quote or invoice (a real image, public/email/quote-doc.png).
  */
 export function emailButton(url: string, label: string, color = "#0E9BD8") {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr><td bgcolor="${color}" style="background:${color};border-radius:6px;mso-padding-alt:12px 26px"><a href="${url}" style="display:inline-block;padding:12px 26px;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;line-height:1.2;border-radius:6px;background:${color}"><span style="color:#ffffff">${escape(label)}</span></a></td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr><td bgcolor="${color}" style="background:${color};border-radius:6px;mso-padding-alt:12px 26px"><a href="${url}" style="display:inline-block;padding:12px 26px;color:#ffffff !important;text-decoration:none !important;font-weight:700;font-size:15px;line-height:1.2;border-radius:6px;background:${color}"><span style="color:#ffffff !important">${escape(label)}</span></a></td></tr></table>`;
 }
 export function emailThumb(src: string, size = 56, href = "") {
   const img = `<img src="${src}" width="${size}" alt="" style="display:block;width:${size}px;max-width:${size}px;height:auto;max-height:${size}px;margin:0 auto;border:0" />`;

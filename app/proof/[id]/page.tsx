@@ -18,11 +18,11 @@ export const metadata: Metadata = { title: "Your order · FBS Print", robots: { 
  * can see the PDF on the right. And some basic details on the left… change notes and approve it, requires changes").
  * No sign-in: the link is the key. The PDF is the same one the shop downloads.
  */
-export default async function ProofPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; as?: string }> }) {
+export default async function ProofPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; as?: string; pay?: string }> }) {
   const { id } = await params;
   // opened from their portal (app/portal/orders/[id]/approve): a way back to the order; from staff's Preview of the portal
   // (as=…): everything shows, nothing is answered, and it isn't marked as seen by the customer
-  const { from, as } = await searchParams;
+  const { from, as, pay: payNow } = await searchParams;
   const preview = !!as && /^[\w-]{8,64}$/.test(as);
   // only the customer's own openings count as seen (lib/customerView.ts: not the shop, not a mail system's link check)
   const counts = !preview && await customerView();
@@ -50,7 +50,7 @@ export default async function ProofPage({ params, searchParams }: { params: Prom
           <a className="pfl-portal" href={preview ? `/portal?as=${as}` : "/portal"}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>Back to your portal</a>
         </header>
         {preview && <div className="preview-bar">Preview of the customer&apos;s review page. Buttons are turned off.</div>}
-        <OrderSteps id={id} orderId={os.o.id} steps={os.steps} preview={preview} pay={guestPay} />
+        <OrderSteps id={id} orderId={os.o.id} steps={os.steps} preview={preview} pay={guestPay} openPay={payNow === "1"} />
         <FrameFit />
       </div>
     );

@@ -1,7 +1,7 @@
 "use server";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { billInvoices, billPeople, recentBills, sendBill, type BillHow, type BillInvoice } from "@/lib/bills";
+import { billInvoices, billPeople, previewBill, recentBills, sendBill, type BillHow, type BillInvoice, type BillKind } from "@/lib/bills";
 import { PAY_TERMS, type PayTerms } from "@/lib/pricing";
 
 /** Send a bill (lib/bills.ts): what the tool needs to open, and the send. Staff only. */
@@ -49,12 +49,30 @@ export async function billReplies(customerId: string, orderIds: string[], emails
     const first = orderIds.find((id) => !id.startsWith("pv:"));
     const { data: o } = first ? await st.admin.from("orders").select("id, number, nickname").eq("id", first).maybeSingle() : { data: null };
     const { replyChoices } = await import("@/lib/customerSend");
-    const choices = await replyChoices(st.admin, box, emails, o ? { name: o.nickname || "", number: o.number, orderId: orderIds.length === 1 ? o.id : undefined } : undefined, to);
+    const choices: { messageId: string; subject: string; from: string; fromEmail: string; at: string; likely?: boolean; thread?: boolean; bill?: boolean }[] = await replyChoices(st.admin, box, emails, o ? { name: o.nickname || "", number: o.number, orderId: orderIds.length === 1 ? o.id : undefined } : undefined, to);
+    // the bills sent from my email for these invoices: a follow-up goes on that thread (Nick, Dec 16 2026)
+    const news = orderIds.filter((id) => !id.startsWith("pv:"));
+    if (news.length) {
+      const { data: bl } = await st.admin.from("bills").select("id, sent_at, sent_to, total, mail_subject").eq("customer_id", customerId).eq("from_account", box.id).overlaps("order_ids", news).order("sent_at", { ascending: false }).limit(3);
+      for (const b of (bl || []) as { id: string; sent_at: string; sent_to: string[]; total: number; mail_subject: string }[]) {
+        choices.unshift({ messageId: `bill:${b.id}`, subject: `Your bill email: ${b.mail_subject || "bill"}`, from: "You", fromEmail: b.sent_to[0] || "", at: b.sent_at, bill: true });
+      }
+    }
     return { ok: true as const, choices };
   } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : String(e), choices: [] }; }
 }
 
-export async function sendBillNow(customerId: string, b: { orderIds: string[]; to: string[]; note: string; remind: boolean; /** from my own email */ fromMe?: boolean; reply?: string | null; after?: string } & BillHow) {
+type BillIn = { orderIds: string[]; to: string[]; note: string; remind: boolean; /** from my own email */ fromMe?: boolean; reply?: string | null; after?: string; kind?: BillKind } & BillHow;
+/** the email as it'll go (the first one, when each invoice goes on its own), for the tool's preview */
+export async function previewBillNow(customerId: string, b: BillIn) {
+  try {
+    const st = await staff();
+    const box = b.fromMe ? await myBox(st) : null;
+    return await previewBill(st.admin, { customerId, ...b, by: st.by, box });
+  } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : String(e) }; }
+}
+
+export async function sendBillNow(customerId: string, b: BillIn) {
   try {
     const st = await staff();
     const box = b.fromMe ? await myBox(st) : null;

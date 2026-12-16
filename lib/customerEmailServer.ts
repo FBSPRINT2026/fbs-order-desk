@@ -86,7 +86,8 @@ export function customerEmailHtml(e: {
   chip: { text: string; tone: Chip }; head: string; big?: string; hi?: string; lines?: string[];
   job?: { title: string; sub: string; pic?: string };
   rows?: [string, string][]; button?: { label: string; url: string }; /** a quieter second choice under the button
-   *  (Nick, Dec 16 2026: "open in portal or just pay") */ alt?: { label: string; url: string }; after?: string; foot?: string;
+   *  (Nick, Dec 16 2026: "open in portal or just pay") */ alt?: { label: string; url: string };
+  /** quieter buttons side by side above the main one (the bill's View Bill · Open Portal; Nick, Dec 16 2026) */ actions?: { label: string; url: string }[]; after?: string; foot?: string;
 }) {
   const sh = e.shop, site = siteUrl();
   const logo = sh.logoUrl ? (/^https?:/.test(sh.logoUrl) ? sh.logoUrl : `${site}${sh.logoUrl.startsWith("/") ? "" : "/"}${sh.logoUrl}`) : "";
@@ -105,6 +106,7 @@ ${e.hi ? `<div style="font-size:15px;line-height:1.5;color:#3C475A;margin-bottom
 ${(e.lines || []).map((l) => `<div style="font-size:15px;line-height:1.5;color:#3C475A;margin-bottom:8px">${esc(l)}</div>`).join("")}
 ${job}${rows}
 </td></tr>
+${(e.actions || []).length ? `<tr><td style="padding:6px 24px 4px"><table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate"><tr>${(e.actions || []).map((a, i) => `<td style="width:${Math.floor(100 / (e.actions || []).length)}%;padding:0 ${i < (e.actions || []).length - 1 ? 5 : 0}px 0 ${i ? 5 : 0}px"><a href="${esc(a.url)}" style="display:block;border:1px solid #0E9BD8;border-radius:6px;padding:11px 8px;text-align:center;color:#0E9BD8 !important;text-decoration:none !important;font-weight:700;font-size:14px;line-height:1.2"><span style="color:#0E9BD8 !important">${esc(a.label)}</span></a></td>`).join("")}</tr></table></td></tr>` : ""}
 ${e.button ? `<tr><td style="padding:6px 24px 8px;text-align:center">${emailButton(e.button.url, e.button.label)}</td></tr>` : ""}
 ${e.alt ? `<tr><td style="padding:0 24px 8px;text-align:center;font-size:13px"><a href="${esc(e.alt.url)}" style="color:#1479C4;font-weight:700;text-decoration:underline">${esc(e.alt.label)}</a></td></tr>` : ""}
 ${e.after ? `<tr><td style="padding:4px 24px 16px;text-align:center;font-size:12px;color:#6B7686">${esc(e.after)}</td></tr>` : `<tr><td style="padding:0 0 10px"></td></tr>`}

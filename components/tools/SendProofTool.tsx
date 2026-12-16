@@ -83,7 +83,7 @@ export default function SendProofTool({ target, label = "Send to customer", mode
     // from their own mailbox, as a reply to the email this send most likely answers, to whoever wrote it (Nov 3, Nick:
     // "Fossil hasn't emailed me in like 4 weeks… can't you just read and go like, hey, we think you're responding to
     // Michael here"): read from everyone at the account and its company domain, not just who's ticked
-    const c = await sendFromChoices(target.orderId, (r.people || []).map((x) => x.email));
+    const c = await sendFromChoices(target.orderId, (r.people || []).map((x) => x.email), (r.people || []).filter((x) => x.on).map((x) => x.email));
     if (c.ok && c.box) {
       setBox(c.box); setChoices(c.choices);
       // a new email by default, never a reply picked for them (Nick, Nov 13: Amanda's quote to Peter went out on the last

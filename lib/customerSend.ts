@@ -259,7 +259,7 @@ export async function mineEmail(admin: SupabaseClient, box: Box, card: { subject
   const signature = box.signature_on !== false ? box.signature_html || "" : "";
   const page = replyHtml({ body: typed, signature, css: signature ? box.signature_css : "", quote, card: card.html, after });
   const { html, attachments } = inlineImages(page);
-  return { subject, html, attachments, text: replyText({ body: typed, after, signature, quote }), inReplyTo, refs };
+  return { subject, html, attachments, text: replyText({ body: typed, after, signature, quote }), inReplyTo, refs, /** before its pictures were made attachments: for a preview */ page };
 }
 
 /** what could go to the customer now, and what's ticked to start with (what's ready) */

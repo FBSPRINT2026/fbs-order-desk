@@ -26,6 +26,14 @@ const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e
  */
 async function guestOrder(proofId: string /* the review link's id */): Promise<{ orderId: string; customerId: string | null }> {
   const admin = createAdminClient();
+  // an old (Printavo) invoice's own link (lib/oldBillLink.ts, /b/<token>): that one old invoice
+  if (proofId.startsWith("old:")) {
+    const { oldBillOpen } = await import("@/lib/oldBillLink");
+    const id = oldBillOpen(proofId.slice(4));
+    const { data: a } = id ? await admin.from("archived_orders").select("customer_id").eq("id", id).is("removed_at", null).maybeSingle() : { data: null };
+    if (!a) throw new Error("This payment link isn't valid. Open your portal to pay, or call us.");
+    return { orderId: `pv:${id}`, customerId: (a as { customer_id?: string }).customer_id || null };
+  }
   // the emailed review link (proof_links: the order's page), the key the customer was sent
   const { openLink } = await import("@/lib/proofLinks");
   const oid = (await openLink(admin, proofId))?.order_id;
@@ -36,9 +44,11 @@ async function guestOrder(proofId: string /* the review link's id */): Promise<{
 
 async function owed(items: { orderId: string; kind: "deposit" | "balance" }[], applyAmount?: number, guestProof?: string) {
   let { supabase, user, email, isStaff } = await getViewer();
+  let guestCustomer = "";
   if (guestProof) {
     // the emailed link: its one order, read as the shop (the link is the customer's key to it)
     const g = await guestOrder(guestProof);
+    guestCustomer = g.customerId || "";
     if (items.length !== 1 || items[0].orderId !== g.orderId) throw new Error("This link pays its own order only.");
     supabase = createAdminClient() as unknown as typeof supabase;
     const { data: gc } = g.customerId ? await supabase.from("customers").select("email").eq("id", g.customerId).maybeSingle() : { data: null };
@@ -58,7 +68,7 @@ async function owed(items: { orderId: string; kind: "deposit" | "balance" }[], a
   const [{ data: pays }, { data: s }, { data: cs }] = await Promise.all([
     ids.length ? admin.from("payments").select("*").in("order_id", ids) : Promise.resolve({ data: [] }),
     admin.from("settings").select("data").eq("id", 1).maybeSingle(),
-    guestProof ? supabase.from("customers").select("*").eq("id", orders[0]?.customer_id || "").then((x) => ({ data: x.data })) : allRows((ra, rb) => supabase.from("customers").select("*").order("id").range(ra, rb)),
+    guestProof ? supabase.from("customers").select("*").eq("id", orders[0]?.customer_id || guestCustomer || "").then((x) => ({ data: x.data })) : allRows((ra, rb) => supabase.from("customers").select("*").order("id").range(ra, rb)),
   ]);
   const settings = mergeSettings(s?.data);
   // old invoices: only their own (row security above lists only their customers), only once the account has moved

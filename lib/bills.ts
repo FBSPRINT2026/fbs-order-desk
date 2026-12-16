@@ -49,14 +49,16 @@ export async function billPeople(admin: SupabaseClient, customerId: string) {
 
 /** each new invoice's own page and printable copy, opened with no sign-in (Nick, Dec 16 2026: "I'm not sure whether Dawn has
  *  portal access… will it allow her to pay… also need download options"): the order's link (lib/customerSend.ts), paid
- *  right there by card or bank, and /print/<id>?link= to view, save or print the invoice. Old (Printavo) invoices only
- *  have the portal. */
+ *  right there by card or bank, and /print/<id>?link= to view, save or print the invoice; an old (Printavo) invoice opens
+ *  its own page, /b/<signed id> (lib/oldBillLink.ts). Pay opens the card form straight away (?pay=1). */
 export type BillLinks = Record<string, { pay: string; pdf: string }>;
 export async function billLinks(admin: SupabaseClient, inv: BillInvoice[], to: string[], by: string): Promise<BillLinks> {
   const { proofLinkFor, proofUrl } = await import("@/lib/proofLinks");
   const out: BillLinks = {};
-  for (const o of inv.filter((x) => isNew(x.id))) {
-    try { const id = await proofLinkFor(admin, { kind: "order", orderId: o.id, to: to.join(", "), by }); out[o.id] = { pay: proofUrl(id), pdf: `${siteUrl()}/print/${o.id}?link=${id}` }; } catch { /* that one pays in the portal */ }
+  const { oldBillToken } = await import("@/lib/oldBillLink");
+  for (const o of inv) {
+    if (!isNew(o.id)) { const t = oldBillToken(o.id.slice(3)); out[o.id] = { pay: `${siteUrl()}/b/${t}?pay=1`, pdf: `${siteUrl()}/b/${t}` }; continue; }
+    try { const id = await proofLinkFor(admin, { kind: "order", orderId: o.id, to: to.join(", "), by }); out[o.id] = { pay: `${proofUrl(id)}?pay=1`, pdf: `${siteUrl()}/print/${o.id}?link=${id}` }; } catch { /* that one pays in the portal */ }
   }
   return out;
 }
@@ -72,10 +74,10 @@ export function billHtml(shop: ReturnType<typeof mergeSettings>["shop"], who: { 
   // button pays them all together in their portal
   const one = inv.length === 1 ? links[inv[0].id] : undefined;
   const a = (url: string, label: string) => `<a href="${escA(url)}" style="color:#1479C4;font-weight:700;text-decoration:underline">${label}</a>`;
-  const right = (o: BillInvoice) => { const l = links[o.id]; return `${money(o.balance)}${l ? `<div style="font-size:12px;font-weight:400;margin-top:2px">${inv.length > 1 ? `${a(l.pay, "Pay")} · ` : ""}${a(l.pdf, "Invoice PDF")}</div>` : ""}`; };
+  const right = (o: BillInvoice) => { const l = links[o.id]; return `${money(o.balance)}${l && inv.length > 1 ? `<div style="font-size:12px;font-weight:400;margin-top:2px">${a(l.pdf, "View")} · ${a(l.pay, "Pay")}</div>` : ""}`; };
   return customerEmailHtml({
-    shop, chip: { text: reminder ? "Reminder" : st ? "Statement" : "Ready to pay", tone: reminder ? "amber" : "blue" },
-    head: reminder ? "A reminder: your bill" : st ? "Your statement" : "Your bill", big: money(total),
+    shop, chip: { text: reminder ? "Still open" : st ? "Statement" : "Ready to pay", tone: reminder ? "amber" : "blue" },
+    head: reminder ? "Your bill" : st ? "Your statement" : "Your bill", big: money(total),
     hi: first ? `Hi ${first}${who.company && who.company.toLowerCase() !== first.toLowerCase() ? ` with ${who.company}` : ""},` : undefined,
     lines: [
       ...(note.trim() ? [note.trim()] : []),
@@ -84,23 +86,37 @@ export function billHtml(shop: ReturnType<typeof mergeSettings>["shop"], who: { 
         : `Here ${inv.length === 1 ? "is your invoice" : `are ${inv.length} invoices`}, ready to pay.${inv.length > 1 ? " You can pay them all at once, or one at a time." : ""}`,
     ],
     rows: inv.map((o): [string, string] => [`#${o.number}${o.nickname ? ` ${o.nickname}` : ""}${o.po_number ? ` · PO ${o.po_number}` : ""}${st || reminder ? lateWords(o) : ""}`, right(o)]),
-    button: one ? { label: `Pay ${money(total)}`, url: one.pay } : { label: `Pay ${money(total)} in your portal`, url: portal },
-    alt: one ? { label: "Or open it in your portal", url: portal } : undefined,
-    after: one ? `${terms ? `Terms: ${terms}. ` : ""}Pay by card or bank, no sign-in needed.` : `${terms ? `Terms: ${terms}. ` : ""}Pay one at a time from its own link, no sign-in needed, or all at once in your portal.`,
+    // View Bill · Open Portal, then Pay Bill (Nick, Dec 16 2026: "Open Portal should take them to the payments page in
+    // their portal… Pay Bill should just be a credit card payment link")
+    actions: one ? [{ label: "View Bill", url: one.pdf }, { label: "Open Portal", url: portal }] : [{ label: "Open Portal", url: portal }],
+    button: one ? { label: `Pay Bill · ${money(total)}`, url: one.pay } : { label: `Pay All · ${money(total)}`, url: portal },
+    after: one ? `${terms ? `Terms: ${terms}. ` : ""}Pay Bill opens a card payment, no sign-in needed.` : `${terms ? `Terms: ${terms}. ` : ""}Pay one at a time from its own link, no sign-in needed, or all together in your portal.`,
   });
 }
 
 /** a staff member's own mailbox to send from (lib/mail/config.ts) */
 export type BillBox = import("@/lib/mail/config").MailAccount & { signature_html?: string | null; signature_css?: string | null; signature_on?: boolean | null };
 
-/**
- * send it: the invoices still open of those picked; kept and logged. From the shop's address (one email to each person),
- * or from the sender's own mailbox (Nick, Dec 16 2026: "they should come from my email because they're my clients… I
- * like the replies… reply to the last email… similar to how the proof email works"): one email to everyone picked, their
- * words around the bill's card, their signature, as a reply on the thread they picked, kept in their Sent items.
- */
-export async function sendBill(admin: SupabaseClient, b: { customerId: string; orderIds: string[]; to: string[]; note: string; remind: boolean; by: string;
-  box?: BillBox | null; /** the email (or "msg:<id>" order message) it answers */ reply?: string | null; /** their words under the card */ after?: string } & BillHow) {
+/** the first email, or a follow-up on one that's still open (Nick, Dec 16 2026: "one is… here's the invoice, please pay
+ *  when you get a chance… two would be a follow-up… just checking in on this invoice… let me know if you have an update
+ *  on payment") */
+export type BillKind = "invoice" | "followup";
+export type BillSend = { customerId: string; orderIds: string[]; to: string[]; note: string; remind: boolean; by: string; kind?: BillKind;
+  box?: BillBox | null; /** the email it answers: an email's id, "msg:<id>" (an order message) or "bill:<id>" (a bill we sent) */ reply?: string | null;
+  /** their words under the card */ after?: string } & BillHow;
+type Composed = { set: BillInvoice[]; sum: number; to: string[]; subject: string; html: string; preview: string; text?: string;
+  attachments?: { filename: string; content: Buffer; contentType: string; cid?: string; contentDisposition?: "inline" | "attachment" }[]; inReplyTo?: string; refs?: string[] };
+
+const firstOfName = (n: string) => n.trim().split(/\s+/)[0] || "";
+/** what we write for them until they change it: the bill, or the follow-up */
+export function billWords(kind: BillKind, hi: string, inv: { nickname: string | null; number: number }[], statement: boolean) {
+  const what = inv.length === 1 ? (inv[0].nickname || `#${inv[0].number}`) : "";
+  if (kind === "followup") return { note: `Hi ${hi},\n\nJust checking in on ${inv.length === 1 ? `this invoice for ${what}` : `these ${inv.length} invoices`}. Please let me know if you have an update on payment, or if you need anything from us.`, after: "Thank you!" };
+  return { note: `Hi ${hi},\n\nThanks for the order! ${inv.length === 1 ? `${what} is all wrapped up, and here's the invoice` : statement ? "Here's your statement" : `Here are the ${inv.length} invoices`}. Please pay ${inv.length === 1 ? "it" : "them"} when you get a chance.`, after: "Thank you!" };
+}
+
+/** everything an email of this bill is, without sending it: for the preview and for the send */
+async function composeBill(admin: SupabaseClient, b: BillSend) {
   const [all, { data: s }, { data: c }, who] = await Promise.all([
     billInvoices(admin, b.customerId),
     admin.from("settings").select("data").eq("id", 1).maybeSingle(),
@@ -111,54 +127,95 @@ export async function sendBill(admin: SupabaseClient, b: { customerId: string; o
   const inv = all.filter((o) => want.has(o.id));
   if (!inv.length) return { ok: false as const, error: "Nothing picked is still owed." };
   const to = [...new Set(b.to.map((x) => x.trim().toLowerCase()).filter((x) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x)))];
-  if (!to.length) return { ok: false as const, error: "Add who it goes to." };
   const shop = mergeSettings(s?.data).shop;
   const terms = PAY_TERMS[((c as { payment_terms?: string } | null)?.payment_terms || "receipt") as PayTerms] || "";
-  const total = Math.round(inv.reduce((a, o) => a + o.balance, 0) * 100) / 100;
+  const kind: BillKind = b.kind === "followup" ? "followup" : "invoice", follow = kind === "followup";
   const links = await billLinks(admin, inv, to, b.by);
-  // each invoice on its own (one email each), or all of them on one bill or statement
   const sets = b.each ? inv.map((o) => [o]) : [inv];
-  const sent = new Set<string>();
-  // who it's to, by first name, for "Hi Dawn," (the people we know, else the customer's name)
-  const named = to.map((t) => who.people.find((p) => p.email.toLowerCase() === t)?.name || "").map((n) => n.trim().split(/\s+/)[0]).filter(Boolean);
-  const hi = named.length ? named.join(" and ") : (who.name || "").trim().split(/\s+/)[0] || "there";
+  const named = to.map((t) => who.people.find((p) => p.email.toLowerCase() === t)?.name || "").map(firstOfName).filter(Boolean);
+  const hi = named.length ? named.join(" and ") : firstOfName(who.name || "") || "there";
+  const out: Composed[] = [];
   for (const [i, set] of sets.entries()) {
     const sum = Math.round(set.reduce((a, o) => a + o.balance, 0) * 100) / 100;
-    const statement = !!b.statement && !b.each;
-    const subject = statement ? `Your statement from ${shop.name}: ${money(sum)} open` : `Your bill from ${shop.name}: ${money(sum)}${set.length > 1 ? ` for ${set.length} invoices` : ` · #${set[0].number}`}`;
+    const statement = !!b.statement && !b.each && !follow;
+    const subject = follow ? `Checking in: ${money(sum)} open with ${shop.name}` : statement ? `Your statement from ${shop.name}: ${money(sum)} open` : `Your bill from ${shop.name}: ${money(sum)}${set.length > 1 ? ` for ${set.length} invoices` : ` · #${set[0].number}`}`;
+    if (!b.box) {
+      const html = billHtml(shop, who, set, b.note, follow, terms, { statement }, links);
+      out.push({ set, sum, to, subject, html, preview: html });
+      continue;
+    }
+    const card = billHtml(shop, { name: "", company: "" }, set, "", follow, terms, { statement }, links);
+    const words = billWords(kind, hi, set, statement);
+    const typed = b.note.trim() || words.note, after = b.after ?? words.after;
+    const reply = i === 0 ? b.reply || null : null;
+    if (reply?.startsWith("bill:")) {
+      // following up on a bill we sent from this mailbox: on its thread, with it quoted under
+      const { data: bl } = await admin.from("bills").select("sent_at, sent_to, total, mail_subject, mail_refs, from_account").eq("id", reply.slice(5)).maybeSingle();
+      const x = bl as { sent_at: string; sent_to: string[]; total: number; mail_subject: string | null; mail_refs: string[] | null; from_account: string | null } | null;
+      const { replyHtml, replyText, inlineImages } = await import("@/lib/mail/compose");
+      const signature = b.box.signature_on !== false ? b.box.signature_html || "" : "";
+      const sent = x ? new Date(x.sent_at).toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).replace(" at ", " ") : "";
+      const quote = x ? { from: `${b.box.name || ""} <${b.box.email}>`.trim(), sent, to: x.sent_to.join("; "), subject: x.mail_subject || subject, text: `Your bill: ${money(+x.total)}. Pay from the link in this email.` } : undefined;
+      const page = replyHtml({ body: typed, signature, css: signature ? b.box.signature_css : "", card, after, quote });
+      const { html, attachments } = inlineImages(page);
+      const refs = (x?.from_account === b.box.id ? x?.mail_refs || [] : []).slice(-20);
+      const subj = x?.mail_subject ? (/^re:/i.test(x.mail_subject) ? x.mail_subject : `RE: ${x.mail_subject}`) : subject;
+      out.push({ set, sum, to, subject: subj, html, preview: page, text: replyText({ body: typed, after, signature, quote }), attachments, inReplyTo: refs[refs.length - 1], refs });
+      continue;
+    }
+    const { mineEmail } = await import("@/lib/customerSend");
+    const m = await mineEmail(admin, b.box, { subject, html: card }, { note: typed, after, reply: reply ? { messageId: reply } : null }, hi);
+    out.push({ set, sum, to, subject: m.subject, html: m.html, preview: m.page, text: m.text, attachments: m.attachments, inReplyTo: m.inReplyTo || undefined, refs: m.refs });
+  }
+  return { ok: true as const, emails: out, inv, to, who, total: Math.round(inv.reduce((a, o) => a + o.balance, 0) * 100) / 100, hi };
+}
+
+/** the first email as it'll go, for the tool's preview */
+export async function previewBill(admin: SupabaseClient, b: BillSend) {
+  const c = await composeBill(admin, b);
+  if (!c.ok) return c;
+  const e = c.emails[0];
+  return { ok: true as const, from: b.box ? `${b.box.name || ""} <${b.box.email}>`.trim() : "FBS Print (portal@)", to: e.to.join(", "), subject: e.subject, html: e.preview, count: c.emails.length };
+}
+
+/**
+ * send it: the invoices still open of those picked; kept and logged. From the shop's address (one email to each person),
+ * or from the sender's own mailbox (Nick, Dec 16 2026: "they should come from my email because they're my clients… I
+ * like the replies… reply to the last email… similar to how the proof email works"): one email to everyone picked, their
+ * words around the bill's card, their signature, as a reply on the thread they picked, kept in their Sent items.
+ */
+export async function sendBill(admin: SupabaseClient, b: BillSend) {
+  const c = await composeBill(admin, b);
+  if (!c.ok) return c;
+  if (!c.to.length) return { ok: false as const, error: "Add who it goes to." };
+  const sent = new Set<string>();
+  for (const e of c.emails) {
     const went: string[] = [];
     let mail: { subject: string; refs: string[] } | null = null;
     if (b.box) {
-      // the card is the bill itself, without a greeting (theirs is above it)
-      const card = billHtml(shop, { name: "", company: "" }, set, "", false, terms, { statement }, links);
-      const { mineEmail } = await import("@/lib/customerSend");
-      const typed = b.note.trim() || `Hi ${hi},\n\nHere's ${set.length === 1 ? `the invoice for ${set[0].nickname || `#${set[0].number}`}` : statement ? "your statement" : `${set.length} invoices`}. You can pay from the link below.`;
-      // only the first email answers the thread; with each invoice on its own the rest go as new emails
-      const m = await mineEmail(admin, b.box, { subject, html: card }, { note: typed, after: b.after ?? "Thank you for your order!", reply: i === 0 && b.reply ? { messageId: b.reply } : null }, hi);
       const { cfgOf } = await import("@/lib/mail/config"); const { sendFromMailbox } = await import("@/lib/mail/send");
       const { ewsReady, ewsSaveSent } = await import("@/lib/mail/ewsBox");
       const ews = await ewsReady(admin, b.box).catch(() => false);
-      const r = await sendFromMailbox(cfgOf(b.box), { to: to.join(", "), subject: m.subject, text: m.text, html: m.html, attachments: m.attachments, inReplyTo: m.inReplyTo || undefined, references: m.refs }, ews ? (raw) => ewsSaveSent(b.box!, raw) : undefined);
-      went.push(...to);
-      mail = { subject: m.subject, refs: [...m.refs, r.messageId].filter(Boolean).slice(-20) };
+      const r = await sendFromMailbox(cfgOf(b.box), { to: e.to.join(", "), subject: e.subject, text: e.text || "", html: e.html, attachments: e.attachments, inReplyTo: e.inReplyTo, references: e.refs }, ews ? (raw) => ewsSaveSent(b.box!, raw) : undefined);
+      went.push(...e.to);
+      mail = { subject: e.subject, refs: [...(e.refs || []), r.messageId].filter(Boolean).slice(-20) };
     } else {
-      const html = billHtml(shop, who, set, b.note, false, terms, { statement }, links);
-      for (const t of to) if (await sendEmail({ to: t, subject, html, replyTo: SHOP_NOTIFY_EMAIL || undefined })) went.push(t);
+      for (const t of e.to) if (await sendEmail({ to: t, subject: e.subject, html: e.html, replyTo: SHOP_NOTIFY_EMAIL || undefined })) went.push(t);
     }
     if (!went.length) continue;
     went.forEach((t) => sent.add(t));
-    await recordBill(admin, { customerId: b.customerId, inv: set, total: sum, sent: went, note: b.note, by: b.by, remind: b.remind, fromAccount: b.box?.id || null, mail });
+    await recordBill(admin, { customerId: b.customerId, inv: e.set, total: e.sum, sent: went, note: b.note, by: b.by, remind: b.remind, fromAccount: b.box?.id || null, mail, followup: b.kind === "followup" });
   }
   if (!sent.size) return { ok: false as const, error: "The email didn't go out. Check Settings → Site email." };
   // how they like to be billed is remembered for next time (Receivables' Send as)
-  await admin.from("customers").update({ bill_as: b.each ? "each" : b.statement ? "statement" : "" }).eq("id", b.customerId);
-  return { ok: true as const, sent: [...sent], total, count: inv.length, emails: sets.length, from: b.box?.email || "" };
+  if (b.kind !== "followup") await admin.from("customers").update({ bill_as: b.each ? "each" : b.statement ? "statement" : "" }).eq("id", b.customerId);
+  return { ok: true as const, sent: [...sent], total: c.total, count: c.inv.length, emails: c.emails.length, from: b.box?.email || "" };
 }
 
 /** a bill that went out (from the shop, or from someone's own mailbox: CustomerMessageTool): kept for its reminder, each
  *  order opened to pay online now, and logged on each order */
 export async function recordBill(admin: SupabaseClient, x: { customerId: string; inv: BillInvoice[]; total: number; sent: string[]; note: string; by: string; remind: boolean;
-  /** sent from someone's own mailbox: which one, and its thread (the reminder goes the same way) */ fromAccount?: string | null; mail?: { subject: string; refs: string[] } | null }) {
+  /** sent from someone's own mailbox: which one, and its thread (the reminder goes the same way) */ fromAccount?: string | null; mail?: { subject: string; refs: string[] } | null; /** a follow-up on one already sent */ followup?: boolean }) {
   const b = { customerId: x.customerId, note: x.note, by: x.by, remind: x.remind }, inv = x.inv, total = x.total, sent = x.sent;
   const newIds = inv.map((o) => o.id).filter(isNew), oldIds = inv.map((o) => o.id).filter((id) => !isNew(id)).map((id) => id.slice(3));
   await admin.from("bills").insert({ customer_id: b.customerId, order_ids: newIds, old_ids: oldIds, total, sent_to: sent, note: b.note.trim(), sent_by: b.by, remind_at: b.remind ? new Date(Date.now() + REMIND_DAYS * 86400000).toISOString() : null,
@@ -167,7 +224,7 @@ export async function recordBill(admin: SupabaseClient, x: { customerId: string;
   // 2026, #50135: Fossil's bill went out while it was in production on due-on-receipt terms, and the link wouldn't take her
   // payment). Send a bill asks first when any isn't done yet (SendBillTool); this is the order page's Online payment → Ready.
   if (newIds.length) await admin.from("orders").update({ pay_mode: "ready" }).in("id", newIds).or("pay_mode.is.null,pay_mode.neq.ready");
-  if (newIds.length) await admin.from("order_events").insert(inv.filter((o) => isNew(o.id)).map((o) => ({ order_id: o.id, kind: "customer_email", detail: `bill · Bill sent${x.fromAccount ? " from my email" : ""} to ${sent.join(", ")}${inv.length > 1 ? ` (with ${inv.length - 1} other invoice${inv.length > 2 ? "s" : ""}, ${money(total)} in all)` : ""}`, actor: b.by })));
+  if (newIds.length) await admin.from("order_events").insert(inv.filter((o) => isNew(o.id)).map((o) => ({ order_id: o.id, kind: "customer_email", detail: `bill · ${x.followup ? "Follow-up on the bill" : "Bill"} sent${x.fromAccount ? " from my email" : ""} to ${sent.join(", ")}${inv.length > 1 ? ` (with ${inv.length - 1} other invoice${inv.length > 2 ? "s" : ""}, ${money(total)} in all)` : ""}`, actor: b.by })));
 }
 
 /** the daily reminders: a bill sent 7 days ago with anything still unpaid gets one reminder for what's left, then stops */
@@ -193,7 +250,7 @@ export async function billReminders(admin: SupabaseClient) {
         const { replyHtml, replyText, inlineImages } = await import("@/lib/mail/compose");
         const card = billHtml(shop, { name: "", company: "" }, left, "", true, terms, {}, links);
         const first = b.sent_to.map((t) => who.people.find((p) => p.email.toLowerCase() === t.toLowerCase())?.name || "").map((x) => x.trim().split(/\s+/)[0]).filter(Boolean);
-        const body = `Hi ${first.length ? first.join(" and ") : "there"},\n\nJust a friendly reminder that ${left.length === 1 ? "this invoice is" : "these invoices are"} still open. You can pay from the link below.`;
+        const body = billWords("followup", first.length ? first.join(" and ") : "there", left, false).note;
         const signature = box.signature_on !== false ? box.signature_html || "" : "";
         const page = replyHtml({ body, signature, css: signature ? box.signature_css : "", card, after: "Thank you!" });
         const { html, attachments } = inlineImages(page);

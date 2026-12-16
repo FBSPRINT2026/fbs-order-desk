@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useSticky } from "@/lib/useSticky";
 import { money } from "@/lib/format";
 import { arCheck, arList, arOk, type ArList } from "@/app/shop/receivables-actions";
@@ -57,6 +57,12 @@ export default function Receivables() {
   ];
   const label = v === "mine" ? "my" : v === "all" ? "all" : v === "none" ? "the no-owner" : `${first(v.replace(/^owner:/, ""))}'s`;
   const oneRow = d?.rows.find((r) => r.id === one) || null;
+  // sending to one: that customer goes to the top of the list and Send a bill opens right under it (Nick, Dec 16 2026:
+  // "if you select from the list Aubrey, it pulls that to the top of the list and drops that screen underneath it")
+  const sendingId = queue[0]?.id || "";
+  const shown = useMemo(() => { if (!sendingId) return rows; const top = (d?.rows || []).find((r) => r.id === sendingId); return top ? [top, ...rows.filter((r) => r.id !== sendingId)] : rows; }, [rows, sendingId, d]);
+  useEffect(() => { if (sendingId) window.scrollTo({ top: 0, behavior: "smooth" }); }, [sendingId]);
+  const nextBill = () => setQueue((x) => { const rest = x.slice(1); if (!rest.length) load(); return rest; });
 
   const pickOwner = async (r: ArRow, owner: string) => {
     patch(r.id, { owner, ownerFrom: owner ? "set" : "" });
@@ -89,8 +95,8 @@ export default function Receivables() {
         <div className="tbl-wrap">
           <table className="tbl arx-tbl">
             <thead><tr><th>Customer</th><th>Owner</th>{BK.map((b, i) => <th key={i} className="r">{i ? b.replace(" late", "") : "Not due"}</th>)}<th className="r">Total</th><th>Last check</th><th aria-label="Actions" /></tr></thead>
-            <tbody>{rows.map((r) => (
-              <tr key={r.id} onClick={() => setOne(r.id)}>
+            <tbody>{shown.map((r) => (<Fragment key={r.id}>
+              <tr className={r.id === sendingId ? "arx-sending" : undefined} onClick={() => setOne(r.id)}>
                 <td><Link href={`/shop/customers/${r.id}`} onClick={(e) => e.stopPropagation()} data-notranslate><b>{r.name}</b></Link>
                   <div className="sub">{r.terms}{r.count > 1 ? ` · ${r.count} invoices` : ""} · {r.billSet ? <>bills to <span data-notranslate>{r.billTo.join(", ")}</span></> : <span className="arx-warn">no billing contact yet</span>}</div></td>
                 <td onClick={(e) => e.stopPropagation()}>
@@ -103,7 +109,12 @@ export default function Receivables() {
                 <td className="nowrap">{r.check ? <span className={"arx-dot " + VERDICT[r.check.verdict][1]}>{verdictText(r.check)}<small className="faint"> · {dayOf(r.check.at)}</small></span> : <span className="faint">Not checked</span>}</td>
                 <td className="r" onClick={(e) => e.stopPropagation()}><button type="button" className="btn sm" onClick={() => setOne(r.id)}>Check &amp; send</button></td>
               </tr>
-            ))}</tbody>
+              {r.id === sendingId && <tr className="arx-tool"><td colSpan={BK.length + 5} data-nofit>
+                <SendBillTool inline key={queue[0].id + queue.length} customerId={queue[0].id} start={queue[0].how === "some" ? undefined : "ready"} how={queue[0].how === "each" ? "each" : queue[0].how === "statement" ? "statement" : undefined}
+                  onClose={nextBill} />
+                {queue.length > 1 && <p className="faint">Then {queue.length - 1} more to send.</p>}
+              </td></tr>}
+            </Fragment>))}</tbody>
             <tfoot><tr><td><b>{v === "all" ? "Everyone" : `${label[0].toUpperCase()}${label.slice(1)} accounts`}</b> <span className="faint">({base.length})</span></td><td />{sums.map((s, i) => <td key={i} className="r nowrap"><b>{money(s)}</b></td>)}<td className="r nowrap"><b>{money(total)}</b></td><td /><td /></tr></tfoot>
           </table>
         </div>
@@ -114,8 +125,6 @@ export default function Receivables() {
       {many && d && !queue.length && <CheckMany rows={rows} label={label} onClose={() => setMany(false)} onChecked={(m) => setD((x) => (x ? { ...x, rows: x.rows.map((r) => (m[r.id] ? { ...r, check: m[r.id] } : r)) } : x))}
         onFix={(id) => { setMany(false); setOne(id); }} onSend={(list) => { setMany(false); setQueue(list); }} />}
       {zero && d && !queue.length && <ZeroPanel rows={rows} label={label} onClose={() => setZero(false)} onChecked={(m) => setD((x) => (x ? { ...x, rows: x.rows.map((r) => (m[r.id] ? { ...r, check: m[r.id] } : r)) } : x))} />}
-      {queue.length > 0 && <SendBillTool key={queue[0].id + queue.length} customerId={queue[0].id} start={queue[0].how === "some" ? undefined : "ready"} how={queue[0].how === "each" ? "each" : queue[0].how === "statement" ? "statement" : undefined}
-        onClose={() => setQueue((x) => { const rest = x.slice(1); if (!rest.length) load(); return rest; })} />}
     </>
   );
 }

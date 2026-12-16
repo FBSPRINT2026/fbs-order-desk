@@ -27,8 +27,9 @@ const m = (n: number) => n.toLocaleString("en-US", { style: "currency", currency
 const whoWhen = (s: StepView) => [s.who, s.when ? new Date(s.when).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""].filter(Boolean).join(" · ");
 const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] || "");
 
-export default function OrderSteps({ id, orderId = "", steps, preview = false, pay = null }: { id: string; orderId?: string; steps: StepView[]; preview?: boolean; pay?: GuestPay }) {
-  const [open, setOpen] = useState(false);
+export default function OrderSteps({ id, orderId = "", steps, preview = false, pay = null, openPay = false }: { id: string; orderId?: string; steps: StepView[]; preview?: boolean; pay?: GuestPay;
+  /** the bill email's Pay Bill (Nick, Dec 16 2026: "Pay Bill should just be a credit card payment link"): the pay window open to start with */ openPay?: boolean }) {
+  const [open, setOpen] = useState(openPay && !!pay && !preview);
   return <PreviewCtx.Provider value={preview}><PayCtx.Provider value={{ cfg: pay, link: id, open, setOpen }}><Steps id={id} orderId={orderId} steps={steps} /></PayCtx.Provider></PreviewCtx.Provider>;
 }
 

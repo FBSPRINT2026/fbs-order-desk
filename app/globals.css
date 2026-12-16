@@ -25726,3 +25726,22 @@ main.main .stats.emh-dgzs>button{min-width:120px}
 .sbl-reply{display:flex;flex-direction:column;gap:6px;min-width:0}
 .sbl-reply select{height:36px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:14px;color:var(--ink);background:var(--surface);padding:0 8px;max-width:100%}
 .sbl-guess{align-self:flex-start;border:1px dashed color-mix(in srgb,var(--ok) 55%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--surface));color:var(--ink);border-radius:6px;padding:7px 10px;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+/* Send a bill with the email beside it (Nick, Dec 16 2026: "see the email like… in the proofing tool"): the form on the
+   left, the email exactly as it'll go on the right; stacked when there isn't room */
+.dla-bg.dock.sbl-dock{width:min(1180px,100vw)}
+.sbl-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:20px;align-items:start}
+.sbl-form{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sbl-kind{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sbl-kind button b{font-weight:500;font-size:12px}
+.sbl-pv{position:sticky;top:0;display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r);padding:12px}
+.sbl-pvh{display:grid;grid-template-columns:62px minmax(0,1fr);gap:3px 10px;font-size:13px;background:var(--surface);border:1px solid var(--line-2);border-radius:6px;padding:10px 12px}
+.sbl-pvh span{color:var(--ink-3)}
+.sbl-pvh b{overflow-wrap:anywhere}
+.sbl-pv iframe{width:100%;height:min(78vh,860px);border:1px solid var(--line-2);border-radius:6px;background:#fff}
+.sbl-pv iframe.busy{opacity:.6}
+.sbl-pv0{padding:40px 12px;text-align:center}
+/* opened in the page under its customer (Receivables) */
+.sbl-inline{display:block}
+.sbl-inline > .dla.sbl-wide{width:100%;max-height:none;box-shadow:none;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:var(--r);padding:16px 18px}
+tr.arx-sending > td{background:color-mix(in srgb,var(--fbs-blue) 6%,var(--surface))}
+tr.arx-tool > td{padding:10px 8px 18px;background:var(--surface-2)}
