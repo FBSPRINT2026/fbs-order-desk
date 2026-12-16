@@ -33,7 +33,8 @@ export type Verdict = "ready" | "fix" | "call" | "clear";
 export type ArCheck = { at: string; by: string; verdict: Verdict; found: Finding[] };
 export type ArRow = { id: string; name: string; terms: string; owner: string;
   /** where the owner comes from: set on the customer, or the owner of their latest Printavo order (lib/accountOwners.ts' rule) */ ownerFrom: "set" | "printavo" | ""; b: number[]; total: number; late: number; count: number;
-  billTo: string[]; billSet: boolean; billAs: "" | "statement" | "each"; lastBill: string | null; qbo: number | null; check: ArCheck | null };
+  billTo: string[]; billSet: boolean;
+  /** who gets the bills, by name where we know it (a contact with that email, or the customer's own name for their main email) */ billPeople: { name: string; email: string }[]; billAs: "" | "statement" | "each"; lastBill: string | null; qbo: number | null; check: ArCheck | null };
 
 export const todayCT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
 const daysBetween = (a: string, b: string) => Math.floor((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 86400000);
@@ -131,15 +132,21 @@ export async function arRows(admin: SupabaseClient): Promise<{ rows: ArRow[]; as
   const ids = await owingCustomers(admin);
   const [inv, qbo] = await Promise.all([arInvoices(admin, ids, today), qboOwed(admin)]);
   const cust: { id: string; name: string | null; company: string | null; is_test?: boolean; payment_terms: string | null; email: string | null; email_prefs: { invoices?: { on?: boolean; to?: string[] } } | null; bill_as: string | null }[] = [];
+  const people = new Map<string, Map<string, string>>(); // customer → email → name
   const own = new Map<string, string>(), pvOwn = new Map<string, string>(), last = new Map<string, string>(), checks = new Map<string, ArCheck>();
   for (let i = 0; i < ids.length; i += 150) {
     const part = ids.slice(i, i + 150);
-    const [{ data: c }, { data: p }, { data: b }, { data: k }] = await Promise.all([
+    const [{ data: c }, { data: p }, { data: b }, { data: k }, { data: cc }] = await Promise.all([
       admin.from("customers").select("id, name, company, is_test, payment_terms, email, email_prefs, bill_as").in("id", part),
       admin.from("customer_private").select("customer_id, account_owner").in("customer_id", part),
       admin.from("bills").select("customer_id, sent_at").in("customer_id", part).order("sent_at", { ascending: false }).limit(1000),
       admin.from("ar_checks").select("customer_id, checked_at, checked_by, verdict, found").in("customer_id", part),
+      admin.from("customer_contacts").select("customer_id, name, email").in("customer_id", part).is("removed_at", null).limit(5000),
     ]);
+    for (const x of (cc || []) as { customer_id: string; name: string | null; email: string | null }[]) {
+      if (!x.email || !x.name?.trim()) continue;
+      const m = people.get(x.customer_id) || new Map<string, string>(); m.set(low(x.email), x.name.trim()); people.set(x.customer_id, m);
+    }
     // no owner set: the owner of their latest Printavo order, the same rule as every "My accounts" view (lib/accountOwners.ts)
     const { data: pv } = await admin.rpc("archived_owners", { p_ids: part });
     for (const x of (pv || []) as { customer_id: string; owner: string | null }[]) if (x.owner && !pvOwn.has(x.customer_id)) pvOwn.set(x.customer_id, x.owner);
@@ -160,7 +167,8 @@ export async function arRows(admin: SupabaseClient): Promise<{ rows: ArRow[]; as
     const to = (c.email_prefs?.invoices?.to || []).map(low).filter(Boolean);
     rows.push({ id: c.id, name: c.company || c.name || "Customer", terms: PAY_TERMS[(c.payment_terms || "receipt") as PayTerms] || "", owner: own.get(c.id) || pvOwn.get(c.id) || "", ownerFrom: own.has(c.id) ? "set" : pvOwn.has(c.id) ? "printavo" : "",
       b, total: r2(b.reduce((a, x) => a + x, 0)), late: Math.max(0, ...list.map((o) => o.late)), count: list.length,
-      billTo: to.length ? to : c.email ? [low(c.email)] : [], billSet: to.length > 0, billAs: c.bill_as === "each" || c.bill_as === "statement" ? c.bill_as : "",
+      billTo: to.length ? to : c.email ? [low(c.email)] : [], billSet: to.length > 0,
+      billPeople: to.map((e) => ({ email: e, name: people.get(c.id)?.get(e) || (c.email && low(c.email) === e ? c.name || "" : "") })), billAs: c.bill_as === "each" || c.bill_as === "statement" ? c.bill_as : "",
       lastBill: last.get(c.id) || null, qbo: qbo ? (qbo.by.has(c.id) ? qbo.by.get(c.id)! : null) : null, check: checks.get(c.id) || null });
   }
   rows.sort((x, y) => y.total - x.total);

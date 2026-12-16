@@ -18,6 +18,12 @@ import type { ArCheck, ArRow, Finding } from "@/lib/receivables";
  * checks everyone in the view at once and sends to the ready ones one after another, each email seen before it goes.
  */
 const first = (n: string) => n.trim().split(/\s+/)[0];
+/** "Nicholas McCoy" → NM; an email with no name → its first two letters */
+const initials = (name: string, email = "") => {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  if (w.length) return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : w[0].slice(0, 2)).toUpperCase();
+  return email.split("@")[0].replace(/[^a-z]/gi, "").slice(0, 2).toUpperCase() || "?";
+};
 const BK = ["Not due yet", "1–30 late", "31–60 late", "61–90 late", "91+ late"];
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" });
 const VERDICT: Record<ArCheck["verdict"], [string, string]> = { ready: ["Ready to send", "ok"], fix: ["", "warn"], call: ["Call first", "bad"], clear: ["Nothing owed", "faint"] };
@@ -97,31 +103,36 @@ export default function Receivables() {
       {!d ? <p className="faint">{err ? "" : "Adding up what everyone owes…"}</p> : !rows.length ? <p className="faint">Nobody here owes anything{late ? " past due" : ""}.</p> : (
         <div className="tbl-wrap">
           <table className="tbl arx-tbl">
-            <thead><tr><th>Customer</th><th>Owner</th>{BK.map((b, i) => <th key={i} className="r">{i ? b.replace(" late", "") : "Not due"}</th>)}<th className="r">Total</th><th>Last check</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>Customer</th><th>Owner</th><th>Billing</th><th>Terms</th>{BK.map((b, i) => <th key={i} className="r">{i ? b.replace(" late", "") : "Not due"}</th>)}<th className="r">Total</th><th aria-label="Actions" /></tr></thead>
             <tbody>{shown.map((r) => (<Fragment key={r.id}>
               <tr className={r.id === sendingId ? "arx-sending" : undefined} onClick={() => { setQueue([]); setPicked(picked === r.id ? null : r.id); }}>
                 <td><Link href={`/shop/customers/${r.id}`} onClick={(e) => e.stopPropagation()} data-notranslate><b>{r.name}</b></Link>
-                  <div className="sub">{r.terms}{r.count > 1 ? ` · ${r.count} invoices` : ""} · {r.billSet ? <>bills to <span data-notranslate>{r.billTo.join(", ")}</span></> : <span className="arx-warn">no billing contact yet</span>}</div></td>
-                <td onClick={(e) => e.stopPropagation()}>
-                  <select className="arx-own" value={r.owner} aria-label={`Owner of ${r.name}`} onChange={(e) => void pickOwner(r, e.target.value)}>
-                    <option value="">—</option>
-                    {[...new Set([...(d.owners || []), ...(r.owner ? [r.owner] : [])])].map((o) => <option key={o} value={o}>{first(o)}</option>)}
-                  </select>{r.ownerFrom === "printavo" && <div className="sub" title="Nobody set as their owner here yet: the owner of their latest Printavo order. Picking one saves it.">from Printavo</div>}</td>
+                  <div className="sub">{r.count} invoice{r.count === 1 ? "" : "s"}</div></td>
+                <td>{r.owner ? <span className="arx-ini" title={r.owner + (r.ownerFrom === "printavo" ? " (from their latest Printavo order)" : "")} data-notranslate>{initials(r.owner)}</span> : <span className="faint">—</span>}</td>
+                <td className="nowrap">{r.billSet ? r.billPeople.map((x) => <span key={x.email} className="arx-ini bill" title={(x.name ? `${x.name} · ` : "") + x.email} data-notranslate>{initials(x.name, x.email)}</span>)
+                  : <span className="faint" title="No billing contact yet">—</span>}</td>
+                <td className="arx-terms">{r.terms}</td>
                 {r.b.map((x, i) => <td key={i} className={"r nowrap" + (i >= 3 && x > 0.004 ? " arx-late" : "")}>{x > 0.004 ? money(x) : <span className="faint">—</span>}</td>)}
                 <td className="r nowrap"><b>{money(r.total)}</b>{r.qbo !== null && Math.abs(r.qbo - r.total) > 0.009 && <div className="sub arx-warn" title="QuickBooks' A/R for this customer">QB {money(r.qbo)}</div>}</td>
-                <td className="nowrap">{r.check ? <span className={"arx-dot " + VERDICT[r.check.verdict][1]}>{verdictText(r.check)}<small className="faint"> · {dayOf(r.check.at)}</small></span> : <span className="faint">Not checked</span>}</td>
                 <td className="r" onClick={(e) => e.stopPropagation()}><button type="button" className={"btn sm" + (r.id === sendingId ? " primary" : "")} aria-pressed={r.id === sendingId} onClick={() => { setQueue([]); setPicked(picked === r.id ? null : r.id); }}>{r.id === sendingId ? "Selected" : "Select"}</button></td>
               </tr>
-              {r.id === sendingId && !queue.length && <tr className="arx-tool"><td colSpan={BK.length + 5} data-nofit>
+              {r.id === sendingId && !queue.length && <tr className="arx-tool"><td colSpan={BK.length + 6} data-nofit>
+                <div className="arx-who">
+                  <label>Owner <select className="arx-own" value={r.owner} aria-label={`Owner of ${r.name}`} onChange={(e) => void pickOwner(r, e.target.value)}>
+                    <option value="">—</option>
+                    {[...new Set([...(d.owners || []), ...(r.owner ? [r.owner] : [])])].map((o) => <option key={o} value={o}>{first(o)}</option>)}
+                  </select></label>{r.ownerFrom === "printavo" && <span className="faint">from their latest Printavo order; picking one saves it</span>}
+                  <span>Bills go to: {r.billSet ? <b data-notranslate>{r.billPeople.map((x) => (x.name ? `${x.name} (${x.email})` : x.email)).join(", ")}</b> : <span className="arx-warn">nobody yet (Send a bill asks to save who you send to)</span>}</span>
+                </div>
                 <ArAccount key={r.id} customerId={r.id} name={r.name} onClose={() => setPicked(null)} onChanged={load} onCheck={() => setOne(r.id)} />
               </td></tr>}
-              {r.id === sendingId && queue.length > 0 && <tr className="arx-tool"><td colSpan={BK.length + 5} data-nofit>
+              {r.id === sendingId && queue.length > 0 && <tr className="arx-tool"><td colSpan={BK.length + 6} data-nofit>
                 <SendBillTool inline key={queue[0].id + queue.length} customerId={queue[0].id} start={queue[0].how === "some" ? undefined : "ready"} how={queue[0].how === "each" ? "each" : queue[0].how === "statement" ? "statement" : undefined}
                   onClose={nextBill} />
                 {queue.length > 1 && <p className="faint">Then {queue.length - 1} more to send.</p>}
               </td></tr>}
             </Fragment>))}</tbody>
-            <tfoot><tr><td><b>{v === "all" ? "Everyone" : `${label[0].toUpperCase()}${label.slice(1)} accounts`}</b> <span className="faint">({base.length})</span></td><td />{sums.map((s, i) => <td key={i} className="r nowrap"><b>{money(s)}</b></td>)}<td className="r nowrap"><b>{money(total)}</b></td><td /><td /></tr></tfoot>
+            <tfoot><tr><td><b>{v === "all" ? "Everyone" : `${label[0].toUpperCase()}${label.slice(1)} accounts`}</b> <span className="faint">({base.length})</span></td><td /><td /><td />{sums.map((s, i) => <td key={i} className="r nowrap"><b>{money(s)}</b></td>)}<td className="r nowrap"><b>{money(total)}</b></td><td /></tr></tfoot>
           </table>
         </div>
       )}

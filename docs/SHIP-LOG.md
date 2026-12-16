@@ -1190,3 +1190,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 16 4:03pm · 1.3.1463 · Nick · Shop memory: Aubrey ISD Admin Store
 - Dec 16 4:04pm · 1.3.1464 · Nick · Shop memory: Aubrey store opened now
 - Dec 16 4:13pm · 1.3.1465 · Nick · Stores: choose how the close date shows, a banner or a live countdown clock (Setup → Close date in the banner)
+- Dec 16 4:28pm · 1.3.1466 · Nick · Receivables: one list with columns (Customer, Owner initials, Billing contact initials, Terms, aging, Total, Select); owner is changed in Select; Last check column gone
