@@ -629,8 +629,10 @@ export default function OrderEditorPage({ params }: { params: Promise<{ id: stri
     if (!o.use_program && empty && progAll?.applyMode !== "ask" && ["quote", "request"].includes(o.status)) { autoOn.current = true; patch((d) => { d.use_program = true; }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [o?.id, prog]);
-  /** what a group's design is called, for the designs' own program prices: the order's name and its prints' designs */
-  const designCtx = (d: Pick<Order, "nickname">, g: Group): DesignCtx => ({ items: prog?.items || [], text: [d.nickname || "", ...g.imprints.map((x) => designs.find((y) => y.id === x.design_id)?.name || "")].join(" "),
+  /** what a group's design is called, for the designs' own program prices: the order's name, its order type (Cedar's
+   *  Cart / Bulk: an order filed as a Cart is a cart even when its name leaves the word out, Amanda Dec 16, #50405
+   *  "AiLo Alexis Neuendorff #106826501" lost its $9 cap price) and its prints' designs */
+  const designCtx = (d: Pick<Order, "nickname" | "order_lane">, g: Group): DesignCtx => ({ items: prog?.items || [], text: [d.nickname || "", d.order_lane || "", ...g.imprints.map((x) => designs.find((y) => y.id === x.design_id)?.name || "")].join(" "),
     art: g.imprints.map((x) => designs.find((y) => y.id === x.design_id)?.name || "").join(" "),
     garments: g.lines.map((l) => lineText(l)).join(" "), lineGarments: Object.fromEntries(g.lines.map((l) => [l.id, lineText(l)])),
     designs: Object.fromEntries(designs.map((y) => [y.id, { brand: (y as { brand_id?: string | null }).brand_id || null, live: !(y as { archived_at?: string | null }).archived_at }])) });
