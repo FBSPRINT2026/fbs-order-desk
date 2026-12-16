@@ -86,10 +86,13 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
       for (const f of fields) if (f.required && !s[f.key]?.trim()) return setErr(`${many ? `${label(i)}: ` : ""}${f.label} is required.`);
       if (many && !bags[i].length) return setErr(`${label(i)}'s bag is empty: choose what goes in it, or remove that student.`);
     }
-    if (!who.name.trim()) return setErr("Enter your name.");
+    // a gift store is one person: their name is the store's name question, and they're asked their phone (Nick, Dec 16 2026)
+    const shopper = gift ? { ...who, name: (students[0]?.[nameKey] || who.name).trim() } : who;
+    if (!shopper.name.trim()) return setErr("Enter your name.");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(who.email.trim())) return setErr("Enter your email: your receipt and order updates go there.");
     if (delivery === "ship" && (!ship.street1 || !ship.city || !/^\d{5}/.test(ship.zip))) return setErr("Enter the shipping address.");
-    if (!ack) return setErr("Check the box to confirm you understand this is a pre-order.");
+    if (gift && shopper.phone.replace(/\D/g, "").length < 10) return setErr("Enter your phone number.");
+    if (!ack && !gift) return setErr("Check the box to confirm you understand this is a pre-order.");
     if (gift && bag.count > gift.limit) return setErr(`Limit ${gift.limit} item${gift.limit === 1 ? "" : "s"} per person. Edit your bag first.`);
     setBusy(true);
     try {
@@ -101,7 +104,7 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
         pm = (await stax.current.tokenize({ firstname: pay.first.trim(), lastname: pay.last.trim(), method: "card", month: pay.month, year: pay.year.length === 2 ? `20${pay.year}` : pay.year, address_zip: pay.zip.trim(), address_state: stateFromZip(pay.zip) || ship.state.trim().toUpperCase(), ...(ship.street1.trim() ? { address_1: ship.street1.trim(), address_2: ship.street2.trim(), address_city: ship.city.trim(), address_country: "USA" } : {}), total: totals.total, match_customer: false, validate: false })).id;
       }
       const r = await checkout({
-        slug: store.slug, shopper: { ...who }, delivery, ship_to: { name: who.name, ...ship }, paymentMethodId: pm || "test", method,
+        slug: store.slug, shopper: { ...shopper }, delivery, ship_to: { name: shopper.name, ...ship }, paymentMethodId: pm || "test", method,
         students: students.map((s, i) => ({ answers: s, cart: bags[i].map(({ l, qty }) => ({ product_id: l.product_id, color: l.color, size: l.size, qty, personalization: l.personalization })) })),
       });
       if (!r.ok) throw new Error(r.error);
@@ -133,7 +136,17 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
       </div>
       <div className="sf-co-grid">
         <div className="sf-co-main">
-          {fields.length > 0 && (
+          {gift ? (
+            <section className="sf-sec">
+              <h2><span className="sf-num">1</span>Your info</h2>
+              <p className="sf-sec-p">Your order is packed and labeled with your name.</p>
+              <div className="sf-fields">
+                {fields.map((f) => fieldInput(students[0] || {}, 0, f))}
+                <div className="sf-f"><label htmlFor="sf-e">Email <i aria-hidden>*</i></label><input id="sf-e" type="email" autoComplete="email" inputMode="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} /></div>
+                <div className="sf-f"><label htmlFor="sf-p">Phone <i aria-hidden>*</i></label><input id="sf-p" type="tel" autoComplete="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} /></div>
+              </div>
+            </section>
+          ) : fields.length > 0 && (
             <section className="sf-sec">
               <h2><span className="sf-num">1</span>Who it&apos;s for</h2>
               <p className="sf-sec-p">Every order is packed in its own bag, labeled with this{store.delivery?.org?.on && byClassroom(store.fields) ? ", and sorted to the classroom" : ""}. {gift ? "One order per person." : <>Ordering for more than one {byClassroom(store.fields) ? "student" : "person"}? Add each one: they each get their own bag.</>}</p>
@@ -166,7 +179,7 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
             </section>
           )}
 
-          <section className="sf-sec">
+          {!gift && <section className="sf-sec">
             <h2><span className="sf-num">{fields.length ? 2 : 1}</span>Your info</h2>
             <p className="sf-sec-p">For your receipt and updates on your order.</p>
             <div className="sf-fields">
@@ -174,9 +187,10 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
               <div className="sf-f"><label htmlFor="sf-e">Email <i aria-hidden>*</i></label><input id="sf-e" type="email" autoComplete="email" inputMode="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} /></div>
               <div className="sf-f"><label htmlFor="sf-p">Phone <small>optional</small></label><input id="sf-p" type="tel" autoComplete="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} /></div>
             </div>
-          </section>
+          </section>}
 
-          {ways.length > 0 && (
+          {/* one way to get it in a gift store: nothing to pick (it says where in the summary) */}
+          {ways.length > 0 && !(gift && ways.length === 1) && (
             <section className="sf-sec">
               <h2><span className="sf-num">{fields.length ? 3 : 2}</span>How you&apos;ll get it</h2>
               <div className="sf-opts" role="radiogroup" aria-label="Delivery">
@@ -225,7 +239,7 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
 
         <aside className="sf-co-side">
           <div className="sf-sec sf-summary">
-            <div className="sf-summary-h"><h2>Order summary</h2><button type="button" className="sf-link" onClick={onEditBag}>Edit bag</button></div>
+            <div className="sf-summary-h"><h2>{gift ? "Confirm your order" : "Order summary"}</h2><button type="button" className="sf-link" onClick={onEditBag}>Edit bag</button></div>
             {(many ? bags.map((b, i) => ({ b, i })).filter((x) => x.b.length) : [{ b: lines.map((l) => ({ l, qty: l.qty })), i: 0 }]).map(({ b, i }) => (
               <div key={i} className="sf-sumbag">
                 {many && <h3>{label(i)}&apos;s bag</h3>}
@@ -238,15 +252,15 @@ export default function Checkout({ store, bag, preview, staxToken, onEditBag, on
                 ))}
               </div>
             ))}
-            {gift ? <p className="sf-fine"><b>No charge.</b> It&apos;s a gift from {store.brand?.school || store.name}.</p> : <div className="sf-totals">
+            {gift ? <p className="sf-fine"><b>No charge.</b> It&apos;s a gift from {store.brand?.school || store.name}.{ways.length === 1 && ways[0] === "org" ? ` Delivered to ${store.delivery.org.label || store.brand?.school || "you"}${store.deliver_by ? ` around ${day(store.deliver_by, false)}` : ""}.` : ""}</p> : <div className="sf-totals">
               <span>Items</span><span>{money(totals.subtotal)}</span>
               {totals.shipping > 0 && <><span>Shipping</span><span>{money(totals.shipping)}</span></>}
               <span>Tax</span><span>{money(totals.tax)}</span>
               <span className="tot">Total</span><span className="tot">{money(totals.total)}</span>
             </div>}
-            <label className="sf-ack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span><b>I understand this is a pre-order.</b> Printing starts after the store closes{store.closes_at ? ` on ${day(store.closes_at, false)}` : ""}{store.deliver_by ? `, and orders ${store.delivery?.org?.on ? (byClassroom(store.fields) ? "arrive at school" : `are delivered to ${store.delivery.org.label || store.brand?.school || "you"}`) : "are ready"} around ${day(store.deliver_by, false)}` : ""}.</span></label>
+            {!gift && <label className="sf-ack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span><b>I understand this is a pre-order.</b> Printing starts after the store closes{store.closes_at ? ` on ${day(store.closes_at, false)}` : ""}{store.deliver_by ? `, and orders ${store.delivery?.org?.on ? (byClassroom(store.fields) ? "arrive at school" : `are delivered to ${store.delivery.org.label || store.brand?.school || "you"}`) : "are ready"} around ${day(store.deliver_by, false)}` : ""}.</span></label>}
             {err && <p className="sf-err" role="alert">{err}</p>}
-            <button type="button" className="sf-btn big" disabled={busy || !lines.length || (method === "card" && !staxToken && !gift)} onClick={place}>{busy ? "Placing your order…" : gift ? (method === "test" ? "Place test order" : "Place my order") : method === "test" ? `Place test order · ${money(totals.total)}` : `Pay ${money(totals.total)}`}</button>
+            <button type="button" className="sf-btn big" disabled={busy || !lines.length || (method === "card" && !staxToken && !gift)} onClick={place}>{busy ? "Placing your order…" : gift ? (method === "test" ? "Place test order" : "Place order") : method === "test" ? `Place test order · ${money(totals.total)}` : `Pay ${money(totals.total)}`}</button>
             <p className="sf-fine center">Need to change a size later? You can, from your confirmation email, until we order the shirts.</p>
           </div>
         </aside>
