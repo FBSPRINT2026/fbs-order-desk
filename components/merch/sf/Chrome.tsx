@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { findMyOrders } from "@/app/s/actions";
 import type { PublicStore } from "@/lib/merchServer";
 import { byClassroom, giftOf, storeImg } from "@/lib/merch";
@@ -47,6 +47,9 @@ export function Hero({ store, compact }: { store: PublicStore; compact?: boolean
   const b = store.brand || {};
   const cd = useCountdown(store.open ? store.closes_at : null);
   const soon = notYet(store);
+  // before it opens, count down to the opening, and turn the page on by itself when it does (Nick, Dec 16 2026)
+  const toOpen = useCountdown(soon ? store.opens_at : null);
+  useEffect(() => { if (soon && toOpen.gone) window.location.reload(); }, [soon, toOpen.gone]);
   const closed = !store.open && !soon;
   const goal = +(store.giveback?.goal || 0);
   const t = closeTime(store.closes_at);
@@ -62,7 +65,7 @@ export function Hero({ store, compact }: { store: PublicStore; compact?: boolean
             <div className="sf-hero-row">
               <div className={"sf-pennant" + (cd.soon ? " hot" : "")}>
                 {store.open ? <><b>Order by {day(store.closes_at)}{t ? `, ${t}` : ""}</b><span>{cd.text}</span></>
-                  : soon ? <><b>Opens {store.opens_at ? day(store.opens_at) : "soon"}</b><span>Check back then</span></>
+                  : soon ? <><b>Opens {store.opens_at ? day(store.opens_at) : "soon"}</b><span>{toOpen.text && !toOpen.gone ? `Opens in ${toOpen.text.replace(/ left$/, "")}` : "Check back then"}</span></>
                   : <><b>Ordering closed {store.closes_at ? day(store.closes_at, false) : ""}</b><span>Orders are on their way</span></>}
               </div>
               {store.deliver_by && <p className="sf-when">{whereTo(store) ? <>Delivered to {whereTo(store)}<br />around <b>{day(store.deliver_by)}</b></> : <>Ready around <b>{day(store.deliver_by)}</b></>}</p>}
