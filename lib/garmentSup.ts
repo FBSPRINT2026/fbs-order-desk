@@ -17,7 +17,11 @@ export const bySupplierStyle = (s?: string | null) => s === "sanmar" || s === "o
 export const PHOTO_HOSTS = ["sanmar", "onestopinc", "a4"];
 /** a maker's store on a shared host, by its own path (AS Colour's catalog photos, Dec 10 2026: ascolour.com runs on
  *  BigCommerce, store s-hsi95a83fz): only that store's images, never any other shop on the host */
-export const PHOTO_STORES = ["cdn11\\.bigcommerce\\.com\\/s-hsi95a83fz\\/"];
+export const PHOTO_STORES = [
+  "cdn11\\.bigcommerce\\.com\\/s-hsi95a83fz\\/",
+  // Cutter & Buck's own store (cutterbuck.com, store s-d18iepu0cs; Amanda, Dec 17 2026, #50234's LCK00033 quarter zip)
+  "cdn11\\.bigcommerce\\.com\\/s-d18iepu0cs\\/",
+];
 export const photoHostRe = new RegExp(`^https:\\/\\/(([\\w-]+\\.)*(${PHOTO_HOSTS.join("|")})\\.com\\/|${PHOTO_STORES.join("|")})`, "i");
 /** the /api/ss/lookup query for a search result */
 export function lookupQuery(h: { supplier?: string | null; style?: string | null; styleID?: number | null; supplierStyle?: string | null; brand?: string | null }): string {
