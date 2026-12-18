@@ -390,6 +390,22 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   every day after we sync"): the portal's own job (`lib/arReport.ts`, `/api/cron/ar-report`, pg_cron `ar-report-tick`,
   migration 371): QuickBooks A/R Aging Summary as of today, as a PDF attached to a short note ("Please see the attached A/R report as of this morning… Have a nice day"), laid out like QuickBooks' own (`arPdf`; QuickBooks' connection gives only numbers, never its report PDFs), from nicholas@. Recipients/sender/off
   in `settings.data.arReport` ({to, from, on}); `?preview=1` shows it without sending, `?force=1` resends today.
+- **Texas sales tax, monthly (Nick, Dec 18 2026):** DFW Renewable Energy, Inc. (FBS is the DBA), taxpayer ID
+  32015227583, Webfile (Nick signs in; Claude never submits). Due the 20th (next business day), 0.5% timely discount,
+  one location 00006 at 6.25% state + 2% local (8.25%). Nick keeps the filed numbers in Dropbox "/Nick Backup Folder/
+  Working Files/FBS Sales Tax Report 2026.xlsx" (Period, Sales, Taxable, Tax Due, Discount, Paid). **Brandegroup's
+  tax is left out** of what's filed (Nick: "ignore brande group for tax due"; $40,342.55 of tax on its May–Jul invoices
+  sits in State Comptroller Payable 85), but its sales are in total Texas sales.
+  How to work out a month: **Total Texas sales** = QuickBooks P&L income for the month. **Taxable sales** = the month's
+  change in State Comptroller Payable (85) minus any Brandegroup tax, ÷ 0.0825 (85 only takes invoice tax; payments go to
+  Sales Tax Payable 92; the TaxDetail report counts each sale 3 times, and TaxSummary doesn't run on US books).
+  Filed 2026 (sales / taxable / tax): Jan 119,404 / 3,405 / 280.91 · Feb 161,989 / 47,284 / 3,900.93 · Mar 141,394 /
+  14,804 / 1,221.33 · Apr 165,189 / 15,807 / 1,304.08 · May 165,562 / 25,136 / 2,073.72 · Jun 140,722 / 4,133 / 340.97 ·
+  Jul 145,321 / 7,504 / 619.08 · Aug 1,317,237 / 55,009 / 4,538.24 (Brandegroup's sales went here; the sheet had it typed
+  131,723) · Sep 216,109 / 32,538 / 2,684.39 · Oct 216,097 / 1,841 / 151.88 · **Nov 156,885 / 16,800 / 1,386.00** (paid
+  1,379.07 after the discount). November carried the year's catch-up so Jan–Nov matches QuickBooks: +$12,156 sales
+  (QuickBooks $2,945,909 YTD) and +$5,319 taxable / $438.81 tax (July under-filed $3,931, August over $3,446, April
+  over $84). From December on, file each month straight from QuickBooks; nothing is owed from earlier.
 - **Payroll:** every other Friday (from Oct 30). Skill "run-payroll": Payroll Center → QuickBooks Run payroll, **Save for
   later only**; untick no-hours people and **Luis Vera**; Ana Guzman = "Miguel Rodriguez" in QuickBooks Payroll;
   contractor checks only with Nick's OK.

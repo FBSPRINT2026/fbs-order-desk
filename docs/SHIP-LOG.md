@@ -1207,3 +1207,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 18 10:36am · 1.3.1480 · Amanda · Old Printavo invoices show their real balance and our payments (shop, portal, bill link)
 - Dec 18 11:00am · 1.3.1481 · Amanda · Messages: bills, statements and payment asks include old Printavo invoices (Maverick #34028)
 - Dec 18 11:36am · 1.3.1482 · Amanda · Box labels: an order with more garments than fit prints extra sheets per box, every garment listed (#50269)
+- Dec 18 12:59pm · 1.3.1483 · Nick · Shop memory: monthly Texas sales tax routine and 2026 filed numbers
