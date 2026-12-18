@@ -18,8 +18,8 @@ import { decideRefund, findPayers, waitingOnPayment, type Waiting, paymentContex
  *    to each, as QuickBooks gets it), then the search is ready for the next one, and today's list grows underneath.
  * One search at the top finds a customer or an invoice # / PO, with what's owed. A long statement ("a customer has like
  * 50 invoices") is grouped by how late it is, with quick picks (past due, over 60 days) and "Pay an amount", which ticks
- * the oldest first and shows the one left partly paid. Old Printavo invoices are on it too: a check can pay them, a card
- * can't. Opened from the left menu, a customer's page and an order's page.
+ * the oldest first and shows the one left partly paid. Old Printavo invoices are on it too and are paid like any other, card included
+ * (Dec 18 2026). Opened from the left menu, a customer's page and an order's page.
  */
 type StaxJsT = { showCardForm: () => Promise<unknown>; tokenize: (d: Record<string, unknown>) => Promise<{ id: string }> };
 declare global { interface Window { StaxJs?: new (token: string, opts: Record<string, unknown>) => StaxJsT } }
@@ -168,7 +168,8 @@ export default function ReceivePaymentTool({ customerId: c0 = "", orderId = "", 
   // card
   const saved = ctx?.methods.find((m) => m.id === pm);
   const isBank = saved?.method === "bank";
-  const cardable = chosen.filter((o) => !o.old);
+  // old Printavo invoices too (Dec 18 2026, Amanda): a card pays everything ticked
+  const cardable = chosen;
   const pct = !isBank && fee ? ctx?.feePct || 0 : 0;
   const groups = split ? cardable.map((o) => [o]) : cardable.length ? [cardable] : [];
   const feeOf = (n: number) => Math.round(n * pct) / 100;
@@ -435,7 +436,6 @@ export default function ReceivePaymentTool({ customerId: c0 = "", orderId = "", 
                   {!isBank && <label className="check"><input type="checkbox" checked={fee} onChange={(e) => { setFee(e.target.checked); void setPayOptions(ctx.customer.id, { no_card_fee: !e.target.checked }); }} /> Card fee ({ctx.feePct}%){!fee && <span className="faint"> · waived for this customer</span>}</label>}
                   {cardable.length > 1 && <label className="check"><input type="checkbox" checked={split} onChange={(e) => { setSplit(e.target.checked); void setPayOptions(ctx.customer.id, { charge_split: e.target.checked }); }} /> One charge per invoice</label>}
                 </div>
-                {chosen.length > cardable.length && <div className="faint" style={{ fontSize: 12.5 }}>{chosen.length - cardable.length} old Printavo invoice{chosen.length - cardable.length === 1 ? "" : "s"} ticked: a card can&apos;t pay {chosen.length - cardable.length === 1 ? "it" : "them"} here (a check can).</div>}
                 {amtMode && <div className="faint" style={{ fontSize: 12.5 }}>A card pays the ticked invoices in full.</div>}
                 <div className="rcv-go">
                   <span className="faint">{cardable.length ? `${cardable.length} invoice${cardable.length === 1 ? "" : "s"} ${money(cardSum)}${pct > 0 ? ` + fee ${money(r2(total - cardSum))}` : ""}` : "Tick the invoices to charge."}</span>

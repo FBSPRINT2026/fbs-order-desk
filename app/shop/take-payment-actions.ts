@@ -18,7 +18,7 @@ import { money } from "@/lib/format";
  * Access: Nick, and Amanda).
  */
 const STAX = "https://apiprod.fattlabs.com";
-export type TPInvoice = { /** an old Printavo invoice ("pv:<id>"): a check / ACH / cash can pay it here; a card can't */ old?: boolean; id: string; number: number; nickname: string; po_number: string; created_at: string; total: number; paid: number; balance: number; pay_due: string | null; /** the card fee already in it (lib/cardFeeIn.ts) */ cardFeeIn?: number };
+export type TPInvoice = { /** an old Printavo invoice ("pv:<id>"): paid here like any other, card included (Dec 18 2026) */ old?: boolean; id: string; number: number; nickname: string; po_number: string; created_at: string; total: number; paid: number; balance: number; pay_due: string | null; /** the card fee already in it (lib/cardFeeIn.ts) */ cardFeeIn?: number };
 export type TPMethod = { id: string; method: string; brand: string; last4: string; exp: string; holder: string; ok: boolean };
 export type TPResult = { orderIds: string[]; numbers: number[]; amount: number; fee: number; ok: boolean; ref?: string; error?: string };
 
@@ -79,7 +79,10 @@ export async function takePayment(input: { customerId: string; orderIds: string[
     if (!c) return { ok: false, error: "Customer not found." };
     const settings = mergeSettings(s?.data);
     const { openInvoices } = await import("@/lib/statementServer");
-    const open = (await openInvoices(admin, [input.customerId])).filter((o) => input.orderIds.includes(o.id));
+    // old Printavo invoices too ("pv:<id>"; Dec 18 2026, Amanda: "we don't have Printavo anymore… we need to be able to pay
+    // everything on there with their card"), recorded on the old invoice (payments.archived_order_id) like a check is
+    const open = [...(await openInvoices(admin, [input.customerId])), ...(await oldOpen(admin, [input.customerId]))].filter((o) => input.orderIds.includes(o.id))
+      .map((o) => ({ ...o, cardFeeIn: (o as { cardFeeIn?: number }).cardFeeIn || 0, old: (o as { old?: boolean }).old === true }));
     if (!open.length) return { ok: false, error: "Pick at least one invoice with a balance." };
     // what's charged
     let pmId = "", method: "card" | "bank" = "card", label = "", saved: { id: string } | null = null;
@@ -112,7 +115,7 @@ export async function takePayment(input: { customerId: string; orderIds: string[
       const txn = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok || txn.success === false) {
         const why = String(txn.message || (Array.isArray(txn.error) ? (txn.error as string[]).join(" ") : txn.error) || `The charge didn't go through (${res.status}).`);
-        await admin.from("order_events").insert(g.map((o) => ({ order_id: o.id, kind: "payment", detail: `Take a Payment failed (${label}): ${why.slice(0, 200)}`, actor: v.email })));
+        { const ng = g.filter((o) => !o.old); if (ng.length) await admin.from("order_events").insert(ng.map((o) => ({ order_id: o.id, kind: "payment", detail: `Take a Payment failed (${label}): ${why.slice(0, 200)}`, actor: v.email }))); }
         results.push({ orderIds: g.map((o) => o.id), numbers: g.map((o) => o.number), amount: sum, fee, ok: false, error: why });
         continue;
       }
@@ -120,16 +123,17 @@ export async function takePayment(input: { customerId: string; orderIds: string[
       // the fee split over the invoices in the charge, the last one taking what's left
       let feeLeft = fee;
       const feeG = g.filter((o) => !(o.cardFeeIn > 0.004)), lastF = feeG[feeG.length - 1];
-      const rows = g.map((o) => { const f = !fee || o.cardFeeIn > 0.004 ? 0 : o === lastF ? r2(feeLeft) : r2((fee * o.balance) / (feeBase || 1)); feeLeft = r2(feeLeft - f); return { order_id: o.id, amount: o.balance, method: methodName, paid_on: day, fee: f, processor_id: String(txn.id || ""), note: `${label}, run by ${by}${g.length > 1 ? ` · paid together: ${ref}` : ""}` }; });
+      const rows = g.map((o) => { const f = !fee || o.cardFeeIn > 0.004 ? 0 : o === lastF ? r2(feeLeft) : r2((fee * o.balance) / (feeBase || 1)); feeLeft = r2(feeLeft - f); return { ...(o.old ? { order_id: null, archived_order_id: o.id.slice(3) } : { order_id: o.id }), amount: o.balance, method: methodName, paid_on: day, fee: f, processor_id: String(txn.id || ""), note: `${label}, run by ${by}${g.length > 1 ? ` · paid together: ${ref}` : ""}` }; });
       const { error } = await admin.from("payments").insert(rows);
       if (error) { results.push({ orderIds: g.map((o) => o.id), numbers: g.map((o) => o.number), amount: sum, fee, ok: false, error: `Charged, but not recorded (${error.message}). Record ${money(total)} by hand.` }); continue; }
-      await admin.from("order_events").insert(g.map((o) => ({ order_id: o.id, kind: "payment", detail: `${money(o.balance)} ${methodName} (${label})${fee ? ` + card fee` : ""}, Take a Payment`, actor: v.email })));
-      for (const o of g) await (await import("@/lib/autoSeps")).autoSeparations(admin, o.id, "paid");
+      const ng = g.filter((o) => !o.old);
+      if (ng.length) await admin.from("order_events").insert(ng.map((o) => ({ order_id: o.id, kind: "payment", detail: `${money(o.balance)} ${methodName} (${label})${fee ? ` + card fee` : ""}, Take a Payment`, actor: v.email })));
+      for (const o of ng) await (await import("@/lib/autoSeps")).autoSeparations(admin, o.id, "paid");
       // the receipt, to whoever gets receipts at the customer
       try {
         const m = await import("@/lib/customerEmailServer");
         const html = m.receiptEmailHtml({ shop: settings.shop, customer: c.company || c.name || "", date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), method: `${methodName} (${label})`, txn: String(txn.id || ""), subtotal: sum, fee, total, url: `${(await import("@/lib/email")).siteUrl()}/portal?area=payments`, lines: g.map((o) => ({ number: o.number, nickname: o.nickname, amount: o.balance, balanceAfter: 0 })) });
-        await m.sendCustomerEmail(admin, { customerId: input.customerId, kind: "receipts", orderId: g[0].id, subject: `Receipt: ${money(total)} paid to ${settings.shop.name}`, html, actor: v.email });
+        await m.sendCustomerEmail(admin, { customerId: input.customerId, kind: "receipts", orderId: ng[0]?.id, subject: `Receipt: ${money(total)} paid to ${settings.shop.name}`, html, actor: v.email });
       } catch { /* the payment stands without its receipt */ }
       results.push({ orderIds: g.map((o) => o.id), numbers: g.map((o) => o.number), amount: sum, fee, ok: true, ref: String(txn.id || "") });
     }
@@ -252,7 +256,15 @@ export async function shopRefundCredit(customerId: string, amount: number, pin: 
 async function oldOpen(admin: ReturnType<typeof createAdminClient>, customerIds: string[]): Promise<(TPInvoice & { customer_id: string })[]> {
   // one reading of old invoices still owed, shared with Receivables and bills (lib/receivables.ts)
   const { oldOpenInvoices } = await import("@/lib/receivables");
-  return oldOpenInvoices(admin, customerIds);
+  const rows = await oldOpenInvoices(admin, customerIds);
+  // the card surcharge already on an old invoice (its own fee line), so a card pays it with no second fee (lib/cardFeeIn.ts)
+  const { cardFeeInOld } = await import("@/lib/cardFeeIn");
+  const ids = rows.map((r) => r.id.slice(3)), data: Record<string, { fees: null; groups: null }> = {};
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data: d } = await admin.from("archived_orders").select("id, fees:data->fees, groups:data->groups").in("id", ids.slice(i, i + 150));
+    for (const x of (d || []) as { id: string; fees: null; groups: null }[]) data[x.id] = x;
+  }
+  return rows.map((r) => ({ ...r, cardFeeIn: cardFeeInOld(data[r.id.slice(3)] as never, r.balance) }));
 }
 
 export type PayerHit = { kind: "customer"; id: string; name: string; balance: number; open: number } | { kind: "invoice"; id: string; customerId: string; customer: string; number: number; nickname: string; balance: number };
