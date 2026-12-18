@@ -714,7 +714,13 @@ export class Pusher {
   async chargePayment(row: QRow, p: OurPayment): Promise<Outcome> {
     const pid = String((p as { processor_id?: string | null }).processor_id || "");
     const { data: sib } = await this.admin.from("payments").select("id, order_id, archived_order_id, amount, method, paid_on, note").eq("processor_id", pid).gt("amount", 0).order("id");
-    const all = (sib || []) as { id: string; order_id: string | null; archived_order_id: string | null; amount: number; method: string | null; paid_on: string | null }[];
+    // only the parts that go as this one QuickBooks payment: an invoice of ours already in QuickBooks gets its own payment
+    // (payment() above), so it is never this charge's lead (Dec 18 2026, Amanda: Nine18's ACH on Dec 16 paid 7 new
+    // invoices and 18 old Printavo ones; the lead was a new invoice's payment, sent on its own, and the 18 old parts saw it
+    // sent and called themselves done, so QuickBooks never got them)
+    const all0 = (sib || []) as { id: string; order_id: string | null; archived_order_id: string | null; amount: number; method: string | null; paid_on: string | null }[];
+    const all: typeof all0 = [];
+    for (const x of all0) if (x.archived_order_id || !(x.order_id && (await this.link("invoice", x.order_id)))) all.push(x);
     const lead = all[0]?.id === p.id;
     if (!lead) {
       if (await this.link("payment_also", p.id) || await this.link("payment", all[0]?.id || "")) return { status: "done", reason: "Sent with the rest of its charge, as one QuickBooks payment." };

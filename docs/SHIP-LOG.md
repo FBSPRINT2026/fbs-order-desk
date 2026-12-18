@@ -1203,3 +1203,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 18 9:50am · 1.3.1476 · Amanda · Work order: the one-column garment list now flows onto the next page by the room each row really takes (the page planner still counted two garments a row, so long lists ran off the bottom; long names that wrap get their second line counted) (#50274)
 - Dec 18 9:57am · 1.3.1477 · Amanda · Receive a Payment: Run a card pays old Printavo invoices too (recorded on the old invoice like a check, no second card fee where Printavo's surcharge is already on it)
 - Dec 18 10:05am · 1.3.1478 · Amanda · Print thumbnails show a logo's own colorway art as is (no ink map painted over it): MEI Maroon / Off White came out solid maroon on #50274's work order; fixed on the work order, order page, Digitizing and the sew-out sheet
+- Dec 18 10:27am · 1.3.1479 · Amanda · QuickBooks: a payment across new and old Printavo invoices sends the old ones too (Nine18 Dec 16)
