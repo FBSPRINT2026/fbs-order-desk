@@ -30,6 +30,8 @@ const esc = (s: string) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&a
 class Z {
   /** text in a font made narrow (Windows' own Bahnschrift Condensed) instead of Arial squeezed (Dec 8 2026 label test C) */
   narrow = false;
+  /** a box label: how many sheets it takes to list every garment (drawBoxLabel) */
+  sheets = 1;
   out: string[] = [];
   pic: string[] = [];
   /** filled boxes so far: text drawn reversed (^FR) over one comes out white */
@@ -142,17 +144,31 @@ function drawInbound(z: Z, j: InboundJob, _day: string): Z {
   return z;
 }
 
-/** One 4×6 box label: box `box` of `of` (of = 0 → "BOX __ OF __" to write in). */
+/**
+ * One box's label: box `box` of `of` (of = 0 → "BOX __ OF __" to write in). An order with more garments than one 4×6
+ * holds prints as many sheets as it takes, every garment listed, each sheet with the whole header and QR ("SHEET 1 OF
+ * 2"; Dec 18 2026, Amanda: #50269's 13 styles printed 9 and "+ 4 more items (see the work order)"). The ZPL holds them
+ * all, one label after another.
+ */
 export function boxLabelZpl(j: JobCard, box: number, of: number, dpi = 203): string {
-  return drawBoxLabel(new Z(dpi / 203), j, box, of).zpl();
+  const first = drawBoxLabel(new Z(dpi / 203), j, box, of, 1), out = [first.zpl()];
+  for (let s = 2; s <= first.sheets; s++) out.push(drawBoxLabel(new Z(dpi / 203), j, box, of, s).zpl());
+  return out.join("\n");
 }
-/** The same box label as a picture (SVG), for the preview before it prints. */
-export function boxLabelSvg(j: JobCard, box: number, of: number, narrow = false): string {
+/** The same box label as a picture (SVG), for the preview before it prints: its first sheet (boxLabelSvgs: all of them). */
+export function boxLabelSvg(j: JobCard, box: number, of: number, narrow = false, sheet = 1): string {
   const z = new Z(1); z.narrow = narrow;
-  return drawBoxLabel(z, j, box, of).svg();
+  return drawBoxLabel(z, j, box, of, sheet).svg();
+}
+/** every sheet of one box's label, as pictures */
+export function boxLabelSvgs(j: JobCard, box: number, of: number, narrow = false): string[] {
+  const z = new Z(1); z.narrow = narrow;
+  const first = drawBoxLabel(z, j, box, of, 1), out = [first.svg()];
+  for (let s = 2; s <= first.sheets; s++) out.push(boxLabelSvg(j, box, of, narrow, s));
+  return out;
 }
 
-function drawBoxLabel(z: Z, j: JobCard, box: number, of: number): Z {
+function drawBoxLabel(z: Z, j: JobCard, box: number, of: number, sheet = 1): Z {
   const L = 22, W = 812 - 2 * L;
   // header: job number + who it's from, delivery tag, box count
   z.text(L, 24, 92, `#${j.number}`, { w: 340 });
@@ -187,8 +203,13 @@ function drawBoxLabel(z: Z, j: JobCard, box: number, of: number): Z {
   // rows grow to fill the label (room to write what's in the box); at least 54 dots each
   // room under the grid's header (42) for the note line (60), so the rows never run into it
   const room = foot - gy - 42 - 60;
-  const maxRows = Math.max(1, Math.min(rows.length, Math.floor(room / 72)));
-  const rh = Math.min(320, Math.floor(room / Math.max(1, maxRows)));
+  // more garments than fit at 72 dots a row: as many sheets as it takes, the rows split evenly between them
+  const fit = Math.max(1, Math.floor(room / 72));
+  z.sheets = Math.max(1, Math.ceil(rows.length / fit));
+  const per = Math.ceil(rows.length / z.sheets), sh = Math.min(Math.max(1, sheet), z.sheets);
+  const mine = rows.slice((sh - 1) * per, sh * per);
+  const maxRows = Math.max(1, mine.length);
+  const rh = Math.min(320, Math.floor(room / maxRows));
   const itemW = sizes.length > 8 ? 190 : 230, cols = sizes.length + 1, cw = Math.floor((W - itemW) / Math.max(1, cols));
   // the header row outlined with black words, not a black bar (thin lines and fills print badly on the Zebra)
   z.box(L, gy, W, 42, 5);
@@ -196,7 +217,7 @@ function drawBoxLabel(z: Z, j: JobCard, box: number, of: number): Z {
   sizes.forEach((s, i) => { z.line(L + itemW + i * cw, gy, 4, 42); z.text(L + itemW + i * cw, gy + 8, 28, s, { w: cw, align: "C" }); });
   z.line(L + itemW + sizes.length * cw, gy, 4, 42);
   z.text(L + itemW + sizes.length * cw, gy + 8, 28, "TOTAL", { w: cw, align: "C" });
-  rows.slice(0, maxRows).forEach((r, ri) => {
+  mine.forEach((r, ri) => {
     const y = gy + 42 + ri * rh - 5;
     z.box(L, y, W, rh + 5, 5);
     z.text(L + 10, y + 10, 30, r.style || r.desc || "Item", { w: itemW - 16 });
@@ -221,8 +242,8 @@ function drawBoxLabel(z: Z, j: JobCard, box: number, of: number): Z {
     const tx = L + itemW + sizes.length * cw;
     z.line(tx, y, 4, rh + 5); z.text(tx, y + 10, 40, String(r.total), { w: cw, align: "C" });
   });
-  const after = gy + 42 + Math.min(rows.length, maxRows) * rh + 8;
-  if (rows.length > maxRows) z.text(L, after, 22, `+ ${rows.length - maxRows} more item${rows.length - maxRows === 1 ? "" : "s"} (see the work order)`);
+  const after = gy + 42 + mine.length * rh + 8;
+  if (z.sheets > 1) z.text(L, after, 24, `SHEET ${sh} OF ${z.sheets} · ${sh < z.sheets ? "more garments on the next sheet" : "every garment listed"}`, { w: W });
   else if (!rows.length) z.text(L, after, 24, "No garments on this order yet.");
   z.text(L, foot - 44, 24, "Tick ALL, or write how many on the line.", { w: 520 });
   z.text(L + 520, foot - 46, 30, `Order: ${j.qty} pcs`, { w: W - 520, align: "R" });

@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadJobCard } from "@/lib/jobCard";
-import { boxLabelSvg } from "@/lib/zpl";
+import { boxLabelSvgs } from "@/lib/zpl";
 import LabelControls from "./LabelControls";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,8 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
   // window's own Copies: one count, asked once (Nick, Nov 23 2026: 40 here, then 40 copies there, made 1,600). Outbound's
   // Print button (?go=1) still sends all of them, counted on its own screen, with Copies left at 1.
   const nums = known ? (only ? [only] : Array.from({ length: boxes }, (_, i) => i + 1)) : Array.from({ length: sp.go === "1" ? boxes : 1 }, () => 0);
-  const blank = boxLabelSvg(card, 0, 0);
+  // every sheet of each box's label (an order with many garments takes more than one: boxLabelSvgs)
+  const blank = boxLabelSvgs(card, 0, 0);
   const size = sp.size === "letter" ? "letter" : "4x6";
   return (
     <div className="labels-page">
@@ -44,7 +45,7 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
       `}</style>
       {/* ?go=1: opened from Outbound's Print button just to print (a hidden frame): no controls (Nick, Nov 23 2026) */}
       {sp.go !== "1" && <LabelControls boxes={boxes} size={size} job={{ kind, id }} />}
-      {nums.map((b, i) => <div key={i} className="lbl" dangerouslySetInnerHTML={{ __html: b ? boxLabelSvg(card, b, boxes) : blank }} />)}
+      {nums.flatMap((b) => (b ? boxLabelSvgs(card, b, boxes) : blank)).map((svg, i) => <div key={i} className="lbl" dangerouslySetInnerHTML={{ __html: svg }} />)}
     </div>
   );
 }
