@@ -99,21 +99,24 @@ const WO_ROOM = 9.68;
  * page so a heading repeats there. The first page holds what fits in `first`, each after in `rest`; at least one each.
  */
 function pageSplit<T>(ls: T[], h: (l: T) => number, head: (l: T, prev: T | null) => number, first: number, rest: number): T[][] {
+  // one garment a row, full width (Dec 18 2026, Amanda, #50274: two columns were too hard to read): each row takes its own room
   const out: T[][] = [];
-  let cur: T[] = [], room = first, used = 0, col = 0, rowH = 0;
+  let cur: T[] = [], room = first, used = 0;
   for (const l of ls) {
-    const hd = head(l, cur.length ? cur[cur.length - 1] : null), x = h(l);
-    let add = hd ? hd + x : col === 0 ? x : Math.max(0, x - rowH);
-    if (cur.length && used + add > room) { out.push(cur); cur = []; room = rest; used = 0; col = 0; rowH = 0; add = head(l, null) + x; }
-    else if (hd) col = 0;
+    let add = head(l, cur.length ? cur[cur.length - 1] : null) + h(l);
+    if (cur.length && used + add > room) { out.push(cur); cur = []; room = rest; used = 0; add = head(l, null) + h(l); }
     cur.push(l); used += add;
-    if (col === 0) { rowH = x; col = 1; } else { col = 0; rowH = 0; }
   }
   if (cur.length || !out.length) out.push(cur);
   return out;
 }
-/** a garment line's height on a compact list: taller with a second line (a name, extras, a note, a moved spot) */
-const compactH = (g: Group, l: Group["lines"][number]) => (l.note?.trim() || l.extras || l.shopUse || persOf(l).length || movedSpots(g, l).length || decoSpots(g, l) ? 0.37 : 0.25);
+/** a compact garment row's height (inches): a line under it for notes, extras, names or a spot, and a long name wraps now
+ *  that it's shown whole (about 62 characters a line beside its sizes) */
+const compactH = (g: Group, l: Group["lines"][number]) => {
+  const name = `${l.style || ""} ${l.garment || (!l.style ? l.brand || "" : "")} · ${l.color || ""}`;
+  return (l.note?.trim() || l.extras || l.shopUse || persOf(l).length || movedSpots(g, l).length || decoSpots(g, l) ? 0.37 : 0.25)
+    + Math.max(0, Math.ceil(name.length / 62) - 1) * 0.17;
+};
 /** the compact garments split into pages (with a heading where each logo version starts) */
 function compactPages<T extends Group["lines"][number]>(g: Group, ls: T[], designs: Record<string, Design>, first: number, rest: number): T[][] {
   return pageSplit(ls, (l) => compactH(g, l), (l, prev) => { const v = versionHead(g, l, designs)?.key || ""; return v && (!prev || (versionHead(g, prev, designs)?.key || "") !== v) ? 0.3 : 0; }, first - 0.25, rest - 0.25);
@@ -875,7 +878,7 @@ function FullWorkOrder(p0: WoProps) {
             <div className="cnt2-by"><span>Counted in by <i /></span><span>Final count by <i /></span></div>
           </>
         );
-        // the compact garments (option B): two columns, one line each, its sizes and a box for the count
+        // the compact garments (option B): one column (Dec 18), one line each, its sizes and a box for the count
         const countGrid = (ls: typeof lines) => (
           <>
             {ls[0] === lines[0] && (p.sampleLines?.[g.id] || []).length > 0 && <div className="wo-smp wo-smp-cg"><div className="wo-smp-h"><b>Pre-production sample</b> print first, send for their OK, then the run</div><div className="wo-cg">{p.sampleLines![g.id].map((l) => <CompactLine key={l.id} l={l} colorHexes={p.colorHexes} />)}</div></div>}
