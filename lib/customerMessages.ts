@@ -1,7 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { openInvoices } from "@/lib/statementServer";
-import { billPeople } from "@/lib/bills";
+import { billInvoices, billPeople } from "@/lib/bills";
 import { money } from "@/lib/format";
 import { siteUrl } from "@/lib/email";
 
@@ -24,7 +23,9 @@ export type MsgFacts = {
 export async function messageFacts(admin: SupabaseClient, customerId: string): Promise<MsgFacts> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
   const [who, inv, { data: last }, { data: qs }] = await Promise.all([
-    billPeople(admin, customerId), openInvoices(admin, [customerId]),
+    // what they owe, old Printavo invoices included (Dec 18 2026, Amanda: Messages → Send a bill said Maverick owed
+    // nothing with #34028's $512.50 open): the same list Send a bill and the statement use
+    billPeople(admin, customerId), billInvoices(admin, customerId),
     admin.from("orders").select("id, number, nickname, created_at, status").eq("customer_id", customerId).in("status", ["approved", "production", "fulfillment", "ready", "completed"]).is("declined_at", null).order("created_at", { ascending: false }).limit(1),
     admin.from("orders").select("id, number, nickname, created_at").eq("customer_id", customerId).in("status", ["quote", "quote_sent", "art"]).order("created_at", { ascending: false }).limit(5),
   ]);
