@@ -2,7 +2,7 @@ import BackLink from "@/components/BackLink";
 import { notFound, redirect } from "next/navigation";
 import { getPortalCtx } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fileUrls, forCustomer, type PvOrder, storedPath } from "@/lib/archive";
+import { fileUrls, forCustomer, type PvOrder, storedPath, withOurPayments, type OurOldPayment } from "@/lib/archive";
 import ArchivedPortalView from "./view";
 import { pvHandle } from "@/lib/printavoNames";
 import { namesFor } from "@/lib/printavoFileMeta";
@@ -21,7 +21,7 @@ export default async function PortalArchivedOrder({ params, searchParams }: { pa
   const ctx = await getPortalCtx(as, `/portal/archive/${id}`);
   if (!ctx.customerIds.length) notFound();
   const admin = createAdminClient();
-  const { data } = await admin.from("archived_orders").select("id, customer_id, data, files, imported_at, balance").is("removed_at", null).eq("id", id).in("customer_id", ctx.customerIds).maybeSingle();
+  const { data } = await admin.from("archived_orders").select("id, customer_id, data, files, imported_at, balance, paid").is("removed_at", null).eq("id", id).in("customer_id", ctx.customerIds).maybeSingle();
   if (!data) {
     // made editable here (app/shop/archive/edit-actions.ts): a link to the old job opens the order it became
     const { data: a } = await admin.from("archived_orders").select("printavo_id").eq("id", id).in("customer_id", ctx.customerIds).maybeSingle();
@@ -29,7 +29,8 @@ export default async function PortalArchivedOrder({ params, searchParams }: { pa
     if (o) redirect(`/portal/orders/${o.id}${as ? `?as=${encodeURIComponent(as)}` : ""}`);
     notFound();
   }
-  const o = forCustomer(data.data as PvOrder);
+  const { data: pays } = await admin.from("payments").select("id, amount, method, paid_on, created_at, note, processor_id").eq("archived_order_id", id).order("created_at");
+  const o = withOurPayments(forCustomer(data.data as PvOrder), data, (pays || []) as OurOldPayment[]);
   const raw = data.data as { urls?: { publicUrl?: string } } & Record<string, unknown>;
   const bal = +((data as { balance?: number | string | null }).balance ?? 0) || 0;
   // signed links to our copies of the mockups this customer can see

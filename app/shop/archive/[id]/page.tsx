@@ -7,7 +7,7 @@ import JobFiles from "@/components/job/JobFiles";
 import JobTalk from "@/components/JobTalk";
 import { use, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { fileUrls, type ArchivedRow, storedPath } from "@/lib/archive";
+import { fileUrls, type ArchivedRow, storedPath, withOurPayments, type OurOldPayment } from "@/lib/archive";
 import ArchivedOrderView, { History } from "@/components/ArchivedOrderView";
 import { downloadUrl, pvHandle } from "@/lib/printavoNames";
 import ArchiveReorder from "@/components/ArchiveReorder";
@@ -24,6 +24,8 @@ export default function ArchivedOrderPage({ params }: { params: Promise<{ id: st
   const [names, setNames] = useState<Record<string, string>>({});
   const [state, setState] = useState<"loading" | "missing" | "ok">("loading");
   const [rev, setRev] = useState(0);
+  // payments made here since Printavo closed (withOurPayments: the balance is ours, not Printavo's copy)
+  const [pays, setPays] = useState<OurOldPayment[]>([]);
   // made editable here: the job is that order now (its page opens the order; ?copy=1 shows Printavo's copy)
   const [edited, setEdited] = useState<{ id: string; number: number } | null>(null);
   const copy = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("copy");
@@ -38,6 +40,7 @@ export default function ArchivedOrderPage({ params }: { params: Promise<{ id: st
       if (!data) { setState("missing"); return; }
       const r = data as ArchivedRow;
       setRow(r); setState("ok");
+      void sb.from("payments").select("id, amount, method, paid_on, created_at, note, processor_id").eq("archived_order_id", id).order("created_at").then(({ data: py }) => setPays((py || []) as OurOldPayment[]));
       const { data: c } = await sb.from("customers").select("company, name").eq("id", r.customer_id).maybeSingle();
       setCompany(c?.company || c?.name || "Customer");
       // the files' original names (looked up from Filestack; Printavo's API didn't give them)
@@ -78,7 +81,7 @@ export default function ArchivedOrderPage({ params }: { params: Promise<{ id: st
           below={<>{/* under the invoice, the width of Production notes & files: labor, then Printavo messages, emails & texts (Oct 15, Nick) */}
             <div style={{ marginTop: 10 }}><JobLabor archivedId={row.id} qty={+(row as unknown as { qty?: number }).qty! || 0} total={+(row as unknown as { total?: number }).total! || 0} /></div>
             <div className="pv-below"><JobTalk jobRef={`pv:${row.id}`} printavoCount={(row.data.messages?.length || 0) + (row.data.approvals?.length || 0)}
-        printavo={<History o={row.data} fileUrl={(u) => signed[u] || u} dl={(u, name) => downloadUrl(signed[u] || u, name)} paths={row.files || {}} audience="shop" />} /></div></>} o={row.data} importedAt={row.imported_at} customerHref={`/shop/customers/${row.customer_id}`} fileUrl={(u) => signed[u] || u} names={names} paths={row.files || {}} />
+        printavo={<History o={row.data} fileUrl={(u) => signed[u] || u} dl={(u, name) => downloadUrl(signed[u] || u, name)} paths={row.files || {}} audience="shop" />} /></div></>} o={withOurPayments(row.data, row, pays)} importedAt={row.imported_at} customerHref={`/shop/customers/${row.customer_id}`} fileUrl={(u) => signed[u] || u} names={names} paths={row.files || {}} />
       </div>
     </>
   );

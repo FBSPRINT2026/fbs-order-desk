@@ -1204,3 +1204,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 18 9:57am · 1.3.1477 · Amanda · Receive a Payment: Run a card pays old Printavo invoices too (recorded on the old invoice like a check, no second card fee where Printavo's surcharge is already on it)
 - Dec 18 10:05am · 1.3.1478 · Amanda · Print thumbnails show a logo's own colorway art as is (no ink map painted over it): MEI Maroon / Off White came out solid maroon on #50274's work order; fixed on the work order, order page, Digitizing and the sew-out sheet
 - Dec 18 10:27am · 1.3.1479 · Amanda · QuickBooks: a payment across new and old Printavo invoices sends the old ones too (Nine18 Dec 16)
+- Dec 18 10:36am · 1.3.1480 · Amanda · Old Printavo invoices show their real balance and our payments (shop, portal, bill link)

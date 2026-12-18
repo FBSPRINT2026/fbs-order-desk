@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fileUrls, forCustomer, storedPath, type PvOrder } from "@/lib/archive";
+import { fileUrls, forCustomer, storedPath, type PvOrder, withOurPayments, type OurOldPayment } from "@/lib/archive";
 import { oldBillOpen } from "@/lib/oldBillLink";
 import { mergeSettings } from "@/lib/pricing";
 import { cardFeeInOld } from "@/lib/cardFeeIn";
@@ -20,12 +20,13 @@ export default async function OldBillPage({ params, searchParams }: { params: Pr
   const id = oldBillOpen(token);
   if (!id) notFound();
   const admin = createAdminClient();
-  const [{ data }, { data: s }] = await Promise.all([
-    admin.from("archived_orders").select("id, customer_id, data, files, imported_at, balance").is("removed_at", null).eq("id", id).maybeSingle(),
+  const [{ data }, { data: pays }, { data: s }] = await Promise.all([
+    admin.from("archived_orders").select("id, customer_id, data, files, imported_at, balance, paid").is("removed_at", null).eq("id", id).maybeSingle(),
+    admin.from("payments").select("id, amount, method, paid_on, created_at, note, processor_id").eq("archived_order_id", id).order("created_at"),
     admin.from("settings").select("data").eq("id", 1).maybeSingle(),
   ]);
   if (!data) notFound();
-  const o = forCustomer(data.data as PvOrder);
+  const o = withOurPayments(forCustomer(data.data as PvOrder), data, (pays || []) as OurOldPayment[]);
   const bal = Math.round((+((data as { balance?: number | string | null }).balance ?? 0) || 0) * 100) / 100;
   const files = (data.files || {}) as Record<string, string>;
   const wanted = fileUrls(o).filter((u) => storedPath(files[u]));

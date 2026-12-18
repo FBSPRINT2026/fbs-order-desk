@@ -102,6 +102,25 @@ export function forCustomer(o: PvOrder): PvOrder {
     transactions: o.transactions };
 }
 
+/**
+ * An old Printavo invoice as it stands now: Printavo's copy plus every payment made here since (Dec 18 2026, Amanda:
+ * Nine18 paid #32370 and 17 more in the portal on Dec 16, and the invoice still showed $425.00 outstanding, because the
+ * page drew Printavo's snapshot). Paid and balance are the row's (kept by the database from our payments); our payments
+ * join Printavo's in the Payments list. Every page that shows an old invoice goes through this.
+ */
+export type OurOldPayment = { id: string; amount: number | string; method?: string | null; paid_on?: string | null; created_at?: string | null; note?: string | null; processor_id?: string | null };
+export function withOurPayments(o: PvOrder, row: { paid?: number | string | null; balance?: number | string | null }, pays: OurOldPayment[] = []): PvOrder {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const bal = row.balance == null ? o.amountOutstanding : r2(+row.balance || 0);
+  const paid = row.paid == null ? o.amountPaid : r2(+row.paid || 0);
+  const ours: PvTransaction[] = pays.filter((p) => r2(+p.amount || 0) !== 0 && !/^printavo:/.test(p.processor_id || "")).map((p) => {
+    const a = r2(+p.amount || 0), pid = p.processor_id || "";
+    return { id: `fbs-${p.id}`, kind: a > 0 ? "Payment" : /^achoff:/.test(pid) ? "Card fee taken off" : /^credit:/.test(pid) ? "Credit moved" : "Refund", amount: a,
+      category: String(p.method || ""), description: String(p.note || "").split(" · ")[0], date: String(p.paid_on || p.created_at || ""), source: "FBS", processing: false };
+  });
+  return { ...o, amountPaid: paid, amountOutstanding: bal, paidInFull: bal <= 0.004, transactions: [...o.transactions, ...ours] };
+}
+
 /** The summary columns lists need (not the whole record). */
 export const ARCHIVE_LIST_COLS = "id, kind, visual_id, customer_id, nickname, status_name, status_color, order_date, due_date, total, paid, balance, qty";
 export type ArchiveSummary = Pick<ArchivedRow, "id" | "kind" | "visual_id" | "customer_id" | "nickname" | "status_name" | "status_color" | "order_date" | "due_date" | "total" | "paid" | "balance" | "qty"> & {
