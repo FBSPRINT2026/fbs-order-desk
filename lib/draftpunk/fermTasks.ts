@@ -4,12 +4,21 @@ import type { FermStep, Recipe } from "./types";
  * The jobs a fermenting beer needs from you, worked out from its schedule (Nick, Dec 17 2026: "a tool at the top of the
  * page when there's a task to do… it should say dry hop, Repeat Offender, right now, and Mark completed… and tell you
  * how far past you are"): the dry hop when its step begins (or its hops' days before the crash), CO2 on the fermenter
- * before a cold crash, and kegging once the schedule's last step is done. Each is done once it's marked.
+ * before a cold crash, and kegging once the schedule's last step is done. Each is done once it's marked, or gone once it's ignored.
  */
 export type FermTask = { key: string; kind: "dryhop" | "crash" | "keg"; title: string; detail: string; dueAt: number; brewId: string; beer: string };
+/**
+ * A job that can't wait (the dry hop at its time, CO2 on before a crash) goes in the bar at the top of every page; one
+ * that keeps (kegging a finished beer, which can sit cold for days) only shows as "Ready to keg" on the dashboard
+ * (Nick, Dec 18 2026: "I don't want every time I pull up the software to see this banner… the dry hops was great… that
+ * was like a time sensitive action")
+ */
+export const urgent = (t: FermTask) => t.kind !== "keg";
 export type TaskBrew = {
   id: string; brewed_on: string; recipe_snapshot?: Partial<Recipe> | null;
-  measured?: { autopilot?: { on?: boolean; stage?: number; stageStart?: string }; tasks?: Record<string, string> } | null;
+  measured?: { autopilot?: { on?: boolean; stage?: number; stageStart?: string }; tasks?: Record<string, string>;
+    /** jobs waved off with Ignore: not done, nothing taken out or changed, just not shown again (Nick, Dec 18 2026) */
+    ignored?: Record<string, string> } | null;
 };
 
 const DAY = 86400000;
@@ -39,7 +48,7 @@ export function fermTasks(b: TaskBrew, now = Date.now()): FermTask[] {
   const r = b.recipe_snapshot || {};
   const steps = (r.ferment || []) as FermStep[];
   if (!steps.length) return [];
-  const starts = stepStarts(b), done = b.measured?.tasks || {}, beer = r.name || "Beer";
+  const starts = stepStarts(b), done = { ...(b.measured?.ignored || {}), ...(b.measured?.tasks || {}) }, beer = r.name || "Beer";
   const out: FermTask[] = [];
   const dry = (r.hops || []).filter((h) => h.use === "dry_hop");
   if (dry.length) {

@@ -1,4 +1,5 @@
 "use client";
+import FermTasks from "./FermTasks";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startBrewDay, todayLocal } from "@/lib/draftpunk/brewDayState";
@@ -334,6 +335,8 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
       <div className="dp-db-lay">
         <div className="dp-db-main">
           {hero || banner}
+      <FermTasks ready />
+          <FermTasks ready />
           <section className="dp-card dp-dash-c">
             <div className="dp-dash-h">Fermenting<span>{cards.filter((c) => c.beer).length} of {cards.length} working</span></div>
             {ch && !ch.length && <p className="dp-dim" style={{ margin: 0 }}>Add your chambers on <Link href="/draftpunk/equipment">Equipment</Link>.</p>}

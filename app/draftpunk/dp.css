@@ -1469,3 +1469,10 @@
 .dp-ft-t { color: inherit; text-decoration: none; font-size: 16px; }
 .dp-ft-d { font-size: 13px; color: #d9ccb5; overflow-wrap: anywhere; }
 .dp-ft-late .dp-bb-k { color: #ff8a7a; }
+.dp-ft-ig { flex: none; background: transparent; color: #f3ead9; border: 1px solid rgba(243,234,217,.35); border-radius: 10px; padding: 9px 12px; font: 700 13px/1 inherit; cursor: pointer; white-space: nowrap; }
+.dp-ft-ig:hover { border-color: #f3ead9; }
+/* the dashboard's quiet list of jobs that keep (Ready to keg) */
+.dp-ftr { display: grid; gap: 6px; margin: 10px 0 0; }
+.dp-ftr:empty { display: none; }
+.dp-ftr-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--dp-card); border: 1px solid var(--dp-line); border-radius: 12px; padding: 8px 12px; }
+.dp-ftr-t { flex: 1 1 220px; min-width: 0; }

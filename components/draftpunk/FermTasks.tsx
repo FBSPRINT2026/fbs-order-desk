@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fermentingNow } from "@/lib/draftpunk/fermenting";
-import { dueText, fermTasks, type FermTask, type TaskBrew } from "@/lib/draftpunk/fermTasks";
+import { dueText, fermTasks, urgent, type FermTask, type TaskBrew } from "@/lib/draftpunk/fermTasks";
 
 /** shown from this long before a job is due */
 const AHEAD = 2 * 3600000;
@@ -13,7 +13,7 @@ const AHEAD = 2 * 3600000;
  * how far past due, and one button to mark it done. Marking the dry hop takes its hops out of inventory; marking it
  * kegged takes the beer out of its chamber and stops its autopilot.
  */
-export default function FermTasks() {
+export default function FermTasks({ ready = false }: { /** the dashboard's quiet list of jobs that keep (Ready to keg) in place of the bar */ ready?: boolean }) {
   const [tasks, setTasks] = useState<FermTask[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState("");
@@ -37,7 +37,7 @@ export default function FermTasks() {
     return () => { clearInterval(t); window.removeEventListener("focus", on); };
   }, [load]);
 
-  const due = tasks.filter((t) => t.dueAt - AHEAD <= now);
+  const due = tasks.filter((t) => t.dueAt - AHEAD <= now && urgent(t) !== ready);
   if (!due.length) return null;
 
   const markDone = async (t: FermTask) => {
@@ -65,6 +65,32 @@ export default function FermTasks() {
     setBusy(""); void load();
   };
 
+  // Ignore: the job is waved off for that beer; nothing is taken out of inventory and the beer stays where it is
+  const ignore = async (t: FermTask) => {
+    setBusy(t.key + t.brewId);
+    const sb = createClient();
+    const { data } = await sb.from("dp_brews").select("measured").eq("id", t.brewId).maybeSingle();
+    if (data) {
+      const at = new Date().toISOString();
+      const m = (data.measured || {}) as Record<string, unknown> & { ignored?: Record<string, string>; day?: { log?: { at: string; text: string }[] } };
+      const measured = { ...m, ignored: { ...(m.ignored || {}), [t.key]: at }, day: { ...(m.day || {}), log: [...(m.day?.log || []), { at, text: `Ignored: ${t.title}` }] } };
+      await sb.from("dp_brews").update({ measured }).eq("id", t.brewId);
+      window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: t.brewId, measured } }));
+    }
+    setBusy(""); void load();
+  };
+
+  if (ready) return (
+    <div className="dp-ftr dp-noprint">
+      {due.map((t) => (
+        <div key={t.brewId + t.key} className="dp-ftr-row">
+          <span className="dp-ftr-t"><b>Ready to keg</b> <Link href={`/draftpunk/brews/${t.brewId}`}>{t.beer}</Link> <span className="dp-dim">· schedule done {dueText(t.dueAt, now).replace(" past", " ago")}</span></span>
+          <button type="button" className="dp-btn" disabled={busy === t.key + t.brewId} onClick={() => ignore(t)}>Ignore</button>
+          <button type="button" className="dp-btn dp-go" disabled={busy === t.key + t.brewId} onClick={() => markDone(t)}>Mark kegged</button>
+        </div>
+      ))}
+    </div>
+  );
   return (
     <div className="dp-ft dp-noprint">
       {due.map((t) => {
@@ -76,6 +102,7 @@ export default function FermTasks() {
               <Link href={`/draftpunk/brews/${t.brewId}`} className="dp-ft-t"><b>{t.title}</b></Link>
               <span className="dp-ft-d">{t.detail}</span>
             </span>
+            <button type="button" className="dp-ft-ig" disabled={busy === t.key + t.brewId} onClick={() => ignore(t)}>Ignore</button>
             <button type="button" className="dp-bb-go" disabled={busy === t.key + t.brewId} onClick={() => markDone(t)}>{busy === t.key + t.brewId ? "Saving…" : t.kind === "keg" ? "Mark kegged" : "Mark done"}</button>
           </div>
         );
