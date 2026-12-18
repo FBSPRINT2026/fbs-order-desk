@@ -337,7 +337,7 @@ function VersionWorkOrder({ p, vp }: { p: WoProps; vp: Version[] }) {
                 </div>}
                 {/* the logo big enough to read, its card beside it */}
                 <div className="wv-hero">
-                  <div className="wv-art"><PrintThumb d={v.des} url={printArtUrl(p.designUrls, v.des.id, d)} print={d} lines={vLines} /><span>{onWhat || "On its garments"} · as sewn{sz.label ? `, ${sz.label}` : ""}</span></div>
+                  <div className="wv-art"><PrintThumb d={v.des} url={printArtUrl(p.designUrls, v.des.id, d)} colorwayArt={hasColorwayArt(p.designUrls, v.des.id, d)} print={d} lines={vLines} /><span>{onWhat || "On its garments"} · as sewn{sz.label ? `, ${sz.label}` : ""}</span></div>
                   <div className="wo-pc">
                     <div className="h"><b className="disp">{label.toUpperCase()}</b><span>{pcs(v.items)} pcs · close-up p. {cuPage(vi)}</span></div>
                     <div className="kv">
@@ -565,7 +565,7 @@ function CartWorkOrder(p0: WoProps) {
                 const logos = g.imprints.filter((d) => d.design_id && p.designs[d.design_id]).slice(0, 2);
                 return logos.length ? <div className="wj-mks n1">{logos.map((d) => {
                   const des = p.designs[d.design_id!];
-                  return <div key={d.id || d.location} className="lg wo-lg"><PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} print={d} lines={lines} /><span>{spotsLabel(d, lines) || d.location} · logo only</span></div>;
+                  return <div key={d.id || d.location} className="lg wo-lg"><PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} colorwayArt={hasColorwayArt(p.designUrls, des.id, d)} print={d} lines={lines} /><span>{spotsLabel(d, lines) || d.location} · logo only</span></div>;
                 })}</div> : <div className="wj-none" style={{ background: hex }}>No mockup yet</div>;
               })()}
           </div>
@@ -930,7 +930,7 @@ function FullWorkOrder(p0: WoProps) {
                   <div className="wo-cmp-pics">
                     {(() => {
                       const logos = g.imprints.filter((d) => d.design_id && p.designs[d.design_id]).slice(0, 3);
-                      if (logos.length) return logos.map((d) => { const des = p.designs[d.design_id!]; return <div className="wo-cmp-pic" key={d.id || d.location}><PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} print={d} lines={lines} /><span><b className="wo-st">{sideOf(d, g.imprints)}</b>{des.name}</span></div>; });
+                      if (logos.length) return logos.map((d) => { const des = p.designs[d.design_id!]; return <div className="wo-cmp-pic" key={d.id || d.location}><PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} colorwayArt={hasColorwayArt(p.designUrls, des.id, d)} print={d} lines={lines} /><span><b className="wo-st">{sideOf(d, g.imprints)}</b>{des.name}</span></div>; });
                       return firstMk[0] ? <div className="wo-cmp-pic"><img src={firstMk[0]} alt="Mockup" /><span>{firstMk.length > 1 ? `Mockups big on pages ${pgMk}–${pgMk + mk.length - 1}` : mk.length ? `Big on page ${pgMk}` : ""}</span></div> : <div className="wo-cmp-pic none" style={{ background: hex }}>No mockup yet</div>;
                     })()}
                   </div>
@@ -970,7 +970,7 @@ function FullWorkOrder(p0: WoProps) {
                         const des = p.designs[d.design_id!];
                         return (
                           <div className="wo-m wo-lg" key={d.id || d.location}>
-                            <PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} print={d} lines={lines} />
+                            <PrintThumb d={des} url={printArtUrl(p.designUrls, des.id, d)} colorwayArt={hasColorwayArt(p.designUrls, des.id, d)} print={d} lines={lines} />
                             <span><b className="wo-st">{spotsLabel(d, lines) || d.location}</b>Logo only · no mockup</span>
                           </div>
                         );
@@ -1855,7 +1855,7 @@ export function InvoiceDoc(p: DocData) {
                     return <>{ownRows}{its.map((x, k) => <div key={k} className="iv2-note"><b>Personalization:</b> {x.text}{x.size ? ` · Size ${x.size}` : ""} · Qty {x.qty} · {money(x.unit)} each = {money(x.amount)}</div>)}</>; })()}
                   <div className="iv2-det">
                     {gc.wholesale && <div className="iv2-cs">Customer<br />supplied</div>}
-                    {pic ? <img className="iv2-th" src={pic} alt="" /> : <div className={"iv2-th none" + (logo ? " lg" : "")} style={{ ["--sc" as string]: guessHex(lineColor(l)) || "#e8ebf0" }}>{logoPrint && <PrintThumb d={p.designs[logoPrint.design_id!]} url={printArtUrl(p.designUrls, logoPrint.design_id!, logoPrint)} print={logoPrint} lines={[l]} />}</div>}
+                    {pic ? <img className="iv2-th" src={pic} alt="" /> : <div className={"iv2-th none" + (logo ? " lg" : "")} style={{ ["--sc" as string]: guessHex(lineColor(l)) || "#e8ebf0" }}>{logoPrint && <PrintThumb d={p.designs[logoPrint.design_id!]} url={printArtUrl(p.designUrls, logoPrint.design_id!, logoPrint)} colorwayArt={hasColorwayArt(p.designUrls, logoPrint.design_id!, logoPrint)} print={logoPrint} lines={[l]} />}</div>}
                     <div className="iv2-blk">
                       {!l.spec && <div className={"iv2-sz" + (sz.length > 7 ? " many" : "")}>{sz.map(({ z, n, extra }) => { const toDtf = !!lc.dtfQty && n > 0 && g.imprints.some((d) => d.method === "screen" && d.dtf?.sizes?.includes(z)); return <span key={z} className={toDtf ? "z" : n ? (extra ? "x" : "") : "z"}>{sizeLabel(z)}<b>{n}</b>{toDtf ? <small> →DTF</small> : null}</span>; })}</div>}
                       {prints.length > 0 && (
@@ -1987,7 +1987,7 @@ export function SewoutDoc(p: DocData & { printed: string; sw: SewoutRow; photo: 
         </figure>
         {des && d && art && <figure className="so-org">
           <div className="lbl">Compared to</div>
-          <div className="so-org-pic"><PrintThumb d={des} url={art} print={d} lines={g?.lines} /></div>
+          <div className="so-org-pic"><PrintThumb d={des} url={art} colorwayArt={hasColorwayArt(p.designUrls, des.id, d)} print={d} lines={g?.lines} /></div>
           <figcaption>The original file</figcaption>
         </figure>}
       </div>

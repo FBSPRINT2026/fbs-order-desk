@@ -56,12 +56,16 @@ export default function LogoThumb({ d, url, shirt, inkMap, className }: {
  * shows a print's logo uses this, so a tile can't come out different from the order's own picture (Oct 29, Nick: "these
  * little squares aren't showing accurately again": the Digitizing line's tiles left out the garment color).
  */
-export function PrintThumb({ d, url, print, lines, className }: {
+export function PrintThumb({ d, url, print, lines, className, colorwayArt }: {
   d: Pick<Design, "id" | "name" | "specs">; url: string;
   print: { inkMap?: { map?: Record<string, { hex: string; name: string }> | null } | null };
   /** the print's group's garments: the first with a color is the one it's shown on, in its picked color when it has one */ lines?: { color?: string; hex?: string }[] | null;
   className?: string;
+  /** the picture is the brand's own colorway art (lib/brands.ts hasColorwayArt): already in its colors, so the print's ink
+   *  map (made for the logo's original colors) isn't painted over it (Dec 18 2026, #50274: MEI's Maroon / Off White came
+   *  out solid maroon, its off-white snapped to the map's maroon) */
+  colorwayArt?: boolean;
 }) {
-  return <LogoThumb d={d} url={url} shirt={lineColor(mainLine(lines || [])) || undefined} inkMap={print.inkMap?.map} className={className} />;
+  return <LogoThumb d={d} url={url} shirt={lineColor(mainLine(lines || [])) || undefined} inkMap={colorwayArt ? undefined : print.inkMap?.map} className={className} />;
 }
 

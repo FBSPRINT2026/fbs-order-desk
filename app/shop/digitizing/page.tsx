@@ -6,7 +6,7 @@ import { currentSewFile, digitizeState, requestOf, sewVersions } from "@/lib/dig
 import { createClient } from "@/lib/supabase/client";
 import { useSticky } from "@/lib/useSticky";
 import { useCan, useRole } from "@/components/RoleContext";
-import { previewUrls, printArtUrl } from "@/lib/designs";
+import { hasColorwayArt, previewUrls, printArtUrl } from "@/lib/designs";
 import { designLabel, type Design, type Group, type Imprint, COMMITTED_STATUSES } from "@/lib/pricing";
 import { readDst, type DstInfo } from "@/lib/dst";
 import DstPreview from "@/components/DstPreview";
@@ -238,7 +238,7 @@ export default function Digitizing() {
                 const st = stateOf(it), e = embOf(it.d), f = currentSewFile(it.im, e.files);
                 const ctx: SewCtx = { files: e.files || (f ? [f] : []), current: f?.path, inks: it.im.inks || "", size: it.im.size || "", stitches: it.im.stitches || undefined, stock };
                 return (
-                  <FragmentRow key={it.key} it={it} pic={it.d ? printArtUrl(urls, it.d.id, it.im) : ""} st={st} f={f} req={(requestOf(it.im, it.d) as EmbSpecs["request"]) || undefined} open={open === it.key} toggle={() => setOpen(open === it.key ? null : it.key)}
+                  <FragmentRow key={it.key} it={it} pic={it.d ? printArtUrl(urls, it.d.id, it.im) : ""} cwArt={!!it.d && hasColorwayArt(urls, it.d.id, it.im)} st={st} f={f} req={(requestOf(it.im, it.d) as EmbSpecs["request"]) || undefined} open={open === it.key} toggle={() => setOpen(open === it.key ? null : it.key)}
                     ctx={ctx} noProof={!proofed.has(it.o.id)} onUse={(set) => void useFile(it, set)} dsws={it.d ? dsws.filter((x) => x.design_id === it.d!.id) : []}
                     canEdit={canEdit} busy={busy === it.key} text={requestText(it)} reply={e.reply || null} onSend={() => setTool({ orderId: it.o.id, imprintId: it.im.id })} onAsked={() => void markAsked(it)} onDst={(files) => void takeFiles(it, files)}
                     sws={swOf(it)} swUrls={swUrls} onSew={(m) => { setMsg(m); setTimeout(() => setMsg(""), 6000); void load(); }} />
@@ -267,7 +267,7 @@ const LINE: [State, string, string, string, ReactNode][] = [
 const STATE: Record<State, [string, string]> = { need: ["Needs digitizing", "var(--danger)"], asked: ["Requested", "var(--warn)"], done: ["Needs sew-out", "var(--fbs-blue)"], sent: ["Waiting on approval", "var(--warn)"], ok: ["Approved", "var(--ok)"] };
 const day = (s: string) => new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" });
 
-function FragmentRow({ it, pic, st, f, req, open, toggle, canEdit, busy, text, reply, onSend, onAsked, onDst, sws, swUrls, onSew, ctx, noProof, onUse, dsws }: { it: Item; pic: string; st: State; f?: EmbFile; req?: EmbSpecs["request"]; open: boolean; toggle: () => void; canEdit: boolean; busy: boolean; text: string; reply: EmbSpecs["reply"]; onSend: () => void; onAsked: () => void; onDst: (f: File[]) => void; sws: Sw[]; swUrls: Record<string, string>; onSew: (m: string) => void; ctx: SewCtx; noProof: boolean; onUse: (f: EmbFile) => void; dsws: DSw[] }) {
+function FragmentRow({ it, pic, cwArt, st, f, req, open, toggle, canEdit, busy, text, reply, onSend, onAsked, onDst, sws, swUrls, onSew, ctx, noProof, onUse, dsws }: { it: Item; pic: string; /** the picture is the brand's own colorway art (no ink map painted on it) */ cwArt?: boolean; st: State; f?: EmbFile; req?: EmbSpecs["request"]; open: boolean; toggle: () => void; canEdit: boolean; busy: boolean; text: string; reply: EmbSpecs["reply"]; onSend: () => void; onAsked: () => void; onDst: (f: File[]) => void; sws: Sw[]; swUrls: Record<string, string>; onSew: (m: string) => void; ctx: SewCtx; noProof: boolean; onUse: (f: EmbFile) => void; dsws: DSw[] }) {
   // their files, from the email they came on, added like files dropped in
   const [taking, setTaking] = useState(false);
   async function takeReply() {
@@ -316,7 +316,7 @@ function FragmentRow({ it, pic, st, f, req, open, toggle, canEdit, busy, text, r
   return (
     <>
       <tr className={open ? "on" : ""} data-dgz={it.key} onClick={toggle} style={{ cursor: "pointer" }}>
-        <td><span className="dgz-logo">{pic && it.d ? <span className="dgz-pic"><PrintThumb d={it.d} url={pic} print={it.im} lines={it.g.lines} /></span> : null}<b style={{ whiteSpace: "nowrap" }} title={it.d ? designLabel(it.d) : undefined}>{it.d ? `D-${it.d.number}` : "No logo yet"}</b></span></td>
+        <td><span className="dgz-logo">{pic && it.d ? <span className="dgz-pic"><PrintThumb d={it.d} url={pic} colorwayArt={cwArt} print={it.im} lines={it.g.lines} /></span> : null}<b style={{ whiteSpace: "nowrap" }} title={it.d ? designLabel(it.d) : undefined}>{it.d ? `D-${it.d.number}` : "No logo yet"}</b></span></td>
         <td><Link className="ordno" href={`/shop/orders/${it.o.id}`} onClick={(e) => e.stopPropagation()}>#{it.o.number}</Link><div className="sub">{it.o.customers?.company || it.o.customers?.name || ""}{it.o.nickname ? ` · ${it.o.nickname}` : ""}</div></td>
         <td>{it.im.location}<div className="sub">{it.im.size || "size not set"}</div></td>
         <td className="num">{(f?.stitches || it.im.stitches || 0) ? (f?.stitches || it.im.stitches)!.toLocaleString() : "—"}<div className="sub">{f ? "from the DST" : it.im.stitches ? "estimate" : ""}</div></td>

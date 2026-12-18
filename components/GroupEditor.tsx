@@ -2487,7 +2487,7 @@ function DesignPick({ imprint, lines, designs, urls, canUpload, onPick, onUpload
     <div className="dp">
       <span className="dp-l">Logo</span>
       {readOnly
-        ? <span className="dp-ro">{cur ? <>{urls[cur.id] && <span className="dp-th"><PrintThumb d={cur} url={printArtUrl(urls, cur.id, imprint)} print={imprint} lines={lines} /></span>}<b>{designLabel(cur)}</b></> : <span className="faint">No logo yet</span>}
+        ? <span className="dp-ro">{cur ? <>{urls[cur.id] && <span className="dp-th"><PrintThumb d={cur} url={printArtUrl(urls, cur.id, imprint)} colorwayArt={hasColorwayArt(urls, cur.id, imprint)} print={imprint} lines={lines} /></span>}<b>{designLabel(cur)}</b></> : <span className="faint">No logo yet</span>}
             {onMockup && <button type="button" className="linkbtn" onClick={onMockup}>{cur ? "Change in the Mockup Creator" : "Pick it in the Mockup Creator"}</button>}</span>
         : <DesignSearch designs={designs} urls={urls} value={imprint.design_id} onPick={onPick} onStar={onStar} placeholder="Choose the customer's logo…" />}
       {canUpload && !readOnly && (
