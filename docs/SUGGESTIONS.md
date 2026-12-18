@@ -10,6 +10,7 @@ Never repeat one that's already in **Not doing**, and don't reword it to try aga
 
 ## Waiting for Nick
 
+- Dec 18 · Amanda · CLAUDE.md "Many products, a few pieces each" still says the work order lists them in two columns; it's one column now (full garment names, #50274) · so the rule matches the work order
 ## Done
 
 ## Not doing
