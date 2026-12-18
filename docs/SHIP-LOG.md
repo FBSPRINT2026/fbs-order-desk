@@ -1197,3 +1197,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 16 4:46pm · 1.3.1470 · Nick · Receivables: See statement says it's a preview only, with Send this statement right there
 - Dec 16 4:51pm · 1.3.1471 · Nick · Statements: the no-sign-in statement a bill or statement email opens is now the portal's statement (one shared StatementDoc), with Print / Save PDF and Pay this statement
 - Dec 17 9:03am · 1.3.1472 · Amanda · Garment photos from Cutter & Buck's own store load in the Mockup Creator (added to the allowed photo stores beside AS Colour); memory: C&B LCK00033, thread 1918
+- Dec 17 9:43pm · 1.3.1473 · Nick · DraftPunk: fermentation jobs due now show at the top of every page (dry hop, CO2 on before a cold crash, keg it), with how far past due and Mark done; the dry hop's hops come out of inventory, kegging takes the beer out of its chamber

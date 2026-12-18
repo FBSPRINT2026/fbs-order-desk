@@ -5,10 +5,10 @@
  * Otherwise: its fermentation autopilot is running, or it has no final gravity yet and it's still within its own
  * schedule's days (30 when the recipe has none).
  */
-export type FermBrew = { id?: string; brewed_on: string; status?: string; ferment?: { days?: number }[] | null; measured?: { fg?: number; chamberId?: string; autopilot?: { on: boolean } } | null };
+export type FermBrew = { id?: string; brewed_on: string; status?: string; ferment?: { days?: number }[] | null; measured?: { fg?: number; chamberId?: string; autopilot?: { on: boolean }; tasks?: Record<string, string> } | null };
 export function isFermenting(b: FermBrew, now = Date.now(), ctx?: { kegged?: boolean; chamberTaken?: boolean }) {
   if (b.status === "planned") return false;
-  if (ctx?.kegged) return false;
+  if (ctx?.kegged || b.measured?.tasks?.keg) return false;
   if (b.measured?.autopilot?.on) return true;
   if (b.measured?.chamberId && !ctx?.chamberTaken) return true;
   if (b.measured?.fg) return false;
