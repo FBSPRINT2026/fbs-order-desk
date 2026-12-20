@@ -226,6 +226,10 @@ AD Exchange rebrand signage, $2,220.26 + tax).
 **Tiger Blue** (cheer teams; Jorge): supplies **their own separations and visual mockups** (Dropbox); **$15 per screen,
 new or remake**; youth screens charged but youth + adult priced together at the group's break. Their work order shows
 their mockup big with each print's inks.
+Their production form (PO PDF, "2867_…_TigerBlue_Order.pdf") is the sizes and the job; **our program price is right,
+not his PO's** (Nick, Dec 20 2026): his POs leave out the PMS matching fee (one per PMS, e.g. PMS 199 C = +$15), and
+his per-piece price can run under ours. Don't flag those differences; just enter the order. Orders come in as portal
+simple orders, a few at a time; when Nick says so they're marked Approved with no confirmation sent.
 
 **Peticolas Brewing**: Next Level 6210, 50-piece minimum, garment included; 1/0 $10, 1/1 $11.50 … grid to 6/6 $14.50;
 other shirts = blank-cost difference × 1.2 (Bella 3001CVC +$0.50); 2XL $2.25, 3XL $3, 4XL $5, 5XL $6; no setup ever;

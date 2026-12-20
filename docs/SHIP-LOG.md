@@ -1210,3 +1210,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 18 12:59pm · 1.3.1483 · Nick · Shop memory: monthly Texas sales tax routine and 2026 filed numbers
 - Dec 18 3:32pm · 1.3.1484 · Amanda · Shop memory: Dec 18 AMS and Cedar cart orders
 - Dec 18 5:41pm · 1.3.1485 · Amanda · Shop memory: late Dec 18 carts and AMS
+- Dec 20 5:08pm · 1.3.1486 · Nick · Shop memory: Tiger Blue POs leave out PMS matching; our program pricing is right
