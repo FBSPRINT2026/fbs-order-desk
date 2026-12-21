@@ -21,6 +21,8 @@ export const PHOTO_STORES = [
   "cdn11\\.bigcommerce\\.com\\/s-hsi95a83fz\\/",
   // Cutter & Buck's own store (cutterbuck.com, store s-d18iepu0cs; Amanda, Dec 17 2026, #50234's LCK00033 quarter zip)
   "cdn11\\.bigcommerce\\.com\\/s-d18iepu0cs\\/",
+  // lululemon's product photos (Amanda, Dec 21 2026, #50434's Everywhere Belt Bag and Daydrift Jacket)
+  "images\\.lululemon\\.com\\/is\\/image\\/lululemon\\/",
 ];
 export const photoHostRe = new RegExp(`^https:\\/\\/(([\\w-]+\\.)*(${PHOTO_HOSTS.join("|")})\\.com\\/|${PHOTO_STORES.join("|")})`, "i");
 /** the /api/ss/lookup query for a search result */
