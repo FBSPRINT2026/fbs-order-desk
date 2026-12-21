@@ -21,6 +21,7 @@ import { OrderGoodsDock } from "@/components/tools/OrderGoodsTool";
 import SameArtPrompt from "@/components/SameArtPrompt";
 import ArtboardPrompt from "@/components/ArtboardPrompt";
 import StockInkSeed from "@/components/StockInkSeed";
+import type { ShopThread } from "@/lib/threadData";
 import ChatPing from "@/components/ChatPing";
 import ScreenPin from "@/components/ScreenPin";
 import MockupFreshener from "@/components/MockupFreshener";
@@ -45,10 +46,11 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
     const net = await shopNetwork(createAdminClient());
     if (net.configured && !net.on) return <div className="auth-card" style={{ margin: "60px auto", maxWidth: 420 }}><h1>Shop computer</h1><p className="muted">This login works on the shop&apos;s network only, wired or Wi-Fi.</p><form action="/auth/signout" method="post"><button className="btn" type="submit">Sign out</button></form></div>;
   }
-  const [{ data: st }, { data: team }, { data: stockInks }] = await Promise.all([
+  const [{ data: st }, { data: team }, { data: stockInks }, { data: shopThreads }] = await Promise.all([
     settingsQ,
     realRole === "owner" ? supabase.from("staff").select("email, name, role").order("name") : Promise.resolve({ data: [] as { email: string; name: string; role: string }[] }),
     supabase.from("stock_inks").select("name, hex, line").eq("stocked", true).is("archived_at", null),
+    supabase.from("stock_threads").select("brand, line, code, name, hex, pms").is("archived_at", null).not("line", "in", "(\"Polyneon 40\",\"Classic Rayon 40\",\"Isacord 40\")"),
   ]);
   // "View as" (owner only): a staff member (their name and role) or just a role
   let role = realRole, viewAs = "", viewName = "";
@@ -76,7 +78,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   const people = (team || []).map((t) => ({ email: (t.email as string).toLowerCase(), name: (t.name as string) || "", role: (t.role as string) || "" }));
   return (
     <RoleProvider value={{ role, realRole, viewAs, viewName, perms, email, staffName: (me?.name as string) || "", sanebox: (me as { sanebox?: boolean } | null)?.sanebox !== false }}>
-      <StockInkSeed rows={(stockInks || []) as { name: string; hex: string; line: string }[]} />
+      <StockInkSeed rows={(stockInks || []) as { name: string; hex: string; line: string }[]} threads={(shopThreads || []) as ShopThread[]} />
       <div className={"app" + (station ? " app-stn" : "")}>
         <ChatPing />
         <ScreenPin />

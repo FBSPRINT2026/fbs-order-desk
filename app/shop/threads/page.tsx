@@ -5,6 +5,7 @@ import { useSticky } from "@/lib/useSticky";
 import { useCan, useRole } from "@/components/RoleContext";
 import { THREAD_LINES, closestThreads, lineBrand, lineName, pmsOf, threadLabel, threads, type Thread } from "@/lib/embroidery";
 import { forgetThreadStock, stockKey, type StockThread } from "@/lib/threadStock";
+import { addShopThreads } from "@/lib/threadData";
 import { PMS_COATED } from "@/lib/pms";
 import { useUrlSearch } from "@/lib/useUrlSearch";
 
@@ -82,6 +83,25 @@ export default function ThreadRoom() {
     setBusy(false);
     if (error) { setErr(error.message); return; }
     void load();
+  }
+
+  // a thread we stock that isn't on a maker chart (Dec 21 2026, Amanda: Robison-Anton 5545 Copen "is not in the
+  // directory"): its brand, number, name and color, then it's a standard color like any other and every picker knows it
+  const [nt, setNt] = useState({ brand: "", code: "", name: "", hex: "#5B8FCF" });
+  const [ntOpen, setNtOpen] = useState(false);
+  async function addOther() {
+    const brand = nt.brand.trim(), code = nt.code.trim(), name = nt.name.trim(), hex = nt.hex.trim();
+    if (!brand || !code || !/^#[0-9a-f]{6}$/i.test(hex)) { setErr("Give the brand, the number and its color."); return; }
+    if (/^(madeira|isacord)$/i.test(brand)) { setErr(`${brand} threads are on the thread cards: find ${code} there.`); return; }
+    if ((stock || []).some((x) => x.line.toLowerCase() === brand.toLowerCase() && x.code === code)) { setErr(`${brand} ${code} is already a standard color.`); return; }
+    setBusy(true); setErr("");
+    const { error } = await createClient().from("stock_threads").insert({ brand, line: brand, code, name, hex: hex.toUpperCase(), pms: "", created_by: email || "" });
+    setBusy(false);
+    if (error) { setErr(error.message); return; }
+    const all2 = [...(stock || []).map((x) => ({ brand: x.brand, line: x.line, code: x.code, name: x.name, hex: x.hex, pms: x.pms })), { brand, line: brand, code, name, hex: hex.toUpperCase(), pms: "" }];
+    addShopThreads(all2);
+    setNt({ brand: "", code: "", name: "", hex: "#5B8FCF" }); setNtOpen(false);
+    forgetThreadStock(); void load();
   }
 
   const low = (stock || []).filter((s) => s.cones != null && s.min_cones != null && s.cones <= s.min_cones).length;
@@ -171,8 +191,24 @@ export default function ThreadRoom() {
                       <div className="ink-group"><h3>{std.length ? "Special order" : `All ${lineName(line)} colors`} <span className="faint">{rest.length}</span></h3><div className="ink-grid">{rest.slice(0, 600).map(tile)}</div></div>
                     </>;
                   }
-                  if (!xs.length) return <div className="faint">{q ? `No thread matches “${q}”.` : tab === "wall" ? "No standard colors yet. Open the thread cards and add the threads we keep." : "No threads on file for this line yet."}</div>;
-                  return <div className="ink-grid">{xs.slice(0, 600).map(tile)}</div>;
+                  const other = tab === "wall" && canEdit ? (
+                    <div className="thr-other">
+                      {!ntOpen ? <button type="button" className="btn" onClick={() => setNtOpen(true)}>+ A thread that&apos;s not on the cards</button> : (
+                        <div className="stack" style={{ gap: 8 }}>
+                          <div className="faint" style={{ fontSize: 12.5 }}>Another brand we keep (Robison-Anton, Floriani…): its number, name and color. It then shows in every thread picker as “Brand number name”.</div>
+                          <div className="thr-other-row">
+                            <label className="f-col"><span className="imp-l">Brand</span><input value={nt.brand} onChange={(e) => setNt({ ...nt, brand: e.target.value })} placeholder="Robison-Anton" /></label>
+                            <label className="f-col"><span className="imp-l">Number</span><input value={nt.code} onChange={(e) => setNt({ ...nt, code: e.target.value })} placeholder="5545" /></label>
+                            <label className="f-col"><span className="imp-l">Color name</span><input value={nt.name} onChange={(e) => setNt({ ...nt, name: e.target.value })} placeholder="Copen" /></label>
+                            <label className="f-col"><span className="imp-l">Color</span><span className="thr-other-c"><input type="color" value={/^#[0-9a-f]{6}$/i.test(nt.hex) ? nt.hex : "#000000"} onChange={(e) => setNt({ ...nt, hex: e.target.value })} aria-label="Pick the color" /><input value={nt.hex} onChange={(e) => setNt({ ...nt, hex: e.target.value })} aria-label="Color code" data-notranslate /></span></label>
+                          </div>
+                          <div className="row" style={{ gap: 8 }}><button type="button" className="btn primary" disabled={busy} onClick={() => void addOther()}>Add it</button><button type="button" className="btn" onClick={() => setNtOpen(false)}>Cancel</button></div>
+                        </div>
+                      )}
+                    </div>
+                  ) : null;
+                  if (!xs.length) return <>{other}<div className="faint">{q ? `No thread matches “${q}”.` : tab === "wall" ? "No standard colors yet. Open the thread cards and add the threads we keep." : "No threads on file for this line yet."}</div></>;
+                  return <>{other}<div className="ink-grid">{xs.slice(0, 600).map(tile)}</div></>;
                 })()}
               </>
             )}

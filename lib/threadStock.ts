@@ -1,3 +1,4 @@
+import { threadKey } from "@/lib/embroidery";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** the thread codes on the wall (Thread Room, table stock_threads), Polyneon codes as-is, Rayon codes as "R1147" */
@@ -10,5 +11,5 @@ export async function loadThreadStock(sb: SupabaseClient): Promise<Set<string>> 
   cache = { at: Date.now(), set };
   return set;
 }
-export const stockKey = (line: string, code: string) => (/isacord/i.test(line) ? "I" : /rayon/i.test(line) ? "R" : "") + code;
+export const stockKey = (line: string, code: string) => threadKey(line, code);
 export const forgetThreadStock = () => { cache = null; };

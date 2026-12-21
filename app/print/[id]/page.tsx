@@ -1,3 +1,4 @@
+import { addShopThreads, type ShopThread } from "@/lib/threadData";
 import { notFound, redirect } from "next/navigation";
 import { groupPictures } from "@/lib/mockupFresh";
 import { linePic } from "@/lib/simpleOrders";
@@ -58,6 +59,9 @@ export default async function PrintPage({ params, searchParams }: { params: Prom
   // #40200's proof showed Dark Brown as a gray dot)
   const { data: stockInks } = await admin.from("stock_inks").select("name, hex, line").eq("stocked", true).is("archived_at", null);
   addStockInks((stockInks || []) as { name: string; hex: string; line: string }[]);
+  // the shop's own threads (not on a maker chart: Robison-Anton 5545 Copen…) so a work order names and colors them
+  const { data: shopThreads } = await admin.from("stock_threads").select("brand, line, code, name, hex, pms").is("archived_at", null).not("line", "in", '("Polyneon 40","Classic Rayon 40","Isacord 40")');
+  addShopThreads((shopThreads || []) as ShopThread[]);
   const groups = orderGroups(o);
   const c = calcOrder(o, settings, (pays || []) as Payment[]);
   const cust = (cu || {}) as Partial<Customer>;

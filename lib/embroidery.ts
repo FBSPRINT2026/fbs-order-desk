@@ -16,17 +16,18 @@ import { deltaE, matchWord, isFluorescent } from "@/lib/inkColors";
 import { PMS_COATED } from "@/lib/pms";
 
 export type { Thread } from "@/lib/threadData";
-import { threads, threadByName, pmsHex, type Thread } from "@/lib/threadData";
+import { threads, threadByName, pmsHex, brandOfLine, shopBrands, CHART_LINES, threadsVersion, type Thread } from "@/lib/threadData";
 export { threads, threadByName };
+export { addShopThreads, type ShopThread } from "@/lib/threadData";
 /** the thread lines we sew with: Madeira Polyneon (the standard) and Isacord (Oct 23, Nick: "the other thread
  *  brand we use is Isacord. It also has PMS matching"). Classic Rayon isn't offered (Nick: "we typically don't use the
  *  classic rayon, just focus on Polyneon") */
 export const THREAD_LINES = ["Polyneon 40", "Isacord 40"] as const;
 // (Classic Rayon stays in the thread data only to name and color the threads a digitizer's worksheet uses: Volikes'
 // PBF sheet mixes Madeira Classic 40 and PolyNeon 40)
-export const lineBrand = (line: string) => (/isacord/i.test(line) ? "Isacord" : "Madeira");
+export const lineBrand = (line: string) => brandOfLine(line);
 /** the line's name with its brand: "Madeira Polyneon 40", "Isacord 40" */
-export const lineName = (line: string) => (/isacord/i.test(line) ? "Isacord 40" : `Madeira ${line}`);
+export const lineName = (line: string) => (/isacord/i.test(line) ? "Isacord 40" : CHART_LINES.includes(line) ? `Madeira ${line}` : line);
 
 /** Madeira Polyneon 40 is the shop's standard thread (Oct 23, Nick); Rayon and Isacord when asked for */
 export const STANDARD_LINE: Thread["line"] = "Polyneon 40";
@@ -54,18 +55,21 @@ export function pmsOf(t: Pick<Thread, "line" | "code" | "hex" | "pms">): ThreadP
 }
 
 /** what a thread is called on the order, the work order and the thread room: "Madeira 1843 Purple" */
-export const threadLabel = (t: Pick<Thread, "line" | "code" | "name">) => `${t.line === "Isacord 40" ? "Isacord " : t.line === "Classic Rayon 40" ? "Madeira Rayon " : "Madeira "}${t.code}${t.name ? " " + t.name : ""}`;
+export const threadLabel = (t: Pick<Thread, "line" | "code" | "name">) => `${t.line === "Isacord 40" ? "Isacord " : t.line === "Classic Rayon 40" ? "Madeira Rayon " : t.line === "Polyneon 40" ? "Madeira " : brandOfLine(t.line) + " "}${t.code}${t.name ? " " + t.name : ""}`;
 /** a name on an order that is one of our threads (an ink name never starts with Madeira or Isacord) */
 /**
  * Every thread we sew with, by its full name ("Madeira 1801 Super White"), Polyneon first then Isacord: the one list a
  * typed thread box suggests from (Nov 10, Amanda: an embroidery print's Thread change offered ink colors). Any box where
  * someone types an embroidery color uses this; a screen print's box uses inkChoices.
  */
-let threadChoicesCache: string[] | null = null;
-export const threadChoices = () => (threadChoicesCache ||= THREAD_LINES.flatMap((l) => threads().filter((t) => t.line === l)).map(threadLabel));
-export const isThreadName = (s: string) => /^(madeira|isacord)\b/i.test((s || "").trim());
+let threadChoicesCache: { v: number; list: string[] } | null = null;
+export const threadChoices = () => {
+  if (threadChoicesCache?.v !== threadsVersion) threadChoicesCache = { v: threadsVersion, list: [...THREAD_LINES.flatMap((l) => threads().filter((t) => t.line === l)), ...threads().filter((t) => !CHART_LINES.includes(t.line))].map(threadLabel) };
+  return threadChoicesCache.list;
+};
+export const isThreadName = (s: string) => /^(madeira|isacord)\b/i.test((s || "").trim()) || !!threadByName(s);
 /** a stocked thread's key: Polyneon codes as-is, "R1147" Rayon, "I0015" Isacord (lib/threadStock.ts) */
-export const threadKey = (line: string, code: string) => (/isacord/i.test(line) ? "I" : /rayon/i.test(line) ? "R" : "") + code;
+export const threadKey = (line: string, code: string) => (/isacord/i.test(line) ? "I" : /rayon/i.test(line) ? "R" : CHART_LINES.includes(line) ? "" : line + ":") + code;
 
 /**
  * The Madeira threads closest to a color in the logo, closest first (CIEDE2000, the same measure the ink suggestions
@@ -105,6 +109,9 @@ export function findThreads(q: string, line?: Thread["line"], n = 30): Thread[] 
   let t = q.trim().toLowerCase().replace(/^(pms|pantone)\s*/, "");
   // the maker typed first ("isacord 0015", "madeira white", just "isacord") narrows to that maker's threads
   const mk = /^(isacord|madeira(?:\s+rayon)?)\b\s*/.exec(t);
+  // a shop-added brand typed first ("robison 5545") narrows to that brand's threads
+  const sb = shopBrands().find((b) => t.startsWith(b.toLowerCase().split(/[\s-]/)[0]));
+  if (sb && !mk && !line) { const rest = t.replace(/^[a-z-]+\s*/, "").replace(/^anton\s*/, ""); return threads().filter((x) => brandOfLine(x.line) === sb && (!rest || x.code.startsWith(rest) || x.name.toLowerCase().includes(rest))).slice(0, n); }
   if (mk && !line) { line = /isacord/.test(mk[1]) ? "Isacord 40" : /rayon/.test(mk[1]) ? "Classic Rayon 40" : undefined; t = t.slice(mk[0].length); if (!line && /^madeira$/.test(mk[1])) return threads().filter((x) => x.line !== "Isacord 40" && (!t || x.code.startsWith(t) || x.name.toLowerCase().includes(t))).slice(0, n); }
   if (!t) return line ? threads().filter((x) => x.line === line).slice(0, n) : [];
   return threads().filter((x) => (!line || x.line === line) && (x.code.startsWith(t) || x.name.toLowerCase().includes(t) || x.pms.some((p) => p.toLowerCase().replace(/\s+/g, " ").includes(t)))).slice(0, n);

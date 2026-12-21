@@ -13139,6 +13139,12 @@ body:has(.dla-bg.dock.wide) :is(.mkz,.pr-zoom,.dla-bg:not(.dock),.mk-modal-back,
 .thr-pmsbox i{width:40px;height:40px;border-radius:6px;border:1px solid rgba(0,0,0,.1);flex:none}
 .thr-sw{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;border:1px solid rgba(0,0,0,.1)}
 .thr-form input{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:inherit;font-size:14px}
+/* Thread Wall: a thread that's not on the maker cards (Dec 21, Robison-Anton 5545) */
+.thr-other{border:1px dashed var(--line);border-radius:var(--r);padding:10px 12px}
+.thr-other-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:start}
+.thr-other-row input{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:inherit;font-size:14px;color:var(--ink);min-width:0;width:100%}
+.thr-other-c{display:flex;gap:6px}
+.thr-other-c input[type=color]{width:40px;flex:0 0 40px;padding:2px}
 .dgz-logo{display:flex;align-items:center;gap:8px}
 .dgz-logo img{width:40px;height:40px;object-fit:contain;background:var(--surface-2);border-radius:6px}
 .dgz tr.on td{background:var(--surface-2)}
