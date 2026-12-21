@@ -1216,3 +1216,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 21 9:45am · 1.3.1489 · Nick · Shop memory: daily receivables check in the morning recap
 - Dec 21 1:52pm · 1.3.1490 · Amanda · Shop memory: Dec 21 carts
 - Dec 21 2:09pm · 1.3.1491 · Amanda · Threads: the Thread Wall adds threads not on the maker cards (Robison-Anton 5545 Copen); every picker knows them
+- Dec 21 2:20pm · 1.3.1492 · Nick · Texts: two Macs never send the same text (Nick's and Amanda's Mac mini accounts)

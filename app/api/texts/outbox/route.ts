@@ -19,8 +19,13 @@ export async function GET(req: Request) {
   await admin.from("text_outbox").update({ status: "queued" }).eq("status", "sending").lt("tries", 3).lt("created_at", new Date(Date.now() - 10 * 60000).toISOString());
   const { data } = await admin.from("text_outbox").select("id, to_handle, body, tries").eq("status", "queued").gt("created_at", new Date(Date.now() - 6 * 3600000).toISOString()).order("created_at").limit(10);
   const rows = (data || []) as { id: string; to_handle: string; body: string; tries: number }[];
-  for (const r of rows) await admin.from("text_outbox").update({ status: "sending", tries: r.tries + 1, device_id: dev.id }).eq("id", r.id);
-  return new NextResponse(rows.map((r) => `${r.id}\t${r.to_handle}\t${r.body.replace(/[\t\r\n]+/g, " ")}`).join("\n") + (rows.length ? "\n" : ""), { headers: { "content-type": "text/plain; charset=utf-8" } });
+  // claimed one at a time and only while still queued, so two Macs (Nick's and Amanda's, Dec 21) never send the same text
+  const mine: typeof rows = [];
+  for (const r of rows) {
+    const { data: got } = await admin.from("text_outbox").update({ status: "sending", tries: r.tries + 1, device_id: dev.id }).eq("id", r.id).eq("status", "queued").select("id");
+    if ((got || []).length) mine.push(r);
+  }
+  return new NextResponse(mine.map((r) => `${r.id}\t${r.to_handle}\t${r.body.replace(/[\t\r\n]+/g, " ")}`).join("\n") + (mine.length ? "\n" : ""), { headers: { "content-type": "text/plain; charset=utf-8" } });
 }
 
 export async function POST(req: Request) {
