@@ -86,6 +86,14 @@ function colorBg(lines: Group["lines"], color: string, colorHexes?: Record<strin
   const l = lines.find((x) => ckey(x.color) === ckey(c));
   return (l ? lineHex(l) : "") || colorHexes?.[ckey(c)] || guessHex(c) || "";
 }
+/** a color change version's background, the one picked for its picture on the order page (Group.mockupBgBy, keyed by its
+ *  colorway or its new thread/ink; Amanda, Dec 21 2026, #50419: B's navy-on-white showed on a gray tile on the proof) */
+function verBg(g: Group | undefined, v: { ink?: string; cw?: string; swap?: Record<string, string> | null }) {
+  const by = g?.mockupBgBy || {};
+  const keys = [v.cw, ...(v.ink || "").split(","), ...Object.values(v.swap || {})].map((x) => (x || "").trim().toLowerCase()).filter(Boolean);
+  for (const k of keys) if (by[k]) return by[k];
+  return "";
+}
 /** garments on the full work order's first page; the rest go on pages of 10 */
 const WO_FIRST = 6;
 // many products, a few pieces each (Nick, Nov 13 2026, option B: GearGoLive's 13 one-piece garments took 3 pages): the
@@ -133,7 +141,7 @@ function variantsOf(d: Imprint, colors: string[]): Variant[] {
     return { color: baseColor(color), swap };
   }).filter((v) => Object.keys(v.swap).length);
 }
-const swapInk = (k: string, sw?: Record<string, string> | null) => (sw && sw[k.trim().toLowerCase()]) || k;
+const swapInk = (k: string, sw?: Record<string, string> | null) => { if (!sw) return k; const nk = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, ""); return sw[k.trim().toLowerCase()] || Object.entries(sw).find(([a]) => nk(a) === nk(k))?.[1] || k; };
 /**
  * The press sheets a group's prints get: one each, and a print with a colorway change (Imprint.colorwayBy, Oct 31) one
  * per colorway, each as that colorway runs (lib/brands.ts printOnColor: its own sew file, threads, stitches and picture)
@@ -1267,7 +1275,7 @@ function CloseUp({ d, di, n, p, gi, allLight, colors, qty, page, total, footL, v
   // visual only: no guessed size or inks on the press sheet; the press writes what ran
   const sz = d.visualOnly ? { ...sz0, label: "" } : sz0;
   const vc = variant ? variant.color.split(",")[0].trim() : "";
-  const hex = vc ? colorBg(groups[gi]?.lines || [], vc, p.colorHexes) || p.hexes[gi] || "#9aa1ab" : p.hexes[gi] || "#9aa1ab";
+  const hex = vc ? verBg(groups[gi], { cw: variant?.cw, swap: variant?.swap }) || colorBg(groups[gi]?.lines || [], vc, p.colorHexes) || p.hexes[gi] || "#9aa1ab" : p.hexes[gi] || "#9aa1ab";
   // the art at 75%: scaled so it fills about three quarters of the panel, with its real measurements drawn on
   const s = sz.w && sz.h ? Math.min(4.8 / sz.w, 3.3 / sz.h) : sz.w ? 4.8 / sz.w : 0;
   const aw = s ? sz.w * s : 4.8, ah = s && sz.h ? sz.h * s : 3.3, top = 0.42;
@@ -1666,12 +1674,12 @@ function ProofPrint({ d, di, n, p, gi, gname, foot, variant }: { d: Imprint; di:
   const { o } = p;
   const des = d.design_id ? p.designs[d.design_id] : null, pic = des ? printArtUrl(p.designUrls, des.id, d) : "";
   const sz = printSize(d, des), max = p.maxes[gi]?.[di] || null;
-  const hex = variant ? colorBg(o.groups[gi]?.lines || [], variant.color, p.colorHexes) || p.hexes[gi] || "#9aa1ab" : p.hexes[gi] || "#9aa1ab";
+  const hex = variant ? verBg(o.groups[gi], { cw: variant.cw, swap: variant.swap }) || colorBg(o.groups[gi]?.lines || [], variant.color, p.colorHexes) || p.hexes[gi] || "#9aa1ab" : p.hexes[gi] || "#9aa1ab";
   // the art as big as the panel takes, with room left for its measurements drawn beside and under it (Oct 23, Nick: "the
   // measurements are spilling out over the red box")
   const inks = d.visualOnly ? [] : inkNames(d.inks).map((k) => swapInk(k, variant?.swap));
   // the color change's versions (A as printed, then each change) with the garments each goes on (lib/inkBy.ts)
-  const ccVers = variant ? [] : changeVersions(d, o.groups[gi]?.lines || []).sort((a, b) => (a.colorway && b.colorway && des ? cwLetter(des, { name: a.colorway }).localeCompare(cwLetter(des, { name: b.colorway })) : 0)).map((v) => ({ ...v, hex: v.letter === "A" ? p.hexes[gi] || "#9aa1ab" : colorBg(o.groups[gi]?.lines || [], v.colors[0], p.colorHexes) || "#9aa1ab" }));
+  const ccVers = variant ? [] : changeVersions(d, o.groups[gi]?.lines || []).sort((a, b) => (a.colorway && b.colorway && des ? cwLetter(des, { name: a.colorway }).localeCompare(cwLetter(des, { name: b.colorway })) : 0)).map((v) => ({ ...v, hex: v.letter === "A" ? o.groups[gi]?.mockupBgBy?._a || p.hexes[gi] || "#9aa1ab" : verBg(o.groups[gi], { cw: v.colorway, ink: v.ink, swap: v.swap }) || colorBg(o.groups[gi]?.lines || [], v.colors[0], p.colorHexes) || "#9aa1ab" }));
   // the art fits the panel it's drawn in (Nov 10, Amanda, #40407: with a thread change the panel is shorter, 5.9" instead of
   // 7", for the A / B versions under it, but the art was still sized for 7" and a tall logo ran off the bottom): its
   // height leaves the top gap and the width measurement under it

@@ -553,7 +553,11 @@ export async function clearPageFile(f: File): Promise<File | null> {
  */
 export function colorChangeWant(img: HTMLImageElement | null, im: Record<string, { name: string; hex: string }> | null, inks: string[], swap: Record<string, string>): Record<string, string> {
   const w: Record<string, string> = {};
-  const to = (name: string) => { const t = swap[(name || "").trim().toLowerCase()]; return t ? colorHex(t) : ""; };
+  // a swap's keys are matched by letters and numbers only: changeVersions keys them "madeira1801superwhite", other places
+  // "madeira 1801 super white" (Amanda, Dec 21 2026, #50419: B's navy thread drew white on the proof, any ink of 2+ words)
+  const nk = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const byKey = new Map(Object.entries(swap).map(([a, b]) => [nk(a), b]));
+  const to = (name: string) => { const t = swap[(name || "").trim().toLowerCase()] || byKey.get(nk(name)); return t ? colorHex(t) : ""; };
   if (im) { for (const [src, v] of Object.entries(im)) w[src] = v.name === "none" || !v.hex ? "none" : to(v.name) || v.hex; return w; }
   if (!img) return w;
   const pal = inks.map((n) => ({ n, hex: colorHex(n) })).filter((x) => x.hex) as { n: string; hex: string }[];

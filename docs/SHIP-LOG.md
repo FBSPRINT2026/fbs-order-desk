@@ -1220,3 +1220,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 21 2:56pm · 1.3.1493 · Amanda · Art proof: a picture of many garments gets a short summary, and the garments are listed one column on pages of their own (#50419)
 - Dec 21 3:01pm · 1.3.1494 · Amanda · Work order: garment colors with the same thread change are one row, not one each (#50419)
 - Dec 21 3:07pm · 1.3.1495 · Amanda · Mockup photos: lululemon's product photos can be used for a garment (#50434)
+- Dec 21 3:13pm · 1.3.1496 · Amanda · Proof/work order: a thread or ink change of 2+ words is painted in its new color, on the background picked for it (#50419 B)
