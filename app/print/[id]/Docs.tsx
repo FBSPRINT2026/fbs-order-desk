@@ -1120,7 +1120,14 @@ function PrintCard({ d, des, all, allLight, page, ways = [], lines = [], grp }: 
             <span><b>{w.on}</b>{w.threads.length ? null : <> with {andList(w.name.split(/\s*\/\s*/))} {d.method === "embroidery" ? "thread" : "ink"}</>}{w.qty ? <span className="faint"> ({w.qty})</span> : null}</span>
             {w.file ? <span className="w2-file">{w.file}</span> : null}
             <span className="w2-th">{w.threads.map((k) => <span key={k} title={k}><Swatch c={colorHex(k) || "#ccc"} />{threadShort(k)}</span>)}</span></span></span>)}
-        {changes.map(([k, ch]) => <span key={k} style={{ display: "contents" }}><i>{verOf(k) ? `${verOf(k)} · ` : ""}On {k}</i><span>{ch.map(([a, b]) => <span key={a}><Swatch c={colorHex(b) || "#ccc"} /><b>{b}</b> ({changeWord(d.method).toLowerCase()}, not {a}) </span>)}</span></span>)}
+        {/* garment colors with the same change are one row: "B · Madeira 1643 Navy (thread change…) on sail, white, fossil…"
+            (Dec 21, Amanda, #50419: sixteen light colors were sixteen rows, each label "B · On medium heather grey/…",
+            squeezing the box to a sliver down the whole page) */}
+        {(() => {
+          const rows = new Map<string, { v: string; ch: [string, string][]; on: string[] }>();
+          for (const [k, ch] of changes) { const v = verOf(k) || "", key = v + "|" + JSON.stringify(ch); const r = rows.get(key); if (r) r.on.push(k); else rows.set(key, { v, ch: ch as [string, string][], on: [k] }); }
+          return [...rows.values()].map((r) => <span key={r.v + r.on[0]} style={{ display: "contents" }}><i>{r.v || "Change"}</i><span>{r.ch.map(([a, b]) => <span key={a}><Swatch c={colorHex(b) || "#ccc"} /><b>{b}</b> ({changeWord(d.method).toLowerCase()}, not {a}) </span>)}<span className="faint">on {r.on.join(", ")}</span></span></span>);
+        })()}
         {/* a location change (same file, another spot on some garments): on the job page, not only the close-up (Nick,
             Nov 17 2026, #40390: the fleece's Right Chest was only on page 6) */}
         {lines.length > 0 && hasSpotChange(d, lines) && <><i>Location</i><span className="w2-spots">{spotLines(d, lines).map((x) => <span key={x.letter}><b>{x.letter} · {x.spot}</b> {x.what}</span>)}<span className="faint">same file</span></span></>}

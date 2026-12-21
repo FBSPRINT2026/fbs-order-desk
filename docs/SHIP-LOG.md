@@ -1218,3 +1218,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 21 2:09pm · 1.3.1491 · Amanda · Threads: the Thread Wall adds threads not on the maker cards (Robison-Anton 5545 Copen); every picker knows them
 - Dec 21 2:20pm · 1.3.1492 · Nick · Texts: two Macs never send the same text (Nick's and Amanda's Mac mini accounts)
 - Dec 21 2:56pm · 1.3.1493 · Amanda · Art proof: a picture of many garments gets a short summary, and the garments are listed one column on pages of their own (#50419)
+- Dec 21 3:01pm · 1.3.1494 · Amanda · Work order: garment colors with the same thread change are one row, not one each (#50419)
