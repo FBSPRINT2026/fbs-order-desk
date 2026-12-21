@@ -339,6 +339,16 @@
   /* the column's name sits inline before its value, in the body font, never a line of its own (Nick, Nov 24 2026) */
   .dp-tbl td[data-l]::before { content: attr(data-l) " "; font: 600 11px var(--dp-font); color: var(--dp-mute); text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
   .dp-tbl td[data-l=""]::before { content: none; }
+  /* a list of recipes or brews (rows you tap): the name and its line under it across the top, the rest in one wrapped
+     line of small labeled values under it, the date at the end; the whole row lights when tapped, never cell by cell
+     (Nick, Dec 21 2026: From BeerSmith on a phone came out scattered, gray blocks behind the first row's cells) */
+  .dp-tbl tr.dp-pick > td:first-child { flex: 1 1 100%; font-size: 15px; }
+  .dp-tbl tr.dp-pick > td:not(:first-child) { font-size: 13px; color: var(--dp-ink-2, #6f685e); }
+  .dp-tbl tr.dp-pick > td:last-child { margin-left: 0; }
+  .dp-tbl tr.dp-pick > td:not(:first-child) .dp-namecell { display: inline-flex; flex-direction: row; align-items: baseline; gap: 6px; }
+  .dp-tbl tr.dp-pick:hover td { background: none; }
+  .dp-tbl tr.dp-pick:active { background: var(--dp-sunk); }
+  .dp-tbl tr.dp-group { display: block; }
 }
 @media print {
   .dp-app, .dp-shell { display: block; background: #fff; }

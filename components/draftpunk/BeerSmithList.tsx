@@ -54,15 +54,15 @@ export default function BeerSmithList({ userId }: { userId: string }) {
         <span className="dp-dim" style={{ fontSize: 13 }}>{shown.length} of {rows.length}</span>
       </div>
       <div className="dp-card">
-        <table className="dp-tbl">
+        <table className="dp-tbl" data-nofit>
           <thead><tr>{th("name", "Name")}{th("style", "Style")}{th("og", "OG", true)}{th("ibu", "IBU", true)}{th("gal", "Batch", true)}{th("brewed", "Date")}</tr></thead>
           <tbody>
             {shown.map((r) => (
               <tr key={r.id} className="dp-pick" onClick={() => router.push(`/draftpunk/archive/${r.id}`)}>
                 <td><div className="dp-namecell"><b>{r.name}</b><span className="dp-sub">{[folder && r.folder === folder ? "" : r.folder, r.brought_to ? "In DraftPunk" : ""].filter(Boolean).join(" · ")}</span></div></td>
                 <td>{styleById(r.style)?.name || <span className="dp-dim">–</span>}</td>
-                <td className="dp-num">{r.calc?.og?.toFixed(3) || "–"}</td>
-                <td className="dp-num">{r.calc?.ibu ?? "–"}</td>
+                <td className="dp-num" data-l="OG">{r.calc?.og?.toFixed(3) || "–"}</td>
+                <td className="dp-num" data-l="IBU">{r.calc?.ibu ?? "–"}</td>
                 <td className="dp-num"><div className="dp-namecell" style={{ alignItems: "flex-end" }}>{r.gal ? `${Math.round(Number(r.gal) * 100) / 100} gal` : "–"}<span className="dp-sub">{r.equip}</span></div></td>
                 <td>{r.brewed_on ? fmtDate(r.brewed_on) : <span className="dp-dim">–</span>}</td>
               </tr>

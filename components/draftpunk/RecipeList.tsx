@@ -134,10 +134,10 @@ export default function RecipeList({ userId }: { userId: string }) {
                 <tr key={r.id} className="dp-pick" onClick={() => router.push(`/draftpunk/r/${r.id}`)}>
                   <td><b>{r.name}</b>{(r.versions || r.status !== "developing") && <span className="dp-dim"> · {[r.versions ? `v${r.versions}` : "", r.status === "dialed" ? "dialed in" : r.status === "retired" ? "retired" : ""].filter(Boolean).join(" · ")}</span>}{r.visibility === "club" && <span className="dp-dim"> · shared</span>}</td>
                   <td>{styleById(r.style_id || "")?.name || <span className="dp-dim">–</span>}</td>
-                  <td className="dp-num">{r.calc?.og?.toFixed(3) || "–"}</td>
-                  <td className="dp-num">{r.calc?.ibu ?? "–"}</td>
-                  <td className="dp-num">{r.calc?.abv != null ? `${r.calc.abv}%` : "–"}</td>
-                  <td className="dp-num">{r.calc?.srm ?? "–"}<span className="dp-swatch" style={{ background: r.calc?.color || "transparent" }} /></td>
+                  <td className="dp-num" data-l="OG">{r.calc?.og?.toFixed(3) || "–"}</td>
+                  <td className="dp-num" data-l="IBU">{r.calc?.ibu ?? "–"}</td>
+                  <td className="dp-num" data-l="ABV">{r.calc?.abv != null ? `${r.calc.abv}%` : "–"}</td>
+                  <td className="dp-num" data-l="SRM">{r.calc?.srm ?? "–"}<span className="dp-swatch" style={{ background: r.calc?.color || "transparent" }} /></td>
                   <td>{r.brewed ? fmtDate(r.brewed) : <span className="dp-dim">–</span>}</td>
                   <td className="dp-num" onClick={(e) => e.stopPropagation()}><button className="dp-btn dp-sm dp-x" onClick={() => copy(r.id)}>Copy</button><button className="dp-btn dp-sm dp-x" onClick={() => remove(r)}>Delete</button></td>
                 </tr>

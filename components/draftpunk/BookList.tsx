@@ -75,7 +75,7 @@ export default function BookList({ userId }: { userId: string }) {
         <span className="dp-dim" style={{ fontSize: 13 }}>{shown.length} of {rows.length}</span>
       </div>
       <div className="dp-card">
-        <table className="dp-tbl">
+        <table className="dp-tbl" data-nofit>
           <thead><tr>{th("name", "Recipe")}{th("style", "Style")}{th("og", "OG", true)}<th className="dp-num">FG</th>{th("ibu", "IBU", true)}{th("srm", "SRM", true)}{th("abv", "ABV", true)}</tr></thead>
           <tbody>
             {shown.map((r, i) => {
@@ -90,11 +90,11 @@ export default function BookList({ userId }: { userId: string }) {
                 <tr className="dp-pick" onClick={() => router.push(`/draftpunk/book/${r.id}`)}>
                   <td><div className="dp-namecell"><b>{r.name}</b><span className="dp-sub">{sub}</span></div></td>
                   <td>{r.style_id ? `${r.style_id} ${styleById(r.style_id)?.name || ""}` : <span className="dp-dim">–</span>}</td>
-                  <td className="dp-num">{a?.og ? sgFmt(a.og) : "–"}</td>
-                  <td className="dp-num">{a?.fg ? sgFmt(a.fg) : "–"}</td>
-                  <td className="dp-num">{a?.ibu ?? "–"}</td>
-                  <td className="dp-num">{a?.srm ?? "–"}</td>
-                  <td className="dp-num">{a?.abv != null ? `${a.abv}%` : "–"}</td>
+                  <td className="dp-num" data-l="OG">{a?.og ? sgFmt(a.og) : "–"}</td>
+                  <td className="dp-num" data-l="FG">{a?.fg ? sgFmt(a.fg) : "–"}</td>
+                  <td className="dp-num" data-l="IBU">{a?.ibu ?? "–"}</td>
+                  <td className="dp-num" data-l="SRM">{a?.srm ?? "–"}</td>
+                  <td className="dp-num" data-l="ABV">{a?.abv != null ? `${a.abv}%` : "–"}</td>
                 </tr>
                 </Fragment>
               );
