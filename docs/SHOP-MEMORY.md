@@ -373,6 +373,8 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   of goods sold").
   **A Zelle to Karla Galeano** is subcontractor pay → Subcontractors - COS (36) (Nick, Dec 14: $128.80 on payday; she's
   not on the employee list and has no vendor record in QuickBooks).
+  **Beacon Funding Corp is bank fees → Bank Charges (9)** (Nick, Dec 21 2026: $970 on Capital One, "Beacon funding is
+  bank fees"; QuickBooks guessed Supplies & Materials).
   **DTF transfers from any supplier, on any card, are Other Costs - COS (34)** (Nick, Dec 14: SP IRIS DTF $210.27 on
   card 1285, "DTF is other cogs"; DTF Dallas the same), whatever QuickBooks guesses.
   **Stax deposits mix ACH and card, customers and days** (Dec 7 $25,187.39 = Dear Heart's 15 ACH of Dec 2 + ILLUSIVE 3
