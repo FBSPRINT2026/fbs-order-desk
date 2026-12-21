@@ -1532,7 +1532,12 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
         const shown = g.lines.filter((l) => l.style || l.color);
         const lines = shown.filter((l) => lineQty(l) > 0 || shown.length === 1);
         // each mockup picture is one garment (in the order they were saved)
-        const capOf = (i: number) => { const ls = picLines(i); const by = new Map<string, string[]>(); for (const l of ls) { const k = [l.brand, l.style].filter(Boolean).join(" "); by.set(k, [...(by.get(k) || []), ...(l.color && !(by.get(k) || []).includes(l.color) ? [l.color] : [])]); } return [...by].map(([k, cs]) => [k, cs.join(", ")].filter(Boolean).join(" · ")).join(" / "); };
+        // a picture of many garments (a logo mockup over a whole job: #50419's 125 garments, Amanda, Dec 21: "very messed
+        // up… so you could read the items, preferably in one column") is summed up under it, and the garments are listed
+        // on pages of their own, one column, one line each (MANY_G)
+        const MANY_G = 8;
+        const distinctOf = (ls: Group["lines"]) => ls.filter((l, k, a) => a.findIndex((y) => `${y.brand}|${y.style}|${y.color}`.toLowerCase() === `${l.brand}|${l.style}|${l.color}`.toLowerCase()) === k);
+        const capOf = (i: number) => { const ls = picLines(i), dl = distinctOf(ls); if (dl.length > MANY_G) { const st = new Set(dl.map((l) => (l.style || l.brand || "").toLowerCase())).size, pcs = ls.reduce((a, l) => a + lineQty(l), 0); return `${dl.length} garments · ${st} style${st === 1 ? "" : "s"} · ${pcs} pcs`; } const by = new Map<string, string[]>(); for (const l of ls) { const k = [l.brand, l.style].filter(Boolean).join(" "); by.set(k, [...(by.get(k) || []), ...(l.color && !(by.get(k) || []).includes(l.color) ? [l.color] : [])]); } return [...by].map(([k, cs]) => [k, cs.join(", ")].filter(Boolean).join(" · ")).join(" / "); };
         const gname = groups.filter((x) => !x.sample?.follows).length > 1 ? (g.name?.trim() || `Group ${gi + 1}`) : "";
         const sameG = (y: Group["lines"][number], l: Group["lines"][number]) => `${y.brand}|${y.style}|${y.color}`.toLowerCase() === `${l.brand}|${l.style}|${l.color}`.toLowerCase();
         /** a garment's sizes, every line of the same garment and color added up: "S 1 · M 2 · L 6 · 16 pcs" */
@@ -1548,7 +1553,29 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
         </>;
         // every garment on the pictures, once, for "Garment 2 of 3"
         const allG = mk.flatMap((_, i) => picLines(i)).filter((l, i, a) => a.findIndex((y) => sameG(y, l)) === i);
-        const boxes = (i: number) => picLines(i).filter((l, k, a) => a.findIndex((y) => sameG(y, l)) === k).map((l) => <div key={l.id}>{garmentBox(l, allG.findIndex((y) => sameG(y, l)), Math.max(allG.length, 1))}</div>);
+        const manyG = distinctOf(lines).length > MANY_G;
+        const boxes = (i: number) => {
+          const ls = picLines(i).filter((l, k, a) => a.findIndex((y) => sameG(y, l)) === k);
+          if (ls.length > MANY_G) return <><div className="lbl">Garments</div><div className="pf-pr"><b>{capOf(i)}</b></div><div className="pf-pr faint">Every garment, its color and sizes are listed on the pages after this one.</div></>;
+          return ls.map((l) => <div key={l.id}>{garmentBox(l, allG.findIndex((y) => sameG(y, l)), Math.max(allG.length, 1))}</div>);
+        };
+        /** a garment's name without its style number at the end ("Carhartt Gilliam Vest", not "… CT102286") */
+        const gName = (l: Group["lines"][number]) => { const st = (l.style || "").trim(); let n = (l.garment || l.brand || "").trim(); if (st && n.toLowerCase().endsWith(st.toLowerCase())) n = n.slice(0, n.length - st.length).replace(/[\s.]+$/, ""); return n; };
+        /** the whole list, one column, one line a garment (style, color, sizes, pieces), about 32 to a page */
+        const listRows = distinctOf(lines);
+        const listPages: (typeof listRows)[] = [];
+        for (let k = 0; k < listRows.length; k += 32) listPages.push(listRows.slice(k, k + 32));
+        const listSheets = manyG ? listPages.map((rows, pi) => (
+          <section className="sheet pf" key={"gl" + pi}>
+            <div className="p2h"><div className="t disp">Garments{listPages.length > 1 ? ` · ${pi + 1} of ${listPages.length}` : ""}{gname ? ` · ${gname}` : ""}</div><div className="r">#{o.number} · {o.nickname}</div></div>
+            <table className="pf-gl"><thead><tr><th>#</th><th>Garment</th><th>Color</th><th>Sizes</th><th>Pcs</th></tr></thead>
+              <tbody>{rows.map((l, k) => { const sz = sizesOf(l).split(" · "); const pcs = sz.pop() || ""; return (
+                <tr key={l.id}><td className="faint">{pi * 32 + k + 1}</td><td><b>{l.style || ""}</b> <span className="faint">{gName(l)}</span></td>
+                  <td><Swatch c={(lineHex(l) || "") || colorHex(l.color) || guessHex(l.color) || hex} /> {l.color}</td><td className="nw">{sz.join(" · ")}</td><td className="nw">{pcs.replace(/ pcs$/, "")}</td></tr>); })}</tbody>
+            </table>
+            {foot()}
+          </section>
+        )) : null;
         return (
           <div key={g.id}>
             <section className="sheet pf pf-cover">
@@ -1578,7 +1605,7 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
                 <div>
                   {/* each page shows only the garment on it, numbered (Nov 6, Nick: "each page should just have the only
                       garment that's on there… garment one, athletic heather, these sizes"); with no mockup yet, all of them */}
-                  {mk[0] && picLines(0).length ? boxes(0) : <>
+                  {mk[0] && picLines(0).length ? boxes(0) : manyG ? <><div className="lbl">Garments</div><div className="pf-pr"><b>{listRows.length} garments · {lines.reduce((a, l) => a + lineQty(l), 0)} pcs</b></div><div className="pf-pr faint">Listed on the pages after this one.</div></> : <>
                     <div className="lbl">Garments</div>
                     {lines.filter((l, i) => lines.findIndex((y) => sameG(y, l)) === i).map((l) => <div key={l.id}><div className="pf-pr"><Swatch c={(lineHex(l) || "") || colorHex(l.color) || guessHex(l.color) || hex} /><b className="nw">{[l.brand, l.style].filter(Boolean).join(" ") || "Garment"}</b>{l.color ? <> <span className="nw">· {l.color}</span></> : ""}</div>{sizesOf(l) && <div className="pf-pr faint pf-szs">{sizesOf(l).split(" · ").map((x, k) => <span key={k}>{k ? " · " : ""}<span className="nw">{x}</span></span>)}</div>}</div>)}
                   </>}
@@ -1589,6 +1616,7 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
               {approved && <div className="pf-appr">Approved: {approved}</div>}
               {foot()}
             </section>
+            {listSheets}
             {extra.map((pair, xi) => (
               <section className="sheet pf" key={"m" + xi}>
                 <div className="p2h"><div className="t disp">{capOf(idx[xi]) || "Mockup"}{gname ? ` · ${gname}` : ""}</div><div className="r">#{o.number} · {o.nickname}</div></div>
