@@ -338,6 +338,14 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   - **Stax deposits** into BofA are a day's card payments batched (Dec 4 $3,683.71 = Cedar Promos' 23 card payments of
     Dec 3); match them to those payments in Undeposited Funds, never categorize to one customer as QuickBooks guesses.
   - Checks to the crew match the Payroll Center's contractor checks; Stax fees out = Credit Card Processing.
+  - **Receivables check, every morning** (Nick, Dec 21 2026: "add this to the daily morning bank recap, figure out every
+    day if they match up… need to be accurate vs what was received"): the 7:00 recap compares what each customer owes in
+    the portal (the gold standard) with QuickBooks' Customer Balance, finds the cause of every difference (an invoice
+    stuck on its way to QuickBooks, voided there, a payment in only one), checks whether the money was really received,
+    and fixes the safe ones (a customer to link when QuickBooks already has them; an order total to resave). Dec 21 it
+    found $9,070: 6 invoices held because Got Her Back, States Made and JJB Brands already existed in QuickBooks (linked),
+    Cedar #50232 voided in QuickBooks Dec 4 (asked Nick), Tiger Blue #50436 saved $50 high by the order page (resaved).
+    Every QuickBooks payment comes from the portal; the Daily Transactions page only matches deposits to them.
   - **Amazon has two accounts:** nicholas@fbsprint.com (mail the portal reads) and **nick@fbsprint.com** (Amazon
     Business; Nick is setting it to forward to nicholas@). Card charges match the "Shipped:" emails' totals; one charge
     can be two shipments together (Dec 5 $938.58 = mini PCs $881.60 + KVM switch $56.98).

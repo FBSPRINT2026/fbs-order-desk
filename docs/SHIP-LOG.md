@@ -1213,3 +1213,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 20 5:08pm · 1.3.1486 · Nick · Shop memory: Tiger Blue POs leave out PMS matching; our program pricing is right
 - Dec 21 8:22am · 1.3.1487 · Nick · DraftPunk lists on a phone (From BeerSmith, Book recipes, My recipes): the name across the top, then one tidy line of labeled values (OG, FG, IBU, SRM, ABV), batch, date; the row lights when tapped instead of gray blocks behind cells
 - Dec 21 9:23am · 1.3.1488 · Nick · Shop memory: Beacon Funding is bank fees (Bank Charges)
+- Dec 21 9:45am · 1.3.1489 · Nick · Shop memory: daily receivables check in the morning recap
