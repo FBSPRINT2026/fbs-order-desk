@@ -1,6 +1,6 @@
 import { offOptions } from "@/lib/quoteOptions";
 import { dtfEach, dtfGridOn, dtfMinimum, dtfPress } from "@/lib/dtfGrid";
-import { addStockInks, colorHex, pmsIn } from "./inkColors";
+import { addStockInks, colorHex, isPlainStock, pmsIn } from "./inkColors";
 import { syncSamples } from "@/lib/samples";
 
 // Shared pricing engine and order vocabulary.
@@ -620,7 +620,7 @@ export const SPECIAL_INK = /\b(metallic|shimmer|glitter|glow|reflective|foil|hig
 /** the blacklight (UV-reactive) ink (Nick, Nov 24 2026, #50225: "one extra screen… apply the blacklight effect, and it
  *  needs to show to the customer"): one more screen and color on the print, a specialty ink, and its own view on the proof */
 export const BLACKLIGHT_INK = "Blacklight UV";
-export const isBlacklightInk = (n: string) => /\bblack ?light\b|\buv\b/i.test(n);
+export const isBlacklightInk = (n: string) => /\bblack ?light\b|\buv\b/i.test(n) && !isPlainStock(n);
 export const hasBlacklight = (d: Pick<Imprint, "inks">) => inkNames(d.inks).some(isBlacklightInk);
 /** effect inks: an ink that's a screen of its own on top of the logo's colors, a specialty ink, with its own view on the
  *  proof (Blacklight, Nick Nov 24 2026; Glow in the dark beside it, Nick Nov 25 2026). A new effect ink is one more entry. */
@@ -630,7 +630,7 @@ export const EFFECT_INKS = [
 ] as const;
 export type EffectInk = (typeof EFFECT_INKS)[number];
 export type EffectKey = EffectInk["key"];
-export const effectOf = (n: string) => EFFECT_INKS.find((e) => e.test.test(n));
+export const effectOf = (n: string) => (isPlainStock(n) ? undefined : EFFECT_INKS.find((e) => e.test.test(n)));
 export const hasEffect = (d: Pick<Imprint, "inks">, key: EffectKey) => inkNames(d.inks).some((n) => effectOf(n)?.key === key);
 export const effectsOn = (d: Pick<Imprint, "inks">) => EFFECT_INKS.filter((e) => hasEffect(d, e.key));
 /** an effect ink put on or taken off a print: one screen and color more or less */
@@ -668,7 +668,7 @@ export function dtfPart(g: Pick<Group, "lines">, d: Pick<Imprint, "dtf">): { qty
   return { qty, text: by.map((s) => `${s.size} ${s.qty}`).join(" · ") + (d.dtf.size ? ` · ${d.dtf.size}` : "") };
 }
 /** the specialty inks a screen print uses, by name ("Gold Shimmer") */
-export const specialInks = (d: Pick<Imprint, "inks">) => inkNames(d.inks).filter((n) => SPECIAL_INK.test(n));
+export const specialInks = (d: Pick<Imprint, "inks">) => inkNames(d.inks).filter((n) => SPECIAL_INK.test(n) && !isPlainStock(n));
 /** does this screen print carry the specialty ink charge: set by hand, else read from its inks */
 export const specialInkOf = (d: Pick<Imprint, "method" | "inks" | "specialInk">) => d.method === "screen" && (d.specialInk ?? specialInks(d).length > 0);
 /** the specialty ink charge per location per piece at a quantity break: the list's (contract: $0.50, $0.35 at 500+), else $0.50 */

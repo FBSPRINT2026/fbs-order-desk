@@ -1223,3 +1223,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 21 3:13pm · 1.3.1496 · Amanda · Proof/work order: a thread or ink change of 2+ words is painted in its new color, on the background picked for it (#50419 B)
 - Dec 21 3:27pm · 1.3.1497 · Nick · Texts installer: each Mac user gets their own FBS Texts app, so two users on one Mac both get Full Disk Access
 - Dec 21 3:43pm · 1.3.1498 · Nick · First-shirt texts: a text to Nick goes from Amanda's Mac and vice versa, so it rings your phone
+- Dec 21 4:00pm · 1.3.1499 · Amanda · Pricing: a stocked everyday ink (Black Light Green) is never a specialty/blacklight ink from its name (#40481)

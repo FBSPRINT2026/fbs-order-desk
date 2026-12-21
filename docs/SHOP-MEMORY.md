@@ -779,3 +779,9 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   without spaces ("madeira1801superwhite") so no ink of two or more words was ever repainted (`colorChangeWant` and
   `swapInk` now match by letters and numbers), and the proof/work order ignored the background picked for that version on
   the order page (`Group.mockupBgBy`, read by `verBg` in the print docs).
+
+- **A stocked everyday ink is standard, whatever its name says** (Amanda, Dec 21 2026, #40481: "color is standard no
+  charge needed"). Rio RFU's "Black Light Green" got the $0.50/location specialty ink charge and read as the blacklight
+  effect because of the words "black light". An ink the Ink Room stocks by that exact name (not a white, shimmer,
+  metallic, glitter or fluorescent) is never a specialty or effect ink from its name (`isPlainStock` in
+  `lib/inkColors.ts`, used by `specialInks`, `isBlacklightInk`, `effectOf`). Shimmers, Blacklight UV and neons still charge.

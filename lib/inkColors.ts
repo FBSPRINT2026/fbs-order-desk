@@ -73,6 +73,10 @@ export const isFluorescent = (name: string) => /\b(electric|neon|fluor|fluoresce
 const plainChart = (chart: Record<string, string>) => Object.fromEntries(Object.entries(chart).filter(([n]) => !isFluorescent(n)));
 /** the stock inks a color can be matched to on its own (not whites, shimmers or bases: those are picked by hand) */
 const STOCK_MATCH: Record<string, string> = {};
+/** an everyday ink the Ink Room stocks by this exact name (not a white, shimmer, metallic, glitter or fluorescent): its
+ *  name's words never make it a specialty or effect ink (Amanda, Dec 21 2026, #40481: Rio's "Black Light Green" is a
+ *  standard green, but "black light" in its name charged the specialty ink and read it as the blacklight effect) */
+export const isPlainStock = (name: string) => !!STOCK_MATCH[(name || "").trim()];
 export function addStockInks(rows: { name: string; hex: string; line?: string }[]) {
   for (const r of rows) {
     const n = (r.name || "").trim();
