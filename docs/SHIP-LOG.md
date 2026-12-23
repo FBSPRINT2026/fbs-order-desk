@@ -1233,3 +1233,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 23 1:25pm · 1.3.1506 · Nick · DraftPunk Book recipes: the page no longer breaks with Zymurgy picked (the first recipe's year heading compared against a row that didn't exist)
 - Dec 23 4:14pm · 1.3.1507 · Nick · DraftPunk Inkbirds spend far fewer Tuya calls (the free plan's monthly quota ran out Dec 21): every controller read in one call every 15 minutes, each controller's specification and the sign-in token kept instead of asked every run
 - Dec 23 4:14pm · 1.3.1508 · Nick · Migration numbering: the Tuya cache table is 394 (393 was taken by the paydays change the same day)
+- Dec 23 4:23pm · 1.3.1509 · Nick · Remove a scratch pricing check script committed by mistake in 1.3.1504
