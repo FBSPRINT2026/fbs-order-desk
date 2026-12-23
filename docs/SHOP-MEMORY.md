@@ -341,8 +341,10 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   - **Small A/R leftovers get a journal entry** (Nick, Dec 23 2026: "just do a journal entry to get rid of the reed
     creative credit and balance for oak highlands… also the $1.25 for brandegroup"): a few dollars that only QuickBooks
     shows (an overpayment, a waived surcharge still open, a rounding cent) is cleared with a journal entry between A/R
-    (with the customer) and Sales, memo saying why. JE 101860 (Reed +$7.00, Oak Highlands −$15.36), JE 101861 (Brandegroup
-    −$1.25).
+    (with the customer) and Sales, memo saying why, and then applied so nothing shows on the aging (Nick, Dec 23: "you have to fix the ones you just
+    wrote off so they don't show on the report"): a credit is applied to the JE on the payment that has it unapplied, a
+    balance is closed with a $0 payment pairing the invoice and the JE. JE 101860 (Reed +$7.00, applied on payments
+    101610/101609; Oak Highlands −$15.36, $0 payment 101862), JE 101861 (Brandegroup −$1.25, $0 payment 101863 on #33589).
   - **Pay charges what was billed** (Dec 23 2026, Reed Creative #50089/#50138: billed $300 + $110, the portal's Pay charged
     $305 + $112 because the lines were priced at $0.061 / $0.194 and the four-decimal rule of Dec 4 came after the invoices
     were saved). Everything that charges or says what's owed uses the saved total (`billedCalc` / `billedTotal` in
