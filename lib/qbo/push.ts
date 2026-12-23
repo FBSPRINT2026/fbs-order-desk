@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Settings } from "@/lib/pricing";
 import { Qbo, QboError, QBO_NO_DELETES } from "@/lib/qbo/client";
 import {
-  customerCreateBody, customerDiff, OWNED_FIELDS, fromPrintavo, hashOf, invoiceFingerprint, invoicePayload, isInvoiceStatus, qboInvoiceable, matchPayment,
+  customerCreateBody, customerDiff, itemFor, OWNED_FIELDS, fromPrintavo, hashOf, invoiceFingerprint, invoicePayload, isInvoiceStatus, qboInvoiceable, matchPayment,
   ownedFromOurs, ownedFromQbo, paymentPayload, type OrderRow, type OurCustomer, type OurPayment, type Owned, type QboSettings,
 } from "@/lib/qbo/map";
 
@@ -506,7 +506,7 @@ export class Pusher {
         if (!found.length) return { status: "needs_review", reason: `Old Printavo invoice #${a?.visual_id} isn't in QuickBooks, so the credit can't be applied there.` };
         return this.creditOn(row, p, +(a?.visual_id || 0), found[0].Id);
       }
-      if (String((p as { processor_id?: string | null }).processor_id || "").startsWith("achoff:")) return { status: "needs_review", reason: `Paid by ACH in the portal: the credit card surcharge (${r2(+p.amount).toFixed(2)}) on old Printavo invoice #${a?.visual_id || "?"} was taken off. In QuickBooks, take that surcharge off the invoice (or credit it), then Skip.` };
+      if (String((p as { processor_id?: string | null }).processor_id || "").startsWith("achoff:")) return this.achOff(row, p, String(a?.visual_id || ""));
       return { status: "needs_review", reason: `Paid in the portal on old Printavo invoice #${a?.visual_id || "?"}: record ${r2(+p.amount).toFixed(2)} on that invoice in QuickBooks, then Skip.` };
     }
     const o = await this.order(p.order_id);
@@ -708,6 +708,42 @@ export class Pusher {
     await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: `credit:${inv.qbo_id}:${p.id.slice(0, 8)}`, source: "credit_applied", note: used.join(", ") });
     if (need >= 0.005) return { status: "needs_review", reason: `Applied ${r2(amt - need).toFixed(2)} of the credit to QuickBooks invoice #${n} (${used.join(", ")}); ${need.toFixed(2)} more had no unapplied payment to come from.`, preview };
     return { status: "done", reason: `Applied the ${amt.toFixed(2)} credit to QuickBooks invoice #${n} from the customer's unapplied payment (${used.join(", ")}).`, preview };
+  }
+
+  /**
+   * A card surcharge taken off an old Printavo invoice because it was paid by ACH (app/portal/pay-actions.ts, `achoff:`):
+   * QuickBooks gets a credit memo for it (the Card surcharge item) and a $0 payment that applies the memo to the invoice,
+   * so the invoice closes there as it did here (Nick, Dec 23 2026: Oak Highlands $15.36, Nine18 $4.38 and States Made's
+   * $267.05 stayed open in QuickBooks, each waiting for someone to take it off by hand). One already paid there needs
+   * nothing; one with less left open than the surcharge is credited only what's open.
+   */
+  private async achOff(row: QRow, p: OurPayment, doc: string): Promise<Outcome> {
+    const amt = r2(+p.amount);
+    if (await this.link("payment", p.id)) return { status: "done", reason: "Already taken off in QuickBooks." };
+    if (!doc) return { status: "needs_review", reason: "A card surcharge taken off an old invoice whose number we don't have." };
+    if (!this.qbo) return { status: "pending", reason: `Not connected: would credit the ${amt.toFixed(2)} card surcharge on QuickBooks invoice #${doc}.` };
+    const q = this.qbo.with({ entity: "payment", localId: p.id });
+    type Inv = Rec & { DocNumber?: string; Balance?: number; CustomerRef?: { value: string } };
+    const found = await q.query<Inv>("Invoice", `WHERE DocNumber = '${esc(doc)}'`, 5);
+    if (found.length !== 1) return { status: "needs_review", reason: found.length ? `QuickBooks has more than one invoice #${doc}: take the ${amt.toFixed(2)} surcharge off there by hand, then Skip.` : `Invoice #${doc} isn't in QuickBooks, so its ${amt.toFixed(2)} surcharge can't be taken off there.` };
+    const inv = found[0], open = r2(+(inv.Balance || 0)), take = Math.min(amt, open);
+    if (take < 0.005) {
+      await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: `achoff:${inv.Id}:${p.id.slice(0, 8)}`, source: "matched_payment", note: "invoice already paid in QuickBooks" });
+      return { status: "done", reason: `#${doc} is already paid in QuickBooks; the surcharge needed nothing more.` };
+    }
+    const item = itemFor("surcharge", this.qs) || itemFor("fee", this.qs);
+    if (!item) return { status: "needs_review", reason: "No QuickBooks item is set for the card surcharge (Settings → QuickBooks → Items)." };
+    const memoBody = { CustomerRef: { value: String(inv.CustomerRef?.value || "") }, TxnDate: p.paid_on || undefined,
+      PrivateNote: `Card surcharge on #${doc} taken off: paid by ACH in the FBS portal`,
+      Line: [{ DetailType: "SalesItemLineDetail", Amount: take, Description: `Card surcharge on #${doc} taken off (paid by ACH)`, SalesItemLineDetail: { ItemRef: { value: item }, Qty: 1, UnitPrice: take } }] };
+    const payBody = { CustomerRef: memoBody.CustomerRef, TotalAmt: 0, TxnDate: p.paid_on || undefined, PrivateNote: `Applies the ACH surcharge credit to #${doc}`,
+      Line: [{ Amount: take, LinkedTxn: [{ TxnId: inv.Id, TxnType: "Invoice" }] }] as { Amount: number; LinkedTxn: { TxnId: string; TxnType: string }[] }[] };
+    if (!this.live) return { status: "pending", reason: `Preview: would credit ${take.toFixed(2)} on #${doc} and apply it.`, preview: { action: "credit memo + apply", memoBody, payBody } };
+    const memo = await q.create<Rec>("CreditMemo", memoBody, this.key(row, "achoff-memo"));
+    payBody.Line.push({ Amount: take, LinkedTxn: [{ TxnId: memo.Id, TxnType: "CreditMemo" }] });
+    const pay = await q.create<Rec>("Payment", payBody, this.key(row, "achoff-apply"));
+    await this.saveLink({ entity: "payment", local_id: p.id, qbo_id: pay.Id, source: "created", rec: pay, note: `credit memo #${memo.Id}` });
+    return { status: "done", reason: `Took the ${take.toFixed(2)} card surcharge off QuickBooks invoice #${doc} (credit memo #${memo.Id}, applied by payment #${pay.Id}).`, result: { qboId: pay.Id } };
   }
 
   /** one portal charge (all the payments with its processor id) as one QuickBooks payment, on the invoices it paid */
