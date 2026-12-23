@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "@/lib/readAll";
 import { openInvoices } from "@/lib/statementServer";
-import { isShipFee, r2, PAY_TERMS, type PayTerms } from "@/lib/pricing";
+import { billedCalc, isShipFee, mergeSettings, r2, PAY_TERMS, type Order, type PayTerms } from "@/lib/pricing";
 import { Qbo, qboConnected } from "@/lib/qbo/client";
 
 /**
@@ -25,7 +25,7 @@ import { Qbo, qboConnected } from "@/lib/qbo/client";
 export const BUCKETS = ["Not due yet", "1–30", "31–60", "61–90", "91+"] as const;
 export type ArInvoice = { id: string; old: boolean; customer_id: string; number: number; nickname: string; po_number: string; created_at: string; total: number; paid: number; balance: number;
   /** the day it was to be paid; null while it's still being made */ due: string | null; late: number; bucket: number };
-export type Finding = { kind: "making" | "notfinal" | "ship" | "shiptbd" | "qbohold" | "qbosync" | "asked" | "qbo" | "contact" | "zero";
+export type Finding = { kind: "making" | "notfinal" | "ship" | "shiptbd" | "qbohold" | "qbosync" | "asked" | "qbo" | "contact" | "zero" | "total";
   /** the $0 lines themselves (kind "zero") */ lines?: ZeroLine[];
   /** blocks "ready to send" until it's fixed or said to be fine */ fix: boolean; text: string; orderId?: string; number?: number; href?: string; amount?: number;
   /** what "it's fine" is said about (a QuickBooks total, the question's date): asked again only when it changes */ key?: string };
@@ -196,7 +196,7 @@ export function zeroOld(data: { groups?: { lines?: PvLine[] }[] } | null | undef
   return out;
 }
 
-type OrderBits = { id: string; number: number; nickname: string | null; customer_id: string; pay_not_final: boolean | null; pay_mode: string | null; qbo_hold: string | null; fees: { label?: string; ship?: boolean; amount: number | ""; free?: boolean; tbd?: boolean }[] | null; groups: { lines?: NewLine[] }[] | null };
+type OrderBits = { id: string; number: number; nickname: string | null; customer_id: string; type: string; status: string; total: number | null; pay_not_final: boolean | null; pay_mode: string | null; qbo_hold: string | null; fees: { label?: string; ship?: boolean; amount: number | ""; free?: boolean; tbd?: boolean }[] | null; groups: { lines?: NewLine[] }[] | null };
 
 /**
  * Check customers' open invoices and keep the result (ar_checks). A finding staff said is fine (ar_ok) is left out:
@@ -212,7 +212,7 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
   for (let i = 0; i < newIds.length; i += 200) {
     const part = newIds.slice(i, i + 200);
     const [{ data: o }, { data: s }, { data: q }] = await Promise.all([
-      admin.from("orders").select("id, number, nickname, customer_id, pay_not_final, pay_mode, qbo_hold, fees, groups").in("id", part),
+      admin.from("orders").select("*").in("id", part),
       admin.from("shipments").select("order_id, bill_to, ship_on, bill_account, status, cost").in("order_id", part),
       admin.from("qbo_queue").select("local_id, status, last_error").eq("entity", "invoice").in("local_id", part).in("status", ["pending", "error", "needs_review"]),
     ]);
@@ -224,11 +224,13 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
     const { data } = await admin.from("archived_orders").select("id, data").in("id", oldIds.slice(i, i + 200));
     for (const a of (data || []) as { id: string; data: { groups?: { lines?: PvLine[] }[] } | null }[]) oldData.set(`pv:${a.id}`, a.data || {});
   }
-  const [{ data: oks }, { data: asks }, { data: cs }] = await Promise.all([
+  const [{ data: oks }, { data: asks }, { data: cs }, { data: st }] = await Promise.all([
     admin.from("ar_ok").select("customer_id, order_id, kind, note").in("customer_id", ids),
     admin.from("support_issues").select("customer_id, message, page, created_at").in("customer_id", ids).in("status", ["open", "working"]),
     admin.from("customers").select("id, email, email_prefs, ship_on").in("id", ids),
+    admin.from("settings").select("data").eq("id", 1).maybeSingle(),
   ]);
+  const settings = mergeSettings((st as { data?: unknown } | null)?.data);
   const okList = (oks || []) as { customer_id: string; order_id: string | null; kind: string; note: string }[];
   const isOk = (cid: string, kind: string, orderId?: string, note?: string) => okList.some((k) => k.customer_id === cid && k.kind === kind && (!k.order_id || k.order_id === orderId) && (note === undefined || k.note === note));
   const ord = new Map(orders.map((o) => [o.id, o]));
@@ -260,6 +262,11 @@ export async function checkCustomers(admin: SupabaseClient, customerIds: string[
       const ours = ships.some((s) => s.order_id === i.id && s.status !== "void" && s.status !== "draft" && (s.bill_to || "fbs") === "fbs" && !s.bill_account && !(s.ship_on && s.ship_on === theirAcct) && (+(s.cost || 0)) > 0.004);
       if (shipFee?.tbd && !isOk(cid, "shiptbd", i.id)) f.push({ kind: "shiptbd", fix: true, text: `${tag}: shipping is still "to be decided"`, orderId: i.id, number: i.number, href, amount: i.balance });
       else if (ours && !shipFee && !isOk(cid, "ship", i.id)) f.push({ kind: "ship", fix: true, text: `${tag} shipped on our account with no shipping on the invoice`, orderId: i.id, number: i.number, href, amount: i.balance });
+      // billed at one amount, lines now working out to another (Nick, Dec 23 2026, Reed Creative #50089: $300 billed, $305
+      // charged once pricing kept four decimals): what they owe stays what they were billed (lib/pricing.ts billedTotal)
+      // until staff change the invoice, or say it's fine
+      { const d = billedCalc(o as unknown as Order, settings).drift;
+        if (Math.abs(d) >= 0.01 && !isOk(cid, "total", i.id)) f.push({ kind: "total", fix: true, text: `${tag} was billed at $${(+(o.total || 0)).toFixed(2)}, but its lines now come to $${(+(o.total || 0) + d).toFixed(2)} (${d > 0 ? "+" : "-"}$${Math.abs(d).toFixed(2)}). They owe what they were billed until the invoice is changed.`, orderId: i.id, number: i.number, href, amount: i.balance, key: d.toFixed(2) }); }
       if (o.qbo_hold && !isOk(cid, "qbohold", i.id)) f.push({ kind: "qbohold", fix: true, text: `${tag} is held back from QuickBooks: ${o.qbo_hold}`, orderId: i.id, number: i.number, href, amount: i.balance });
       const q = queue.find((x) => x.local_id === i.id);
       if (q && q.status !== "pending" && !isOk(cid, "qbosync", i.id)) f.push({ kind: "qbosync", fix: true, text: `${tag} didn't go to QuickBooks${q.last_error ? `: ${q.last_error.slice(0, 120)}` : ""}`, orderId: i.id, number: i.number, href, amount: i.balance });

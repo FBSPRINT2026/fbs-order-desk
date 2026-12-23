@@ -17,7 +17,7 @@ import { needsDetails } from "@/lib/productionDetails";
 import PortalArtView from "@/components/PortalArtView";
 import OrderRail from "@/components/OrderRail";
 import { artState, jobFor } from "@/lib/portalJobs";
-import { setupWords, calcOrder, FULL_COLOR, inkNames, inkWord, methodLabel, methodShort, ONE_SIZE, orderGroups, PAY_TERMS, payDueDate, sizeLabel, SIZES, termsText, type Message, type Order, type Payment, type Proof, withoutShopPieces } from "@/lib/pricing";
+import { billedCalc, setupWords, FULL_COLOR, inkNames, inkWord, methodLabel, methodShort, ONE_SIZE, orderGroups, PAY_TERMS, payDueDate, sizeLabel, SIZES, termsText, type Message, type Order, type Payment, type Proof, withoutShopPieces } from "@/lib/pricing";
 import { fmtDate, fmtDateLong, money, unitMoney } from "@/lib/format";
 import { customerHold, customerStatus, type Flag } from "@/lib/orderStages";
 import { payState } from "@/lib/payReady";
@@ -96,7 +96,8 @@ export default async function PortalOrder({ params, searchParams }: { params: Pr
   const sewouts = (swData || []) as { id: string; version: number; photo_path: string; status: string; sent_at: string | null; decided_name: string | null; decided_at: string | null }[];
   const swSigned = sewouts.length ? (await createAdminClient().storage.from("proofs").createSignedUrls(sewouts.map((x) => x.photo_path), 3600)).data || [] : [];
   const pendingSew = sewouts.filter((x) => x.status === "pending");
-  const c = calcOrder(o, ctx.settings, payments);
+  // the total and balance as billed (lib/pricing.ts billedTotal): the same number its bill, statement and Pay use
+  const c = billedCalc(o, ctx.settings, payments);
   const preview = !!ctx.preview;
   const back = preview ? `/portal?as=${ctx.preview!.id}` : "/portal";
 

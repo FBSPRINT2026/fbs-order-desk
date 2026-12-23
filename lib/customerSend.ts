@@ -5,7 +5,7 @@ import { orderSubject } from "@/lib/orderSubject";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SHOP_NOTIFY_EMAIL } from "@/lib/config";
 import { EMAIL_DOC_PIC, emailBrandBar, emailButton, emailLayout, emailThumb, sendEmail, siteUrl } from "@/lib/email";
-import { calcOrder, mergeSettings, orderGroups, withoutShopPieces, type Order, type Payment, type PayTerms, type Proof, type Settings } from "@/lib/pricing";
+import { billedCalc, calcOrder, mergeSettings, orderGroups, withoutShopPieces, type Order, type Payment, type PayTerms, type Proof, type Settings } from "@/lib/pricing";
 import { upFront } from "@/lib/payTerms";
 import { fmtPhone } from "@/lib/phone";
 import { fullColorWaiting } from "@/lib/fullColor";
@@ -324,7 +324,7 @@ async function emailFor(admin: SupabaseClient, o: Order, customer: { name: strin
   let bill: { amount: number; url: string; label: string } | null = null;
   if (pick.bill) {
     const { data: pp } = await admin.from("payments").select("amount").eq("order_id", o.id);
-    const c = calcOrder(o, settings, (pp || []) as { amount: number }[]);
+    const c = billedCalc(o, settings, (pp || []) as { amount: number }[]);
     const m = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
     const amount = Math.round(Math.min(c.balance, pick.bill.kind === "deposit" ? Math.max(0, +(pick.bill.amount || 0)) : c.balance) * 100) / 100;
     const label = pick.bill.kind === "deposit" ? "Deposit" : pick.bill.kind === "final" ? "Final bill" : "Your bill";
@@ -472,7 +472,7 @@ export async function sendTogether(admin: SupabaseClient, orderId: string, pick:
   }
   // a bill: kept with the bills (one reminder 7 days later for what's still open; lib/bills.ts) and logged on the order
   if (pick.bill && email) {
-    const c = calcOrder(o, settings, pays), amt = Math.round(Math.min(c.balance, pick.bill.kind === "deposit" ? Math.max(0, +(pick.bill.amount || 0)) : c.balance) * 100) / 100;
+    const c = billedCalc(o, settings, pays), amt = Math.round(Math.min(c.balance, pick.bill.kind === "deposit" ? Math.max(0, +(pick.bill.amount || 0)) : c.balance) * 100) / 100;
     const word = pick.bill.kind === "deposit" ? "Deposit bill" : pick.bill.kind === "final" ? "Final bill" : "Bill";
     if (o.customer_id) await admin.from("bills").insert({ customer_id: o.customer_id, order_ids: [orderId], total: amt, sent_to: list, note: (pick.note || "").trim().slice(0, 2000), sent_by: me.email, remind_at: new Date(Date.now() + 7 * 864e5).toISOString() });
     await admin.from("order_events").insert({ order_id: orderId, kind: "customer_email", detail: `bill · ${word} for ${amt.toLocaleString("en-US", { style: "currency", currency: "USD" })} sent to ${to}`, actor: me.email });

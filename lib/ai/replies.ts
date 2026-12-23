@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { aiState } from "@/lib/ai/claude";
 import { replyOptions } from "@/lib/ai/tasks";
-import { calcOrder, mergeSettings, PAY_TERMS, ST, statusKey, type Order, type Payment } from "@/lib/pricing";
+import { billedCalc, mergeSettings, PAY_TERMS, ST, statusKey, type Order, type Payment } from "@/lib/pricing";
 import { custLabel, fmtDateLong, money } from "@/lib/format";
 
 /**
@@ -20,7 +20,7 @@ export async function orderFacts(admin: SupabaseClient, orderId?: string | null,
     const { data: o } = await admin.from("orders").select("*").eq("id", orderId).maybeSingle();
     if (o) {
       const { data: pays } = await admin.from("payments").select("amount").eq("order_id", orderId);
-      const c = calcOrder(o as Order, settings, (pays || []) as Payment[]);
+      const c = billedCalc(o as Order, settings, (pays || []) as Payment[]);
       customerId = customerId || o.customer_id;
       lines.push(`Order #${o.number}${o.nickname ? ` "${o.nickname}"` : ""}, status: ${ST[statusKey(o)]?.portal || o.status}, ${c.qty} pieces, total ${money(c.total)}, paid ${money(c.paid)}, balance ${money(c.balance)}.`);
       if (o.due_date) lines.push(`In-hands date: ${fmtDateLong(o.due_date)}.`);

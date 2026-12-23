@@ -1225,3 +1225,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 21 3:43pm · 1.3.1498 · Nick · First-shirt texts: a text to Nick goes from Amanda's Mac and vice versa, so it rings your phone
 - Dec 21 4:00pm · 1.3.1499 · Amanda · Pricing: a stocked everyday ink (Black Light Green) is never a specialty/blacklight ink from its name (#40481)
 - Dec 23 10:12am · 1.3.1500 · Amanda · Shop memory: Dec 23 Cedar carts
+- Dec 23 10:40am · 1.3.1501 · Nick · Pay charges what was billed: the portal's Pay, card checkout, staff charges, bills and credits all use the invoice's saved total (billedCalc), never today's working of its lines; an invoice whose lines now come to something else is a Receivables finding (Reed Creative #50089 billed $300, charged $305)

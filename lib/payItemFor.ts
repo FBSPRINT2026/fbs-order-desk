@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { calcOrder, mergeSettings, type Order, type Payment, type PayTerms } from "@/lib/pricing";
+import { billedCalc, mergeSettings, type Order, type Payment, type PayTerms } from "@/lib/pricing";
 import { termsPct } from "@/lib/payTerms";
 import { payState } from "@/lib/payReady";
 import { cardFeeInOrder } from "@/lib/cardFeeIn";
@@ -20,7 +20,7 @@ export async function payItemFor(admin: SupabaseClient, orderId: string): Promis
   const order = o as Order, settings = mergeSettings(s?.data);
   const { data: cu } = order.customer_id ? await admin.from("customers").select("email, payment_terms").eq("id", order.customer_id).maybeSingle() : { data: null };
   const terms = ((cu as { payment_terms?: PayTerms } | null)?.payment_terms || "receipt") as PayTerms;
-  const c = calcOrder(order, settings, (pays || []) as Payment[]);
+  const c = billedCalc(order, settings, (pays || []) as Payment[]);
   const tPct = termsPct(terms, settings.depositPct);
   const deposit = Math.min(c.balance, Math.round(c.total * (tPct > 0 && tPct < 100 ? tPct : settings.depositPct)) / 100);
   const ps = payState(order as Order & { pay_mode?: string | null; pay_not_final?: boolean | null; pay_note?: string | null }, { paid: c.paid, depositPct: settings.depositPct, terms });

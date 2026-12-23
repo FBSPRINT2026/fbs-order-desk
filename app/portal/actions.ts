@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailLayout, sendEmail, siteUrl } from "@/lib/email";
-import { calcOrder, mergeSettings, orderGroups, type Order, type Payment, withoutShopPieces } from "@/lib/pricing";
+import { billedCalc, mergeSettings, orderGroups, type Order, type Payment, withoutShopPieces } from "@/lib/pricing";
 import { money } from "@/lib/format";
 
 type Result = { ok: boolean; error?: string; url?: string };
@@ -208,7 +208,7 @@ export async function startCheckout(orderId: string, kind: "deposit" | "balance"
     const { admin, order, email, settings } = await customerOrder(orderId);
     if (order.type !== "invoice") return { ok: false, error: "Approve the quote first, then you can pay." };
     const { data: pays } = await admin.from("payments").select("amount").eq("order_id", orderId);
-    const c = calcOrder(order, settings, (pays || []) as Payment[]);
+    const c = billedCalc(order, settings, (pays || []) as Payment[]);
     if (c.balance <= 0.004) return { ok: false, error: "This order is already paid in full." };
     let amount = c.balance;
     if (kind === "deposit") amount = Math.min(c.balance, Math.round(c.total * settings.depositPct) / 100);

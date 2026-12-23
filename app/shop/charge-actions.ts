@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { calcOrder, mergeSettings, r2, type Order, type Payment } from "@/lib/pricing";
+import { billedCalc, mergeSettings, r2, type Order, type Payment } from "@/lib/pricing";
 import { money } from "@/lib/format";
 
 /**
@@ -47,7 +47,7 @@ export async function chargeSavedMethod(input: { orderId: string; savedId: strin
     if (!sp.staff_charge_ok) return { ok: false, error: "The customer hasn't allowed us to charge it. They can turn that on in their portal Settings." };
     const settings = mergeSettings(s?.data);
     const { data: pays } = await admin.from("payments").select("*").eq("order_id", order.id);
-    const c = calcOrder(order, settings, (pays || []) as Payment[]);
+    const c = billedCalc(order, settings, (pays || []) as Payment[]);
     const sum = r2(+input.amount);
     if (!(sum >= 1)) return { ok: false, error: "Enter an amount of at least $1." };
     if (sum > c.balance + 0.004) return { ok: false, error: `That's more than the order owes (${money(c.balance)}).` };

@@ -191,6 +191,7 @@ function CheckOne({ row, onClose, onChecked, onSend }: { row: ArRow; onClose: ()
     !has("ship", "shiptbd") && "Shipping is charged on everything we shipped",
     !has("asked") && "No open questions from them",
     !has("zero") && "No $0 lines next to priced ones",
+    !has("total") && "Every invoice still adds up to what it was billed",
   ].filter(Boolean) as string[] : [];
   return (
     <div className="dla-bg dock" role="dialog" aria-label={`Check and send: ${row.name}`}>
@@ -214,7 +215,7 @@ function CheckOne({ row, onClose, onChecked, onSend }: { row: ArRow; onClose: ()
               <div key={i} className={"arxc-find" + (f.fix ? " fix" : "")}>
                 <div className="arxc-ft">{f.text}{f.lines && <ZeroLines lines={f.lines} />}</div>
                 <div className="arxc-fa">
-                  {f.href && <Link className="btn sm" href={f.href}>{f.kind === "ship" ? "Add shipping" : f.kind === "asked" ? "Open support" : f.kind === "zero" ? "Price it" : "Open"}</Link>}
+                  {f.href && <Link className="btn sm" href={f.href}>{f.kind === "ship" ? "Add shipping" : f.kind === "asked" ? "Open support" : f.kind === "zero" ? "Price it" : f.kind === "total" ? "Open invoice" : "Open"}</Link>}
                   {f.kind === "qbo" && <Link className="btn sm" href="/shop/settings?tab=quickbooks">QuickBooks sync</Link>}
                   {f.fix && okLabel(f) && <button type="button" className="btn sm" disabled={!!busy} onClick={() => void ok(f)}>{okLabel(f)}</button>}
                   {f.fix && f.kind === "ship" && <button type="button" className="btn sm" disabled={!!busy} title="Never asked again for this customer" onClick={() => void ok(f, true)}>Never for them</button>}

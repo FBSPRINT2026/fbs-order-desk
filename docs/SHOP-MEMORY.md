@@ -338,6 +338,19 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   - **Stax deposits** into BofA are a day's card payments batched (Dec 4 $3,683.71 = Cedar Promos' 23 card payments of
     Dec 3); match them to those payments in Undeposited Funds, never categorize to one customer as QuickBooks guesses.
   - Checks to the crew match the Payroll Center's contractor checks; Stax fees out = Credit Card Processing.
+  - **Small A/R leftovers get a journal entry** (Nick, Dec 23 2026: "just do a journal entry to get rid of the reed
+    creative credit and balance for oak highlands… also the $1.25 for brandegroup"): a few dollars that only QuickBooks
+    shows (an overpayment, a waived surcharge still open, a rounding cent) is cleared with a journal entry between A/R
+    (with the customer) and Sales, memo saying why. JE 101860 (Reed +$7.00, Oak Highlands −$15.36), JE 101861 (Brandegroup
+    −$1.25).
+  - **Pay charges what was billed** (Dec 23 2026, Reed Creative #50089/#50138: billed $300 + $110, the portal's Pay charged
+    $305 + $112 because the lines were priced at $0.061 / $0.194 and the four-decimal rule of Dec 4 came after the invoices
+    were saved). Everything that charges or says what's owed uses the saved total (`billedCalc` / `billedTotal` in
+    lib/pricing.ts); an invoice whose lines now come to something else is a Receivables finding ("billed at … lines now
+    come to …") for staff to settle, never charged on its own.
+  - **A bank line with many payments** (Nick, Dec 23: "you're wrong about the depositing 20 items thing"): QuickBooks'
+    Find other records takes any number; only the connector's match tool stops at 20. Over 20, match it in QuickBooks
+    in Chrome (record type Receive payments, tick them, difference $0.00, Match).
   - **Receivables check, every morning** (Nick, Dec 21 2026: "add this to the daily morning bank recap, figure out every
     day if they match up… need to be accurate vs what was received"): the 7:00 recap compares what each customer owes in
     the portal (the gold standard) with QuickBooks' Customer Balance, finds the cause of every difference (an invoice

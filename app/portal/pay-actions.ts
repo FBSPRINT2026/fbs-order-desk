@@ -6,7 +6,7 @@ import { SHOP_NOTIFY_EMAIL } from "@/lib/config";
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailLayout, receiptHtml, sendEmail, siteUrl } from "@/lib/email";
-import { calcOrder, mergeSettings, r2, type Order, type Payment, type PayTerms } from "@/lib/pricing";
+import { billedCalc, mergeSettings, r2, type Order, type Payment, type PayTerms } from "@/lib/pricing";
 import { money } from "@/lib/format";
 import { allocateOldest } from "@/lib/paySelect";
 import { payState } from "@/lib/payReady";
@@ -91,7 +91,8 @@ async function owed(items: { orderId: string; kind: "deposit" | "balance" }[], a
   if (oldLines.length !== oldIds.length) throw new Error("We couldn't find one of those orders.");
   const lines0 = items.filter((it) => !it.orderId.startsWith("pv:")).map((it) => {
     const o = orders.find((x) => x.id === it.orderId)!;
-    const c = calcOrder(o, settings, ((pays || []) as Payment[]).filter((p) => p.order_id === o.id));
+    // what it was billed at, never today's working of its lines (lib/pricing.ts billedTotal)
+    const c = billedCalc(o, settings, ((pays || []) as Payment[]).filter((p) => p.order_id === o.id));
     // only what the shop has opened up for paying (lib/payReady.ts): never the whole balance before it's ready
     // the customer's payment terms decide what's paid up front (lib/payTerms.ts)
     const terms = ((cs || []) as { id: string; payment_terms?: PayTerms }[]).find((x) => x.id === o.customer_id)?.payment_terms || "receipt";

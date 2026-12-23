@@ -77,6 +77,28 @@ export const owedOf = (o: { status?: string | null; type?: string | null; declin
   const b = Math.round(((+total || 0) - (+paid || 0)) * 100) / 100;
   return o && (isCanceled(o) || o.discarded_at) ? Math.min(0, b) : b;
 };
+/**
+ * What an invoice is billed at (Nick, Dec 23 2026, Reed Creative: the portal's Pay charged $305 on #50089 while its bill,
+ * statement and QuickBooks said $300). The saved total is what the customer was billed: the bill, the statement, the
+ * customer's lists, Receivables and QuickBooks all read it, so paying charges it too. Today's pricing can work old lines
+ * out differently (a rule changed after the job was finished: the four-decimal prices of Dec 4); that difference is a
+ * Receivables finding for staff to settle (`totalDrift`), never charged on its own. A quote, or an order with no total
+ * saved yet, is what its lines work out to.
+ */
+export const billedTotal = (o: { type?: string | null; total?: number | string | null }, worked: number) =>
+  o.type === "invoice" && o.total != null && (o.total as unknown) !== "" && isFinite(+o.total) ? Math.round(+o.total * 100) / 100 : worked;
+/** an invoice whose lines today work out to something other than what it was billed at (a cent or more) */
+export const totalDrift = (o: { type?: string | null; total?: number | string | null }, worked: number) =>
+  Math.round((worked - billedTotal(o, worked)) * 100) / 100;
+/**
+ * calcOrder with the total and balance as billed (billedTotal): what anything that charges, bills, reports or answers
+ * "what do they owe" uses. `worked` is what the lines come to today; `drift` the difference (0 when they agree).
+ */
+export function billedCalc(...a: Parameters<typeof calcOrder>) {
+  const c = calcOrder(...a), o = a[0] as { type?: string | null; total?: number | string | null };
+  const total = billedTotal(o, c.total);
+  return { ...c, worked: c.total, drift: Math.round((c.total - total) * 100) / 100, total, balance: owedOf(a[0], total, c.paid) };
+}
 /** the status to show for an order: its own, or "closed" for a closed quote (look it up in ST) */
 // a status no longer offered (Blanks Ordered, retired Nov 9, migration 300) reads as the status it became, so no menu or
 // pill ever falls back to its first choice (Nick, Dec 3 2026: #50154 showed "On hold…" after S&S's manifest set it to blanks)

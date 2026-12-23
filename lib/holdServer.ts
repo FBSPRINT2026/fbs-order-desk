@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { flagList, type Flag, type FlagKey } from "@/lib/orderStages";
 import { AUTO_HOLD, HOLD_REASONS, holdsOf, isHoldKey, type HoldShow } from "@/lib/holds";
-import { calcOrder, mergeSettings, orderGroups, type Order, type PayTerms, type Payment } from "@/lib/pricing";
+import { billedCalc, mergeSettings, orderGroups, type Order, type PayTerms, type Payment } from "@/lib/pricing";
 import { upFront } from "@/lib/payTerms";
 
 /**
@@ -53,7 +53,7 @@ export async function owedToStart(admin: SupabaseClient, o: Order) {
     admin.from("payments").select("*").eq("order_id", o.id),
   ]);
   const settings = mergeSettings((s as { data?: unknown } | null)?.data);
-  const c = calcOrder(o, settings, (pays || []) as Payment[]);
+  const c = billedCalc(o, settings, (pays || []) as Payment[]);
   const due = upFront(((cu as { payment_terms?: string } | null)?.payment_terms || null) as PayTerms | null, c.total, settings.depositPct, c.paid);
   return { owed: due.kind === "none" ? 0 : Math.max(0, due.amount), kind: due.kind, balance: c.balance };
 }

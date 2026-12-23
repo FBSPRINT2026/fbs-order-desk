@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { calcOrder, mergeSettings, type Order, type Payment } from "@/lib/pricing";
+import { billedCalc, mergeSettings, type Order, type Payment } from "@/lib/pricing";
 
 /**
  * Credits (Nov 3, Nick: "someone pays an invoice and it gets canceled, or… overpays… you should be able to show a negative
@@ -34,7 +34,7 @@ export async function creditsOf(admin: SupabaseClient, customerId: string): Prom
   const pays = (ps || []) as Payment[];
   const list: CreditInvoice[] = [];
   for (const o of orders) {
-    const c = calcOrder(o, settings, pays.filter((p) => p.order_id === o.id));
+    const c = billedCalc(o, settings, pays.filter((p) => p.order_id === o.id));
     if (c.balance < -0.004) list.push({ id: o.id, number: o.number, nickname: o.nickname || "", credit: r2(-c.balance) });
   }
   // what's waiting to be refunded isn't there to use
@@ -48,7 +48,7 @@ export async function applyCredit(admin: SupabaseClient, customerId: string, toO
   if (!to || (to as Order).customer_id !== customerId) return { ok: false as const, error: "That invoice isn't theirs." };
   const { data: s } = await admin.from("settings").select("data").eq("id", 1).maybeSingle();
   const { data: tp } = await admin.from("payments").select("*").eq("order_id", toOrderId);
-  const owed = calcOrder(to as Order, mergeSettings((s as { data?: unknown } | null)?.data), (tp || []) as Payment[]).balance;
+  const owed = billedCalc(to as Order, mergeSettings((s as { data?: unknown } | null)?.data), (tp || []) as Payment[]).balance;
   const cr = await creditsOf(admin, customerId);
   const amt = r2(Math.min(+amount || 0, owed, cr.total));
   if (!(amt > 0.004)) return { ok: false as const, error: owed <= 0.004 ? "That invoice is already paid." : "There's no credit to use." };
