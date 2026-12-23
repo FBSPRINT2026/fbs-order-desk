@@ -785,3 +785,10 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   effect because of the words "black light". An ink the Ink Room stocks by that exact name (not a white, shimmer,
   metallic, glitter or fluorescent) is never a specialty or effect ink from its name (`isPlainStock` in
   `lib/inkColors.ts`, used by `specialInks`, `isBlacklightInk`, `effectOf`). Shimmers, Blacklight UV and neons still charge.
+
+**Dec 23 carts (Amanda: "process all cart orders for Cedar promos"):** #50447 $8 (MEI Icon Maroon), #50450 $66 (Primary All
+White on 3 polos, Icon All White on the L572, Stacked All Black on the UA red half-zip, 2 YP 6245CM dad hats at $9 on the
+Full Front: Cranberry All Black, Green Camo All White), #50452 Midway $48, #50458 $16, #50460 $24 (Gilliam vest on the
+Right Chest), all approved. Peter's lines were off again: #50452 DG20L Black was 1 (cart: XL 2) and the K830 was
+Charcoal Heather (cart text: True Royal, though its stock photo is gray); #50458's Nike polo was White (cart: Game Royal
+Blue, Stacked All White). The cart text wins over his lines and over the store's stock photo.
