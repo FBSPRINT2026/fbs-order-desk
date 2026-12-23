@@ -101,7 +101,7 @@ export async function makeChecks(start: string, employeeIds: string[]): Promise<
   try {
     const { admin, email } = await owner();
     if (!(await qboConnected(admin))) return { ok: false, error: "QuickBooks isn't connected (Admin Tools → QuickBooks)." };
-    const { p, rows, payDate } = await payday(admin, start);
+    const { p, rows, checkDate } = await payday(admin, start);
     const q = new Qbo(admin, { entity: "Purchase" });
     const ac = await accounts(q);
     const made: { id: string; name: string; total: number; doc: string }[] = [], skipped: string[] = [];
@@ -120,7 +120,7 @@ export async function makeChecks(start: string, employeeIds: string[]): Promise<
         PaymentType: "Check",
         AccountRef: { value: ac.bank.Id },
         EntityRef: { value: r.e.qbo_vendor_id, type: r.e.qbo_payee_type === "Employee" ? "Employee" : "Vendor" },
-        TxnDate: payDate,
+        TxnDate: checkDate,
         PrintStatus: "NeedToPrint",
         PrivateNote: `Pay period ${dayLabel(p.start)} – ${dayLabel(p.end)} (Payroll Center)`,
         Line: r.check.map((l) => ({
@@ -191,10 +191,9 @@ export async function markEntered(start: string, employeeIds: string[]): Promise
  * (its advance repayments too), and the payday stamped closed with who, when and what it paid. `reopen` clears the stamp.
  */
 /**
- * Pay this period early (Nick, Dec 23 2026: Christmas falls on payday, so checks go out the day before): the pay date
- * the contractor checks, QuickBooks' paychecks and the close-out use, kept on the payday (paydays.pay_date). Hours are
- * still the whole period's; anyone who works after the checks went out shows on it as usual. `date` null goes back to
- * the usual pay date.
+ * Contractor checks out early (Nick, Dec 23 2026: Christmas falls on payday; contractors get checks dated today, W-2
+ * paychecks stay dated Friday): the date the contractor checks are written with, kept on the payday
+ * (paydays.checks_date). The W-2 pay date doesn't move. `date` null goes back to the usual pay date.
  */
 export async function payEarly(start: string, date: string | null): Promise<R<{ payDate: string }>> {
   try {
@@ -205,9 +204,9 @@ export async function payEarly(start: string, date: string | null): Promise<R<{ 
     if (closed) throw new Error("This payday is already finished. Reopen it first.");
     const usual = addDays(p.end, 1);
     const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : usual;
-    if (day > usual) throw new Error("Pay early can't be after the usual pay date.");
+    if (day > usual) throw new Error("Checks can't be dated after the usual pay date.");
     if (day < p.start) throw new Error("That's before the pay period starts.");
-    const { error } = await admin.from("paydays").upsert({ period_start: p.start, pay_date: day, updated_at: new Date().toISOString() }, { onConflict: "period_start" });
+    const { error } = await admin.from("paydays").upsert({ period_start: p.start, pay_date: usual, checks_date: day === usual ? null : day, updated_at: new Date().toISOString() }, { onConflict: "period_start" });
     if (error) throw new Error(error.message);
     return { ok: true, data: { payDate: day } };
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }

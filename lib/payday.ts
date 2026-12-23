@@ -180,8 +180,10 @@ export async function loadPayday(sb: SupabaseClient, start: string) {
     rates: Object.fromEntries(((rates || []) as { employee_id: string; rate: number | null; salary: number | null }[]).map((x) => [x.employee_id, x])),
     lines: (lines || []) as PaydayLine[], advances, pays: payments,
   });
-  // paid early (Nick, Dec 23 2026: "we're closed for Christmas, so I need to give everybody's checks today"): a pay date
-  // set on the payday (paydays.pay_date, "Pay early") wins over the usual day after the period ends
-  const early = (closed as Payday | null)?.pay_date || null;
-  return { settings, p, payDate: early || payDateOf(p.end), early: !!early && early !== payDateOf(p.end), rows, employees, advances, payments, closed: (closed as Payday | null)?.closed_at ? (closed as Payday) : null, record: (closed as Payday | null) || null };
+  // contractor checks handed out early (Nick, Dec 23 2026: "we're closed for Christmas… the contractors we will give
+  // check to for today's date but the w2 employees will still be dated for Friday"): paydays.checks_date dates the
+  // contractor checks; the W-2 pay date (payDate, QuickBooks' paychecks and the close-out) stays the usual day
+  const early = (closed as (Payday & { checks_date?: string | null }) | null)?.checks_date || null;
+  const payDate = payDateOf(p.end);
+  return { settings, p, payDate, checkDate: early || payDate, early: !!early && early !== payDate, rows, employees, advances, payments, closed: (closed as Payday | null)?.closed_at ? (closed as Payday) : null, record: (closed as Payday | null) || null };
 }

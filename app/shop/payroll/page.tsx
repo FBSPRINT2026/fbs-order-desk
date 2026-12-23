@@ -59,8 +59,8 @@ export default function PayrollCenter() {
       if (!(rl === "owner" || rl === "admin" || (st as { sees_pay?: boolean } | null)?.sees_pay)) { setErr("The Payroll Center is for payroll managers."); return; }
       // the period running now when it's being paid early (Pay early, Dec 23 2026), else the last finished one
       const cur = periodOf(set, today).start;
-      const { data: e } = await sb.from("paydays").select("pay_date, closed_at").eq("period_start", cur).maybeSingle();
-      const early = e && !e.closed_at && e.pay_date && e.pay_date <= today;
+      const { data: e } = await sb.from("paydays").select("checks_date, closed_at").eq("period_start", cur).maybeSingle();
+      const early = e && !e.closed_at && e.checks_date && e.checks_date <= today;
       setStart(early ? cur : periodOf(set, addDays(cur, -1)).start);
     })();
   }, [today]);
@@ -182,7 +182,7 @@ export default function PayrollCenter() {
   // the payday as data, for the Run payroll skill (Claude fills QuickBooks Payroll from exactly these numbers, Oct 30, Nick:
   // "the whole point… is so that you enter it so I don't make mistakes"); read with document.getElementById("payroll-data")
   const feed = d && p ? JSON.stringify({
-    period: { start: p.start, end: p.end }, payDate: d.payDate, clockProblems: toFix.map((r) => ({ name: nm(r), count: r.issues })),
+    period: { start: p.start, end: p.end }, payDate: d.payDate, checkDate: d.checkDate, clockProblems: toFix.map((r) => ({ name: nm(r), count: r.issues })),
     w2: w2.map((r) => ({ id: r.e.id, name: nm(r), quickbooksName: r.e.qbo_vendor_name || null, salary: r.e.pay_type === "salary", rate: r.pay.rate, regularHours: r.pay.regHours, overtimeHours: r.pay.otHours, timeOffHours: r.pay.offHours, bonus: r.bonus, advance: r.advance, entered: !!r.line?.done_at })),
     contractors: cons.map((r) => ({ id: r.e.id, name: nm(r), payee: r.e.qbo_vendor_name || null, lines: r.check, total: r.line?.check_total ?? r.total, checkMade: !!r.line?.qbo_purchase_id, ready: ready.includes(r) })),
   }).replace(/</g, "\\u003c") : "";
@@ -192,14 +192,14 @@ export default function PayrollCenter() {
       <div className="page-head">
         <div>
           <h1>Payroll Center</h1>
-          <div className="eyebrow">{p ? <>Pay period {dayLabel(p.start)} – {dayLabel(p.end)} · pay date {dayLabel(d!.payDate)}{d!.early && " (paid early)"} · overtime past {d!.settings.otWeekly} hrs a week{closed && <> · <span className="pc-ok">Payroll finished ✓</span></>}</> : "Loading…"}</div>
+          <div className="eyebrow">{p ? <>Pay period {dayLabel(p.start)} – {dayLabel(p.end)} · pay date {dayLabel(d!.payDate)}{d!.early && <> · contractor checks {dayLabel(d!.checkDate)}</>} · overtime past {d!.settings.otWeekly} hrs a week{closed && <> · <span className="pc-ok">Payroll finished ✓</span></>}</> : "Loading…"}</div>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className="btn" disabled={!p} onClick={() => p && setStart(periodOf(d!.settings, addDays(p.start, -1)).start)} aria-label="Previous pay period" title="Previous pay period">←</button>
           <button type="button" className="btn" disabled={!p || addDays(p.end, 1) > today} onClick={() => p && setStart(addDays(p.end, 1))} aria-label="Next pay period" title="Next pay period">→</button>
           {p && !closed && (d!.early
-            ? <button type="button" className="btn" disabled={!!busy} title={`Back to the usual pay date, ${dayLabel(addDays(p.end, 1))}`} onClick={async () => { setBusy("Saving…"); const r = await payEarly(p.start, null); setBusy(""); if (!r.ok) setErr(r.error); else { setMsg(`Pay date back to ${dayLabel(r.data!.payDate)}.`); load(); } }}>Usual pay date</button>
-            : addDays(p.end, 1) > today && p.start <= today && <button type="button" className="btn" disabled={!!busy} title="Give this period's checks out today instead of the usual pay date (a holiday on payday)" onClick={async () => { setBusy("Saving…"); const r = await payEarly(p.start, today); setBusy(""); if (!r.ok) setErr(r.error); else { setMsg(`Paying early: pay date ${dayLabel(r.data!.payDate)}. Hours count through ${dayLabel(p.end)}; check the last days are what you expect.`); load(); } }}>Pay early (today)</button>)}
+            ? <button type="button" className="btn" disabled={!!busy} title={`Contractor checks back to the usual date, ${dayLabel(addDays(p.end, 1))}`} onClick={async () => { setBusy("Saving…"); const r = await payEarly(p.start, null); setBusy(""); if (!r.ok) setErr(r.error); else { setMsg(`Contractor checks dated ${dayLabel(r.data!.payDate)} again.`); load(); } }}>Checks on the usual date</button>
+            : addDays(p.end, 1) > today && p.start <= today && <button type="button" className="btn" disabled={!!busy} title="Date the contractor checks today, for a holiday on payday; W-2 paychecks keep the usual pay date" onClick={async () => { setBusy("Saving…"); const r = await payEarly(p.start, today); setBusy(""); if (!r.ok) setErr(r.error); else { setMsg(`Contractor checks will be dated ${dayLabel(r.data!.payDate)}; W-2 paychecks stay ${dayLabel(addDays(p.end, 1))}. Hours count through ${dayLabel(p.end)}.`); load(); } }}>Contractor checks today</button>)}
           <PayButton />
           <button type="button" className="btn primary" onClick={() => { setTab("advances"); setNewAdv(true); }}>Issue paycheck advance</button>
         </div>
@@ -273,7 +273,7 @@ export default function PayrollCenter() {
 
           <section className="panel">
             <div className="panel-h">
-              <div><h2>Step 3 · Contractor checks</h2><span className="faint">Print later, from {qb?.accounts[0] || "Bank Of America"}, dated {dayLabel(d.payDate)}</span></div>
+              <div><h2>Step 3 · Contractor checks</h2><span className="faint">Print later, from {qb?.accounts[0] || "Bank Of America"}, dated {dayLabel(d.checkDate)}</span></div>
               <div className="row" style={{ gap: 8 }}>
                 {!rows.some((r) => r.bonus > 0) && <button type="button" className="linkbtn pc-bonus-t" onClick={() => setBonusOn(!bonusOn)}>{bonusOn ? "Hide bonus" : "+ Add bonus"}</button>}
                 {guesses.size > 0 && <button type="button" className="btn" onClick={useGuesses} disabled={!!busy}>Use {guesses.size} suggested payee{guesses.size > 1 ? "s" : ""}</button>}
