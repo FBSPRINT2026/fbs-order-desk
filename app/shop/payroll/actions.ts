@@ -2,7 +2,7 @@
 import { getViewer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Qbo, qboConnected } from "@/lib/qbo/client";
-import { dayLabel, r2 } from "@/lib/timeclock";
+import { addDays, dayLabel, r2 } from "@/lib/timeclock";
 import { PAY_ACCOUNTS, loadPayday, type Advance, type PayEmployee } from "@/lib/payday";
 import { payrollActuals } from "@/lib/qbo/payrollActuals";
 
@@ -190,6 +190,29 @@ export async function markEntered(start: string, employeeIds: string[]): Promise
  * out"): checked again here (no clock problems, every contractor with pay has a check), the W-2 side recorded as entered
  * (its advance repayments too), and the payday stamped closed with who, when and what it paid. `reopen` clears the stamp.
  */
+/**
+ * Pay this period early (Nick, Dec 23 2026: Christmas falls on payday, so checks go out the day before): the pay date
+ * the contractor checks, QuickBooks' paychecks and the close-out use, kept on the payday (paydays.pay_date). Hours are
+ * still the whole period's; anyone who works after the checks went out shows on it as usual. `date` null goes back to
+ * the usual pay date.
+ */
+export async function payEarly(start: string, date: string | null): Promise<R<{ payDate: string }>> {
+  try {
+    const v = await getViewer(", sees_pay");
+    if (!v.user || !(v.role === "owner" || v.role === "admin" || v.staff?.sees_pay)) throw new Error("Only payroll managers can do this.");
+    const admin = createAdminClient();
+    const { p, closed } = await payday(admin, start);
+    if (closed) throw new Error("This payday is already finished. Reopen it first.");
+    const usual = addDays(p.end, 1);
+    const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : usual;
+    if (day > usual) throw new Error("Pay early can't be after the usual pay date.");
+    if (day < p.start) throw new Error("That's before the pay period starts.");
+    const { error } = await admin.from("paydays").upsert({ period_start: p.start, pay_date: day, updated_at: new Date().toISOString() }, { onConflict: "period_start" });
+    if (error) throw new Error(error.message);
+    return { ok: true, data: { payDate: day } };
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
+}
+
 export async function closePayday(start: string, reopen = false): Promise<R<{ closedAt: string | null }>> {
   try {
     const v = await getViewer(", sees_pay, name");

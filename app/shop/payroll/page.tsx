@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useSticky } from "@/lib/useSticky";
 import { addDays, dayLabel, fullName, localDay, mergeTime, periodOf, r2 } from "@/lib/timeclock";
 import { advanceLeft, extraLine, guessPayee, loadPayday, payDateOf, planLabel, type CheckSetup, type Keyed, type Payday, type PaydayRow } from "@/lib/payday";
-import { addVendor, closePayday, issueAdvance, makeChecks, markEntered, payrollQbo, pullActuals, type Payee } from "./actions";
+import { addVendor, closePayday, issueAdvance, makeChecks, markEntered, payEarly, payrollQbo, pullActuals, type Payee } from "./actions";
 import { allRows } from "@/lib/readAll";
 
 /**
@@ -57,7 +57,11 @@ export default function PayrollCenter() {
       setRole(rl);
       // payroll managers only: owners, admins, and whoever runs the time clock with pay
       if (!(rl === "owner" || rl === "admin" || (st as { sees_pay?: boolean } | null)?.sees_pay)) { setErr("The Payroll Center is for payroll managers."); return; }
-      setStart(periodOf(set, addDays(periodOf(set, today).start, -1)).start);
+      // the period running now when it's being paid early (Pay early, Dec 23 2026), else the last finished one
+      const cur = periodOf(set, today).start;
+      const { data: e } = await sb.from("paydays").select("pay_date, closed_at").eq("period_start", cur).maybeSingle();
+      const early = e && !e.closed_at && e.pay_date && e.pay_date <= today;
+      setStart(early ? cur : periodOf(set, addDays(cur, -1)).start);
     })();
   }, [today]);
   const load = useCallback(async () => {
@@ -188,11 +192,14 @@ export default function PayrollCenter() {
       <div className="page-head">
         <div>
           <h1>Payroll Center</h1>
-          <div className="eyebrow">{p ? <>Pay period {dayLabel(p.start)} – {dayLabel(p.end)} · pay date {dayLabel(d!.payDate)} · overtime past {d!.settings.otWeekly} hrs a week{closed && <> · <span className="pc-ok">Payroll finished ✓</span></>}</> : "Loading…"}</div>
+          <div className="eyebrow">{p ? <>Pay period {dayLabel(p.start)} – {dayLabel(p.end)} · pay date {dayLabel(d!.payDate)}{d!.early && " (paid early)"} · overtime past {d!.settings.otWeekly} hrs a week{closed && <> · <span className="pc-ok">Payroll finished ✓</span></>}</> : "Loading…"}</div>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className="btn" disabled={!p} onClick={() => p && setStart(periodOf(d!.settings, addDays(p.start, -1)).start)} aria-label="Previous pay period" title="Previous pay period">←</button>
           <button type="button" className="btn" disabled={!p || addDays(p.end, 1) > today} onClick={() => p && setStart(addDays(p.end, 1))} aria-label="Next pay period" title="Next pay period">→</button>
+          {p && !closed && (d!.early
+            ? <button type="button" className="btn" disabled={!!busy} title={`Back to the usual pay date, ${dayLabel(addDays(p.end, 1))}`} onClick={async () => { setBusy("Saving…"); const r = await payEarly(p.start, null); setBusy(""); if (!r.ok) setErr(r.error); else { setMsg(`Pay date back to ${dayLabel(r.data!.payDate)}.`); load(); } }}>Usual pay date</button>
+            : addDays(p.end, 1) > today && p.start <= today && <button type="button" className="btn" disabled={!!busy} title="Give this period's checks out today instead of the usual pay date (a holiday on payday)" onClick={async () => { setBusy("Saving…"); const r = await payEarly(p.start, today); setBusy(""); if (!r.ok) setErr(r.error); else { setMsg(`Paying early: pay date ${dayLabel(r.data!.payDate)}. Hours count through ${dayLabel(p.end)}; check the last days are what you expect.`); load(); } }}>Pay early (today)</button>)}
           <PayButton />
           <button type="button" className="btn primary" onClick={() => { setTab("advances"); setNewAdv(true); }}>Issue paycheck advance</button>
         </div>
