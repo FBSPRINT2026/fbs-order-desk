@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allRows } from "@/lib/readAll";
 import { decide, quietAt, type AutoState, type Reading } from "@/lib/draftpunk/autopilot";
-import { inkbirdSet, inkbirdStatus, tuyaReady } from "@/lib/draftpunk/tuya";
+import { inkbirdSet, inkbirdStatuses, tuyaReady } from "@/lib/draftpunk/tuya";
 import { normalize } from "@/lib/draftpunk/defaults";
 import { sendEmail } from "@/lib/email";
 import { SITE_URL } from "@/lib/config";
@@ -34,13 +34,18 @@ async function runGET(req: Request) {
   // 1. chamber logging
   const { data: chambers } = await admin.from("dp_chambers").select("id, owner_id, name, device_id");
   const live = new Map<string, { tempF?: number; setF?: number }>();
-  if (tuyaReady()) for (const ch of chambers || []) {
-    if (!ch.device_id) continue;
+  // the controllers are read every 15 minutes, all in one call, to stay inside Tuya's monthly free quota (see lib/draftpunk/tuya.ts)
+  const withDevice = (chambers || []).filter((c) => c.device_id);
+  if (tuyaReady() && withDevice.length && new Date().getUTCMinutes() % 15 < 5) {
     try {
-      const s = await inkbirdStatus(ch.device_id as string);
-      live.set(ch.id as string, s);
-      if (s.tempF != null) await admin.from("dp_readings").insert({ owner_id: ch.owner_id, chamber_id: ch.id, source: "inkbird", color: ch.name, temp_f: Math.round(s.tempF * 10) / 10, set_f: s.setF != null ? Math.round(s.setF * 10) / 10 : null });
-    } catch (e) { out.push(`${ch.name}: ${(e as Error).message}`); }
+      const got = await inkbirdStatuses(withDevice.map((c) => c.device_id as string));
+      for (const ch of withDevice) {
+        const s = got.get(ch.device_id as string);
+        if (!s || s instanceof Error) { out.push(`${ch.name}: ${s?.message || "no answer"}`); continue; }
+        live.set(ch.id as string, s);
+        if (s.tempF != null) await admin.from("dp_readings").insert({ owner_id: ch.owner_id, chamber_id: ch.id, source: "inkbird", color: ch.name, temp_f: Math.round(s.tempF * 10) / 10, set_f: s.setF != null ? Math.round(s.setF * 10) / 10 : null });
+      }
+    } catch (e) { out.push(`Inkbirds: ${(e as Error).message}`); }
   }
 
   // 2 and 3. autopilot
