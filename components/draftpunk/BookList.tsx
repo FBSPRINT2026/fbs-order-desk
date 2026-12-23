@@ -11,7 +11,7 @@ import type { RefRecipe } from "@/lib/draftpunk/refScale";
 type Row = { id: string; collection: string; year: number | null; name: string; style_id: string | null; data: RefRecipe; book: string };
 /** the NHC gold medal recipes and Zymurgy articles all came out of Zymurgy: one book, by year (Nick, Dec 11 2026) */
 const bookOf = (collection: string) => (collection === "NHC" ? "Zymurgy" : collection);
-const yearOf = (r: Row) => r.year || Number(r.data.award?.year) || 0;
+const yearOf = (r?: Partial<Row>) => r?.year || Number(r?.data?.award?.year) || 0;
 type SortBy = "name" | "style" | "og" | "ibu" | "srm" | "abv";
 
 /**
@@ -79,9 +79,9 @@ export default function BookList({ userId }: { userId: string }) {
           <thead><tr>{th("name", "Recipe")}{th("style", "Style")}{th("og", "OG", true)}<th className="dp-num">FG</th>{th("ibu", "IBU", true)}{th("srm", "SRM", true)}{th("abv", "ABV", true)}</tr></thead>
           <tbody>
             {shown.map((r, i) => {
-              const a = r.data.award;
+              const a = r.data?.award;
               const y = yearOf(r);
-              const head = byYear && y !== yearOf(shown[i - 1] || ({} as Row)) ? y : 0;
+              const head = byYear && y !== yearOf(shown[i - 1]) ? y : 0;
               const nhc = r.collection === "NHC";
               const sub = nhc ? [book ? "" : "Zymurgy", `NHC ${y} ${a?.medal || "Gold"}`, a?.brewer].filter(Boolean).join(" · ") : [book ? "" : r.book, a?.source].filter(Boolean).join(" · ");
               return (
