@@ -1234,3 +1234,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 23 4:14pm · 1.3.1507 · Nick · DraftPunk Inkbirds spend far fewer Tuya calls (the free plan's monthly quota ran out Dec 21): every controller read in one call every 15 minutes, each controller's specification and the sign-in token kept instead of asked every run
 - Dec 23 4:14pm · 1.3.1508 · Nick · Migration numbering: the Tuya cache table is 394 (393 was taken by the paydays change the same day)
 - Dec 23 4:23pm · 1.3.1509 · Nick · Remove a scratch pricing check script committed by mistake in 1.3.1504
+- Dec 26 8:09pm · 1.3.1510 · Nick · DraftPunk keezer: each keg is drawn by its size (a 2.5 gal half keg smaller than a 5 gal, with '2.5 gal keg' under its name), so a full half keg reads full

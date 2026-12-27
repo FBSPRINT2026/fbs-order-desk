@@ -115,7 +115,8 @@ export function KeezerArt({ kegs, onPick }: { kegs: Keg[]; onPick: (k: Keg) => v
       {kegs.map((k, i) => {
         const cx = 70 + (i % cols) * 96, cy = i < cols ? 78 : 172;
         const pct = k.size_gal ? Math.max(0, Math.min(1, k.left_gal / k.size_gal)) : 0;
-        const R = 38, circ = 2 * Math.PI * (R - 4);
+        // a keg is drawn by its size: a 2.5 gal (half) keg is smaller than a 5 gal one (Nick, Dec 26 2026: "I have a half keg and then a full keg")
+        const R = Math.round(38 * Math.min(1, Math.max(0.7, Math.sqrt((Number(k.size_gal) || 5) / 5)))), circ = 2 * Math.PI * (R - 4);
         const live = k.status !== "empty" && k.status !== "clean";
         return (
           <g key={k.id} className="dp-keg" onClick={() => onPick(k)} role="button" tabIndex={0} aria-label={`Keg ${k.slot}: ${k.beer || k.status}`} onKeyDown={(e) => e.key === "Enter" && onPick(k)}>
@@ -123,8 +124,9 @@ export function KeezerArt({ kegs, onPick }: { kegs: Keg[]; onPick: (k: Keg) => v
             <circle cx={cx} cy={cy} r={R - 4} fill="none" stroke="#3a4048" strokeWidth="6" />
             {live && <circle cx={cx} cy={cy} r={R - 4} fill="none" stroke={k.color || "#e58500"} strokeWidth="6" strokeDasharray={`${circ * pct} ${circ}`} transform={`rotate(-90 ${cx} ${cy})`} strokeLinecap="round" />}
             <circle cx={cx} cy={cy} r={R - 12} fill="#c9cfd5" stroke="#9aa3ad" strokeWidth="1.5" />
-            <circle cx={cx - 18} cy={cy - 18} r="4" fill="#4b5158" /><circle cx={cx + 18} cy={cy + 18} r="4" fill="#4b5158" />
+            <circle cx={cx - R * 0.47} cy={cy - R * 0.47} r="4" fill="#4b5158" /><circle cx={cx + R * 0.47} cy={cy + R * 0.47} r="4" fill="#4b5158" />
             <text x={cx} y={cy + R + 16} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--dp-text)">{(k.beer || (k.status === "clean" ? "Clean" : "Empty")).slice(0, 14)}</text>
+            {Number(k.size_gal) !== 5 && <text x={cx} y={cy + R + 30} textAnchor="middle" fontSize="10.5" fill="var(--dp-dim, #6b7480)">{k.size_gal} gal keg</text>}
             {live && <text x={cx} y={cy + 4} textAnchor="middle" fontFamily="'IBM Plex Mono', monospace" fontSize="11" fontWeight="700" fill="#1d2127">{Math.round(pct * 100)}%</text>}
           </g>
         );
