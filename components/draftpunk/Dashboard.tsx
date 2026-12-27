@@ -265,8 +265,8 @@ export default function Dashboard({ userId, name, only }: { userId: string; name
       {sensors.map(({ c, rd }) => <div key={c.id} className="dp-dash-kz"><span>{c.name}</span><b>{rd?.temp_f != null ? `${Number(rd.temp_f).toFixed(1)}°` : "—"}</b></div>)}
       {!kegs.length && <p className="dp-dim" style={{ margin: 0 }}>Nothing on tap. <Link href="/draftpunk/equipment">Put a keg on</Link></p>}
       {kegs.map((k) => { const p = k.size_gal ? Math.max(0, Math.min(1, k.left_gal / k.size_gal)) : 0; return (
-        <div key={k.id} className="dp-dash-tap"><span className="dp-dash-keg"><i style={{ top: `${(1 - p) * 100}%`, background: k.color || "#e58500" }} /></span>
-          <div><b>{k.beer || "Keg"}</b><div className="dp-dim">{Math.round(p * 100)}% left</div></div></div>
+        <div key={k.id} className="dp-dash-tap"><span className={`dp-dash-keg${Number(k.size_gal) < 4 ? " half" : ""}`}><i style={{ top: `${(1 - p) * 100}%`, background: k.color || "#e58500" }} /></span>
+          <div><b>{k.beer || "Keg"}</b><div className="dp-dim">{Math.round(p * 100)}% left · {Number(k.size_gal) < 4 ? "half keg" : "full keg"} ({+Number(k.size_gal)} gal)</div></div></div>
       ); })}
     </section>
   );

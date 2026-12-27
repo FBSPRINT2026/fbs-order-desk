@@ -470,6 +470,7 @@
 .dp-dash-tap:last-child, .dp-dash-row:last-child { border: 0; }
 .dp-dash-keg { width: 22px; height: 34px; border-radius: 5px; background: #e6e9ec; border: 1.5px solid #9aa3ad; position: relative; overflow: hidden; flex: none; }
 .dp-dash-keg i { position: absolute; left: 0; right: 0; bottom: 0; }
+.dp-dash-keg.half { height: 20px; margin-top: 14px; } /* a 2.5 gal half keg drawn shorter than a 5 gal (Nick, Dec 26 2026) */
 .dp-dash-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--dp-sunk); border-radius: 10px; padding: 3px; margin-bottom: 8px; }
 .dp-dash-tabs button { border: 0; background: none; font: 700 13px var(--dp-font); color: var(--dp-mute); padding: 6px 0; border-radius: 8px; cursor: pointer; }
 .dp-dash-tabs button.on { background: var(--dp-card); color: var(--dp-text); box-shadow: 0 1px 2px #0001; }
