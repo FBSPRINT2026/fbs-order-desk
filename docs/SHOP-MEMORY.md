@@ -808,6 +808,15 @@ Right Chest), all approved. Peter's lines were off again: #50452 DG20L Black was
 Charcoal Heather (cart text: True Royal, though its stock photo is gray); #50458's Nike polo was White (cart: Game Royal
 Blue, Stacked All White). The cart text wins over his lines and over the store's stock photo.
 
+**Dec 28 Job Center pass (Amanda: "plug in the AMS Helper T orders as well as any cart orders for Cedar Promo"):** AMS
+#50471 $108 and #50472 $71.55 (ST350 Forest Green helper tees, LC + Full Back White at $1.35), #50470 $156 (D-10303 on
+polos/jackets at $3.75, 24 STC21 beanies at $4; its PO names art #7624/7625/7626/7629, which we don't have on file, so
+D-10303 was used: ask if those mean something else). Carts #50461 $98.50 (MEI Stacked on 11 pieces at $8, a heat transfer
+tee $1.50, CP94 beanie $9), #50466 $458 (63 Carhartt tees Primary Full Color at $3.50, 50 CP94 beanies Stacked Full Color
+at $4.75), #50467 Midway $24. A white garment in a Midway cart gets the blue Midway logo (Madeira 1842 True Blue), the
+way the cart's own picture shows it; dark goods stay white. An empty portal draft (-890, Delan Quarles) has no cart file
+yet: left alone until the cart comes in.
+
 **Jersey numbers are DTF on a gang sheet, never cut vinyl (Amanda, Dec 28 2026, #50476 Tornados).** "We're not gonna cut vinyl numbers." Back numbers (and names) for a team order are a DTF print: the numbers go on the line's personalization list, one per piece, and are printed together on a gang sheet. A team order at a set price per jersey ("$15 per jersey") is that price all in: the group is all-in and the personalization is $0.
 
 **Arcis Dec 2026 billing (Amanda, Dec 28):** two invoices only, "ARCIS Dec Shipment" and "ARCIS Pick, Pack & Ship · Dec", from Claudia's shipping lists (ARCIS 12/14, 12/21, 12/21 - 2, 12/22 and today's) and the pick-sheet scans; no November storage fee invoice ("we don't need the storage fee invoice"). Nick's arcis-club-billing skill and the 11-26 workbook (billed through #50236/#50237) are the starting point.

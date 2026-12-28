@@ -1238,3 +1238,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 26 8:23pm · 1.3.1511 · Nick · DraftPunk dashboard On tap: each keg says its size (half keg 2.5 gal / full keg 5 gal) and a half keg is drawn shorter
 - Dec 28 8:09am · 1.3.1512 · Amanda · Shop memory: jersey numbers are DTF gang sheet, not vinyl (Amanda, Dec 28)
 - Dec 28 9:08am · 1.3.1513 · Amanda · Shop memory: Arcis Dec billing is two invoices, no storage fee (Amanda, Dec 28)
+- Dec 28 12:16pm · 1.3.1514 · Amanda · Shop memory: Dec 28 AMS helper tees and Cedar carts
