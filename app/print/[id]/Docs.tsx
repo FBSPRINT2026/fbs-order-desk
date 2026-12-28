@@ -6,7 +6,7 @@ import { colorwayOnColor, cwLetter, hasColorwayArt, printArtUrl, printOnColor, w
 import { persOf, PERS_SHOW, printedLines, effectsOn, hasEffect, type EffectInk } from "@/lib/pricing";
 import { isThirdParty, thirdPartyLabel } from "@/lib/thirdParty";
 import { threadByName } from "@/lib/embroidery";
-import { changeVersions, inkChanges, baseColor, inkChangesText, inkKeyOf, inksFor, inksOnColor, livePrint, liveInkBy } from "@/lib/inkBy";
+import { changeVersions, inkChanges, baseColor, inkChangesText, inkKeyOf, inksFor, inksOnColor, keyLabel, livePrint, liveInkBy, versionOfLine } from "@/lib/inkBy";
 import { needleThreads, stopColors } from "@/lib/needleThreads";
 import { colorHex, WILFLEX_HEX } from "@/lib/inkColors";
 import { dtfPart } from "@/lib/pricing";
@@ -1095,7 +1095,7 @@ function PrintCard({ d, des, all, allLight, page, ways = [], lines = [], grp }: 
   const sz = printSize(d, des), sc = screensOf(d, allLight), inks = d.visualOnly || ways.length ? [] : inkNames(d.inks);
   // each change's version letter, the same as on the garment lines and the close-up page
   const vers = lines.length ? changeVersions(d, lines) : [];
-  const verOf = (k: string) => { const t = (c: string) => (c || "").toLowerCase().replace(/[^a-z0-9]/g, ""); return vers.length > 1 ? vers.find((v) => v.colors.some((c) => t(c) === t(baseColor(k))))?.letter || "" : ""; };
+  const verOf = (k: string) => (vers.length > 1 ? versionOfLine(vers, k)?.letter || "" : "");
   const changes = d.visualOnly || ways.length ? [] : Object.entries(liveInkBy(d, lines) || {}).map(([k, m]) => [k, Object.entries(m || {}).filter(([a, b]) => b && b.trim().toLowerCase() !== a.trim().toLowerCase())] as const).filter(([, ch]) => ch.length);
   const warns = [
     d.visualOnly ? "VISUAL MOCKUP ONLY: RUN IT LIKE LAST TIME, THEN CONFIRM THE SPECS" : "",
@@ -1134,7 +1134,7 @@ function PrintCard({ d, des, all, allLight, page, ways = [], lines = [], grp }: 
         {(() => {
           const rows = new Map<string, { v: string; ch: [string, string][]; on: string[] }>();
           for (const [k, ch] of changes) { const v = verOf(k) || "", key = v + "|" + JSON.stringify(ch); const r = rows.get(key); if (r) r.on.push(k); else rows.set(key, { v, ch: ch as [string, string][], on: [k] }); }
-          return [...rows.values()].map((r) => <span key={r.v + r.on[0]} style={{ display: "contents" }}><i>{r.v || "Change"}</i><span>{r.ch.map(([a, b]) => <span key={a}><Swatch c={colorHex(b) || "#ccc"} /><b>{b}</b> ({changeWord(d.method).toLowerCase()}, not {a}) </span>)}<span className="faint">on {r.on.join(", ")}</span></span></span>);
+          return [...rows.values()].map((r) => <span key={r.v + r.on[0]} style={{ display: "contents" }}><i>{r.v || "Change"}</i><span>{r.ch.map(([a, b]) => <span key={a}><Swatch c={colorHex(b) || "#ccc"} /><b>{b}</b> ({changeWord(d.method).toLowerCase()}, not {a}) </span>)}<span className="faint">on {r.on.map((k) => keyLabel(k, lines)).join(", ")}</span></span></span>);
         })()}
         {/* a location change (same file, another spot on some garments): on the job page, not only the close-up (Nick,
             Nov 17 2026, #40390: the fleece's Right Chest was only on page 6) */}
@@ -1179,7 +1179,7 @@ function versionHead(g: Group, l: Group["lines"][number], designs: Record<string
       const des = designs[d.design_id], cw = colorwayOnColor(d, des, l.color || "")?.name || "";
       return { d, t: cw, f: cw && d.method === "embroidery" ? printOnColor(d, des, l.color || "").emb?.file?.name || "" : "", cw: true };
     }
-    const v = changeVersions(d, g.lines).find((x) => x.colors.some((c) => k(c) === k(baseColor(inkKeyOf(l)))));
+    const v = versionOfLine(changeVersions(d, g.lines), l);
     return { d, t: v ? (v.letter === "A" ? inkNames(d.inks).join(", ") : v.ink) : "", f: "", cw: false };
   }).filter((x) => x.t);
   const one = (x: (typeof parts)[number]) => `${x.t}${x.f ? ` · sews ${x.f}` : ""}`;
@@ -1198,7 +1198,7 @@ function versionOn(d: Imprint, lines: Group["lines"], l: Group["lines"][number])
   const vs = changeVersions(d, lines);
   if (vs.length < 2) return "";
   const k = (c: string) => (c || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  return vs.find((v) => v.colors.some((c) => k(c) === k(baseColor(inkKeyOf(l)))))?.letter || "";
+  return versionOfLine(vs, l)?.letter || "";
 }
 /** where a garment's prints go when a print's location change moves it ("Right Chest"), or "" when it's at the print's own spot */
 function movedSpots(g: Group, l: Group["lines"][number]): string[] {

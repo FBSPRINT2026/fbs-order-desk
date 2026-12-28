@@ -78,7 +78,9 @@ export const inkChangesText = (im: Pick<Imprint, "inkBy" | "visualOnly">, colorN
  *  A as printed, then each change, with the garment colors and styles each goes on, and the swap to paint it with.
  *  A version is everything that changes on a garment color (Oct 31: a colorway change changes several threads at once,
  *  one version, not one per thread); a colorway change's version carries its colorway's name. */
-export type ChangeVersion = { letter: string; colors: string[]; styles: string; swap: Record<string, string> | null; ink: string; from: string; colorway?: string };
+export type ChangeVersion = { letter: string; colors: string[]; styles: string; swap: Record<string, string> | null; ink: string; from: string; colorway?: string;
+  /** the lines' ink keys it covers (inkKeyOf, letters and numbers only): two lines of one garment color in different
+   *  versions ("White" and "White ~w223", #50482) share `colors` but not keys; find a line's version with versionOfLine */ keys: string[] };
 export function changeVersions(im: Pick<Imprint, "inks" | "inkBy" | "visualOnly" | "colorwayBy" | "colorway">, lines0: { color?: string; brand?: string; style?: string; cw?: string }[]): ChangeVersion[] {
   if (im.visualOnly) return [];
   // each line by its ink key (a colorway's own line of a garment color is its own key, inkKeyOf)
@@ -105,7 +107,22 @@ export function changeVersions(im: Pick<Imprint, "inks" | "inkBy" | "visualOnly"
   const asIs = [...new Set(ls.map((l) => l.color || "").filter((c) => !changed.has(k2(c))))];
   const inks = (im.inks || "").split(/\s*,\s*/).filter(Boolean).join(", ");
   return [
-    { letter: "A", colors: shown(asIs), styles: stylesOn(asIs), swap: null, ink: inks, from: "", ...(im.colorwayBy && im.colorway ? { colorway: im.colorway } : {}) },
-    ...vers.map((v, i) => ({ letter: String.fromCharCode(66 + i), colors: shown(v.colors), styles: stylesOn(v.colors), swap: Object.keys(v.swap).length ? v.swap : null, ink: [...new Set(v.to)].join(", "), from: [...new Set(v.from)].join(", "), ...(v.cw ? { colorway: v.cw } : {}) })),
+    { letter: "A", colors: shown(asIs), keys: asIs.map(k2), styles: stylesOn(asIs), swap: null, ink: inks, from: "", ...(im.colorwayBy && im.colorway ? { colorway: im.colorway } : {}) },
+    ...vers.map((v, i) => ({ letter: String.fromCharCode(66 + i), colors: shown(v.colors), keys: v.colors.map(k2), styles: stylesOn(v.colors), swap: Object.keys(v.swap).length ? v.swap : null, ink: [...new Set(v.to)].join(", "), from: [...new Set(v.from)].join(", "), ...(v.cw ? { colorway: v.cw } : {}) })),
   ].filter((v) => v.colors.length);
+}
+/** a line's version among a print's versions (changeVersions), by its own ink key: a garment color's own-colorway line
+ *  (GLine.cw) is its own version even though its color reads the same (Dec 28, Amanda, #50482: the 223 White in white ink
+ *  was listed under A with the 169 White in PMS 291 C). Every place that puts a line under a version goes through this. */
+export function versionOfLine<V extends Pick<ChangeVersion, "keys">>(vs: V[], l: { color?: string | null; cw?: string | null } | string): V | undefined {
+  const k2 = (c: string) => (c || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = k2(typeof l === "string" ? l : inkKeyOf(l));
+  return vs.find((v) => v.keys.includes(key)) || vs.find((v) => v.keys.some((x) => x === k2(baseColor(key)))) ;
+}
+/** an ink key as people read it: "White ~w223" is "White (223 pcs)" when the lines are given, else "White" */
+export function keyLabel(k: string, lines?: { color?: string | null; cw?: string | null; sizes?: Record<string, unknown> }[]): string {
+  if (!/~/.test(k)) return k;
+  const k2 = (c: string) => (c || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const n = (lines || []).filter((l) => k2(inkKeyOf(l)) === k2(k)).reduce((a, l) => a + Object.values(l.sizes || {}).reduce((b: number, q) => b + (+(q as number) || 0), 0), 0);
+  return n ? `${baseColor(k)} (${n} pcs)` : baseColor(k);
 }
