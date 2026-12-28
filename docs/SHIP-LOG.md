@@ -1242,3 +1242,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 28 5:22pm · 1.3.1515 · Amanda · Logo mockup: Versions strip, so one garment color can print two ink versions in one group (#50482)
 - Dec 28 5:31pm · 1.3.1516 · Amanda · Work order: a garment color's own version (same color, other inks) gets its own letter and section (#50482)
 - Dec 28 5:33pm · 1.3.1517 · Amanda · Work order: a logo mockup with ink changes shows each version's logo in its own ink, lettered A/B (#50482)
+- Dec 28 5:35pm · 1.3.1518 · Amanda · Shop memory: two ink versions of one garment color on the work order

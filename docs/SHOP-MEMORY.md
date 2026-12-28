@@ -822,6 +822,9 @@ F260 White print white, same group. The logo mockup (logo only, no garment) now 
 chip per line, and "＋ Version in other inks" turns the order's other line of that style and color into its own version
 (`GLine.cw`), keeping its sizes; then set that version's ink in the color change box under Imprints. The garment chips'
 ＋ Colorway uses the same step (`addVersion` in MockupBuilder). One set of screens; the different ink is charged as a color change.
+The work order must show both versions (Amanda, Dec 28): each version gets its own letter and section (A PMS 291 C, B White)
+by the line's own ink key (`versionOfLine` in lib/inkBy.ts, never the color name alone), and a logo mockup (or no mockup)
+with ink changes shows each version's logo in its own ink on page 1, like the portal (`versionTiles` in Docs.tsx).
 
 **Jersey numbers are DTF on a gang sheet, never cut vinyl (Amanda, Dec 28 2026, #50476 Tornados).** "We're not gonna cut vinyl numbers." Back numbers (and names) for a team order are a DTF print: the numbers go on the line's personalization list, one per piece, and are printed together on a gang sheet. A team order at a set price per jersey ("$15 per jersey") is that price all in: the group is all-in and the personalization is $0.
 
