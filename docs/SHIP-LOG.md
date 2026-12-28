@@ -1236,3 +1236,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 23 4:23pm · 1.3.1509 · Nick · Remove a scratch pricing check script committed by mistake in 1.3.1504
 - Dec 26 8:09pm · 1.3.1510 · Nick · DraftPunk keezer: each keg is drawn by its size (a 2.5 gal half keg smaller than a 5 gal, with '2.5 gal keg' under its name), so a full half keg reads full
 - Dec 26 8:23pm · 1.3.1511 · Nick · DraftPunk dashboard On tap: each keg says its size (half keg 2.5 gal / full keg 5 gal) and a half keg is drawn shorter
+- Dec 28 8:09am · 1.3.1512 · Amanda · Shop memory: jersey numbers are DTF gang sheet, not vinyl (Amanda, Dec 28)

@@ -807,3 +807,5 @@ Full Front: Cranberry All Black, Green Camo All White), #50452 Midway $48, #5045
 Right Chest), all approved. Peter's lines were off again: #50452 DG20L Black was 1 (cart: XL 2) and the K830 was
 Charcoal Heather (cart text: True Royal, though its stock photo is gray); #50458's Nike polo was White (cart: Game Royal
 Blue, Stacked All White). The cart text wins over his lines and over the store's stock photo.
+
+**Jersey numbers are DTF on a gang sheet, never cut vinyl (Amanda, Dec 28 2026, #50476 Tornados).** "We're not gonna cut vinyl numbers." Back numbers (and names) for a team order are a DTF print: the numbers go on the line's personalization list, one per piece, and are printed together on a gang sheet. A team order at a set price per jersey ("$15 per jersey") is that price all in: the group is all-in and the personalization is $0.
