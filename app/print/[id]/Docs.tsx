@@ -962,7 +962,20 @@ function FullWorkOrder(p0: WoProps) {
                 </div>
               ) : (
               <div className={"w2-hero" + (g.imprints.length > 2 ? " many" : "")}>
-                  {/* the mockup as big as the page allows (up to 4; each also big on its own page) */}
+                  {/* the mockup as big as the page allows (up to 4; each also big on its own page). A logo mockup (or no mockup)
+                      whose print changes ink on some garments shows each version's logo in its own ink, lettered as the
+                      garment lines are (Dec 28, Amanda, #50482: "it only shows one of the colorways… a thumbnail of that, just
+                      like you do in the portal") */}
+                  {(() => { const vt = (g.mockupKind === "logo" || !firstMk.length) ? versionTiles(g, p.designs, p.designUrls) : []; return vt.length > 1 ? (
+                    <div className={"wo-mks n" + Math.min(4, vt.length)}>
+                      {vt.slice(0, 4).map((t) => (
+                        <div className="wo-m wo-lg" key={t.v.letter}>
+                          <PrintThumb d={t.des} url={t.url} colorwayArt={t.cwArt} print={{ inkMap: t.map ? { map: t.map } : undefined }} lines={t.ls} />
+                          <span><b className="wo-st">{t.v.letter}</b>{t.v.ink} · {t.on} <b>({t.qty})</b></span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null; })() || (
                   <div className={"wo-mks n" + Math.min(4, Math.max(1, firstMk.length))}>
                     {firstMk.length ? firstMk.slice(0, 4).map((u, i) => (
                       <div className="wo-m" key={u}>
@@ -984,7 +997,7 @@ function FullWorkOrder(p0: WoProps) {
                         );
                       }) : <div className="wo-m none" style={{ background: hex }}>No mockup yet</div>;
                     })()}
-                  </div>
+                  </div>)}
                   {/* the prints: one card each, the same rows in the same order (Oct 26, Nick) */}
                   <div className="w2-prints">
                     <div className="lbl">Prints</div>
@@ -1192,6 +1205,20 @@ function byVersion<T extends Group["lines"][number]>(g: Group, ls: T[], designs:
   const keys = ls.map((l) => cwLetters(g, l, designs).join(" "));
   if (!keys.some(Boolean)) return ls;
   return ls.map((l, i) => ({ l, i, k: keys[i] })).sort((a, b) => a.k.localeCompare(b.k) || a.i - b.i).map((x) => x.l);
+}
+/** each version of a group's first print that changes ink on some garments: its logo in that version's ink (the print's
+ *  ink map with the swap painted in), the garments it's on and how many (Dec 28, Amanda, #50482). Empty when no print changes. */
+function versionTiles(g: Group, designs: Record<string, Design>, urls: Record<string, string>) {
+  const d = g.imprints.find((x) => x.design_id && designs[x.design_id] && !x.visualOnly && changeVersions(x, g.lines).length > 1);
+  if (!d) return [];
+  const des = designs[d.design_id!], vs = changeVersions(d, g.lines), m = d.inkMap?.map;
+  const lc = (x: string) => (x || "").trim().toLowerCase();
+  return vs.map((v) => {
+    const ls = g.lines.filter((l) => lineQty(l) > 0 && versionOfLine(vs, l)?.letter === v.letter);
+    const map = m && v.swap ? Object.fromEntries(Object.entries(m).map(([k, x]) => { const to = v.swap![lc(x.name)]; return [k, to ? { ...x, hex: colorHex(to) || x.hex, name: to } : x]; })) : m;
+    const on = [...new Set(ls.map((l) => [l.style, l.color].filter(Boolean).join(" ")))].join(", ");
+    return { v, des, ls, map, on, qty: ls.reduce((a, l) => a + lineQty(l), 0), url: printArtUrl(urls, des.id, d), cwArt: hasColorwayArt(urls, des.id, d) };
+  });
 }
 /** a print's version letter on a garment (A as printed, B… a change), or "" when the print has no changes */
 function versionOn(d: Imprint, lines: Group["lines"], l: Group["lines"][number]): string {
