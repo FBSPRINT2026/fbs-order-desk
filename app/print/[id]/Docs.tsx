@@ -1575,6 +1575,8 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
         // a run's pre-production sample is the run's own art: no proof page of its own
         if (g.sample?.follows) return null;
         const { mk, extra, idx, picLines } = plan[gi];
+        const vtiles0 = g.mockupKind === "logo" ? versionTiles(g, p.designs, p.designUrls) : [];
+        const vtiles = vtiles0.length > 1 && mk.length < vtiles0.length ? vtiles0 : [];
         const hex = p.hexes[gi] || "#9aa1ab";
         const shown = g.lines.filter((l) => l.style || l.color);
         const lines = shown.filter((l) => lineQty(l) > 0 || shown.length === 1);
@@ -1583,10 +1585,13 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
         // up… so you could read the items, preferably in one column") is summed up under it, and the garments are listed
         // on pages of their own, one column, one line each (MANY_G)
         const MANY_G = 8;
-        const distinctOf = (ls: Group["lines"]) => ls.filter((l, k, a) => a.findIndex((y) => `${y.brand}|${y.style}|${y.color}`.toLowerCase() === `${l.brand}|${l.style}|${l.color}`.toLowerCase()) === k);
+        // lines of one garment are added up, but a garment color's own version (GLine.cw, other inks) is its own garment with
+        // its own count (Dec 28, Amanda, #50482: the 169 PMS 291 and 223 white F260 White showed as one 392)
+        const gKey = (l: Group["lines"][number]) => `${l.brand}|${l.style}|${inkKeyOf(l)}`.toLowerCase();
+        const distinctOf = (ls: Group["lines"]) => ls.filter((l, k, a) => a.findIndex((y) => gKey(y) === gKey(l)) === k);
         const capOf = (i: number) => { const ls = picLines(i), dl = distinctOf(ls); if (dl.length > MANY_G) { const st = new Set(dl.map((l) => (l.style || l.brand || "").toLowerCase())).size, pcs = ls.reduce((a, l) => a + lineQty(l), 0); return `${dl.length} garments · ${st} style${st === 1 ? "" : "s"} · ${pcs} pcs`; } const by = new Map<string, string[]>(); for (const l of ls) { const k = [l.brand, l.style].filter(Boolean).join(" "); by.set(k, [...(by.get(k) || []), ...(l.color && !(by.get(k) || []).includes(l.color) ? [l.color] : [])]); } return [...by].map(([k, cs]) => [k, cs.join(", ")].filter(Boolean).join(" · ")).join(" / "); };
         const gname = groups.filter((x) => !x.sample?.follows).length > 1 ? (g.name?.trim() || `Group ${gi + 1}`) : "";
-        const sameG = (y: Group["lines"][number], l: Group["lines"][number]) => `${y.brand}|${y.style}|${y.color}`.toLowerCase() === `${l.brand}|${l.style}|${l.color}`.toLowerCase();
+        const sameG = (y: Group["lines"][number], l: Group["lines"][number]) => gKey(y) === gKey(l);
         /** a garment's sizes, every line of the same garment and color added up: "S 1 · M 2 · L 6 · 16 pcs" */
         // a one-size garment sold in fitted sizes (a cap's S/M and L/XL: each its own line, "Size S/M" in its note) shows by
         // that size, not "OS 30" (Amanda, Dec 14, #50350: "we need to show both sizes")
@@ -1639,10 +1644,21 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
               </div>
               {/* the first garment's mockup on the cover (Oct 20, Nick: "I still want the first garment selected to be the
                   mock-up on the first page"); the other garments follow, one to a page, full width */}
-              <div className="pf-hero">
+              {/* a logo mockup with fewer pictures than versions (a version made after the pictures were saved, #50482): each
+                  version's logo in its own ink, lettered as on the work order, instead of one stale picture */}
+              {vtiles.length > 1 ? (
+                <div className={"pf-hero pf-vt n" + Math.min(4, vtiles.length)}>
+                  {vtiles.slice(0, 4).map((t) => (
+                    <div className="pf-vt-c" key={t.v.letter}>
+                      <PrintThumb d={t.des} url={t.url} colorwayArt={t.cwArt} print={{ inkMap: t.map ? { map: t.map } : undefined }} lines={t.ls} />
+                      <span><b className="pf-vt-l">{t.v.letter}</b>{t.v.ink} · {t.on} ({t.qty} pcs){t.lost ? " · shown on gray" : ""}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : <div className="pf-hero">
                 {mk[0] ? <img src={mk[0]} alt="Mockup" /> : <div className="none" style={{ background: hex }}>Mockup coming</div>}
                 {mk[0] && capOf(0) && <span>{capOf(0)}</span>}
-              </div>
+              </div>}
               <div className="pf-sum">
                 <div>
                   <div className="lbl">Prints</div>
@@ -1652,7 +1668,8 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
                 <div>
                   {/* each page shows only the garment on it, numbered (Nov 6, Nick: "each page should just have the only
                       garment that's on there… garment one, athletic heather, these sizes"); with no mockup yet, all of them */}
-                  {mk[0] && picLines(0).length ? boxes(0) : manyG ? <><div className="lbl">Garments</div><div className="pf-pr"><b>{listRows.length} garments · {lines.reduce((a, l) => a + lineQty(l), 0)} pcs</b></div><div className="pf-pr faint">Listed on the pages after this one.</div></> : <>
+                  {vtiles.length > 1 ? <><div className="lbl">Garments</div>{distinctOf(lines).map((l) => { const t = vtiles.find((x) => x.ls.some((y) => gKey(y) === gKey(l))); return <div key={l.id}><div className="pf-pr">{t ? <b className="pf-vt-l">{t.v.letter}</b> : null}<Swatch c={(lineHex(l) || "") || colorHex(l.color) || guessHex(l.color) || hex} /><b className="nw">{[l.brand, l.style].filter(Boolean).join(" ") || "Garment"}</b>{l.color ? <> <span className="nw">· {l.color}</span></> : ""}{t ? <span className="faint"> · {t.v.ink}</span> : null}</div>{sizesOf(l) && <div className="pf-pr faint pf-szs">{sizesOf(l).split(" · ").map((x, k) => <span key={k}>{k ? " · " : ""}<span className="nw">{x}</span></span>)}</div>}</div>; })}</>
+                  : mk[0] && picLines(0).length ? boxes(0) : manyG ? <><div className="lbl">Garments</div><div className="pf-pr"><b>{listRows.length} garments · {lines.reduce((a, l) => a + lineQty(l), 0)} pcs</b></div><div className="pf-pr faint">Listed on the pages after this one.</div></> : <>
                     <div className="lbl">Garments</div>
                     {lines.filter((l, i) => lines.findIndex((y) => sameG(y, l)) === i).map((l) => <div key={l.id}><div className="pf-pr"><Swatch c={(lineHex(l) || "") || colorHex(l.color) || guessHex(l.color) || hex} /><b className="nw">{[l.brand, l.style].filter(Boolean).join(" ") || "Garment"}</b>{l.color ? <> <span className="nw">· {l.color}</span></> : ""}</div>{sizesOf(l) && <div className="pf-pr faint pf-szs">{sizesOf(l).split(" · ").map((x, k) => <span key={k}>{k ? " · " : ""}<span className="nw">{x}</span></span>)}</div>}</div>)}
                   </>}
@@ -1664,7 +1681,7 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
               {foot()}
             </section>
             {listSheets}
-            {extra.map((pair, xi) => (
+            {(vtiles.length ? [] : extra).map((pair, xi) => (
               <section className="sheet pf" key={"m" + xi}>
                 <div className="p2h"><div className="t disp">{capOf(idx[xi]) || "Mockup"}{gname ? ` · ${gname}` : ""}</div><div className="r">#{o.number} · {o.nickname}</div></div>
                 {pair.map((u) => <div className={"pf-mk sumd" + (pair.length === 1 ? " one" : "")} key={u}><img src={u} alt="Mockup" /></div>)}

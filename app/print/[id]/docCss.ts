@@ -363,6 +363,16 @@ html,body,.pdoc,.pdoc *{-webkit-text-size-adjust:100%!important;text-size-adjust
 .pdoc .pf-cover .pf-who b{font-size:10.5pt}
 .pdoc .pf-cover .pf-who .faint{font-size:8.5pt;margin-top:1px}
 .pdoc .pf-cover .pf-hero{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:2px;margin:2px 0}
+.pdoc .pf-vt{display:grid!important;gap:10px;width:100%;align-items:stretch}
+.pdoc .pf-vt.n2{grid-template-columns:1fr 1fr}
+.pdoc .pf-vt.n3,.pdoc .pf-vt.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.pdoc .pf-vt-c{min-height:0;display:flex;flex-direction:column;align-items:center;background:#f4f5f7;border-radius:12px;padding:8px}
+.pdoc .pf-vt-c .logo-thumb{flex:1 1 0;min-height:0;width:100%;display:block;border-radius:8px;overflow:hidden}
+.pdoc .pf-vt-c .logo-thumb img{mix-blend-mode:normal}
+.pdoc .pf-vt-c .logo-thumb .lp img{flex:none;width:auto;height:auto;max-width:86%;max-height:86%}
+.pdoc .pf-vt-c .logo-thumb .lv-art{flex:none;width:80%;height:80%}
+.pdoc .pf-vt-c span{font-size:10pt;color:var(--ink2);font-weight:600;margin-top:4px}
+.pdoc .pf-vt-l{font-weight:800;color:var(--ink);border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-right:5px}
 .pdoc .pf-cover .pf-hero img{flex:1 1 0;min-height:0;width:100%;object-fit:contain}
 .pdoc .pf-appr{margin-top:8px;font-size:10pt;font-weight:700;color:var(--ok)}
 .pdoc .pf-appr.bad{color:var(--danger,#b42318)}

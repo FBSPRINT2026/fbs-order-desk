@@ -1244,3 +1244,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 28 5:33pm · 1.3.1517 · Amanda · Work order: a logo mockup with ink changes shows each version's logo in its own ink, lettered A/B (#50482)
 - Dec 28 5:35pm · 1.3.1518 · Amanda · Shop memory: two ink versions of one garment color on the work order
 - Dec 28 5:40pm · 1.3.1519 · Amanda · Work order version tiles: paint each version's own ink (swap keys matched by inkKey); white-on-white shown on gray
+- Dec 28 5:47pm · 1.3.1520 · Amanda · Art proof: a logo mockup's versions (same garment color, other inks) each show in their own ink with their own garment count (#50482)
