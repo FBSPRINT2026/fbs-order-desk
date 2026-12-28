@@ -288,6 +288,10 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   const brandAsked = useRef(new Set<string>());
   const [change, setChange] = useState<{ orderId: string; orderNumber: number } | null>(null);
   const [active, setActive] = useState(0);
+  /** the group's own lines as the order has them (id, style, color, pieces, colorway), for the versions strip: two lines of one
+   *  garment color are drawn once until one is given its own inks (Dec 28, Amanda, #50482: 169 White in PMS 291, 223 White
+   *  in white, one group) */
+  const [groupLines, setGroupLines] = useState<{ id: string; style: string; color: string; pcs: number; cw?: string }[]>([]);
   const [offsets, setOffsets] = useState<Record<string, Offset>>({});
   /** the − / + print scale per style and side for this mockup ("6210:front" → 0.9); null = a mockup saved before these
    *  were kept per mockup, which keeps the style-wide setting it was made with (garZoom) */
@@ -722,6 +726,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           const stylesHere = g.lines.map((x) => x.style || "");
           // a tall of a style on the group is the same look: drawn once (lookStyle, #50051)
           setLines(byPcs.filter((l) => l.style || l.color).filter((l) => { const k = `${lookStyle(l.style || "", stylesHere).toLowerCase()}|${inkKeyOf(l).trim().toLowerCase()}`; if (seenSC.has(k)) return false; seenSC.add(k); return true; }).map((l) => ({ id: l.id, style: l.style, brand: l.brand, color: l.color, garment: l.garment, ...(l.look ? { look: l.look } : {}), ...(l.own?.front ? { own: l.own } : {}), ...(l.hex ? { hex: l.hex } : {}), ...(l.shade ? { shade: l.shade } : {}), ...(l.cw ? { cw: l.cw } : {}) })));
+          setGroupLines(g.lines.filter((l) => (l.style || l.color) && !l.extras).map((l) => ({ id: l.id, style: l.style || "", color: l.color || "", pcs: Object.values(l.sizes || {}).reduce((a: number, v) => a + (+(v || 0) || 0), 0), ...(l.cw ? { cw: l.cw } : {}) })));
           setImprints(g.imprints.map((d) => ({ ...d })));
           setPieceCount(g.lines.reduce((n, l) => n + Object.values(l.sizes || {}).reduce((a: number, v) => a + (+(v || 0)), 0), 0));
           loadedIms.current = Object.fromEntries(g.imprints.map((d) => [d.id, JSON.parse(JSON.stringify(d)) as Imprint]));
@@ -2404,6 +2409,18 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
   const locsFor = (t: Side) => (spotList.length ? spotList : LOCATIONS).filter((z) => sideOf(z) === t);
   const views: View[] = (["front", "back"] as View[]).filter((v) => imprints.some((im) => viewsFor(im.location).includes(v)));
   const line = lines[active] || lines[0];
+  /** Another version of a garment color in other inks (GLine.cw), one set of screens, one group. When the order already has
+   *  another line of that style and color (drawn once until now), that line becomes the version, its sizes as they are;
+   *  otherwise a new line goes on the order under it, sizes to fill in. Used by the garment chips' ＋ Colorway and the logo
+   *  mockup's versions strip. */
+  const addVersion = (at: number) => {
+    const src = lines[at]; if (!src) return;
+    const sc = (x: { style?: string; color?: string }) => `${(x.style || "").trim().toLowerCase()}|${(x.color || "").trim().toLowerCase()}`;
+    const twin = groupLines.find((t) => sc(t) === sc(src) && !lines.some((x) => x.id === t.id));
+    const cw = twin?.cw || Math.random().toString(36).slice(2, 6);
+    setLines((ls) => { const i = ls.indexOf(src); const nl = [...ls]; nl.splice(i + 1, 0, { ...src, id: twin ? twin.id : uid(), cw }); return nl; });
+    setActive(at + 1);
+  };
   // pixels per inch on the photo: S&S shoots every size to fill the frame, so a smaller body means more pixels per inch
   const scale = scaleOf(body);
   // the size it's really shown on (Nov 2: it said "an adult Large" while showing an XL)
@@ -3507,6 +3524,8 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
     }
     for (const l of lines) {
       const ol = g.lines.find((x) => x.id === l.id); if (!ol) continue;
+      // a line of the order given its own inks here (the versions strip): it keeps them under its own key
+      if (l.cw && ol.cw !== l.cw) ol.cw = l.cw;
       if (l.look) ol.look = l.look;
       // their photo of a garment we don't carry: on each of the order's lines of that garment and color
       if (l.own?.front) for (const x of g.lines.filter((y) => y.id === l.id || scKey(y) === scKey(ol))) x.own = l.own;
@@ -4509,7 +4528,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                           {/* the same garment color in other inks (Nov 9, Nick: "black with pink and white where one is blue and
                               yellow"): a copy of the color picked, its inks set under each print ("this garment's inks") */}
                           {gr.idx.includes(active) && lines[active]?.color && !portal && <button type="button" className="mk-gcw" title={`Another colorway on ${lines[active].color}: the same garment printed in other inks (one set of screens)`}
-                            onClick={() => { const src = lines[active]; setLines((ls) => { const at = ls.indexOf(src); const nl = [...ls]; nl.splice(at + 1, 0, { ...src, id: uid(), cw: Math.random().toString(36).slice(2, 6) }); return nl; }); setActive(active + 1); }}>＋ Colorway</button>}
+                            onClick={() => addVersion(active)}>＋ Colorway</button>}
                           {l0.own && <button type="button" className="mk-gc-add mk-own-add" title="Add another color: upload its photos" onClick={() => setOwnUp({ name: l0.style, color: "", front: null, back: null, lock: true })}>＋ Color</button>}
                           {g && <AddColor colors={(g.colors || []).filter((c) => !have.includes(c))} onAdd={(c) => {
                             const blank = gr.idx.find((i) => !lines[i].color);
@@ -4621,6 +4640,32 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           })}
       <div className={"mk mk-" + mode + (logoOnly ? " mk-logo" : "")} ref={mkRef}>
         <div className="mk-stage-wrap">
+          {logoOnly && !!orderId && !portal && lines.some((l) => (l.color || "").trim()) && (() => {
+            // the versions of the logo, one per garment line (Dec 28, Amanda, #50482): pick one to see and set its inks; a
+            // garment color the order has twice can print differently ("＋ Version in other inks")
+            const pcsOf = (l: Line) => { const own = groupLines.find((t) => t.id === l.id); return own ? own.pcs : null; };
+            const sc = (x: { style?: string; color?: string }) => `${(x.style || "").trim().toLowerCase()}|${(x.color || "").trim().toLowerCase()}`;
+            const twinOf = (l: Line) => groupLines.find((t) => sc(t) === sc(l) && !lines.some((x) => x.id === t.id));
+            const shown = lines.map((l, i) => ({ l, i })).filter(({ l }) => (l.color || "").trim());
+            return (
+              <div className="mk-lv" role="group" aria-label="Versions of this logo">
+                <span className="mk-lv-k">Versions</span>
+                <span className="mk-lv-chips">
+                  {shown.map(({ l, i }, k) => {
+                    const n = pcsOf(l), same = shown.filter((x) => sc(x.l) === sc(l)).length > 1;
+                    return <button key={l.id} type="button" className={"mk-lv-c" + (i === active ? " on" : "")} aria-pressed={i === active} onClick={() => setActive(i)}
+                      title={`Show the logo as it prints on the ${[l.style, l.color].filter(Boolean).join(" ")}${n != null ? ` (${n} pcs)` : ""}`}>
+                      <b>{String.fromCharCode(65 + k)}</b><i style={{ background: shirtHex(l) }} />{[l.style, l.color].filter(Boolean).join(" ")}{same && n != null ? <span className="faint"> · {n} pcs</span> : n != null && shown.length > 1 ? <span className="faint"> · {n} pcs</span> : null}
+                    </button>;
+                  })}
+                </span>
+                {line && (line.color || "").trim() && <button type="button" className="btn sm" onClick={() => addVersion(active)}
+                  title={twinOf(line) ? `The order's other ${[line.style, line.color].filter(Boolean).join(" ")} line (${twinOf(line)!.pcs} pcs) prints in other inks, same group, one set of screens` : `Another ${line.color} printed in other inks: a new line on the order under this one, sizes to fill in`}>
+                  ＋ Version in other inks{twinOf(line) ? ` (${twinOf(line)!.pcs} pcs)` : ""}</button>}
+                {shown.length > 1 && <span className="faint mk-lv-n">Pick a version, then set its ink under Imprints (the color change box).</span>}
+              </div>
+            );
+          })()}
           <div className={"mk-canvas" + (ready ? "" : " mk-off")} inert={!ready || undefined}>
           {runSizes.length > 1 && (
             <div className="mk-sizes" role="group" aria-label="Show the mockup on">
@@ -5212,7 +5257,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                             </label>
                             {cur && (
                               <div className="mk-cchg">
-                                <span className="mk-cchg-n">On the {[line.style, line.color].filter(Boolean).join(" ")} only. {first.color ? `The ${first.color} stays as it is.` : ""}</span>
+                                <span className="mk-cchg-n">On the {[line.style, line.color].filter(Boolean).join(" ")}{line.cw ? " (its own version)" : ""} only. {first.color ? `The ${first.color}${line.cw && colorKey(first.color) === colorKey(line.color || "") ? " the order lists first" : ""} stays as it is.` : ""}</span>
                                 {names.map((nm) => (
                                   <div key={nm} className="mk-cchg-r">
                                     <i style={{ background: colorHex(nm) || "#ccc" }} /><span>{nm}</span><span aria-hidden>→</span>

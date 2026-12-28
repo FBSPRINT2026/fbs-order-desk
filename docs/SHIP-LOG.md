@@ -1239,3 +1239,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 28 8:09am · 1.3.1512 · Amanda · Shop memory: jersey numbers are DTF gang sheet, not vinyl (Amanda, Dec 28)
 - Dec 28 9:08am · 1.3.1513 · Amanda · Shop memory: Arcis Dec billing is two invoices, no storage fee (Amanda, Dec 28)
 - Dec 28 12:16pm · 1.3.1514 · Amanda · Shop memory: Dec 28 AMS helper tees and Cedar carts
+- Dec 28 5:22pm · 1.3.1515 · Amanda · Logo mockup: Versions strip, so one garment color can print two ink versions in one group (#50482)

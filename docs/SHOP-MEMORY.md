@@ -817,6 +817,12 @@ at $4.75), #50467 Midway $24. A white garment in a Midway cart gets the blue Mid
 way the cart's own picture shows it; dark goods stay white. An empty portal draft (-890, Delan Quarles) has no cart file
 yet: left alone until the cart comes in.
 
+**One garment color, two ink versions in one group (Amanda, Dec 28 2026, #50482):** 169 F260 White print PMS 291 and 223
+F260 White print white, same group. The logo mockup (logo only, no garment) now has a Versions strip over the art: one
+chip per line, and "＋ Version in other inks" turns the order's other line of that style and color into its own version
+(`GLine.cw`), keeping its sizes; then set that version's ink in the color change box under Imprints. The garment chips'
+＋ Colorway uses the same step (`addVersion` in MockupBuilder). One set of screens; the different ink is charged as a color change.
+
 **Jersey numbers are DTF on a gang sheet, never cut vinyl (Amanda, Dec 28 2026, #50476 Tornados).** "We're not gonna cut vinyl numbers." Back numbers (and names) for a team order are a DTF print: the numbers go on the line's personalization list, one per piece, and are printed together on a gang sheet. A team order at a set price per jersey ("$15 per jersey") is that price all in: the group is all-in and the personalization is $0.
 
 **Arcis Dec 2026 billing (Amanda, Dec 28):** two invoices only, "ARCIS Dec Shipment" and "ARCIS Pick, Pack & Ship · Dec", from Claudia's shipping lists (ARCIS 12/14, 12/21, 12/21 - 2, 12/22 and today's) and the pick-sheet scans; no November storage fee invoice ("we don't need the storage fee invoice"). Nick's arcis-club-billing skill and the 11-26 workbook (billed through #50236/#50237) are the starting point.
