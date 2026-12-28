@@ -2472,11 +2472,10 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
           );
         })()}
         {ims.map((im) => {
-          const p = place(im, v), sp = spotFor(im.location);
+          const p = place(im, v);
           return (
             <g key={im.id}>
               <rect x={p.area.x} y={p.area.y} width={p.area.w} height={p.area.h} fill="rgba(10,123,166,.08)" stroke="#0a7ba6" strokeWidth={2} strokeDasharray="8 6" vectorEffect="non-scaling-stroke" />
-              {tag(p.area.x + p.area.w / 2, p.area.y + p.area.h - fs * 0.4, `suggested ${sp.maxW}" × ${sp.maxH}"`, "#0a7ba6")}
               <rect x={p.x} y={p.y} width={p.w} height={p.h} fill="none" stroke="#d6336c" strokeWidth={2} vectorEffect="non-scaling-stroke" />
               {tag(p.x + p.w / 2, p.y - fs * 0.4, `${n(p.wIn)}" × ${n(p.hIn)}"`, "#d6336c")}
             </g>
@@ -2979,9 +2978,11 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       const x0 = pad + i * (cell + pad), y0 = top;
       x.fillStyle = hex; x.fillRect(x0, y0, cell, cell);
       const sp0 = spotFor(im.location), r = ratioIm(im) || 0.6, wIn = printWidth(im, im.location, ratioIm(im)), hIn = wIn * r;
-      const boxIn = Math.max(sp0.maxW || 4, sp0.maxH || 4, wIn, hIn) * 1.25, ppi = cell / boxIn;
-      // the spot's max area, dashed
-      const aw = (sp0.maxW || wIn) * ppi, ah = (sp0.maxH || hIn) * ppi;
+      // the spot's area, dashed, grown to hold an oversized print with a little room (Dec 28, Amanda, #50482: a 15" BRIDE ran
+      // past the 13" box); no "suggested" words on the picture (customers read it as the print's size)
+      const bw = Math.max(sp0.maxW || wIn, wIn * 1.06), bh = Math.max(sp0.maxH || hIn, hIn * 1.06);
+      const boxIn = Math.max(bw, bh, 4) * 1.12, ppi = cell / boxIn;
+      const aw = bw * ppi, ah = bh * ppi;
       x.setLineDash([8, 6]); x.lineWidth = 2; x.strokeStyle = darkHex(hex) ? "rgba(255,255,255,.55)" : "rgba(0,0,0,.35)";
       x.strokeRect(x0 + (cell - aw) / 2, y0 + (cell - ah) / 2, aw, ah); x.setLineDash([]);
       const u = artUrl(im, l);
@@ -2991,8 +2992,6 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
       }
       x.font = "700 14px Helvetica, Arial, sans-serif"; x.fillStyle = darkHex(hex) ? "#ffffff" : "#141D2B";
       x.fillText(im.location.toUpperCase(), x0 + 12, y0 + 24);
-      x.font = "13px Helvetica, Arial, sans-serif";
-      x.fillText(`suggested ${sp0.maxW}" × ${sp0.maxH}"`, x0 + 12, y0 + cell - 14);
       if (!bare) {
         x.fillStyle = "#141D2B"; x.font = "700 15px Helvetica, Arial, sans-serif";
         x.fillText(im.visualOnly && !im.confirmed ? matchPrevText(im) : `${wIn.toFixed(2)}" W × ${hIn.toFixed(2)}" H · ${im.drop ? `${im.drop}" drop` : "standard drop"}`, x0, y0 + cell + 24);
@@ -3327,11 +3326,10 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
         x.save(); rrect(x, L, y, CW, panelH, 12 * PX); x.clip();
         x.fillStyle = hex; x.fillRect(L, y, CW, panelH);
         if (max && s > 0 && max.maxW * s < 7.4) {
-          const mw = max.maxW * s * IN, mh = max.maxH * s * IN;
+          // grown to hold an oversized print (Dec 28, #50482)
+          const mw = Math.max(max.maxW, (sz.w || 0) * 1.06) * s * IN, mh = Math.max(max.maxH, (sz.h || 0) * 1.06) * s * IN;
           x.setLineDash([6 * PX, 4 * PX]); x.lineWidth = 2 * PX; x.strokeStyle = dk ? "rgba(255,255,255,.4)" : "rgba(0,0,0,.3)";
           rrect(x, cxm - mw / 2, y + top, mw, mh, 4 * PX); x.stroke(); x.setLineDash([]);
-          x.fillStyle = dk ? "rgba(255,255,255,.7)" : "rgba(0,0,0,.55)"; x.font = body(400, 9);
-          x.fillText(`suggested print area ${max.maxW}" × ${max.maxH}"`, cxm - mw / 2, y + top - 19 * PX + 9 * PT);
         }
         const art = artUrl(im) ? await loadImg(artUrl(im)).catch(() => null) : null;
         // a badge with a tail: the circle in the middle of the panel, the tail off to its side
@@ -5863,7 +5861,9 @@ function CloseUp({ size, title, hex, url, wIn, hIn, maxW, maxH, fold, arm, topAl
     return () => document.removeEventListener("pointerdown", off);
   }, [sel]);
   const BOX = size;
-  const spanW = maxW + 2, spanH = maxH + 2; // inches shown: the max print area plus a margin
+  // the dashed area grows to hold an oversized print (Dec 28, #50482)
+  const boxW = Math.max(maxW, wIn * 1.06), boxH = Math.max(maxH, hIn * 1.06);
+  const spanW = boxW + 2, spanH = boxH + 2; // inches shown: the print area plus a margin
   const PX = Math.min(BOX / spanW, (BOX * 1.25) / spanH); // css px per inch (tall areas can run a bit taller than wide)
   const W = spanW * PX, H = spanH * PX;
   const drag = useRef<{ x: number; y: number; mode: "move" | "size"; w: number; moved?: boolean } | null>(null);
@@ -5874,7 +5874,7 @@ function CloseUp({ size, title, hex, url, wIn, hIn, maxW, maxH, fold, arm, topAl
     <div className="mk-sleeve" style={{ width: BOX }}>
       {/* the title, size line, colors and center tool line up with the box itself (Nov 1, Nick: on a tall spot the box is
           narrower than its column and the button hung past its right edge) */}
-      <div className="mk-cu-h" style={{ width: W, alignSelf: "center", maxWidth: "100%" }}><span className="lbl">{title.toUpperCase()}</span><span className="mk-cu-max">suggested {maxW}&quot; × {maxH}&quot;</span>
+      <div className="mk-cu-h" style={{ width: W, alignSelf: "center", maxWidth: "100%" }}><span className="lbl">{title.toUpperCase()}</span>
         {onEyedrop && <span className="mk-cu-eye">
           <button type="button" className="mk-cu-eyeb" title="Shirt color wrong? Click, then click the shirt to pick its color" aria-label="Pick the shirt color" onClick={onEyedrop}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m2 22 1-1h3l9-9M3 21v-3l9-9M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z" /></svg>
@@ -5898,7 +5898,7 @@ function CloseUp({ size, title, hex, url, wIn, hIn, maxW, maxH, fold, arm, topAl
           drag.current = { ...d, x: e.clientX, y: e.clientY, moved: true };
         }}
         onPointerUp={() => { const d = drag.current; drag.current = null; if (d?.moved) onEnd?.(); }} onPointerLeave={() => { const d = drag.current; drag.current = null; if (d?.moved) onEnd?.(); }}>
-        <div className="mk-sleeve-max" style={{ width: maxW * PX, height: maxH * PX, left: (W - maxW * PX) / 2, top: top0 }} />
+        <div className="mk-sleeve-max" style={{ width: boxW * PX, height: boxH * PX, left: (W - boxW * PX) / 2, top: topAlign ? top0 : top0 + ((maxH - boxH) * PX) / 2 }} />
         {fold && <div className="mk-sleeve-seam" />}
         {fold && <><span className="mk-side-l">FRONT</span><span className="mk-side-r">BACK</span></>}
         {fold && arm !== "upper" && <div className="mk-hem" style={{ top: top0 + maxH * PX, left: 0, right: 0 }}><span>{arm === "cuff" ? "CUFF HEMLINE" : "HEMLINE"}</span></div>}
