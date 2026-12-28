@@ -6,7 +6,7 @@ import { colorwayOnColor, cwLetter, hasColorwayArt, printArtUrl, printOnColor, w
 import { persOf, PERS_SHOW, printedLines, effectsOn, hasEffect, type EffectInk } from "@/lib/pricing";
 import { isThirdParty, thirdPartyLabel } from "@/lib/thirdParty";
 import { threadByName } from "@/lib/embroidery";
-import { changeVersions, inkChanges, baseColor, inkChangesText, inkKeyOf, inksFor, inksOnColor, keyLabel, livePrint, liveInkBy, versionOfLine } from "@/lib/inkBy";
+import { changeVersions, inkChanges, baseColor, inkChangesText, inkKey, inkKeyOf, inksFor, inksOnColor, keyLabel, livePrint, liveInkBy, versionOfLine } from "@/lib/inkBy";
 import { needleThreads, stopColors } from "@/lib/needleThreads";
 import { colorHex, WILFLEX_HEX } from "@/lib/inkColors";
 import { dtfPart } from "@/lib/pricing";
@@ -971,7 +971,7 @@ function FullWorkOrder(p0: WoProps) {
                       {vt.slice(0, 4).map((t) => (
                         <div className="wo-m wo-lg" key={t.v.letter}>
                           <PrintThumb d={t.des} url={t.url} colorwayArt={t.cwArt} print={{ inkMap: t.map ? { map: t.map } : undefined }} lines={t.ls} />
-                          <span><b className="wo-st">{t.v.letter}</b>{t.v.ink} · {t.on} <b>({t.qty})</b></span>
+                          <span><b className="wo-st">{t.v.letter}</b>{t.v.ink} · {t.on} <b>({t.qty})</b>{t.lost ? " · shown on gray so the ink shows" : ""}</span>
                         </div>
                       ))}
                     </div>
@@ -1212,12 +1212,17 @@ function versionTiles(g: Group, designs: Record<string, Design>, urls: Record<st
   const d = g.imprints.find((x) => x.design_id && designs[x.design_id] && !x.visualOnly && changeVersions(x, g.lines).length > 1);
   if (!d) return [];
   const des = designs[d.design_id!], vs = changeVersions(d, g.lines), m = d.inkMap?.map;
-  const lc = (x: string) => (x || "").trim().toLowerCase();
+  // the swap's keys are inkKey'd (lib/inkBy.ts): "PMS 291 C" is "pms291c" (Dec 28, #50482: the B tile stayed blue)
+  const sw = (v: (typeof vs)[number], name: string) => Object.entries(v.swap || {}).find(([k]) => inkKey(k) === inkKey(name))?.[1];
   return vs.map((v) => {
     const ls = g.lines.filter((l) => lineQty(l) > 0 && versionOfLine(vs, l)?.letter === v.letter);
-    const map = m && v.swap ? Object.fromEntries(Object.entries(m).map(([k, x]) => { const to = v.swap![lc(x.name)]; return [k, to ? { ...x, hex: colorHex(to) || x.hex, name: to } : x]; })) : m;
+    const map = m && v.swap ? Object.fromEntries(Object.entries(m).map(([k, x]) => { const to = sw(v, x.name); return [k, to ? { ...x, hex: colorHex(to) || (/white/i.test(to) ? "#FFFFFF" : x.hex), name: to } : x]; })) : m;
     const on = [...new Set(ls.map((l) => [l.style, l.color].filter(Boolean).join(" ")))].join(", ");
-    return { v, des, ls, map, on, qty: ls.reduce((a, l) => a + lineQty(l), 0), url: printArtUrl(urls, des.id, d), cwArt: hasColorwayArt(urls, des.id, d) };
+    // a light ink on a light shirt (white on white) is drawn on gray so it can be seen; the label says the real shirt
+    const lum = (c: string) => { const h = (/^#[0-9a-f]{6}$/i.test(c) ? c : colorHex(c) || guessHex(c) || "#888888").slice(1); const [r, gg, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return (0.299 * r + 0.587 * gg + 0.114 * b) / 255; };
+    const inks = Object.values(map || {}).map((x) => x.hex || x.name), shirt = ls[0] ? lineColor(ls[0]) || ls[0].color || "" : "";
+    const lost = !!shirt && inks.length > 0 && inks.every((n) => lum(n) > 0.85) && lum(shirt) > 0.85;
+    return { v, des, ls: lost ? [{ ...ls[0], color: "Gray", hex: "#8A919C" }] : ls, map, on, qty: ls.reduce((a, l) => a + lineQty(l), 0), url: printArtUrl(urls, des.id, d), cwArt: hasColorwayArt(urls, des.id, d), lost };
   });
 }
 /** a print's version letter on a garment (A as printed, B… a change), or "" when the print has no changes */
