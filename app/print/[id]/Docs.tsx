@@ -971,7 +971,7 @@ function FullWorkOrder(p0: WoProps) {
                       {vt.slice(0, 4).map((t) => (
                         <div className="wo-m wo-lg" key={t.v.letter}>
                           <PrintThumb d={t.des} url={t.url} colorwayArt={t.cwArt} print={{ inkMap: t.map ? { map: t.map } : undefined }} lines={t.ls} />
-                          <span><b className="wo-st">{t.v.letter}</b>{t.v.ink} · {t.on} <b>({t.qty})</b>{t.lost ? " · shown on gray so the ink shows" : ""}</span>
+                          <span className="wo-vt-l"><b className="wo-st">{t.v.letter}</b>{t.v.ink} · {tileOn(t)} <b>({t.qty} pcs)</b>{t.lost ? " · shown on gray" : ""}</span>
                         </div>
                       ))}
                     </div>
@@ -1224,6 +1224,14 @@ function versionTiles(g: Group, designs: Record<string, Design>, urls: Record<st
     const lost = !!shirt && inks.length > 0 && inks.every((n) => lum(n) > 0.85) && lum(shirt) > 0.85;
     return { v, des, ls: lost ? [{ ...ls[0], color: "Gray", hex: "#8A919C" }] : ls, map, on, qty: ls.reduce((a, l) => a + lineQty(l), 0), url: printArtUrl(urls, des.id, d), cwArt: hasColorwayArt(urls, des.id, d), lost };
   });
+}
+/**
+ * What a version tile says it's on: the garment when it's one or two, else how many (Amanda, Dec 29 2026, #50419: 22
+ * garments listed under each tile filled the box and hid the logo; the garment list below already letters each line)
+ */
+function tileOn(t: { ls: Group["lines"] }): string {
+  const names = [...new Set(t.ls.map((l) => [l.style, l.color].filter(Boolean).join(" ")))];
+  return names.length <= 2 ? names.join(", ") : `${names.length} garments`;
 }
 /** a print's version letter on a garment (A as printed, B… a change), or "" when the print has no changes */
 function versionOn(d: Imprint, lines: Group["lines"], l: Group["lines"][number]): string {
@@ -1651,7 +1659,7 @@ export function ProofDoc(p: DocData & { printed: string; version?: number }) {
                   {vtiles.slice(0, 4).map((t) => (
                     <div className="pf-vt-c" key={t.v.letter}>
                       <PrintThumb d={t.des} url={t.url} colorwayArt={t.cwArt} print={{ inkMap: t.map ? { map: t.map } : undefined }} lines={t.ls} />
-                      <span><b className="pf-vt-l">{t.v.letter}</b>{t.v.ink} · {t.on} ({t.qty} pcs){t.lost ? " · shown on gray" : ""}</span>
+                      <span className="wo-vt-l"><b className="pf-vt-l">{t.v.letter}</b>{t.v.ink} · {tileOn(t)} ({t.qty} pcs){t.lost ? " · shown on gray" : ""}</span>
                     </div>
                   ))}
                 </div>
