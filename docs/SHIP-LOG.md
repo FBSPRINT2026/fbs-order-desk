@@ -1252,3 +1252,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 29 8:08am · 1.3.1525 · Amanda · Shop memory: thread 7076 Royal Blue, Slim Block font
 - Dec 29 9:09am · 1.3.1526 · Amanda · Setup: waive_extras waives PMS + color changes too; customers.no_setup (The--Bar) waives all setup on every new order
 - Dec 29 9:10am · 1.3.1527 · Amanda · The--Bar: setup off #50482 only (customer-wide no-setup removed); memory: formal PO after samples, samples untouched
+- Dec 29 9:17am · 1.3.1528 · Amanda · Shop memory: Dec 29 carts #50479/#50480, AMS #50478

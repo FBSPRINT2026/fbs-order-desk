@@ -831,6 +831,13 @@ at $4.75), #50467 Midway $24. A white garment in a Midway cart gets the blue Mid
 way the cart's own picture shows it; dark goods stay white. An empty portal draft (-890, Delan Quarles) has no cart file
 yet: left alone until the cart comes in.
 
+**Dec 29 (Amanda: "put in the AMS helper orders and the cart orders for Cedar promo"):** carts #50479 $17 (Delan Quarles:
+Carhartt CT104078 + Nike beanie, both MEI Stacked All Black, beanie on the Front at $9) and #50480 $16 (MAX601 Safety Green
+Icon Full Color Maroon; Carhartt CT100614 Black Primary Full Color, Maroon / Off White), from Peter's cart notes; AMS
+#50478 Boston $112.50 (75 × 18500 Forest helper hoodies, LC 4" + Full Back 12" White, `allIn`). Its PO is only PDFs, so the
+goods came off S&S's manifest (`supplier_manifest_lines`, order 79002288, matched by PO) and the ship-to off AMS Boston
+#50191. **When a PO can't be opened, S&S/SanMar's manifest lines for its PO give the garments and sizes.**
+
 **One garment color, two ink versions in one group (Amanda, Dec 28 2026, #50482):** 169 F260 White print PMS 291 and 223
 F260 White print white, same group. The logo mockup (logo only, no garment) now has a Versions strip over the art: one
 chip per line, and "＋ Version in other inks" turns the order's other line of that style and color into its own version
