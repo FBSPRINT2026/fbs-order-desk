@@ -1254,3 +1254,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 29 9:10am · 1.3.1527 · Amanda · The--Bar: setup off #50482 only (customer-wide no-setup removed); memory: formal PO after samples, samples untouched
 - Dec 29 9:17am · 1.3.1528 · Amanda · Shop memory: Dec 29 carts #50479/#50480, AMS #50478
 - Dec 29 9:40am · 1.3.1529 · Amanda · Work order + proof version tiles: short one-line label (letter, thread, garment count, pcs), the logo picture fills the tile (#50419)
+- Dec 29 9:45am · 1.3.1530 · Amanda · Work order + proof version tiles stay inside their column (no spill over the PRINTS panel), the logo fits its tile (#50419)

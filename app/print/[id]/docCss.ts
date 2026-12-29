@@ -364,10 +364,10 @@ html,body,.pdoc,.pdoc *{-webkit-text-size-adjust:100%!important;text-size-adjust
 .pdoc .pf-cover .pf-who .faint{font-size:8.5pt;margin-top:1px}
 .pdoc .pf-cover .pf-hero{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:2px;margin:2px 0}
 .pdoc .pf-vt{display:grid!important;gap:10px;width:100%;align-items:stretch}
-.pdoc .pf-vt.n2{grid-template-columns:1fr 1fr}
-.pdoc .pf-vt.n3,.pdoc .pf-vt.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.pdoc .pf-vt.n2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.pdoc .pf-vt.n3,.pdoc .pf-vt.n4{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr 1fr}
 .pdoc .pf-vt-c{min-height:0;display:flex;flex-direction:column;align-items:center;background:#f4f5f7;border-radius:12px;padding:8px}
-.pdoc .pf-vt-c .logo-thumb{flex:1 1 0;min-height:0;width:100%;display:block;border-radius:8px;overflow:hidden}
+.pdoc .pf-vt-c .logo-thumb{flex:1 1 0;min-height:0;min-width:0;max-width:100%;width:100%;position:relative;display:block;border-radius:8px;overflow:hidden}
 .pdoc .pf-vt-c .logo-thumb img{mix-blend-mode:normal}
 .pdoc .pf-vt-c .logo-thumb .lp img{flex:none;width:auto;height:auto;max-width:86%;max-height:86%}
 .pdoc .pf-vt-c .logo-thumb .lv-art{flex:none;width:80%;height:80%}
@@ -393,18 +393,22 @@ html,body,.pdoc,.pdoc *{-webkit-text-size-adjust:100%!important;text-size-adjust
 .pdoc .wo-mks{flex:1 1 0;min-height:2.6in;display:grid;gap:10px;margin-top:12px}
 /* the notes keep their height: a squeezed box let the ship-to run over the footer, and the page's fit steps (WoFit) never saw it */
 .pdoc .wo-first .notes{flex-shrink:0}
-.pdoc .wo-mks.n2{grid-template-columns:1fr 1fr}
-.pdoc .wo-mks.n3,.pdoc .wo-mks.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.pdoc .wo-mks.n2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+/* a tile never grows past its column (Amanda, Dec 29 2026, #50419: the version logos spilled over the PRINTS panel) */
+.pdoc .wo-mks>.wo-m,.pdoc .pf-vt>.pf-vt-c{min-width:0;overflow:hidden}
+.pdoc .wo-mks.n3,.pdoc .wo-mks.n4{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr 1fr}
 .pdoc .wo-m{min-height:0;display:flex;flex-direction:column;align-items:center;background:#f4f5f7;border-radius:12px;padding:8px}
 .pdoc .wo-m img{flex:1 1 0;min-height:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .pdoc .wo-m span{font-size:9pt;color:var(--ink3);margin-top:3px}
 .pdoc .wo-vt-l{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .pdoc .wo-m span .wo-st{font-weight:800;color:var(--ink);border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-right:5px;font-size:9.5pt}
 .pdoc .wo-m.none{display:grid;place-items:center;font-size:12pt;color:#fff}
-.pdoc .wo-lg .logo-thumb{flex:1 1 0;min-height:0;width:100%;display:block;border-radius:8px;overflow:hidden}
-.pdoc .wo-lg .logo-thumb img{mix-blend-mode:normal}
+.pdoc .wo-lg .logo-thumb{flex:1 1 0;min-height:0;min-width:0;max-width:100%;width:100%;display:block;border-radius:8px;overflow:hidden}
+.pdoc .wo-lg .logo-thumb img{mix-blend-mode:normal;max-width:100%;max-height:100%;object-fit:contain}
 .pdoc .w2-spots{display:flex;flex-direction:column;gap:1px}
 .pdoc .w2-spot b{color:#b45309}
+.pdoc .wo-lg .logo-thumb{position:relative}
+.pdoc .wo-lg .logo-thumb>.lp,.pdoc .pf-vt-c .logo-thumb>.lp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;width:auto;height:auto}
 .pdoc .wo-lg .logo-thumb .lp img{flex:none;width:auto;height:auto;max-width:86%;max-height:86%}
 .pdoc .wo-lg .logo-thumb .lv-art{flex:none;width:80%;height:80%}
 .pdoc .wo-prints{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
