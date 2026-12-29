@@ -1250,3 +1250,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 29 7:54am · 1.3.1523 · Amanda · Names & numbers: a comma in a name stays in the name ("Lauren Lin, PA-C"); First|Last columns both kept
 - Dec 29 8:01am · 1.3.1524 · Amanda · Fonts: Slim Block (Roboto Condensed) in every font list, shown by its shop name
 - Dec 29 8:08am · 1.3.1525 · Amanda · Shop memory: thread 7076 Royal Blue, Slim Block font
+- Dec 29 9:09am · 1.3.1526 · Amanda · Setup: waive_extras waives PMS + color changes too; customers.no_setup (The--Bar) waives all setup on every new order

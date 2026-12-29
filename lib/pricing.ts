@@ -572,7 +572,7 @@ export type Order = {
   id: string; number: number; customer_id: string | null; nickname: string; status: StatusKey; type: "quote" | "invoice";
   /** started, not saved or sent yet: no real number, in no list (Oct 24; migration 209) */ draft?: boolean; discarded_at?: string | null;
   due_date: string | null; lines: Line[]; groups: Group[]; fees: Fee[]; discount_pct: number; discount_amt?: number; discount_type?: "pct" | "amt"; tax_exempt: boolean; tax_rate: number | null;
-  waive_setup: boolean; notes: string; /** print the customer notes on the quote / invoice (Oct 30, Nick: a checkbox) */ notes_on_invoice?: boolean; total: number; qty: number; sent_at: string | null; approved_at: string | null;
+  waive_setup: boolean; /** with waive_setup, PMS matching and color changes are waived too: no setup at all (Amanda, Dec 29 2026, The--Bar: "we've already done samples") */ waive_extras?: boolean; notes: string; /** print the customer notes on the quote / invoice (Oct 30, Nick: a checkbox) */ notes_on_invoice?: boolean; total: number; qty: number; sent_at: string | null; approved_at: string | null;
   approved_name: string | null; created_at: string; updated_at: string;
   /** the customer walked away (Job Center → Mark declined; migration 232): under Declined for two weeks */ declined_at?: string | null; declined_reason?: string; /** Revision: the customer asked for changes on this quote (statusKey → "revision") */ revision_at?: string | null;
   /** what it sells: apparel (null) or an outsourced kind with simple item lines (lib/simpleOrders.ts; orders.product_kind) */ product_kind?: import("@/lib/simpleOrders").ProductKind | null;
@@ -1637,7 +1637,9 @@ export function calcGroup(g: Group, o: Pick<Order, "waive_setup"> & { price_type
   // why nothing is charged for screens / digitizing, so the order page shows $0 and says why instead of a price
   const setupWaived = !noSetup ? "" : o.waive_setup ? "Setup waived on this order" : g.allIn ? "Program price: setup is included" : gs ? "Sample run: no setup" : "Sample order: screens at no charge";
   const screens = noSetup ? 0 : setups.reduce((a, d) => a + d.setup, 0) + youthSetups.reduce((a, d) => a + (d?.setup || 0), 0);
-  const noInk = !!g.allIn || !!gs || smp?.pms === "free";
+  // PMS matching and color changes: waived with the rest of the setup only when the order says so (waive_extras), since
+  // "waive setup" alone keeps them (#50399 keeps its $15 PMS match)
+  const noInk = !!g.allIn || !!gs || smp?.pms === "free" || (!!o.waive_setup && !!(o as { waive_extras?: boolean }).waive_extras);
   const inkFees = noInk ? 0 : imprints.reduce((a, d) => a + d.inkFee, 0);
   // a pre-production sample's credited charges come straight off: its full run is this same order
   const sampleCharges0 = gs ? (gs.charges || []).filter((c) => num(c.amount) || c.label.trim()) : [];
