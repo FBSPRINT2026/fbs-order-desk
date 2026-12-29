@@ -581,6 +581,9 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
+- **A comma in a name is part of the name** (Amanda, Dec 29 2026: "Lauren Lin, PA-C" printed "LAUREN LIN" in Names &
+  numbers). Typed lists keep everything that isn't a number or a size in the name, commas included (credentials, "Jr.",
+  "Last, First"); a spreadsheet's First | Last columns both make the name (`textTable` / `parseRoster`, lib/rosterArt.ts).
 - **Underbase choke = Separo's** (Nick, Dec 10 2026: "do what separo does"). Measured on Separo's St Thomas, DFD Chief,
   Travelers and Biggest Loser files: the base is pulled in ~1.5 px (300 dpi, about 0.35 pt) wherever ink meets the bare
   shirt, under White exactly the same as under colors; never under black. Our default choke is 0.35 pt (`CHOKE_PT`,

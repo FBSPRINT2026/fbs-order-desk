@@ -42,13 +42,18 @@ export function parseRoster(table: string[][]): RosterRow[] {
   if (hName >= 0 || hNum >= 0) body = rows.slice(1);
   else {
     const cols = Math.max(...rows.map((r) => r.length));
-    const share = (i: number, re: RegExp) => rows.filter((r) => re.test(r[i] || "")).length / rows.length;
+    // of the rows with something in that column (a list where only some shirts have a number still has a number column)
+    const share = (i: number, re: RegExp) => { const has = rows.filter((r) => (r[i] || "") !== ""); return has.length ? has.filter((r) => re.test(r[i])).length / has.length : 0; };
     const kinds = Array.from({ length: cols }, (_, i) => ({ i, num: share(i, /^\d{1,3}$/), size: share(i, SIZE_RE) }));
     iNum = kinds.filter((k) => k.num > 0.6).sort((a, b) => b.num - a.num)[0]?.i ?? -1;
     iSize = kinds.filter((k) => k.i !== iNum && k.size > 0.6).sort((a, b) => b.size - a.size)[0]?.i ?? -1;
     iName = kinds.find((k) => k.i !== iNum && k.i !== iSize)?.i ?? -1;
   }
-  return body.map((r) => ({ name: iName >= 0 ? r[iName] || "" : "", number: iNum >= 0 ? (r[iNum] || "").replace(/^#/, "") : "", size: iSize >= 0 ? (r[iSize] || "").toUpperCase() : "" }))
+  // no header: every other column is part of the name (First | Last, or a name and its credential), never dropped
+  // under a header, every name column in order (First | Last), not only the first one found
+  const nameCols = head.map((c, i) => (i !== hNum && i !== hSize && /\b(name|first|last|player|text)\b/.test(c) ? i : -1)).filter((i) => i >= 0);
+  const nameOf = (r: string[]) => hName >= 0 || hNum >= 0 ? nameCols.map((i) => r[i] || "").filter(Boolean).join(" ") : r.filter((c, i) => i !== iNum && i !== iSize && c).join(" ");
+  return body.map((r) => ({ name: nameOf(r), number: iNum >= 0 ? (r[iNum] || "").replace(/^#/, "") : "", size: iSize >= 0 ? (r[iSize] || "").toUpperCase() : "" }))
     .filter((r) => r.name || r.number);
 }
 const HEAD_WORD = /^(name|names|last|first|player|number|numbers|no\.?|#|jersey|size|sizes)$/i;
@@ -68,8 +73,44 @@ function spacedLine(ln: string): string[] {
   if (!size && w.length > 1 && SIZE_RE.test(w[w.length - 1])) size = w.pop()!;
   return [w.join(" "), num, size];
 }
-/** text lines ("SMITH, 23, L" / "SMITH 23 L" / tab-separated / a CSV) into a table */
-export const textTable = (t: string): string[][] => t.split(/\r?\n/).map((ln) => (ln.includes("\t") ? ln.split("\t") : ln.includes(",") ? ln.split(/\s*,\s*/) : spacedLine(ln)).map((c) => c.replace(/^"|"$/g, "")));
+/** a CSV line's cells, a quoted cell keeping its commas ("Lin, Lauren",23) */
+function csvCells(ln: string): string[] {
+  const out: string[] = []; let cur = "", q = false;
+  for (let i = 0; i < ln.length; i++) {
+    const ch = ln[i];
+    if (q) { if (ch === '"' && ln[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === ",") { out.push(cur.trim()); cur = ""; } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+/**
+ * One typed line with commas and no header above it ("SMITH, 23, L", "Lauren Lin, PA-C", "Smith, John, 12") as
+ * [name, number, size]: a part that's a 1–3 digit number is the number, a size word is the size, and every other part is
+ * the name, its commas kept (Amanda, Dec 29 2026: "Lauren Lin, PA-C" printed "LAUREN LIN"; a credential, "Jr." or
+ * "Last, First" after a comma was read as another column and dropped).
+ */
+function commaLine(ln: string): string[] {
+  const parts = csvCells(ln);
+  let num = "", size = "";
+  for (let i = parts.length - 1; i >= 1; i--) {
+    if (!size && SIZE_RE.test(parts[i])) { size = parts.splice(i, 1)[0]; continue; }
+    if (!num && /^#?\d{1,3}$/.test(parts[i])) { num = parts.splice(i, 1)[0]; continue; }
+    break;
+  }
+  if (!num && parts.length > 1 && /^#?\d{1,3}$/.test(parts[0])) num = parts.shift()!;
+  return [parts.filter(Boolean).join(", "), num, size];
+}
+/**
+ * Text lines ("SMITH, 23, L" / "SMITH 23 L" / tab-separated / a CSV) into a table. Under a header row ("Name, Number,
+ * Size") a comma is a column break, as in any CSV; without one, a comma inside a name stays in the name (commaLine).
+ */
+export const textTable = (t: string): string[][] => {
+  const lines = t.split(/\r?\n/);
+  const first = lines.find((l) => l.trim()) || "";
+  const headed = !first.includes("\t") && first.includes(",") && csvCells(first).filter(Boolean).every((c) => HEAD_WORD.test(c));
+  return lines.map((ln) => (ln.includes("\t") ? ln.split("\t") : ln.includes(",") ? (headed ? csvCells(ln) : commaLine(ln)) : spacedLine(ln)).map((c) => c.replace(/^"|"$/g, "")));
+};
 
 /** a spreadsheet file (.csv, .tsv, .txt, .xlsx) into a table: an .xlsx is read here (a zip of XML; its first sheet) */
 export async function fileTable(f: File): Promise<string[][]> {
