@@ -92,7 +92,7 @@ export async function stampOrderMockups(sb: SB, orderId: string, groups: { custo
   // the customer's own uploads that aren't anyone's mockup yet: on the order's files as they are, never stamped
   for (const g of groups) for (const m of g.customerMockups || []) {
     if (savedAsMockup(g, m.path) || have.has(m.path)) continue;
-    const { error } = await sb.from("art_files").insert({ order_id: orderId, name: m.name || m.path.split("/").pop() || "Their file", file_path: m.path, file_type: /\.png$/i.test(m.path) ? "image/png" : /\.jpe?g$/i.test(m.path) ? "image/jpeg" : /\.(pdf|ai)$/i.test(m.path) ? "application/pdf" : null, category: null, note: "Sent by the customer in the portal." });
+    const { error } = await sb.from("art_files").insert({ order_id: orderId, name: m.name || m.path.split("/").pop() || "Their file", file_path: m.path, file_type: /\.png$/i.test(m.path) ? "image/png" : /\.jpe?g$/i.test(m.path) ? "image/jpeg" : /\.(pdf|ai)$/i.test(m.path) ? "application/pdf" : "", category: null, note: "Sent by the customer in the portal." });
     if (!error) { have.add(m.path); added++; }
   }
   const todo = groups.flatMap((g) => (g.customerMockups || []).filter((m) => savedAsMockup(g, m.path)));
@@ -103,7 +103,7 @@ export async function stampOrderMockups(sb: SB, orderId: string, groups: { custo
     // their original, unstamped, listed beside the stamped copy: the one to make a logo or a transfer from (Nick, Dec 2
     // 2026, #50168: only the stamped copy was on the order, and it was printed)
     if (!have.has(m.path)) {
-      const { error } = await sb.from("art_files").insert({ order_id: orderId, name: `Original: ${m.name || m.path.split("/").pop() || "their file"}`, file_path: m.path, file_type: /\.png$/i.test(m.path) ? "image/png" : /\.jpe?g$/i.test(m.path) ? "image/jpeg" : /\.(pdf|ai)$/i.test(m.path) ? "application/pdf" : null, category: "customer_mockup", note: "The customer's file as they sent it. Make logos and transfers from this one, never the stamped copy." });
+      const { error } = await sb.from("art_files").insert({ order_id: orderId, name: `Original: ${m.name || m.path.split("/").pop() || "their file"}`, file_path: m.path, file_type: /\.png$/i.test(m.path) ? "image/png" : /\.jpe?g$/i.test(m.path) ? "image/jpeg" : /\.(pdf|ai)$/i.test(m.path) ? "application/pdf" : "", category: "customer_mockup", note: "The customer's file as they sent it. Make logos and transfers from this one, never the stamped copy." });
       if (!error) { have.add(m.path); added++; }
     }
     const key = stampKey(m.path);
