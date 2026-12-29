@@ -1248,3 +1248,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 28 5:52pm · 1.3.1521 · Amanda · Mockups and proofs: the dashed print area grows to hold an oversized print; no 'suggested' size words (#50482)
 - Dec 29 7:09am · 1.3.1522 · Amanda · Shop memory: Sachse Mustang Theatre styles (tees 64000, hoodies 18500)
 - Dec 29 7:54am · 1.3.1523 · Amanda · Names & numbers: a comma in a name stays in the name ("Lauren Lin, PA-C"); First|Last columns both kept
+- Dec 29 8:01am · 1.3.1524 · Amanda · Fonts: Slim Block (Roboto Condensed) in every font list, shown by its shop name

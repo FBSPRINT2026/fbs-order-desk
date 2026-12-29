@@ -96,7 +96,7 @@ export default function NameNumberBuilder({ spots, start, pieces, bg, onPlace, o
         <div className="nnb-grid">
           <div className="field"><label htmlFor="nnb-s">Prints</label><select id="nnb-s" value={look.show} onChange={(e) => set({ show: e.target.value as RosterShow })}>{SHOWS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div className="field"><label htmlFor="nnb-w">Where</label><select id="nnb-w" value={where} onChange={(e) => setWhere(e.target.value)}>{spotList.map((z) => <option key={z}>{z}</option>)}</select></div>
-          <div className="field"><label htmlFor="nnb-f">Font</label><select id="nnb-f" value={look.font} style={{ fontFamily: `'${look.font}'` }} onChange={(e) => set({ font: e.target.value })}>{FONTS.map((f) => <option key={f.name} value={f.name} style={{ fontFamily: `'${f.name}'` }}>{f.name}</option>)}</select></div>
+          <div className="field"><label htmlFor="nnb-f">Font</label><select id="nnb-f" value={look.font} style={{ fontFamily: `'${look.font}'` }} onChange={(e) => set({ font: e.target.value })}>{FONTS.map((f) => <option key={f.name} value={f.name} style={{ fontFamily: `'${f.name}'` }}>{f.label || f.name}</option>)}</select></div>
         </div>
         <div className="field nnb-list">
           <div className="nnb-lh">

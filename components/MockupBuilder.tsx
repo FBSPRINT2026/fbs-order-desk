@@ -57,7 +57,7 @@ import DesignSearch, { type OrderArt } from "@/components/DesignSearch";
 import Match from "@/components/InkMatch";
 import ShirtDesigner from "@/components/ShirtDesigner";
 import { loadDesignerDoc, saveDesignerLogo } from "@/lib/designerSave";
-import { FONTS, type DesignDoc } from "@/lib/designerArt";
+import { FONTS, fontLabel, type DesignDoc } from "@/lib/designerArt";
 import { loadShirtFonts, quickTextDoc, renderQuickText, type QuickText } from "@/lib/quickText";
 import type { DesignerOut, LabShirt } from "@/components/ShirtDesigner";
 import { loadInkFormulas } from "@/lib/inkFormulas";
@@ -5076,7 +5076,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                       {p.wIn > im.area.w + 0.01 || (p.hIn || 0) > im.area.h + 0.01 ? <span className="err">The logo is bigger than the area ({im.area.w.toFixed(2)}&quot; × {im.area.h.toFixed(2)}&quot;).</span> : null}
                     </div>}
                     {im.roster && <div className="mk-nnb-row">
-                      <span><b>Names &amp; numbers</b> · {im.roster.rows.length} shirt{im.roster.rows.length === 1 ? "" : "s"} · {im.roster.font}</span>
+                      <span><b>Names &amp; numbers</b> · {im.roster.rows.length} shirt{im.roster.rows.length === 1 ? "" : "s"} · {fontLabel(im.roster.font)}</span>
                       {!viewId && <button type="button" className="linkbtn" onClick={() => setNnb({ imId: im.id })}>Edit</button>}
                     </div>}
                     {/* Upload logo right under the location (Oct 9, Nick: no Logo / Text switch; text comes from + Add Text) */}
@@ -5090,7 +5090,7 @@ export default function MockupBuilder({ portal = false, backHref }: { portal?: b
                           <textarea rows={Math.min(4, q.text.split("\n").length + 1)} placeholder="Type your text (Enter for a new line)" value={q.text} onChange={(e) => setQ({ text: e.target.value })} aria-label="Text" autoFocus />
                           <div className="mk-qt-row">
                             <select aria-label="Font" value={q.font} onChange={(e) => setQ({ font: e.target.value })} style={{ fontFamily: `'${q.font}'` }}>
-                              {FONTS.map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}
+                              {FONTS.map((f) => <option key={f.name} value={f.name}>{f.label || f.name}</option>)}
                             </select>
                             <select aria-label="Curve" value={q.arc} onChange={(e) => setQ({ arc: +e.target.value })} disabled={q.text.includes("\n")} title={q.text.includes("\n") ? "Curves work on one line of text" : undefined}>
                               <option value={0}>Straight</option><option value={1}>Arch ⌒</option><option value={-1}>Smile ‿</option>

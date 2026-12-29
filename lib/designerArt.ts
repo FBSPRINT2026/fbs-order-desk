@@ -5,7 +5,9 @@
  */
 export const UNITS_PER_IN = 50;
 
-export type Font = { name: string; weight: number; css: string; group: "Block" | "Sport" | "Script" | "Fun" | "Classic" };
+export type Font = { name: string; weight: number; css: string; group: "Block" | "Sport" | "Script" | "Fun" | "Classic";
+  /** what the shop calls it, shown in every font list and on the order ("Slim Block", the embroidery name); name stays the
+   *  Google family it's drawn in */ label?: string };
 /** css = the Google Fonts css2 "family=" value */
 export const FONTS: Font[] = [
   { name: "Anton", weight: 400, css: "Anton", group: "Block" },
@@ -14,6 +16,8 @@ export const FONTS: Font[] = [
   { name: "Archivo Black", weight: 400, css: "Archivo+Black", group: "Block" },
   { name: "Montserrat", weight: 800, css: "Montserrat:wght@800", group: "Block" },
   { name: "Staatliches", weight: 400, css: "Staatliches", group: "Block" },
+  // the embroidery machines' Slim Block, a narrow plain block for names (Amanda, Dec 29 2026)
+  { name: "Roboto Condensed", label: "Slim Block", weight: 500, css: "Roboto+Condensed:wght@500", group: "Block" },
   { name: "Graduate", weight: 400, css: "Graduate", group: "Sport" },
   { name: "Alfa Slab One", weight: 400, css: "Alfa+Slab+One", group: "Sport" },
   { name: "Russo One", weight: 400, css: "Russo+One", group: "Sport" },
@@ -31,6 +35,8 @@ export const FONTS: Font[] = [
 ];
 /** A font by family name: the built-in shirt fonts know their weight; any other Google family defaults to regular. */
 export const fontOf = (name: string): Font => FONTS.find((f) => f.name === name) || { name: name || "Anton", weight: 400, css: (name || "Anton").replace(/ /g, "+"), group: "Block" };
+/** a font's shop name for lists and the order ("Slim Block"), else its family */
+export const fontLabel = (name: string) => FONTS.find((f) => f.name === name)?.label || name;
 export const FONTS_CSS_URL = `https://fonts.googleapis.com/css2?${FONTS.map((f) => `family=${f.css}`).join("&")}&display=swap`;
 
 /** Sun rays, built once */
