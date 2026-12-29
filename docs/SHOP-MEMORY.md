@@ -294,6 +294,9 @@ account's prices, the same as being logged in. For schools, budget picks only (n
   11:59 PM, delivered Jan 5. Checkout asks only name, department, email and phone, then Place order (no payment). Aubrey A
   embroidered left chest. Added the L807 cardigan (Charcoal Heather, Estate Blue Heather) and L545 (Grey Smoke, Black).
 
+**Sachse Mustang Theatre Booster Club** (merch store orders, e.g. #34735, #34739, add-on #50145): two designs, SMT and JOTS,
+  all Navy. Tees are Gildan **64000**, hoodies are Gildan **18500** (Amanda, Dec 29; Printavo listed the hoodies as 64000 too).
+
 ## 6. Money routines
 
 - **Arcis commission to Jake Istnick (Ice Bro Promos LLC):** **$3.25 per piece** on Arcis **heat-press** invoices
