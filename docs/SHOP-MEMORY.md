@@ -581,10 +581,11 @@ account's prices, the same as being logged in. For schools, budget picks only (n
 - Create order making non-apparel orders by itself — Nick said do it by hand instead.
 
 ## 10. Lessons (mistakes not to repeat)
-- **The--Bar is never charged setup** (Amanda, Dec 29 2026, #50482: "we don't charge additional setup fees… we've already
-  done samples"): no screens, digitizing, PMS matching or color changes. `customers.no_setup` is on for them, so every new
-  order starts with setup waived (`orders.waive_setup` + `waive_extras`, set by a database trigger whichever way the order
-  is made). `waive_setup` alone waives screens / digitizing only and keeps PMS and color changes (#50399 keeps its $15).
+- **The--Bar: a formal PO after samples has no setup** (Amanda, Dec 29 2026, #50482: "we don't charge additional setup
+  fees on orders because we've already done samples… I'm only referring to a formal PO. Do not make any changes to
+  samples"). Their sample orders (#50477 Valentines Samples) keep their setup. Change only the order she names; there is
+  no customer-wide switch (she said so). On #50482 all $110 came off: `orders.waive_setup` + `waive_extras` (with
+  waive_extras, PMS matching and color changes are waived too; `waive_setup` alone keeps them, #50399 keeps its $15).
 - **A comma in a name is part of the name** (Amanda, Dec 29 2026: "Lauren Lin, PA-C" printed "LAUREN LIN" in Names &
   numbers). Typed lists keep everything that isn't a number or a size in the name, commas included (credentials, "Jr.",
   "Last, First"); a spreadsheet's First | Last columns both make the name (`textTable` / `parseRoster`, lib/rosterArt.ts).
