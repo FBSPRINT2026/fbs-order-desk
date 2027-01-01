@@ -31,7 +31,23 @@ async function call(method: "GET" | "POST", path: string, body?: unknown, withTo
   const headers: Record<string, string> = { client_id: id, sign, t, nonce, sign_method: "HMAC-SHA256", "Content-Type": "application/json" };
   if (access) headers.access_token = access;
   const res = await fetch(base + path, { method, headers, body: raw || undefined, cache: "no-store" });
-  return res.json();
+  const j = await res.json();
+  // every call is counted for the month (dp_tuya_count), and a quota answer is kept until the month turns, so the cron stops
+  // spending calls that can only fail (Jan 1 2027, after December's ran out on the 21st)
+  await createAdminClient().rpc("dp_tuya_count", { p_month: month() }).then(() => undefined, () => undefined);
+  if (!j?.success && /quota/i.test(String(j?.msg || ""))) await keep("quota", { msg: j.msg, at: new Date().toISOString() }, nextMonth());
+  return j;
+}
+const month = () => new Date().toISOString().slice(0, 7);
+const nextMonth = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); };
+/** Tuya's free plan caps calls a month (about 26,000 on the trial; DraftPunk normally spends ~3,500). Past SLOW the
+ *  controllers are read hourly instead of every 15 minutes; past STOP only chambers with a fermentation autopilot are
+ *  read (hourly), so setpoint changes always have calls left. */
+export const TUYA_SLOW = 12000, TUYA_STOP = 18000;
+export async function tuyaUsage(): Promise<{ month: string; calls: number; quotaOut: string | null }> {
+  const m = month();
+  const [calls, quota] = await Promise.all([cached<number>(`calls:${m}`), cached<{ msg: string }>("quota")]);
+  return { month: m, calls: Number(calls) || 0, quotaOut: quota?.msg || null };
 }
 /** a value kept in dp_tuya_cache (until its time runs out) */
 async function cached<T>(key: string): Promise<T | null> {

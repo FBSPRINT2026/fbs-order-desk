@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allRows } from "@/lib/readAll";
 import { decide, quietAt, type AutoState, type Reading } from "@/lib/draftpunk/autopilot";
-import { inkbirdSet, inkbirdStatuses, tuyaReady } from "@/lib/draftpunk/tuya";
+import { inkbirdSet, inkbirdStatuses, tuyaReady, tuyaUsage, TUYA_SLOW, TUYA_STOP } from "@/lib/draftpunk/tuya";
 import { normalize } from "@/lib/draftpunk/defaults";
 import { sendEmail } from "@/lib/email";
 import { SITE_URL } from "@/lib/config";
@@ -35,8 +35,19 @@ async function runGET(req: Request) {
   const { data: chambers } = await admin.from("dp_chambers").select("id, owner_id, name, device_id");
   const live = new Map<string, { tempF?: number; setF?: number }>();
   // the controllers are read every 15 minutes, all in one call, to stay inside Tuya's monthly free quota (see lib/draftpunk/tuya.ts)
-  const withDevice = (chambers || []).filter((c) => c.device_id);
-  if (tuyaReady() && withDevice.length && new Date().getUTCMinutes() % 15 < 5) {
+  // slower as the month's calls add up, and not at all once Tuya says the quota is out (tuyaUsage, lib/draftpunk/tuya.ts)
+  const use = tuyaReady() ? await tuyaUsage() : null;
+  const mins = new Date().getUTCMinutes();
+  const slow = !!use && use.calls >= TUYA_SLOW;
+  const onlyAuto = !!use && use.calls >= TUYA_STOP;
+  let withDevice = (chambers || []).filter((c) => c.device_id);
+  if (onlyAuto) {
+    const { data: autos } = await admin.from("dp_brews").select("measured").eq("measured->autopilot->>on", "true");
+    const ids = new Set((autos || []).map((b) => (b.measured as { chamberId?: string })?.chamberId).filter(Boolean));
+    withDevice = withDevice.filter((c) => ids.has(c.id as string));
+  }
+  if (use?.quotaOut) out.push(`Inkbirds: Tuya quota used up this month (${use.calls} calls): not read until the 1st`);
+  if (tuyaReady() && !use?.quotaOut && withDevice.length && (slow ? mins < 5 : mins % 15 < 5)) {
     try {
       const got = await inkbirdStatuses(withDevice.map((c) => c.device_id as string));
       for (const ch of withDevice) {

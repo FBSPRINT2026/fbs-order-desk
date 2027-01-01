@@ -1258,3 +1258,4 @@ Written by scripts/ship.sh on every ship. Each Claude reads the last 30 lines at
 - Dec 29 9:46am · 1.3.1531 · Amanda · Version tile label wraps to two lines, centered (piece count no longer cut off)
 - Dec 29 11:05am · 1.3.1533 · Nick · Customer uploads are filed on the order the moment it's sent (database, migration 396), so rewriting a cart's groups can't drop the cart PDF; 19 lost Cedar cart PDFs put back; shop memory corrected
 - Dec 29 11:11am · 1.3.1534 · Nick · Shop memory: supply vendors (Nazdar/Grimco screen printing, Madeira embroidery, Uline shipping) and 2026 spend
+- Jan 1 9:17am · 1.3.1535 · Nick · DraftPunk Inkbirds: every Tuya call counted by month; past 12,000 the controllers are read hourly, past 18,000 only chambers on autopilot, and once Tuya says the quota's out nothing is read until the 1st (so December's outage can't happen again)
