@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { AutoState } from "@/lib/draftpunk/autopilot";
 import type { Recipe } from "@/lib/draftpunk/types";
 import { Num } from "./ui";
+import { dayTasks, stockItem, takeFromStock, type Task } from "@/lib/draftpunk/brewDayState";
 
 type Chamber = { id: string; name: string; device_id: string | null };
 type Step = Recipe["ferment"][number];
@@ -13,6 +14,8 @@ type Step = Recipe["ferment"][number];
  * say OK, yeah, so it's 68"): which chamber the fermenter went into, the fermentation schedule with its temperatures to
  * change if today calls for it, and one OK that locks the day, puts the beer in that chamber and starts the
  * fermentation autopilot (which sets the chamber's Inkbird to the first step within 15 minutes).
+ * Whatever the day used that never came off the shelf (a task left unticked: the hops, the yeast) is listed and taken out
+ * with the OK (Nick, Jan 1 2027: the Helles' WLP833 and hops were still in the inventory after the brew).
  */
 export default function FinishDay({ brewId, userId, r, chamberId, onDone }: {
   brewId: string; userId: string; r: Recipe; chamberId?: string;
@@ -24,6 +27,15 @@ export default function FinishDay({ brewId, userId, r, chamberId, onDone }: {
   const [auto, setAuto] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [left, setLeft] = useState<{ task: string; items: Task["items"] }[]>([]);
+  const [take, setTake] = useState(true);
+  useEffect(() => {
+    createClient().from("dp_brews").select("recipe_snapshot, day_live").eq("id", brewId).maybeSingle().then(({ data }) => {
+      if (!data?.recipe_snapshot) return;
+      const done = ((data.day_live as { tasks?: Record<string, { _stock?: boolean }> } | null)?.tasks) || {};
+      setLeft(dayTasks(data.recipe_snapshot as Recipe).filter((t) => t.items.some((x) => x.ref) && !done[t.id]?._stock).map((t) => ({ task: t.id, items: t.items.filter((x) => x.ref && x.ref.qty > 0) })));
+    });
+  }, [brewId]);
   useEffect(() => {
     createClient().from("dp_chambers").select("id, name, device_id").eq("owner_id", userId).not("kind", "in", "(keezer,sensor)").order("sort").order("name")
       .then(({ data }) => setChambers((data || []) as Chamber[]));
@@ -47,8 +59,17 @@ export default function FinishDay({ brewId, userId, r, chamberId, onDone }: {
     const measured = { ...m, ...(ch ? { chamberId: ch } : {}), ...(autopilot ? { autopilot } : {}), day: { ...(m.day || {}), finishedAt: at, log: [...(m.day?.log || []), { at, text }] } };
     const snap = changed ? { ...(data.recipe_snapshot as Recipe), ferment: steps } : undefined;
     const { error: e2 } = await sb.from("dp_brews").update({ measured, ...(snap ? { recipe_snapshot: snap } : {}) }).eq("id", brewId);
+    if (e2) { setBusy(false); setErr(e2.message); return; }
+    if (take && left.length) {
+      const res = await takeFromStock(brewId, left.flatMap((t) => t.items.map(stockItem)));
+      if ("error" in res && res.error) { setBusy(false); setErr(res.error); return; }
+      const { data: dl } = await sb.from("dp_brews").select("day_live").eq("id", brewId).maybeSingle();
+      const live = (dl?.day_live || {}) as { tasks?: Record<string, Record<string, boolean>> };
+      const tasks = { ...(live.tasks || {}) };
+      for (const t of left) tasks[t.task] = { ...(tasks[t.task] || {}), _stock: true };
+      await sb.from("dp_brews").update({ day_live: { ...live, tasks, at: Date.now() } }).eq("id", brewId);
+    }
     setBusy(false);
-    if (e2) { setErr(e2.message); return; }
     window.dispatchEvent(new CustomEvent("dp-brew-measured", { detail: { id: brewId, measured } }));
     if (snap) window.dispatchEvent(new CustomEvent("dp-brew-recipe", { detail: { id: brewId, recipe: snap } }));
     window.dispatchEvent(new Event("dp-brewday-changed"));
@@ -79,6 +100,11 @@ export default function FinishDay({ brewId, userId, r, chamberId, onDone }: {
       {ch && steps.length > 0 && (
         <label className="dp-fin-c"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
           <span>Start the schedule: {picked?.device_id ? `${picked.name} goes to ${steps[0].tempF}°F within 15 minutes` : `you'll be told what to set ${picked?.name || "the chamber"} to`}, and moves on by itself</span>
+        </label>
+      )}
+      {left.length > 0 && (
+        <label className="dp-fin-c"><input type="checkbox" checked={take} onChange={(e) => setTake(e.target.checked)} />
+          <span>Take out of the inventory what wasn&apos;t yet: {left.flatMap((t) => t.items).map((x) => `${x.amount} ${stockItem(x).name}`).join(", ")}</span>
         </label>
       )}
       {err && <p className="dp-red" style={{ margin: 0 }}>{err}</p>}

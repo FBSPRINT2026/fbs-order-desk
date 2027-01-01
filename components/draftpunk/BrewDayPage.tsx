@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Recipe, Weather } from "@/lib/draftpunk/types";
 import { calcRecipe, r1 } from "@/lib/draftpunk/calc";
 import type { BrewStep } from "@/lib/draftpunk/steps";
-import { takeFromStock, setUsed, setBrewPlace, wxText, weatherNow, dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDayState } from "@/lib/draftpunk/brewDayState";
+import { takeFromStock, stockItem, setUsed, setBrewPlace, wxText, weatherNow, dayKey, daySteps, dayTasks, leftOf, logToBrew, mmss, useDayState } from "@/lib/draftpunk/brewDayState";
 
 /**
  * A brew's page while it's being brewed (Nick, Dec 6 2026): the step you're on, the tasks done while the timers run
@@ -93,7 +93,7 @@ export default function BrewDayPage({ brewId, r, stepExtra, endExtra, onWeather,
               <span className="dp-dim">Take {task.items.filter((x) => x.ref).map((x) => `${x.amount} ${x.name.replace(/ · .*$/, "").replace(/ [\d.]+% AA$/, "")}`).join(", ")} out of the inventory.</span>
               <div className="dp-row" style={{ gap: 8 }}>
                 <button type="button" className="dp-btn dp-go" onClick={async () => {
-                  const res = await takeFromStock(brewId, task.items.filter((x) => x.ref).map((x) => ({ kind: x.ref!.kind === "hop" ? "hop" : "fermentable", name: x.name.replace(/ · .*$/, "").replace(/ [\d.]+% AA$/, ""), qty: x.ref!.qty, unit: x.ref!.unit })));
+                  const res = await takeFromStock(brewId, task.items.filter((x) => x.ref).map(stockItem));
                   if ("error" in res && res.error) { setStockMsg(res.error); return; }
                   update((x) => ({ ...x, tasks: { ...(x.tasks || {}), [task.id]: { ...(x.tasks?.[task.id] || {}), _stock: true } } }));
                   setStockMsg(res.missing?.length ? `Not in the inventory: ${res.missing.join(", ")}` : ""); setStockAsk(false); finishTask(task.id, task.title);

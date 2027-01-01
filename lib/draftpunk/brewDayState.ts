@@ -129,7 +129,7 @@ export function alarm(times = 3) {
 export function notify(text: string) { try { if ("Notification" in window && Notification.permission === "granted") new Notification("DraftPunk", { body: text }); } catch { /* fine */ } }
 
 // ---------------- the day's plan: steps in order, and the tasks done while the timers run ----------------
-export type Task = { id: string; title: string; sub: string; items: { id: string; name: string; amount: string; note?: string; /** what it is on the recipe, to change what was really used */ ref?: { kind: "ferm" | "hop"; i: number; qty: number; unit: string } }[] };
+export type Task = { id: string; title: string; sub: string; items: { id: string; name: string; amount: string; note?: string; /** what it is on the recipe, to change what was really used */ ref?: { kind: "ferm" | "hop" | "yeast"; i: number; qty: number; unit: string } }[] };
 /**
  * The steps the bar walks through: the recipe's brew-day steps from the water to pitching, without the ones that
  * became tasks (weighing ingredients) and without the boil additions (the boil's timer calls those out).
@@ -160,9 +160,16 @@ export function dayTasks(r: Recipe): Task[] {
   const hops = r.hops.filter((h) => h.oz > 0);
   if (hops.length) out.push({ id: "hops", title: "Measure the hops", sub: hops.map((h) => `${h.name} ${r1(h.oz, 2)} oz`).slice(0, 3).join(" + "),
     items: hops.map((h, i) => ({ id: `h${i}`, name: `${h.name} ${r1(h.alpha, 1)}% AA${h.use === "boil" ? ` · ${h.min} min` : h.use === "dry_hop" ? " · dry hop" : h.use === "whirlpool" ? " · whirlpool" : ""}`, amount: amt(h.oz, "oz"), ref: { kind: "hop" as const, i: r.hops.indexOf(h), qty: h.oz, unit: "oz" } })) });
+  // the yeast is an ingredient like the grain and hops: it has its task, and comes off the shelf the same way (Nick, Jan 1 2027:
+  // "the inventory isn't debiting right, look at the yeast inventory": two WLP833 pouches still showed after the Helles)
+  const yeasts = (r.yeasts || []).filter((y) => (y.packs || 0) > 0);
+  if (yeasts.length) out.push({ id: "yeast", title: "Get the yeast ready", sub: yeasts.map((y) => `${y.packs} × ${[y.code, y.name].filter(Boolean).join(" ")}`).join(" + "),
+    items: yeasts.map((y, i) => ({ id: `y${i}`, name: y.name, amount: `${y.packs} ${y.form === "dry" ? "pack" : "pouch"}${y.packs === 1 ? "" : y.form === "dry" ? "s" : "es"}`, note: y.code || undefined, ref: { kind: "yeast" as const, i: r.yeasts.indexOf(y), qty: y.packs, unit: y.packs === 1 ? "pack" : "packs" } })) });
   out.push({ id: "sanitize", title: "Sanitize the fermenter", sub: r.equipment.fermenterName || "", items: [] });
   return out;
 }
+/** a task item's shelf kind and name, for takeFromStock */
+export const stockItem = (x: Task["items"][number]) => ({ kind: (x.ref!.kind === "hop" ? "hop" : x.ref!.kind === "yeast" ? "yeast" : "fermentable") as "fermentable" | "hop" | "yeast", name: x.name.replace(/ · .*$/, "").replace(/ [\d.]+% AA$/, ""), code: x.note, qty: x.ref!.qty, unit: x.ref!.unit });
 
 // ---------------- recording: what each point of the day asks for, and what to do about a reading ----------------
 export type ReadKey = "strikeF" | "mashF" | "mashOutF" | "mashPh" | "preBoilSg" | "preBoilGal" | "postBoilGal" | "og" | "intoFermGal" | "pitchedF" | "chillF";
@@ -287,7 +294,7 @@ export async function setBrewPlace(brewId: string, outside: boolean, w?: Weather
  * the water"): the brew's own recipe takes the amount (0 takes it out), so the water, strike and gravity follow; the
  * recipe itself never changes, and the brew's record says what changed.
  */
-export async function setUsed(brewId: string, kind: "ferm" | "hop", i: number, qty: number) {
+export async function setUsed(brewId: string, kind: "ferm" | "hop" | "yeast", i: number, qty: number) {
   const sb = createClient();
   const { data } = await sb.from("dp_brews").select("recipe_snapshot, measured").eq("id", brewId).maybeSingle();
   if (!data) return "Brew not found";
@@ -297,6 +304,10 @@ export async function setUsed(brewId: string, kind: "ferm" | "hop", i: number, q
     const f = snap.ferms[i]; if (!f) return "Not on the brew";
     text = qty > 0 ? `Used ${r1(qty, 2)} lb ${f.name} (planned ${r1(f.lb, 2)})` : `Didn't use ${f.name} (planned ${r1(f.lb, 2)} lb)`;
     snap.ferms = qty > 0 ? snap.ferms.map((x, k) => (k === i ? { ...x, lb: qty } : x)) : snap.ferms.filter((_, k) => k !== i);
+  } else if (kind === "yeast") {
+    const y = snap.yeasts[i]; if (!y) return "Not on the brew";
+    text = qty > 0 ? `Used ${r1(qty, 1)} × ${y.name} (planned ${y.packs})` : `Didn't use ${y.name} (planned ${y.packs})`;
+    snap.yeasts = qty > 0 ? snap.yeasts.map((x, k) => (k === i ? { ...x, packs: qty } : x)) : snap.yeasts.filter((_, k) => k !== i);
   } else {
     const h = snap.hops[i]; if (!h) return "Not on the brew";
     text = qty > 0 ? `Used ${r1(qty, 2)} oz ${h.name} (planned ${r1(h.oz, 2)})` : `Didn't use ${h.name} (planned ${r1(h.oz, 2)} oz)`;
@@ -340,16 +351,21 @@ export async function startBrewDay(brewId: string) {
  * counted it as exactly as it should, debit it from the inventory"): each item is matched to the shelf by name (exact,
  * else one name holding the other), its amount comes off (never below 0), and the brew's record says what came off.
  */
-export async function takeFromStock(brewId: string, items: { kind: "fermentable" | "hop"; name: string; qty: number; unit: string }[]) {
+export async function takeFromStock(brewId: string, items: { kind: "fermentable" | "hop" | "yeast"; name: string; code?: string; qty: number; unit: string }[]) {
   const sb = createClient();
   const { data: u } = await sb.auth.getUser();
   if (!u.user) return { error: "Not signed in" };
-  const { data: shelf } = await sb.from("dp_ingredients").select("id, kind, name, in_stock").eq("owner_id", u.user.id).in("kind", ["fermentable", "hop"]);
+  const { data: rows } = await sb.from("dp_ingredients").select("id, kind, name, in_stock, data").eq("owner_id", u.user.id).in("kind", ["fermentable", "hop", "yeast"]);
+  // the same ingredient can sit on the shelf in several rows (two lots of Magnum): the one with enough on hand first
+  const shelf = [...(rows || [])].sort((a, b) => (Number(b.in_stock) || 0) - (Number(a.in_stock) || 0));
   const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const took: string[] = [], missing: string[] = [];
   for (const it of items.filter((x) => x.qty > 0)) {
-    const mine = (shelf || []).filter((x) => x.kind === it.kind);
-    const hit = mine.find((x) => norm(x.name) === norm(it.name)) || mine.find((x) => norm(x.name).includes(norm(it.name)) || norm(it.name).includes(norm(x.name)));
+    const mine = shelf.filter((x) => x.kind === it.kind);
+    const codeOf = (x: { data: unknown }) => norm(String((x.data as { code?: string } | null)?.code || ""));
+    const hit = (it.code ? mine.find((x) => codeOf(x) && codeOf(x) === norm(it.code!) && (Number(x.in_stock) || 0) > 0) : undefined)
+      || mine.find((x) => norm(x.name) === norm(it.name) && (Number(x.in_stock) || 0) >= it.qty) || mine.find((x) => norm(x.name) === norm(it.name))
+      || mine.find((x) => norm(x.name).includes(norm(it.name)) || norm(it.name).includes(norm(x.name)));
     if (!hit) { missing.push(it.name); continue; }
     const before = Number(hit.in_stock) || 0, after = Math.max(0, Math.round((before - it.qty) * 1000) / 1000);
     const { error } = await sb.from("dp_ingredients").update({ in_stock: after }).eq("id", hit.id);
